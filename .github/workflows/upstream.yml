@@ -1,0 +1,110 @@
+name: Upstream Conformance Check
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  conformance:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clone latest thesysdev/openui main and overlay fixtures
+        id: upstream
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch main https://github.com/thesysdev/openui.git /tmp/upstream-openui
+          UPSTREAM_SHA="$(git -C /tmp/upstream-openui rev-parse HEAD)"
+          UPSTREAM_SHORT="$(git -C /tmp/upstream-openui rev-parse --short HEAD)"
+          echo "sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${UPSTREAM_SHORT}" >> "$GITHUB_OUTPUT"
+
+          FIXTURES_SRC="/tmp/upstream-openui/spec/fixtures/1.0"
+          FIXTURES_DST="openui-fx/src/test/resources/conformance"
+          if [ ! -d "$FIXTURES_SRC" ]; then
+            echo "Upstream fixtures directory not found: $FIXTURES_SRC" >&2
+            exit 1
+          fi
+
+          rm -rf "$FIXTURES_DST"
+          mkdir -p "$FIXTURES_DST"
+          cp -R "$FIXTURES_SRC"/. "$FIXTURES_DST"/
+
+          git status --short -- "$FIXTURES_DST" > /tmp/fixture-diff.txt || true
+          echo "Overlayed upstream fixtures from ${UPSTREAM_SHA}"
+          cat /tmp/fixture-diff.txt
+
+      - name: Run conformance test suite against upstream fixtures
+        id: conformance
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew :openui-fx:test \
+            --tests "dev.openuifx.adapter.ProgramConformanceTest" \
+            --tests "dev.openuifx.adapter.InteractionConformanceTest" \
+            --tests "dev.openuifx.adapter.StreamingTest" \
+            --rerun-tasks \
+            --console=plain 2>&1 | tee /tmp/conformance.log
+
+      - name: Upload conformance test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-conformance-reports
+          path: |
+            openui-fx/build/reports/tests/
+            openui-fx/build/test-results/test/*.xml
+
+      - name: Open issue if conformance failed
+        if: steps.conformance.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+          UPSTREAM_SHORT: ${{ steps.upstream.outputs.short_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          TITLE="Upstream conformance failure (${UPSTREAM_SHORT})"
+          EXISTING="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length')"
+          if [ "${EXISTING}" -eq 0 ]; then
+            {
+              echo "Conformance tests failed against latest \`thesysdev/openui\` \`main\` fixtures."
+              echo ""
+              echo "- Upstream commit: [\`${UPSTREAM_SHA}\`](https://github.com/thesysdev/openui/tree/${UPSTREAM_SHA}/spec/fixtures/1.0)"
+              echo "- Workflow run: ${RUN_URL}"
+              echo ""
+              echo "### Fixture changes relative to pinned snapshot"
+              echo '```text'
+              if [ -s /tmp/fixture-diff.txt ]; then
+                head -n 80 /tmp/fixture-diff.txt
+              else
+                echo "(no fixture diff)"
+              fi
+              echo '```'
+              echo ""
+              echo "### Test output (tail)"
+              echo '```text'
+              tail -n 100 /tmp/conformance.log
+              echo '```'
+            } > /tmp/issue-body.md
+
+            gh issue create \
+              --title "${TITLE}" \
+              --body-file /tmp/issue-body.md
+          else
+            echo "An open issue already exists for ${TITLE}; skipping duplicate."
+          fi
+          exit 1
