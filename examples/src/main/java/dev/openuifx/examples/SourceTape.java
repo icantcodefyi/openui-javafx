@@ -17,7 +17,7 @@ import static dev.openuifx.examples.SheetUI.*;
 /** Keep the completed lines mounted. Only the streaming tail is re-typeset. */
 final class SourceTape extends VBox {
     private static final Pattern TOKEN = Pattern.compile(
-            "\"(?:\\\\.|[^\"\\\\])*\"?|[$@]?[a-zA-Z_]\\w*|\\d+(?:\\.\\d+)?");
+            "\"(?:\\\\.|[^\"\\\\])*+\"?|[$@]?[a-zA-Z_]\\w*|\\d+(?:\\.\\d+)?");
     private static final Pattern ASSIGN = Pattern.compile("^\\s*([$a-zA-Z_]\\w*)\\s*=(?!=)");
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("parsing");
     private final Label status = label("", "micro");

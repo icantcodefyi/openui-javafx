@@ -78,8 +78,8 @@ public final class OpenAICompatibleSseClient {
             reqBuilder.header("Authorization", "Bearer " + apiKey);
         }
 
-        return http.sendAsync(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream())
-                .thenAcceptAsync(response -> {
+        var responseFuture = http.sendAsync(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream());
+        var stream = responseFuture.thenAcceptAsync(response -> {
                     if (response.statusCode() >= 300) {
                         try { response.body().close(); } catch (java.io.IOException ignored) {}
                         String hint = switch (response.statusCode()) {
@@ -96,11 +96,11 @@ public final class OpenAICompatibleSseClient {
                         while ((line = reader.readLine()) != null) {
                             if (!line.startsWith("data:")) continue;
                             String data = line.substring(5).trim();
-                            if (data.isEmpty() || "[DONE]".equals(data)) break;
+                            if (data.isEmpty()) continue;
+                            if ("[DONE]".equals(data)) break;
                             String delta = extractDeltaContent(data);
                             if (delta != null && !delta.isEmpty()) {
-                                String cleaned = delta;
-                                Platform.runLater(() -> onDeltaFx.accept(cleaned));
+                                Platform.runLater(() -> onDeltaFx.accept(delta));
                             }
                         }
                         Platform.runLater(onCompleteFx);
@@ -112,6 +112,14 @@ public final class OpenAICompatibleSseClient {
                     Platform.runLater(() -> onErrorFx.accept("Connection failed. Verify the base URL and server availability."));
                     return null;
                 });
+        stream.whenComplete((ignored, failure) -> {
+            if (!stream.isCancelled()) return;
+            // Cancelling a dependent future alone leaves a blocked SSE reader running.
+            if (!responseFuture.cancel(true)) responseFuture.thenAcceptAsync(response -> {
+                try { response.body().close(); } catch (java.io.IOException ignoredClose) {}
+            });
+        });
+        return stream;
     }
 
     private static String buildRequestJson(String model, List<Message> history) {

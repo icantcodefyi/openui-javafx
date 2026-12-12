@@ -28,6 +28,8 @@ final class LiveLog {
     private final Button send = style(button("Send", "Send prompt", this::submit), "primary");
     private final VBox fields;
     private CompletableFuture<Void> request;
+    private final StringBuilder raw = new StringBuilder();
+    private boolean dirty;
     private String source = "";
     private int generation;
 
@@ -144,18 +146,15 @@ final class LiveLog {
         app.plot().paper.setVvalue(1);
         var messages = new ArrayList<>(history);
         messages.add(new OpenAICompatibleSseClient.Message("user", prompt));
-        var raw = new StringBuilder();
+        raw.setLength(0);
+        dirty = false;
         try {
             request = client.streamCompletion(url, key.getText().strip(), model.getText().strip(), messages,
                     delta -> {
                         if (generation != token) return;
                         raw.append(delta);
                         status.setText("STREAMING");
-                        String next = clean(raw.toString());
-                        if (next.length() > source.length()) {
-                            app.receive(next.substring(source.length()), next, false);
-                            source = next;
-                        }
+                        dirty = true;
                     }, () -> {
                         if (generation != token) return;
                         finish(null);
@@ -184,7 +183,7 @@ final class LiveLog {
         }
     }
 
-    static String clean(String raw) {
+    private static String clean(String raw) {
         String text = raw.stripLeading();
         if (text.startsWith("```")) {
             int newline = text.indexOf('\n');
@@ -200,10 +199,19 @@ final class LiveLog {
         return error;
     }
 
+    /** Multiple SSE events may arrive in one FX pulse. Reconcile their combined text once. */
+    void drain(boolean finish) {
+        if (!dirty && !finish) return;
+        String next = clean(raw.toString());
+        app.receive(next.substring(source.length()), next, finish);
+        source = next;
+        dirty = false;
+    }
+
     private void finish(String error) {
         request = null;
         send.setText("Send");
-        app.receive("", source, true);
+        drain(true);
         if (error != null) log.getChildren().add(error(error));
         status.setText(error == null ? "COMPLETE" : "STOPPED");
         if (log.getScene() != null) app.plot().paper.setVvalue(1);

@@ -337,13 +337,24 @@ public final class Playground extends Application {
     }
 
     void pulse(long now) {
+        if (mode == Mode.LIVE) live.drain(false);
         if (mode == Mode.REPLAY && !paused && cursor < source.length() && now >= nextTick) {
             long period = (long) (50_000_000 / speed);
-            nextTick = Math.max(now, nextTick + period);
-            if (nextTick == now) nextTick += period;
-            advance(Math.min(source.length(), cursor + 4 + chunks.nextInt(14)));
+            // A 4× tape can deliver more than one chunk between screen refreshes.
+            if (nextTick == 0 || now - nextTick > 250_000_000) nextTick = now;
+            int end = cursor;
+            while (nextTick <= now && end < source.length()) {
+                end = chunkEnd(end);
+                nextTick += period;
+            }
+            advance(end);
         }
         strip.refresh(meter, mode != Mode.GALLERY);
+    }
+
+    private int chunkEnd(int start) {
+        int end = Math.min(source.length(), start + 4 + chunks.nextInt(14));
+        return Character.isHighSurrogate(source.charAt(end - 1)) && end < source.length() ? end + 1 : end;
     }
 
     private void advance(int end) {
@@ -359,6 +370,7 @@ public final class Playground extends Application {
         if (end < cursor) {
             cursor = 0;
             paused = false;
+            strip.clear();
             plot.content.getChildren().setAll(begin(source));
         }
         if (end > cursor) advance(end);
@@ -376,7 +388,7 @@ public final class Playground extends Application {
     private void step() {
         if (cursor == source.length()) return;
         if (!paused) toggle();
-        advance(Math.min(source.length(), cursor + 4 + chunks.nextInt(14)));
+        advance(chunkEnd(cursor));
     }
 
     private void transport() {
