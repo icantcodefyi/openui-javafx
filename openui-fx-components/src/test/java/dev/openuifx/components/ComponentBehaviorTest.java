@@ -1,5 +1,7 @@
 package dev.openuifx.components;
 
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ActionRef;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
@@ -203,7 +205,74 @@ class ComponentBehaviorTest {
             assertEquals(1, ChartDataSupport.resolveFigureNumber(ch1));
             assertEquals(2, ChartDataSupport.resolveFigureNumber(ch2));
             assertEquals(Color.web("#141413"), ChartDataSupport.contrastInkFor(Color.web("#ECE8DE")));
+            for (String fill : List.of("#E0482C", "#F0603F", "#B7791F")) {
+                assertEquals(Color.web("#141413"), ChartDataSupport.contrastInkFor(Color.web(fill)));
+            }
             assertEquals(Color.web("#FBF9F4"), ChartDataSupport.contrastInkFor(Color.web("#1A1A18")));
+        });
+    }
+
+    @Test
+    void emptySeriesWaitsForTheFirstSampleIncludingZero() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            ctx.streaming = true;
+            UINode waiting = new UINode("AreaChart", "plot", MapProps.of(
+                    "labels", List.of("Mon"), "series", List.of(Map.of("category", "Visits", "values", List.of()))));
+            Node plot = ctx.render(waiting);
+            Node placeholder = plot.lookup(".openui-chart-empty");
+            assertTrue(placeholder.isManaged());
+            assertNotNull(findLabelWithText(plot, "[ AWAITING DATA ]"));
+            assertSame(plot, ctx.render(new UINode("AreaChart", "plot", MapProps.of(
+                    "labels", List.of("Mon"), "series", List.of(Map.of("category", "Visits", "values", List.of(0)))))));
+            assertFalse(placeholder.isManaged());
+            assertTrue(plot.lookup(".openui-chart").isVisible());
+            ctx.streaming = false;
+            assertSame(plot, ctx.render(waiting));
+            assertTrue(placeholder.isManaged());
+            assertNotNull(findLabelWithText(plot, "[ NO DATA ]"));
+        });
+    }
+
+    @Test
+    void emptyTableDistinguishesMissingColumnsFromMissingRows() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            ctx.streaming = true;
+            Node table = ctx.render(new UINode("Table", "table", MapProps.of("columns", List.of())));
+            assertNotNull(findLabelWithText(table, "[ AWAITING COLUMNS ]"));
+            UINode col = new UINode("Col", "c", MapProps.of("label", "Name", "data", List.of()));
+            UINode withColumn = new UINode("Table", "table", MapProps.of("columns", List.of(col)));
+            assertSame(table, ctx.render(withColumn));
+            assertNotNull(findLabelWithText(table, "[ AWAITING ROWS ]"));
+            ctx.streaming = false;
+            assertNotNull(findLabelWithText(ctx.render(withColumn), "[ NO RECORDS ]"));
+        });
+    }
+
+    @Test
+    void readmeStreamResolvesForwardReferencesWithoutReplacingTheLabel() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.push("root = Stack([hdr, frm])\n");
+            view.flush();
+            view.push("hdr = TextContent(\"He");
+            view.flush();
+            Label label = findLabelWithText(view, "He");
+            assertNotNull(label);
+            view.push("llo\")\nfrm = Form(\"f\", Buttons([]), [f1])\n");
+            view.flush();
+            assertSame(label, findLabelWithText(view, "Hello"));
+            assertNotNull(view.lookup(".openui-form"));
+            assertNull(findFirst(view, TextField.class));
+            view.push("f1 = FormControl(\"City\", Input(\"city\"))\n");
+            view.flush();
+            TextField city = findFirst(view, TextField.class);
+            assertNotNull(city);
+            view.finish();
+            view.flush();
+            assertSame(city, findFirst(view, TextField.class));
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
         });
     }
 

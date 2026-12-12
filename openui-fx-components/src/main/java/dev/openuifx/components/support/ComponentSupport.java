@@ -461,7 +461,7 @@ public final class ComponentSupport {
     public static Color themeMuted(RenderContext ctx) {
         Theme t = ctx != null ? ctx.theme() : null;
         if (!usesBuiltInTheme(t) && t.muted() != null) return parseColor(t.muted(), Color.web("#5C5A54"));
-        return isDark(ctx) ? Color.web("#9E9A8F") : Color.web("#5C5A54");
+        return isDark(ctx) ? Color.web("#A8A499") : Color.web("#5C5A54");
     }
 
     public static Color themeBorder(RenderContext ctx) {

@@ -46,7 +46,7 @@
     -oui-code-header: #21211E;
     -oui-code-border: #3A3934;
     -oui-code-fg: #ECE8DE;
-    -oui-code-muted: #9E9A8F;
+    -oui-code-muted: #A8A499;
 
     /* Override Modena defaults completely so no blue/gray leaks */
     -fx-base: -oui-surface;
@@ -79,7 +79,7 @@
     -oui-border-strong: #636159;
     -oui-fg: #ECE8DE;
     -oui-fg-secondary: #CBC6BA;
-    -oui-muted: #9E9A8F;
+    -oui-muted: #A8A499;
     -oui-accent: #F0603F;
     -oui-accent-hover: #F57A5E;
     -oui-accent-soft: rgba(240, 96, 63, 0.14);
@@ -108,7 +108,7 @@
     -oui-code-header: #1A1A18;
     -oui-code-border: #3A3934;
     -oui-code-fg: #ECE8DE;
-    -oui-code-muted: #9E9A8F;
+    -oui-code-muted: #A8A499;
 
     -fx-base: -oui-surface;
     -fx-background: -oui-bg;
@@ -1533,7 +1533,7 @@
  * ========================================================================== */
 
 .openui-chart-container {
-    -fx-spacing: 6;
+    -fx-spacing: 8;
     -fx-padding: 4 0;
 }
 .openui-chart-legend {
@@ -1542,28 +1542,28 @@
 .openui-chart-legend-label {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
-    -fx-text-fill: -oui-muted;
+    -fx-text-fill: -oui-fg-secondary;
 }
 .openui-chart-caption {
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
-    -fx-font-size: 10.5px;
-    -fx-text-fill: -oui-muted;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-fg-secondary;
     -fx-padding: 6 0 0 0;
     -fx-border-color: -oui-border-subtle transparent transparent transparent;
     -fx-border-width: 1 0 0 0;
 }
 .openui-chart-empty {
-    -fx-background-color: -oui-surface-sunk;
+    -fx-background-color: transparent;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
     -fx-border-style: segments(4, 3);
-    -fx-padding: 28 16;
+    -fx-padding: 12 16;
     -fx-alignment: center;
 }
 .openui-chart-empty-label {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
-    -fx-text-fill: -oui-muted;
+    -fx-text-fill: -oui-fg-secondary;
 }
 
 .openui-chart .chart-plot-background {
@@ -1577,7 +1577,7 @@
 .openui-chart .chart-horizontal-grid-lines,
 .openui-chart .chart-vertical-grid-lines {
     -fx-stroke: -oui-border;
-    -fx-stroke-width: 0.75;
+    -fx-stroke-width: 1;
     -fx-stroke-dash-array: 1.5 3.5;
 }
 .openui-chart .chart-horizontal-zero-line,
@@ -1586,9 +1586,12 @@
     -fx-stroke-width: 1;
 }
 .openui-chart .axis {
-    -fx-tick-label-fill: -oui-muted;
+    -fx-tick-label-fill: -oui-fg-secondary;
+    -fx-tick-length: 4;
+    -fx-minor-tick-visible: false;
+    -fx-tick-label-gap: 6;
     -fx-tick-label-font-family: "IBM Plex Mono", monospace;
-    -fx-tick-label-font-size: 10.5px;
+    -fx-tick-label-font-size: 11px;
     -fx-border-color: transparent;
 }
 .openui-chart .axis:bottom {
@@ -1605,17 +1608,17 @@
 }
 .openui-chart .axis-label {
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
-    -fx-text-fill: -oui-muted;
-    -fx-font-size: 10.5px;
+    -fx-text-fill: -oui-fg-secondary;
+    -fx-font-size: 11px;
 }
 .openui-chart .chart-legend {
     -fx-background-color: transparent;
-    -fx-padding: 6 0 2 0;
+    -fx-padding: 8 0 0 0;
 }
 .openui-chart .chart-legend-item {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
-    -fx-text-fill: -oui-muted;
+    -fx-text-fill: -oui-fg-secondary;
 }
 
 /* Plotter lines — thin 1.5px strokes, NO drop shadow / glow */
@@ -1645,6 +1648,10 @@
 .openui-chart .chart-area-symbol.default-color4 { -fx-background-color: CHART_COLOR_5, -oui-surface; }
 .openui-chart .chart-line-symbol.default-color5,
 .openui-chart .chart-area-symbol.default-color5 { -fx-background-color: CHART_COLOR_6, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color6,
+.openui-chart .chart-area-symbol.default-color6 { -fx-background-color: CHART_COLOR_7, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color7,
+.openui-chart .chart-area-symbol.default-color7 { -fx-background-color: CHART_COLOR_8, -oui-surface; }
 
 /* Scatter hollow square symbols */
 .openui-chart .chart-symbol {
@@ -1660,12 +1667,19 @@
 .openui-chart .default-color3.chart-symbol { -fx-background-color: CHART_COLOR_4, -oui-surface; }
 .openui-chart .default-color4.chart-symbol { -fx-background-color: CHART_COLOR_5, -oui-surface; }
 .openui-chart .default-color5.chart-symbol { -fx-background-color: CHART_COLOR_6, -oui-surface; }
+.openui-chart .default-color6.chart-symbol { -fx-background-color: CHART_COLOR_7, -oui-surface; }
+.openui-chart .default-color7.chart-symbol { -fx-background-color: CHART_COLOR_8, -oui-surface; }
 
 /* Square crisp bars — zero radius, zero shadow */
 .openui-chart .chart-bar {
+    -fx-background-color: -fx-bar-fill;
     -fx-background-radius: 0;
     -fx-background-insets: 0;
     -fx-effect: null;
+}
+
+.openui-chart .chart-legend-item-symbol.chart-bar {
+    -fx-padding: 4;
 }
 
 /* AreaChart fills — matched to CHART_COLOR_n_TRANS_20 (no Modena orange leak!) */
@@ -1675,6 +1689,8 @@
 .openui-chart .default-color3.chart-series-area-fill { -fx-fill: CHART_COLOR_4_TRANS_20; }
 .openui-chart .default-color4.chart-series-area-fill { -fx-fill: CHART_COLOR_5_TRANS_20; }
 .openui-chart .default-color5.chart-series-area-fill { -fx-fill: CHART_COLOR_6_TRANS_20; }
+.openui-chart .default-color6.chart-series-area-fill { -fx-fill: CHART_COLOR_7_TRANS_20; }
+.openui-chart .default-color7.chart-series-area-fill { -fx-fill: CHART_COLOR_8_TRANS_20; }
 
 /* PieChart native labels */
 .openui-chart .chart-pie-label {

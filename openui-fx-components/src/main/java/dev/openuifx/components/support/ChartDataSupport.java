@@ -27,7 +27,18 @@ public final class ChartDataSupport {
     public record SliceData(String category, double value) {}
     public record ScatterPoint(double x, double y, Double z) {}
     public record ScatterSeriesData(String name, List<ScatterPoint> points) {}
-    public record Chart2D(List<String> labels, List<SeriesData> series) {}
+    public record Chart2D(List<String> labels, List<SeriesData> series) {
+        /** A forward reference can supply a series name several pulses before its values. */
+        public boolean hasSamples() {
+            for (SeriesData row : series) {
+                int count = Math.min(labels.size(), row.values().size());
+                for (int i = 0; i < count; i++) {
+                    if (row.values().get(i) != null) return true;
+                }
+            }
+            return false;
+        }
+    }
 
     private ChartDataSupport() {}
 
@@ -290,8 +301,9 @@ public final class ChartDataSupport {
         lbl.getStyleClass().add("openui-chart-empty-label");
         StackPane box = new StackPane(lbl);
         box.getStyleClass().add("openui-chart-empty");
-        box.setMinHeight(Math.max(110, height));
-        box.setPrefHeight(Math.max(120, height));
+        box.setMinHeight(48);
+        box.setPrefHeight(Math.min(80, height));
+        lbl.setWrapText(true);
         box.setMaxWidth(Double.MAX_VALUE);
         box.getProperties().put("openui.empty.label", lbl);
         box.setVisible(false);
@@ -301,7 +313,7 @@ public final class ChartDataSupport {
 
     public static void setEmptyState(StackPane placeholder, Node chartBody, boolean empty, RenderContext ctx) {
         if (placeholder.getProperties().get("openui.empty.label") instanceof Label lbl) {
-            lbl.setText(ctx != null && ctx.isStreaming() ? "[ AWAITING SERIES DATA ]" : "[ NO DATA ]");
+            lbl.setText(ctx != null && ctx.isStreaming() ? "[ AWAITING DATA ]" : "[ NO DATA ]");
         }
         placeholder.setVisible(empty);
         placeholder.setManaged(empty);
@@ -311,10 +323,21 @@ public final class ChartDataSupport {
         }
     }
 
-    /** Picks dark graphite or warm paper ink for WCAG AA+ contrast over a segment fill color. */
+    /** Pick the stronger of the two brand inks in linear sRGB. */
     public static Color contrastInkFor(Color bg) {
-        double lum = 0.2126 * bg.getRed() + 0.7152 * bg.getGreen() + 0.0722 * bg.getBlue();
-        return lum > 0.56 ? Color.web("#141413") : Color.web("#FBF9F4");
+        Color dark = Color.web("#141413");
+        Color light = Color.web("#FBF9F4");
+        double luminance = luminance(bg) + 0.05;
+        return luminance / (luminance(dark) + 0.05) >= (luminance(light) + 0.05) / luminance
+                ? dark : light;
+    }
+
+    private static double luminance(Color c) {
+        return 0.2126 * linear(c.getRed()) + 0.7152 * linear(c.getGreen()) + 0.0722 * linear(c.getBlue());
+    }
+
+    private static double linear(double channel) {
+        return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
     }
 
     /** Builds CSS inline style overrides for javafx.scene.chart series & area fill colors from Theme.palette(). */
@@ -322,8 +345,8 @@ public final class ChartDataSupport {
         List<String> pal = ComponentSupport.palette(ctx);
         double fillAlpha = ComponentSupport.isDark(ctx) ? 0.18 : 0.12;
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < Math.min(pal.size(), 8); i++) {
-            String hex = pal.get(i);
+        for (int i = 0; i < 8; i++) {
+            String hex = pal.get(i % pal.size());
             Color c = ComponentSupport.parseColor(hex, Color.web("#1A1A18"));
             int r = (int) Math.round(c.getRed() * 255);
             int g = (int) Math.round(c.getGreen() * 255);

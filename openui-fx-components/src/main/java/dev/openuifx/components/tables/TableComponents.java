@@ -72,6 +72,7 @@ public final class TableComponents {
             state.grid.setMaxWidth(Double.MAX_VALUE);
 
             state.prevBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            state.prevBtn.setAccessibleText("Previous page");
             state.prevBtn.setGraphic(IconGlyphs.createIcon("chevron-left", null, 14));
             state.prevBtn.setOnAction(e -> {
                 if (state.currentPage > 0) {
@@ -81,6 +82,7 @@ public final class TableComponents {
             });
 
             state.nextBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            state.nextBtn.setAccessibleText("Next page");
             state.nextBtn.setGraphic(IconGlyphs.createIcon("chevron-right", null, 14));
             state.nextBtn.setOnAction(e -> {
                 int totalPages = totalPages(state.lastCols);
@@ -146,7 +148,9 @@ public final class TableComponents {
             grid.getColumnConstraints().clear();
 
             List<ColDef> cols = state.lastCols;
+            boolean streaming = state.lastCtx != null && state.lastCtx.isStreaming();
             if (cols.isEmpty()) {
+                grid.add(emptyRow(streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]"), 0, 0);
                 state.pager.setVisible(false);
                 state.pager.setManaged(false);
                 return;
@@ -163,7 +167,8 @@ public final class TableComponents {
                 Label hdr = new Label(cols.get(c).label().toUpperCase(Locale.ROOT));
                 hdr.getStyleClass().add("openui-table-header-cell");
                 hdr.setMaxWidth(Double.MAX_VALUE);
-                if (isNum) hdr.setMinWidth(Region.USE_PREF_SIZE);
+                hdr.setWrapText(true);
+                hdr.setMinHeight(Region.USE_PREF_SIZE);
                 hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 HBox hdrWrap = new HBox(hdr);
                 hdrWrap.getStyleClass().add("openui-table-header-row");
@@ -179,12 +184,7 @@ public final class TableComponents {
             int end = Math.min(start + PAGE_SIZE, totalRows);
 
             if (totalRows == 0) {
-                boolean streaming = state.lastCtx != null && state.lastCtx.isStreaming();
-                Label emptyLbl = new Label(streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]");
-                emptyLbl.getStyleClass().add("openui-table-empty");
-                HBox emptyRow = new HBox(emptyLbl);
-                emptyRow.setAlignment(Pos.CENTER);
-                grid.add(emptyRow, 0, 1, cols.size(), 1);
+                grid.add(emptyRow(streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]"), 0, 1, cols.size(), 1);
             } else {
                 for (int ri = start; ri < end; ri++) {
                     int gridRow = (ri - start) + 1;
@@ -233,6 +233,15 @@ public final class TableComponents {
                 state.prevBtn.setDisable(state.currentPage <= 0);
                 state.nextBtn.setDisable(state.currentPage >= totalPages - 1);
             }
+        }
+
+        private HBox emptyRow(String message) {
+            Label label = new Label(message);
+            label.getStyleClass().add("openui-table-empty");
+            HBox row = new HBox(label);
+            row.setAlignment(Pos.CENTER);
+            GridPane.setHgrow(row, Priority.ALWAYS);
+            return row;
         }
 
         private String formatCell(Object cell, String type) {

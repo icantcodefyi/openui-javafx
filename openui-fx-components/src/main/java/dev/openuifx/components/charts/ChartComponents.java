@@ -33,6 +33,7 @@ import javafx.scene.shape.ArcType;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
@@ -96,6 +97,38 @@ public final class ChartComponents {
         return joined.isEmpty() ? fallback : joined;
     }
 
+    private static <X, Y> XYChart<X, Y> configureBars(XYChart<X, Y> chart, CategoryAxis categories) {
+        // Scale the gutter with the category slot, including when the host window resizes.
+        var gap = categories.categorySpacingProperty().multiply(chart.getXAxis() == categories ? 0.36 : 0.20);
+        if (chart instanceof BarChart<?, ?> bars) bars.categoryGapProperty().bind(gap);
+        if (chart instanceof StackedBarChart<?, ?> bars) bars.categoryGapProperty().bind(gap);
+        chart.setAnimated(false);
+        chart.getStyleClass().add("openui-chart");
+        return chart;
+    }
+
+    /** A measured, unmanaged readout cannot impose a minimum size on a short bar. */
+    private static final class ValueBar extends StackPane {
+        private final Text readout;
+
+        ValueBar(double value, Color fill) {
+            readout = new Text(ComponentSupport.formatNumber(value));
+            readout.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.MEDIUM, 11));
+            readout.setFill(ChartDataSupport.contrastInkFor(fill));
+            readout.setManaged(false);
+            readout.setMouseTransparent(true);
+            getChildren().add(readout);
+        }
+
+        @Override protected void layoutChildren() {
+            var bounds = readout.getLayoutBounds();
+            boolean fits = getWidth() >= bounds.getWidth() + 8 && getHeight() >= bounds.getHeight() + 4;
+            readout.setVisible(fits);
+            if (fits) readout.relocate(Math.round((getWidth() - bounds.getWidth()) / 2),
+                    Math.round((getHeight() - bounds.getHeight()) / 2));
+        }
+    }
+
     private static void populateCategoryNumberChart(
             XYChart<String, Number> chart,
             ChartDataSupport.Chart2D data,
@@ -123,13 +156,18 @@ public final class ChartComponents {
             for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
                 Double v = s.values().get(i);
                 if (v != null) {
-                    fxSeries.getData().add(new XYChart.Data<>(categories.get(i), v));
+                    XYChart.Data<String, Number> point = new XYChart.Data<>(categories.get(i), v);
+                    if (chart instanceof BarChart<?, ?> || chart instanceof StackedBarChart<?, ?>) {
+                        point.setNode(new ValueBar(v, ComponentSupport.paletteColor(ctx, fxSeriesList.size())));
+                    }
+                    fxSeries.getData().add(point);
                 }
             }
             fxSeriesList.add(fxSeries);
         }
 
         chart.setData(fxSeriesList);
+        chart.setLegendVisible(fxSeriesList.size() != 1 || !fxSeriesList.get(0).getName().equalsIgnoreCase(yLabel));
         double h = height > 0 ? height : 260;
         chart.setPrefHeight(h);
         chart.setMinHeight(Math.min(190, h));
@@ -141,7 +179,7 @@ public final class ChartComponents {
     public static final class BarChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
+            VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
             String variant = ComponentSupport.str(node.props(), "variant", "grouped");
             XYChart<String, Number> chart = buildBarChart(variant);
@@ -164,9 +202,7 @@ public final class ChartComponents {
             XYChart<String, Number> chart = "stacked".equalsIgnoreCase(variant)
                     ? new StackedBarChart<>(x, y)
                     : new BarChart<>(x, y);
-            chart.setAnimated(false);
-            chart.getStyleClass().add("openui-chart");
-            return chart;
+            return configureBars(chart, x);
         }
 
         @Override
@@ -184,7 +220,7 @@ public final class ChartComponents {
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
-            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+            boolean isEmpty = !data.hasSamples();
 
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
@@ -200,7 +236,7 @@ public final class ChartComponents {
     public static final class LineChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
+            VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
             LineChart<String, Number> chart = new LineChart<>(new CategoryAxis(), new NumberAxis());
             chart.setAnimated(false);
@@ -230,7 +266,7 @@ public final class ChartComponents {
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
-            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+            boolean isEmpty = !data.hasSamples();
 
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
@@ -246,11 +282,11 @@ public final class ChartComponents {
     public static final class AreaChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
+            VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
             AreaChart<String, Number> chart = new AreaChart<>(new CategoryAxis(), new NumberAxis());
             chart.setAnimated(false);
-            chart.setCreateSymbols(false);
+            chart.setCreateSymbols(true);
             chart.getStyleClass().add("openui-chart");
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
             Label caption = ChartDataSupport.buildCaption(box);
@@ -276,7 +312,7 @@ public final class ChartComponents {
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
-            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+            boolean isEmpty = !data.hasSamples();
 
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
@@ -292,7 +328,7 @@ public final class ChartComponents {
     public static final class HorizontalBarChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
+            VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
             String variant = ComponentSupport.str(node.props(), "variant", "grouped");
             NumberAxis xAxis = new NumberAxis();
@@ -300,8 +336,7 @@ public final class ChartComponents {
             XYChart<Number, String> chart = "stacked".equalsIgnoreCase(variant)
                     ? new StackedBarChart<>(xAxis, yAxis)
                     : new BarChart<>(xAxis, yAxis);
-            chart.setAnimated(false);
-            chart.getStyleClass().add("openui-chart");
+            configureBars(chart, yAxis);
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
             Label caption = ChartDataSupport.buildCaption(box);
 
@@ -330,7 +365,7 @@ public final class ChartComponents {
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
-            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+            boolean isEmpty = !data.hasSamples();
 
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
@@ -353,12 +388,15 @@ public final class ChartComponents {
                     for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
                         Double v = s.values().get(i);
                         if (v != null) {
-                            fxSeries.getData().add(new XYChart.Data<>(v, categories.get(i)));
+                            XYChart.Data<Number, String> point = new XYChart.Data<>(v, categories.get(i));
+                            point.setNode(new ValueBar(v, ComponentSupport.paletteColor(ctx, fxSeriesList.size())));
+                            fxSeries.getData().add(point);
                         }
                     }
                     fxSeriesList.add(fxSeries);
                 }
                 chart.setData(fxSeriesList);
+                chart.setLegendVisible(fxSeriesList.size() != 1 || !fxSeriesList.get(0).getName().equalsIgnoreCase(xl));
                 chart.setPrefHeight(Math.max(220, categories.size() * 38 + 76));
                 ChartDataSupport.applySeriesColorsToChart(chart, ctx);
             }
@@ -409,7 +447,7 @@ public final class ChartComponents {
             if (canvas == null || legend == null) return false;
 
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
-            boolean isEmpty = data.labels().size() < 3 || data.series().isEmpty();
+            boolean isEmpty = data.labels().size() < 3 || !data.hasSamples();
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
                 drawRadar(canvas, data, ctx);
@@ -853,7 +891,10 @@ public final class ChartComponents {
 
             for (int i = 0; i < slices.size(); i++) {
                 double segW = (slices.get(i).value() / total) * w;
-                if (segW < 1) continue;
+                if (segW < 1) {
+                    x += segW;
+                    continue;
+                }
                 Color fill = ComponentSupport.paletteColor(ctx, i);
                 gc.setFill(fill);
                 double drawW = (i == slices.size() - 1) ? Math.max(1, w - x) : Math.max(1, segW - 1.5);
@@ -875,9 +916,13 @@ public final class ChartComponents {
     public static final class ScatterChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
+            VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
-            ScatterChart<Number, Number> chart = new ScatterChart<>(new NumberAxis(), new NumberAxis());
+            NumberAxis x = new NumberAxis();
+            NumberAxis y = new NumberAxis();
+            x.setForceZeroInRange(false);
+            y.setForceZeroInRange(false);
+            ScatterChart<Number, Number> chart = new ScatterChart<>(x, y);
             chart.setAnimated(false);
             chart.setPrefHeight(260);
             chart.getStyleClass().add("openui-chart");
