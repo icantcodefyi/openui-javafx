@@ -32,10 +32,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * All 17 Card Building Block & Card Block components:
+ * All 17 Card Building Block and Card Block components:
  * Building blocks (7): Text, BoldText, IconText, ImageText, ImageTextLarge,
  *                      MetricIndicatorInline, MetricIndicatorWithStrikethrough
- * Card blocks & items (10): SnippetCardBlock, SnippetCardItem, OverviewCardBlock, OverviewCardItem,
+ * Card blocks and items (10): SnippetCardBlock, SnippetCardItem, OverviewCardBlock, OverviewCardItem,
  *                           ContextCardBlock, ContextCardItem, CompositeCardBlock, CompositeCardItem,
  *                           VisualCardBlock, VisualCardItem.
  */

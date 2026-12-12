@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 
 /**
  * Pure-JavaFX Markdown renderer (no WebView). Supports headings, paragraphs,
- * inline bold/italic/strikethrough/code/links/citations, bullet & numbered lists,
+ * inline bold/italic/strikethrough/code/links/citations, bullet and numbered lists,
  * blockquotes, horizontal rules, and fenced code blocks.
  */
 public final class MarkdownBuilder {

@@ -17,7 +17,7 @@ import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
- * Signature Instrument / Technical Drawing entrance motion & corner registration chrome.
+ * Signature Instrument / Technical Drawing entrance motion and corner registration chrome.
  *
  * <p>When a component first mounts while {@link RenderContext#isStreaming()} is true,
  * its top rule draws left-to-right (~180ms) and content fades in (120ms), like a pen plotter.

@@ -340,7 +340,7 @@ public final class ChartDataSupport {
         return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
     }
 
-    /** Builds CSS inline style overrides for javafx.scene.chart series & area fill colors from Theme.palette(). */
+    /** Builds CSS inline style overrides for javafx.scene.chart series and area fill colors from Theme.palette(). */
     public static void applySeriesColorsToChart(javafx.scene.chart.Chart chart, RenderContext ctx) {
         List<String> pal = ComponentSupport.palette(ctx);
         double fillAlpha = ComponentSupport.isDark(ctx) ? 0.18 : 0.12;

@@ -2,6 +2,7 @@ plugins {
     `java-library`
     id("org.openjfx.javafxplugin")
 }
+description = "Streaming OpenUI Lang renderer for JavaFX"
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 dependencies {
