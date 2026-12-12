@@ -8,6 +8,8 @@ allprojects {
 }
 
 subprojects {
+    tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
+
     plugins.withId("java-library") {
         apply(plugin = "maven-publish")
         extensions.configure<JavaPluginExtension> {

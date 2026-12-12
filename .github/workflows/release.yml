@@ -1,0 +1,135 @@
+name: Release Playground
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install JavaFX display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgtk-3-0t64
+      - run: xvfb-run -a ./gradlew build
+
+  package:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            target: macos-arm64
+          - os: windows-2025
+            target: windows-x64
+          - os: ubuntu-24.04
+            target: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Collect Playground and platform JavaFX jars
+        shell: bash
+        run: ./gradlew :examples:installDist
+      - name: Build and archive native app image
+        shell: python {0}
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          import os, shutil, struct, subprocess, sys
+          from pathlib import Path
+
+          name = "OPENUI-FX Playground"
+          icons = Path("docs/brand/icons")
+          icon = icons / "icon-512.png"
+          if sys.platform == "darwin":
+              icon = icons / "openui-fx.icns"
+          elif sys.platform == "win32":
+              # ICO directory followed by the original PNG images. Size 0 means 256.
+              sizes = [16, 32, 48, 64, 128, 256]
+              entries = bytearray(struct.pack("<HHH", 0, 1, len(sizes)))
+              images = bytearray()
+              for size in sizes:
+                  png = (icons / f"icon-{size}.png").read_bytes()
+                  offset = 6 + 16 * len(sizes) + len(images)
+                  entries += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 24, len(png), offset)
+                  images += png
+              icon = Path("openui-fx.ico")
+              icon.write_bytes(entries + images)
+
+          # The Java launcher needs javafx.controls on the module path for Application subclasses.
+          jars = Path("examples/build/install/examples/lib")
+          (jars / "javafx").mkdir()
+          for jar in jars.glob("javafx-*.jar"):
+              jar.rename(jars / "javafx" / jar.name)
+          main_jar, = jars.glob("examples-*.jar")
+          subprocess.run([
+              "jpackage", "--type", "app-image", "--dest", "images", "--name", name,
+              "--input", jars, "--icon", icon, "--main-jar", main_jar.name,
+              "--main-class", "dev.openuifx.examples.Playground",
+              "--java-options", "--module-path=$APPDIR/javafx",
+              "--java-options", "--add-modules=javafx.controls",
+              # macOS requires a positive first version number, even for v0.x tags.
+              "--app-version", os.environ["GITHUB_RUN_NUMBER"],
+          ], check=True)
+
+          Path("release").mkdir()
+          archive = "release/openui-fx-playground-" + os.environ["TARGET"]
+          if sys.platform == "darwin":
+              app = Path("images") / (name + ".app")
+              if not os.access(app / "Contents/MacOS" / name, os.X_OK):
+                  raise RuntimeError("Missing macOS launcher")
+              subprocess.run(["ditto", "-c", "-k", "--keepParent", app, archive + ".zip"], check=True)
+          else:
+              windows = sys.platform == "win32"
+              launcher = name + ".exe" if windows else "bin/" + name
+              if not (Path("images") / name / launcher).is_file():
+                  raise RuntimeError("Missing launcher")
+              shutil.make_archive(archive, "zip" if windows else "gztar", "images", name)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playground-${{ matrix.target }}
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playground-*
+          merge-multiple: true
+          path: release
+      - name: Publish all three archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Download the archive for your platform and extract it. The Java runtime is included.
+          Open OPENUI-FX Playground on macOS or Windows, or run it from the bin directory on Linux.
+          Replay and Gallery work offline. These builds are unsigned.
+
+          [Embed the renderer](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/getting-started.md)
+          EOF
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "OPENUI/FX $GITHUB_REF_NAME" --notes-file notes.md --generate-notes release/*
