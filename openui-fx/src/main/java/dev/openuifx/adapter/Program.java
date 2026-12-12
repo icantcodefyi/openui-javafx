@@ -15,7 +15,7 @@ public final class Program {
         this.library = library;
     }
 
-    public static Library library(String spec) { return Library.Companion.fromJson(spec, Map.of()); }
+    public static Library library(String spec) { return Catalog.forRenderer(Library.Companion.fromJson(spec, Map.of())); }
     public String text() { return text.toString(); }
     boolean streaming() { return streaming; }
     ParseResult result() { return result; }

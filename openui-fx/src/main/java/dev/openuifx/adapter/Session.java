@@ -25,7 +25,7 @@ public final class Session {
     Theme theme = Themes.LIGHT;
 
     public Session(Library library, ComponentRegistry registry, Runnable invalidate, Consumer<ActionEvent> listener) {
-        this.library = Objects.requireNonNull(library);
+        this.library = Catalog.forRenderer(Objects.requireNonNull(library));
         this.registry = Objects.requireNonNull(registry);
         this.invalidate = invalidate;
         this.listener = listener;

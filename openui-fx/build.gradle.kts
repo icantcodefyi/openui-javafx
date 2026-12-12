@@ -11,3 +11,14 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 tasks.test { useJUnitPlatform() }
+
+dependencies {
+    // Monocle 17 runs on JDK 17. The 21 artifact requires a newer JVM.
+    testRuntimeOnly("org.testfx:openjfx-monocle:17.0.10")
+}
+tasks.test {
+    systemProperty("glass.platform", "Monocle")
+    systemProperty("monocle.platform", "Headless")
+    systemProperty("prism.order", "sw")
+    systemProperty("java.awt.headless", "true")
+}
