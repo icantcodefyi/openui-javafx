@@ -2,7 +2,7 @@
 
 **Native JavaFX 21 renderer for [OpenUI Lang](https://github.com/thesysdev/openui) — zero WebView, 82/82 standard library components, 59/59 + 12/12 official conformance, incremental streaming.**
 
-[![CI](https://github.com/YOUR_GITHUB_USER/openui-javafx/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_GITHUB_USER/openui-javafx/actions/workflows/ci.yml)
+[![CI](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml/badge.svg)](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml)
 
 Built for the **Burn The Chat** buildathon (Renderer Track). Turn any streaming LLM response into crisp, interactive, native desktop controls on macOS, Windows, and Linux — complete with charts, validated forms, reactive `$state` bindings, tables, modals, and Light/Dark theming.
 
@@ -34,7 +34,7 @@ Fixtures are copied unchanged from `thesysdev/openui` `spec/fixtures/1.0`; see [
 Requires **Java 17+** (Gradle wrapper and JavaFX 21 are downloaded automatically — no API key needed for Offline Replay or the 82-Component Gallery):
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_USER/openui-javafx.git && cd openui-javafx && ./gradlew :examples:run
+git clone https://github.com/icantcodefyi/openui-javafx.git && cd openui-javafx && ./gradlew :examples:run
 ```
 
 The Playground opens with three built-in modes:
