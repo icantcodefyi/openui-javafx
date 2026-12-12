@@ -79,17 +79,16 @@ public final class OpenAICompatibleSseClient {
         }
 
         return http.sendAsync(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream())
-                .thenAccept(response -> {
-                    if (response.statusCode() >= 400) {
-                        String errBody = "";
-                        try (BufferedReader br = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
-                            StringBuilder sb = new StringBuilder();
-                            String l;
-                            while ((l = br.readLine()) != null) sb.append(l);
-                            errBody = sb.toString();
-                        } catch (Exception ignored) {}
-                        String msg = "HTTP " + response.statusCode() + ": " + errBody;
-                        Platform.runLater(() -> onErrorFx.accept(msg));
+                .thenAcceptAsync(response -> {
+                    if (response.statusCode() >= 300) {
+                        try { response.body().close(); } catch (java.io.IOException ignored) {}
+                        String hint = switch (response.statusCode()) {
+                            case 401, 403 -> "Check the API key in Settings.";
+                            case 404 -> "Check the base URL and model in Settings.";
+                            case 429 -> "Rate limit reached. Try again later.";
+                            default -> "Check the endpoint and model in Settings.";
+                        };
+                        Platform.runLater(() -> onErrorFx.accept("HTTP " + response.statusCode() + " · " + hint));
                         return;
                     }
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
@@ -106,11 +105,11 @@ public final class OpenAICompatibleSseClient {
                         }
                         Platform.runLater(onCompleteFx);
                     } catch (Exception e) {
-                        Platform.runLater(() -> onErrorFx.accept("Stream error: " + e.getMessage()));
+                        Platform.runLater(() -> onErrorFx.accept("Stream interrupted. Check the connection and retry."));
                     }
                 })
                 .exceptionally(ex -> {
-                    Platform.runLater(() -> onErrorFx.accept("Connection failed: " + ex.getMessage()));
+                    Platform.runLater(() -> onErrorFx.accept("Connection failed. Verify the base URL and server availability."));
                     return null;
                 });
     }

@@ -1,553 +1,402 @@
 package dev.openuifx.examples;
 
 import dev.openuifx.OpenUIView;
-import dev.openuifx.StandardLibrary;
-import dev.openuifx.components.StandardComponents;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import javafx.animation.AnimationTimer;
 import javafx.application.Application;
-import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
+import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Slider;
-import javafx.scene.control.SplitPane;
-import javafx.scene.control.TextArea;
-import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
+import javafx.scene.control.*;
+import javafx.scene.input.*;
+import javafx.scene.layout.*;
+import javafx.scene.shape.SVGPath;
+import javafx.scene.text.Font;
 import javafx.stage.Stage;
-import javafx.util.Duration;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
+import java.util.*;
 
-/**
- * Interactive JavaFX Playground for {@code openui-javafx}.
- *
- * <p>Run with: {@code ./gradlew :examples:run}
- *
- * <p>Modes:
- * <ul>
- *   <li><b>Offline Replay:</b> Streams 6 bundled OpenUI Lang programs at realistic random chunk sizes (no API key required).</li>
- *   <li><b>Live LLM Mode:</b> Streams from any OpenAI-compatible Chat Completions SSE endpoint
- *       ({@code OPENAI_BASE_URL}, {@code OPENAI_API_KEY}, {@code OPENAI_MODEL}); {@code @ToAssistant} actions trigger follow-up turns.</li>
- *   <li><b>82-Component Gallery:</b> Live categorized showcase of every standard OpenUI component.</li>
- * </ul>
- */
+import static dev.openuifx.examples.SheetUI.*;
+
+/** Native Playground. The same scene is used by the desktop launcher and Screenshots. */
 public final class Playground extends Application {
-
-    enum Mode { REPLAY, LIVE, GALLERY }
-
-    private record DemoEntry(String title, String resourcePath) {
-        @Override public String toString() { return title; }
+    enum Mode { REPLAY, GALLERY, LIVE }
+    record Demo(String name, String file) {
+        String source() {
+            try (var in = Objects.requireNonNull(Playground.class.getResourceAsStream("demos/" + file + ".openui"))) {
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
     }
 
-    private static final List<DemoEntry> DEMOS = List.of(
-            new DemoEntry("1. Cloud Ops & SRE Dashboard", "/dev/openuifx/examples/demos/01-ops-dashboard.openui"),
-            new DemoEntry("2. Flight Booking Form (Validation)", "/dev/openuifx/examples/demos/02-flight-booking.openui"),
-            new DemoEntry("3. Kyoto 5-Day Trip Itinerary", "/dev/openuifx/examples/demos/03-trip-itinerary.openui"),
-            new DemoEntry("4. Q4 Product Analytics Report", "/dev/openuifx/examples/demos/04-analytics-report.openui"),
-            new DemoEntry("5. Security & API Settings Panel", "/dev/openuifx/examples/demos/05-settings-panel.openui"),
-            new DemoEntry("6. Developer Hardware Storefront", "/dev/openuifx/examples/demos/06-product-catalog.openui")
-    );
+    static final List<Demo> DEMOS = List.of(
+            new Demo("Cloud operations", "01-ops-dashboard"),
+            new Demo("Flight booking", "02-flight-booking"),
+            new Demo("Kyoto itinerary", "03-trip-itinerary"),
+            new Demo("Revenue report", "04-analytics-report"),
+            new Demo("Access policy", "05-settings-panel"),
+            new Demo("Workstations", "06-product-catalog"));
+    private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
+    private static final String MOD = System.getProperty("os.name").startsWith("Mac") ? "⌘" : "Ctrl+";
 
-    private final Random random = new Random(42);
-    private final OpenAICompatibleSseClient sseClient = new OpenAICompatibleSseClient();
-    private final List<OpenAICompatibleSseClient.Message> chatHistory = new ArrayList<>();
+    private final BorderPane root = style(new BorderPane(), "sheet");
+    private final BorderPane center = new BorderPane();
+    private final Plot plot = new Plot();
+    private final InstrumentStrip strip = new InstrumentStrip();
+    private final SourceTape tape = new SourceTape(this::toggleTape);
+    private final Label state = label("", "micro", "signal");
+    private final Label progress = label("", "micro");
+    private final Label notice = label("", "notice");
+    private final Button play = button("Pause", "Play or pause · Space", this::toggle);
+    private final Button step = button("Step", "Pause and advance one chunk", this::step);
+    private final Button theme = button("", "Switch paper and graphite · " + MOD + "D", this::theme);
+    private final Button showSource = button("Source", "Show source inspector", this::toggleTape);
+    private final TextField search = style(new TextField(), "entry");
+    private final VBox index = new VBox();
+    private final List<Button> demos = new ArrayList<>();
+    private final Map<Mode, Button> modes = new EnumMap<>(Mode.class);
+    private final Map<String, String> gallery = ComponentGalleryBuilder.snippets();
+    private final ListView<String> names = style(new ListView<>(), "catalog");
+    private final DemoTools tools = new DemoTools();
+    private final Random chunks = new Random(42);
+    private final Slider position = style(new Slider(0, 1, 0), "position");
+    private final LiveLog live = new LiveLog(this);
+    private final AnimationTimer timer = new AnimationTimer() {
+        @Override public void handle(long now) { pulse(now); }
+    };
+    private boolean dark, paused, changingPosition;
+    private Mode mode;
+    private OpenUIView view;
+    private StreamMeter meter;
+    private String source = "", component = "BarChart";
+    private int sheet, cursor;
+    private double speed = 1;
+    private long nextTick;
 
-    private OpenUIView uiView;
-    private BorderPane rootPane;
-    private TextArea codeView;
-    private Label streamStatsLabel;
-    private Label eventToastLabel;
-    private HBox replayControlsBar;
-    private HBox galleryControlsBar;
-    private VBox liveChatBar;
-    private ComboBox<DemoEntry> demoPicker;
-    private ComboBox<String> galleryPicker;
-    private Slider speedSlider;
-    private Button playPauseBtn;
-    private TextField chatInput;
-    private TextField modelField;
-    private TextField baseUrlField;
-
-    private Mode currentMode = Mode.REPLAY;
-    private Timeline replayTimeline;
-    private String replaySource = "";
-    private int replayCursor = 0;
-    private boolean replayPaused = false;
-    private boolean darkMode = false;
-    private final StringBuilder liveSourceBuffer = new StringBuilder();
-    private int livePushedLength = 0;
-    private boolean liveStreaming = false;
-
-    @Override
-    public void start(Stage stage) {
-        Scene scene = scene();
-        stage.setTitle("OpenUI Playground");
-        stage.setScene(scene);
+    @Override public void start(Stage stage) {
+        stage.setTitle("OpenUI  /  JavaFX Playground");
+        stage.setScene(scene());
+        stage.setMinWidth(960);
+        stage.setMinHeight(620);
         stage.show();
-        startDemoReplay(DEMOS.get(0));
+        restart();
+        timer.start();
+    }
+
+    @Override public void stop() {
+        timer.stop();
+        live.cancel();
     }
 
     Scene scene() {
-        uiView = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-        uiView.setAssistantListener(this::handleAssistantAction);
-        uiView.setActionListener(event -> showEventToast(event.type() + ": "
-                + (event.humanFriendlyMessage() != null ? event.humanFriendlyMessage() : event.params())));
-        uiView.setUrlOpener(url -> getHostServices().showDocument(url));
-
-        rootPane = new BorderPane();
-        rootPane.getStyleClass().add("openui-root");
-
-        rootPane.setTop(buildTopBar());
-        rootPane.setCenter(buildSplitContent());
-        rootPane.setBottom(buildBottomBar());
-
-        Scene scene = new Scene(rootPane, 1380, 860);
-        scene.getStylesheets().add(StandardComponents.stylesheetUrl());
-
+        root.setLeft(legend());
+        center.setCenter(plot);
+        root.setCenter(center);
+        root.setRight(tape);
+        root.setBottom(strip);
+        Scene scene = new Scene(root, 1380, 860);
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("playground.css")).toExternalForm());
+        tape.prefWidthProperty().bind(scene.widthProperty().multiply(.29));
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
+        scene.addPostLayoutPulseListener(this::measuredLayout);
+        position.valueProperty().addListener((o, old, value) -> {
+            if (!changingPosition && mode == Mode.REPLAY) seek(value.doubleValue());
+        });
+        theme.setText("Graphite");
         return scene;
     }
 
-    void snapshot(Mode mode, boolean dark, double progress) {
-        if (dark) {
-            rootPane.getStyleClass().add("openui-dark");
-            uiView.setDark(true);
+    private VBox legend() {
+        var mark = style(new SVGPath(), "mark");
+        mark.setContent("M0 12H24 M12 0V24 M4 4H20V20H4Z M8 8L16 16 M8 16L16 8");
+        var brand = style(row(12, mark, label("OpenUI", "brand")), "toolbar");
+        var legend = style(new VBox(0, brand), "legend");
+        for (Mode m : Mode.values()) {
+            String name = switch (m) {
+                case REPLAY -> "Replay";
+                case GALLERY -> "Gallery";
+                case LIVE -> "Live";
+            };
+            Button b = style(button(name, name + " · " + MOD + (m.ordinal() + 1), () -> switchMode(m)), "nav");
+            b.setGraphic(label(MOD + (m.ordinal() + 1), "shortcut"));
+            b.setContentDisplay(ContentDisplay.RIGHT);
+            b.setMaxWidth(Double.MAX_VALUE);
+            modes.put(m, b);
+            legend.getChildren().add(b);
         }
-        if (mode != Mode.REPLAY) {
-            var toggles = rootPane.lookupAll(".openui-tab-trigger");
-            toggles.stream().filter(t -> ((ToggleButton)t).getText().startsWith(mode==Mode.LIVE ? "Live" : "82")).forEach(t -> ((ToggleButton)t).fire());
+        for (int i = 0; i < DEMOS.size(); i++) {
+            int n = i;
+            Button b = style(button(DEMOS.get(i).name, null, () -> {
+                sheet = n;
+                restart();
+            }), "nav", "demo");
+            b.setGraphic(label("%02d".formatted(n + 1), "micro", "muted"));
+            b.setMaxWidth(Double.MAX_VALUE);
+            demos.add(b);
+        }
+        names.setPlaceholder(label("No matches", "muted"));
+        names.setFixedCellSize(32);
+        names.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setTooltip(empty ? null : new Tooltip(item));
+            }
+        });
+        names.getSelectionModel().selectedItemProperty().addListener((o, old, name) -> {
+            if (name != null && mode == Mode.GALLERY) inspect(name);
+        });
+        search.setPromptText("Find component   " + MOD + "K");
+        search.setAccessibleText("Search all components");
+        search.textProperty().addListener((o, a, b) -> filter());
+        search.setOnAction(e -> names.requestFocus());
+        theme.getStyleClass().add("theme");
+        theme.setMaxWidth(Double.MAX_VALUE);
+        var find = style(button("Find component", "Search · " + MOD + "K", this::find), "nav");
+        find.setGraphic(label(MOD + "K", "shortcut"));
+        find.setContentDisplay(ContentDisplay.RIGHT);
+        find.setMaxWidth(Double.MAX_VALUE);
+        legend.getChildren().addAll(expand(index), find, theme);
+        return legend;
+    }
+
+    private void filter() {
+        String query = search.getText().strip().toLowerCase(Locale.ROOT);
+        var matches = gallery.keySet().stream().filter(s -> s.toLowerCase(Locale.ROOT).contains(query)).sorted().toList();
+        names.getItems().setAll(matches);
+        if (matches.isEmpty()) {
+            meter = null;
+            strip.clear();
+            strip.title("GALLERY", "1:1");
+            toolbar(label("No results", "heading"));
+            plot.content.getChildren().setAll(label("Try a shorter component name.", "muted"));
+            tape.show("", false);
         } else {
-            switchMode(mode);
-            while (replayCursor < progress * replaySource.length()) tickReplay();
-            if (progress == 1) tickReplay();
-            stopReplay();
+            names.getSelectionModel().select(matches.contains(component) ? component : matches.get(0));
         }
-        uiView.flush();
     }
 
-    private VBox buildTopBar() {
-        Label brand = new Label("openui-javafx");
-        brand.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: -oui-accent;");
-        Label badge = new Label("82/82 Native JavaFX");
-        badge.getStyleClass().addAll("openui-tag", "openui-tag-info", "openui-tag-label");
+    private void find() {
+        if (mode != Mode.GALLERY) switchMode(Mode.GALLERY);
+        search.requestFocus();
+        search.selectAll();
+    }
 
-        ToggleGroup modeGroup = new ToggleGroup();
-        ToggleButton btnReplay = makeModeToggle("Offline Replay", Mode.REPLAY, modeGroup, true);
-        ToggleButton btnLive = makeModeToggle("Live LLM (SSE)", Mode.LIVE, modeGroup, false);
-        ToggleButton btnGallery = makeModeToggle("82-Component Gallery", Mode.GALLERY, modeGroup, false);
-        HBox modeBar = new HBox(4, btnReplay, btnLive, btnGallery);
-        modeBar.getStyleClass().add("openui-tabs-bar");
-
-        ToggleButton themeBtn = new ToggleButton("Dark Mode");
-        themeBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
-        themeBtn.setOnAction(e -> {
-            darkMode = themeBtn.isSelected();
-            themeBtn.setText(darkMode ? "Light Mode" : "Dark Mode");
-            if (darkMode) {
-                if (!rootPane.getStyleClass().contains("openui-dark")) rootPane.getStyleClass().add("openui-dark");
-            } else {
-                rootPane.getStyleClass().remove("openui-dark");
+    private void shortcut(KeyEvent e) {
+        if (e.isShortcutDown()) {
+            switch (e.getCode()) {
+                case DIGIT1 -> switchMode(Mode.REPLAY);
+                case DIGIT2 -> switchMode(Mode.GALLERY);
+                case DIGIT3 -> switchMode(Mode.LIVE);
+                case D -> theme();
+                case K -> find();
+                case R -> { if (mode == Mode.REPLAY) restart(); else return; }
+                default -> { return; }
             }
-            uiView.setDark(darkMode);
-        });
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        HBox row1 = new HBox(12, brand, badge, modeBar, spacer, themeBtn);
-        row1.setAlignment(Pos.CENTER_LEFT);
-        row1.setPadding(new Insets(10, 16, 8, 16));
-        row1.setStyle("-fx-background-color: -oui-surface; -fx-border-color: transparent transparent -oui-border transparent; -fx-border-width: 0 0 1 0;");
-
-        // Contextual sub-bars
-        replayControlsBar = buildReplayBar();
-        galleryControlsBar = buildGalleryBar();
-        galleryControlsBar.setVisible(false);
-        galleryControlsBar.setManaged(false);
-
-        return new VBox(0, row1, replayControlsBar, galleryControlsBar);
+        } else if (e.getCode() == KeyCode.SPACE && mode == Mode.REPLAY) {
+            for (var n = root.getScene().getFocusOwner(); n != null; n = n.getParent())
+                if (n instanceof OpenUIView || n instanceof TextInputControl) return;
+            toggle();
+        } else return;
+        e.consume();
     }
 
-    private ToggleButton makeModeToggle(String text, Mode mode, ToggleGroup group, boolean selected) {
-        ToggleButton tb = new ToggleButton(text);
-        tb.setToggleGroup(group);
-        tb.setSelected(selected);
-        tb.getStyleClass().add("openui-tab-trigger");
-        if (selected) tb.getStyleClass().add("openui-tab-trigger-active");
-        tb.selectedProperty().addListener((obs, o, n) -> {
-            if (n) {
-                if (!tb.getStyleClass().contains("openui-tab-trigger-active")) {
-                    tb.getStyleClass().add("openui-tab-trigger-active");
-                }
-                switchMode(mode);
-            } else {
-                tb.getStyleClass().remove("openui-tab-trigger-active");
-            }
-        });
-        return tb;
+    void theme() {
+        dark = !dark;
+        root.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
+        theme.setText(dark ? "Paper" : "Graphite");
+        plot.dark(dark);
+        if (view != null) view.setDark(dark);
+        live.theme(dark);
     }
 
-    private HBox buildReplayBar() {
-        demoPicker = new ComboBox<>();
-        demoPicker.getItems().addAll(DEMOS);
-        demoPicker.getSelectionModel().selectFirst();
-        demoPicker.getStyleClass().add("openui-select");
-        demoPicker.setPrefWidth(290);
-        demoPicker.setOnAction(e -> {
-            DemoEntry sel = demoPicker.getValue();
-            if (sel != null) startDemoReplay(sel);
-        });
-
-        playPauseBtn = new Button("Pause");
-        playPauseBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
-        playPauseBtn.setOnAction(e -> togglePauseReplay());
-
-        Button restartBtn = new Button("Replay");
-        restartBtn.getStyleClass().addAll("openui-btn", "openui-btn-primary", "openui-btn-small");
-        restartBtn.setOnAction(e -> {
-            DemoEntry sel = demoPicker.getValue();
-            if (sel != null) startDemoReplay(sel);
-        });
-
-        Button instantBtn = new Button("Render Instant");
-        instantBtn.getStyleClass().addAll("openui-btn", "openui-btn-tertiary", "openui-btn-small");
-        instantBtn.setOnAction(e -> finishReplayInstantly());
-
-        Label speedLbl = new Label("Speed:");
-        speedLbl.getStyleClass().add("openui-form-hint");
-        speedSlider = new Slider(15, 160, 65);
-        speedSlider.setPrefWidth(130);
-
-        HBox bar = new HBox(10, new Label("Demo:"), demoPicker, playPauseBtn, restartBtn, instantBtn, speedLbl, speedSlider);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8, 16, 8, 16));
-        bar.setStyle("-fx-background-color: -oui-surface-sunk; -fx-border-color: transparent transparent -oui-border transparent; -fx-border-width: 0 0 1 0;");
-        return bar;
+    private void toggleTape() {
+        boolean open = root.getRight() == null;
+        root.setRight(open ? tape : null);
+        showSource.setManaged(!open);
+        showSource.setVisible(!open);
     }
 
-    private HBox buildGalleryBar() {
-        Map<String, String> categories = ComponentGalleryBuilder.snippets();
-        galleryPicker = new ComboBox<>();
-        galleryPicker.getItems().addAll(categories.keySet());
-        galleryPicker.getSelectionModel().selectFirst();
-        galleryPicker.getStyleClass().add("openui-select");
-        galleryPicker.setPrefWidth(260);
-        galleryPicker.setOnAction(e -> renderSelectedGallery());
-
-        Button streamGalleryBtn = new Button("Stream This Group");
-        streamGalleryBtn.getStyleClass().addAll("openui-btn", "openui-btn-primary", "openui-btn-small");
-        streamGalleryBtn.setOnAction(e -> {
-            String key = galleryPicker.getValue();
-            String src = ComponentGalleryBuilder.snippets().getOrDefault(key, "");
-            startTextReplay(src);
-        });
-
-        HBox bar = new HBox(10, new Label("Category:"), galleryPicker, streamGalleryBtn);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8, 16, 8, 16));
-        bar.setStyle("-fx-background-color: -oui-surface-sunk; -fx-border-color: transparent transparent -oui-border transparent; -fx-border-width: 0 0 1 0;");
-        return bar;
+    private void toolbar(javafx.scene.Node... items) {
+        var bar = style(row(8, items), "toolbar");
+        bar.getChildren().add(showSource);
+        showSource.setManaged(root.getRight() == null);
+        showSource.setVisible(showSource.isManaged());
+        center.setTop(bar);
     }
 
-    private SplitPane buildSplitContent() {
-        // Left: OpenUI Lang source viewer + optional Live Chat bar
-        Label codeHdr = new Label("OpenUI Lang Stream");
-        codeHdr.setStyle("-fx-font-weight: 700; -fx-text-fill: #E2E8F0; -fx-font-size: 12.5px;");
-        Region sp = new Region();
-        HBox.setHgrow(sp, Priority.ALWAYS);
-        streamStatsLabel = new Label("Idle");
-        streamStatsLabel.setStyle("-fx-font-family: 'JetBrains Mono', 'SF Mono', monospace; -fx-font-size: 11px; -fx-text-fill: #94A3B8;");
-
-        HBox codeTop = new HBox(8, codeHdr, sp, streamStatsLabel);
-        codeTop.setAlignment(Pos.CENTER_LEFT);
-        codeTop.setPadding(new Insets(8, 12, 8, 12));
-        codeTop.setStyle("-fx-background-color: #1E293B;");
-
-        codeView = new TextArea();
-        codeView.setEditable(false);
-        codeView.setWrapText(true);
-        codeView.setStyle(
-                "-fx-font-family: 'JetBrains Mono', 'SF Mono', 'Menlo', monospace; " +
-                "-fx-font-size: 12px; " +
-                "-fx-control-inner-background: #0F172A; " +
-                "-fx-text-fill: #E2E8F0; " +
-                "-fx-background-color: #0F172A; " +
-                "-fx-border-width: 0;"
-        );
-        VBox.setVgrow(codeView, Priority.ALWAYS);
-
-        liveChatBar = buildLiveChatBar();
-        liveChatBar.setVisible(false);
-        liveChatBar.setManaged(false);
-
-        VBox leftPane = new VBox(0, codeTop, codeView, liveChatBar);
-
-        // Right: Live native JavaFX OpenUIView inside smooth ScrollPane
-        ScrollPane rightScroll = new ScrollPane(uiView);
-        rightScroll.setFitToWidth(true);
-        rightScroll.setStyle("-fx-background-color: -oui-bg; -fx-background: -oui-bg;");
-
-        SplitPane split = new SplitPane(leftPane, rightScroll);
-        split.setOrientation(Orientation.HORIZONTAL);
-        split.setDividerPositions(0.35);
-        return split;
-    }
-
-    private VBox buildLiveChatBar() {
-        baseUrlField = new TextField(OpenAICompatibleSseClient.defaultBaseUrl());
-        baseUrlField.getStyleClass().add("openui-input");
-        baseUrlField.setPromptText("OPENAI_BASE_URL");
-        HBox.setHgrow(baseUrlField, Priority.ALWAYS);
-
-        modelField = new TextField(OpenAICompatibleSseClient.defaultModel());
-        modelField.getStyleClass().add("openui-input");
-        modelField.setPromptText("OPENAI_MODEL");
-        modelField.setPrefWidth(150);
-
-        HBox cfgRow = new HBox(6, baseUrlField, modelField);
-
-        chatInput = new TextField();
-        chatInput.getStyleClass().add("openui-input");
-        chatInput.setPromptText("Ask for any dashboard, form, itinerary, or chart...");
-        HBox.setHgrow(chatInput, Priority.ALWAYS);
-
-        Button sendBtn = new Button("Stream UI");
-        sendBtn.getStyleClass().addAll("openui-btn", "openui-btn-primary", "openui-btn-small");
-        sendBtn.setOnAction(e -> sendLivePrompt(chatInput.getText()));
-        chatInput.setOnAction(e -> sendLivePrompt(chatInput.getText()));
-
-        HBox inputRow = new HBox(6, chatInput, sendBtn);
-        VBox box = new VBox(6, cfgRow, inputRow);
-        box.setPadding(new Insets(10));
-        box.setStyle("-fx-background-color: -oui-surface; -fx-border-color: -oui-border transparent transparent transparent; -fx-border-width: 1 0 0 0;");
-        return box;
-    }
-
-    private HBox buildBottomBar() {
-        eventToastLabel = new Label("Ready — Offline Replay active (no API key needed).");
-        eventToastLabel.getStyleClass().add("openui-form-hint");
-        HBox bar = new HBox(eventToastLabel);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(6, 16, 6, 16));
-        bar.setStyle("-fx-background-color: -oui-surface; -fx-border-color: -oui-border transparent transparent transparent; -fx-border-width: 1 0 0 0;");
-        return bar;
-    }
-
-    // ── Mode switching ───────────────────────────────────────────────────────
-
-    private void switchMode(Mode mode) {
-        stopReplay();
-        this.currentMode = mode;
-
-        replayControlsBar.setVisible(mode == Mode.REPLAY);
-        replayControlsBar.setManaged(mode == Mode.REPLAY);
-        galleryControlsBar.setVisible(mode == Mode.GALLERY);
-        galleryControlsBar.setManaged(mode == Mode.GALLERY);
-        liveChatBar.setVisible(mode == Mode.LIVE);
-        liveChatBar.setManaged(mode == Mode.LIVE);
-
+    void switchMode(Mode next) {
+        if (mode == Mode.LIVE && next != mode) live.cancel();
+        mode = next;
+        modes.forEach((m, b) -> b.pseudoClassStateChanged(ACTIVE, next == m));
+        index.getChildren().clear();
+        center.setBottom(null);
+        strip.clear();
+        meter = null;
+        plot.paper.setVvalue(0);
         switch (mode) {
             case REPLAY -> {
-                DemoEntry sel = demoPicker.getValue();
-                if (sel != null) startDemoReplay(sel);
+                index.getChildren().add(label("DEMO SHEETS", "micro", "section"));
+                index.getChildren().addAll(demos);
+                restart();
             }
-            case GALLERY -> renderSelectedGallery();
+            case GALLERY -> {
+                if (root.getRight() == null) toggleTape();
+                index.getChildren().addAll(label("COMPONENTS   /   " + gallery.size(), "micro", "section"),
+                        style(new StackPane(search), "search"), expand(names));
+                filter();
+            }
             case LIVE -> {
-                showEventToast("Live Mode — reads OPENAI_BASE_URL / OPENAI_API_KEY / OPENAI_MODEL. Enter a prompt below.");
-                streamStatsLabel.setText("Live SSE Ready");
+                index.getChildren().addAll(label("CONNECTION", "micro", "section"), live.connection());
+                toolbar(label("Session log", "heading"), gap(), live.clearButton(), live.settingsButton());
+                center.setBottom(live.composer());
+                live.show();
             }
         }
     }
 
-    // ── Offline Replay ───────────────────────────────────────────────────────
-
-    private void startDemoReplay(DemoEntry demo) {
-        String text = loadResourceText(demo.resourcePath());
-        showEventToast("Streaming demo: " + demo.title());
-        startTextReplay(text);
-    }
-
-    private void startTextReplay(String source) {
-        stopReplay();
-        replaySource = source;
-        replayCursor = 0;
-        replayPaused = false;
-        playPauseBtn.setText("Pause");
-        uiView.reset();
-        codeView.setText("\u258B");
-
-        replayTimeline = new Timeline(new KeyFrame(Duration.millis(28), e -> tickReplay()));
-        replayTimeline.setCycleCount(Timeline.INDEFINITE);
-        replayTimeline.play();
-    }
-
-    private void tickReplay() {
-        if (replayPaused) return;
-        if (replayCursor >= replaySource.length()) {
-            stopReplay();
-            uiView.finish();
-            codeView.setText(replaySource);
-            streamStatsLabel.setText("Done · " + replaySource.length() + " chars");
-            return;
+    void restart() {
+        if (mode != Mode.REPLAY) { switchMode(Mode.REPLAY); return; }
+        for (int i = 0; i < demos.size(); i++) demos.get(i).pseudoClassStateChanged(ACTIVE, i == sheet);
+        source = DEMOS.get(sheet).source();
+        chunks.setSeed(42);
+        cursor = 0;
+        paused = false;
+        nextTick = 0;
+        var speeds = new MenuButton(speedLabel());
+        style(speeds, "speed");
+        for (double value : new double[]{.5, 1, 1.5, 2, 3, 4}) {
+            var item = new MenuItem(speedLabel(value));
+            item.setOnAction(e -> {
+                speed = value;
+                speeds.setText(speedLabel());
+                transport();
+            });
+            speeds.getItems().add(item);
         }
-
-        int speed = (int) Math.max(10, speedSlider.getValue());
-        int maxChunk = Math.max(4, speed / 3);
-        int chunkSize = 2 + random.nextInt(maxChunk);
-        int next = Math.min(replaySource.length(), replayCursor + chunkSize);
-        String delta = replaySource.substring(replayCursor, next);
-        replayCursor = next;
-
-        uiView.push(delta);
-        codeView.setText(replaySource.substring(0, replayCursor) + "\u258B");
-        codeView.setScrollTop(Double.MAX_VALUE);
-        int pct = (int) ((replayCursor * 100.0) / Math.max(1, replaySource.length()));
-        streamStatsLabel.setText("Streaming " + pct + "% · " + replayCursor + "/" + replaySource.length() + " chars");
+        toolbar(state, gap(), stylePrimary(play), step, button("Restart", "Restart · " + MOD + "R", this::restart), speeds);
+        center.setBottom(style(row(12, label("TAPE", "micro"), expand(position), progress), "transport"));
+        plot.content.getChildren().setAll(begin(source));
+        plot.paper.setVvalue(0);
+        transport();
     }
 
-    private void togglePauseReplay() {
-        if (replayTimeline == null) return;
-        replayPaused = !replayPaused;
-        playPauseBtn.setText(replayPaused ? "Resume" : "Pause");
+    private Button stylePrimary(Button b) {
+        if (!b.getStyleClass().contains("primary")) style(b, "primary");
+        return b;
     }
 
-    private void finishReplayInstantly() {
-        if (replaySource.isEmpty()) return;
-        stopReplay();
-        if (replayCursor < replaySource.length()) {
-            uiView.push(replaySource.substring(replayCursor));
-            replayCursor = replaySource.length();
+    private static String speedLabel(double value) {
+        return (value == (int) value ? String.valueOf((int) value) : String.valueOf(value)) + "×";
+    }
+    private String speedLabel() { return speedLabel(speed); }
+
+    private OpenUIView begin(String replay) {
+        meter = new StreamMeter(plot::mount);
+        view = meter.view();
+        if (mode == Mode.REPLAY) view.setToolProvider(tools);
+        view.setDark(dark);
+        view.setAssistantListener((message, context, fields) -> {
+            String text = message + (fields == null || fields.isEmpty() ? "" : "   " + fields);
+            notice.setText(text);
+            center.setBottom(notice);
+        });
+        view.setUrlOpener(url -> getHostServices().showDocument(url));
+        tape.show("", true);
+        meter.start(replay);
+        return view;
+    }
+
+    private void inspect(String name) {
+        component = name;
+        center.setBottom(null);
+        toolbar(label(name, "heading"), gap(), label("COMPONENT", "micro", "muted"));
+        source = gallery.get(name);
+        plot.content.getChildren().setAll(begin(""));
+        plot.paper.setVvalue(0);
+        receive(source, source, true);
+        strip.title("GALLERY", "1:1");
+        plot.mount();
+    }
+
+    void pulse(long now) {
+        if (mode == Mode.REPLAY && !paused && cursor < source.length() && now >= nextTick) {
+            nextTick = now + (long) (50_000_000 / speed);
+            advance(Math.min(source.length(), cursor + 4 + chunks.nextInt(14)));
         }
-        uiView.finish();
-        codeView.setText(replaySource);
-        streamStatsLabel.setText("Done · " + replaySource.length() + " chars");
+        strip.refresh(meter, mode != Mode.GALLERY);
     }
 
-    private void stopReplay() {
-        if (replayTimeline != null) {
-            replayTimeline.stop();
-            replayTimeline = null;
-        }
+    private void advance(int end) {
+        String delta = source.substring(cursor, end);
+        cursor = end;
+        receive(delta, source.substring(0, end), end == source.length());
+        transport();
     }
 
-    // ── Component Gallery ────────────────────────────────────────────────────
-
-    private void renderSelectedGallery() {
-        String key = galleryPicker.getValue();
-        String src = ComponentGalleryBuilder.snippets().getOrDefault(key, "");
-        uiView.reset();
-        uiView.push(src);
-        uiView.finish();
-        codeView.setText(src);
-        streamStatsLabel.setText("Gallery · " + key);
-        showEventToast("Inspecting " + key + " — click 'Stream This Group' to watch incremental rendering.");
+    private void seek(double fraction) {
+        int end = (int) Math.round(fraction * source.length());
+        if (end == cursor) return;
+        if (end < cursor) restart();
+        if (end > cursor) advance(end);
+        if (cursor < source.length() && !paused) toggle();
     }
 
-    // ── Live LLM Mode ────────────────────────────────────────────────────────
-
-    private void sendLivePrompt(String prompt) {
-        if (prompt == null || prompt.isBlank() || liveStreaming) return;
-        chatInput.clear();
-        chatHistory.add(new OpenAICompatibleSseClient.Message("user", prompt.trim()));
-        liveSourceBuffer.setLength(0);
-        livePushedLength = 0;
-        liveStreaming = true;
-        uiView.reset();
-        codeView.setText("\u258B");
-        streamStatsLabel.setText("Connecting SSE...");
-        showEventToast("Streaming live response for: \"" + prompt.trim() + "\"");
-
-        sseClient.streamCompletion(
-                baseUrlField.getText().trim(),
-                OpenAICompatibleSseClient.defaultApiKey(),
-                modelField.getText().trim(),
-                chatHistory,
-                delta -> {
-                    liveSourceBuffer.append(delta);
-                    String clean = stripCodeFences(liveSourceBuffer.toString());
-                    if (clean.length() > livePushedLength) {
-                        uiView.push(clean.substring(livePushedLength));
-                        livePushedLength = clean.length();
-                    }
-                    codeView.setText(clean + "\u258B");
-                    codeView.setScrollTop(Double.MAX_VALUE);
-                    streamStatsLabel.setText("Live SSE · " + clean.length() + " chars");
-                },
-                () -> {
-                    liveStreaming = false;
-                    String finalSrc = stripCodeFences(liveSourceBuffer.toString());
-                    if (finalSrc.length() > livePushedLength) {
-                        uiView.push(finalSrc.substring(livePushedLength));
-                        livePushedLength = finalSrc.length();
-                    }
-                    uiView.finish();
-                    codeView.setText(finalSrc);
-                    chatHistory.add(new OpenAICompatibleSseClient.Message("assistant", finalSrc));
-                    streamStatsLabel.setText("Live Done · " + finalSrc.length() + " chars");
-                    showEventToast("Live turn complete. Interactive controls & @ToAssistant actions are ready.");
-                },
-                err -> {
-                    liveStreaming = false;
-                    streamStatsLabel.setText("Error");
-                    showEventToast("Live SSE error: " + err);
-                }
-        );
+    private void toggle() {
+        if (cursor == source.length()) { restart(); return; }
+        paused = !paused;
+        if (paused) meter.pause(); else meter.resume();
+        transport();
     }
 
-    private void handleAssistantAction(String message, Object context, Map<String, Object> formState) {
-        String summary = message + (formState == null || formState.isEmpty() ? "" : " | form=" + formState);
-        showEventToast("@ToAssistant dispatched: " + summary);
-        if (currentMode == Mode.LIVE) {
-            sendLivePrompt(summary);
+    private void step() {
+        if (cursor == source.length()) return;
+        if (!paused) toggle();
+        advance(Math.min(source.length(), cursor + 4 + chunks.nextInt(14)));
+    }
+
+    private void transport() {
+        boolean done = cursor == source.length();
+        if (done) meter.resume();
+        state.setText(done ? "COMPLETE" : paused ? "PAUSED" : "STREAMING");
+        play.setText(done || paused ? "Play" : "Pause");
+        step.setDisable(done);
+        changingPosition = true;
+        double fraction = (double) cursor / source.length();
+        position.setValue(fraction);
+        progress.setText("%3d%%".formatted((int) (100 * fraction)));
+        changingPosition = false;
+        strip.title("DEMO %02d/%02d".formatted(sheet + 1, DEMOS.size()), speedLabel());
+    }
+
+    OpenUIView liveView() { return begin(""); }
+    Plot plot() { return plot; }
+    void liveTitle(String text, String code) {
+        tape.show(code, false);
+        strip.title(text, "1:1");
+    }
+
+    void receive(String delta, String text, boolean finish) {
+        if (!delta.isEmpty()) view.push(delta);
+        if (finish) view.finish();
+        view.flush();
+        meter.read(delta, text, finish);
+        tape.show(text, !finish);
+        strip.refresh(meter, mode != Mode.GALLERY);
+    }
+
+    void measuredLayout() {
+        if (meter != null) {
+            meter.layout(view);
+            strip.refresh(meter, mode != Mode.GALLERY);
         }
     }
 
-    private void showEventToast(String message) {
-        if (eventToastLabel != null) {
-            eventToastLabel.setText(message);
-        }
-    }
+    double fraction() { return position.getValue(); }
 
-    private static String stripCodeFences(String raw) {
-        String s = raw.trim();
-        if (s.startsWith("```")) {
-            int nl = s.indexOf('\n');
-            if (nl >= 0) s = s.substring(nl + 1);
-        }
-        if (s.endsWith("```")) {
-            s = s.substring(0, s.length() - 3);
-        }
-        return s.trim();
-    }
-
-    private static String loadResourceText(String path) {
-        try (InputStream in = Playground.class.getResourceAsStream(path)) {
-            if (in == null) return "root = Stack([TextContent(\"Missing demo: " + path + "\")])";
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "root = Stack([TextContent(\"Failed to load demo: " + e.getMessage() + "\")])";
-        }
-    }
-
-    public static void main(String[] args) {
-        launch(args);
-    }
+    public static void main(String[] args) { launch(args); }
 }
