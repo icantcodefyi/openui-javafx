@@ -74,7 +74,8 @@ final class StreamMeter {
     }
 
     void layout(OpenUIView view) {
-        if (firstPaint < 0 && view.getHeight() > 0 && !view.getChildren().isEmpty()) {
+        if (firstPaint < 0 && view.getHeight() > 0 && !view.getChildren().isEmpty()
+                && view.getChildren().get(0).getLayoutBounds().getHeight() > 0) {
             firstPaint = (System.nanoTime() - start) / 1_000_000;
         }
     }
@@ -92,12 +93,12 @@ final class StreamMeter {
         done = finished;
     }
 
-    /** Sample a half-second window at 8 Hz. Freeze the whole-run average on completion. */
+    /** Sample a one-second window at 8 Hz. Freeze the whole-run average on completion. */
     Integer sample() {
         if (start == 0 || paused != 0) return null;
         long elapsed = System.nanoTime() - start;
         if (lastSample < 0 || (!done && elapsed - lastSample < 125_000_000)) return null;
-        while (!history.isEmpty() && elapsed - history.peekFirst().nanos > 625_000_000) history.removeFirst();
+        while (!history.isEmpty() && elapsed - history.peekFirst().nanos > 1_125_000_000) history.removeFirst();
         Sample base = history.isEmpty() || done ? new Sample(0, 0) : history.peekFirst();
         rate = (int) Math.round((tokens - base.tokens) * 1e9 / Math.max(1, elapsed - base.nanos));
         history.addLast(new Sample(elapsed, tokens));

@@ -25,6 +25,7 @@ final class SourceTape extends VBox {
     private final ScrollPane scroll = scroll(lines);
     private final Button copy = button("Copy", "Copy OpenUI Lang", this::copy);
     private String source = "";
+    private boolean follow = true;
 
     SourceTape(Runnable hide) {
         style(this, "tape");
@@ -32,6 +33,7 @@ final class SourceTape extends VBox {
                 button("Hide", "Hide source inspector", hide)), "toolbar");
         getChildren().addAll(header, expand(scroll), style(row(4, status), "tape-state"));
         setMinWidth(0);
+        scroll.setOnScroll(e -> follow = e.getDeltaY() <= 0 && scroll.getVvalue() >= .99);
     }
 
     private void copy() {
@@ -49,7 +51,10 @@ final class SourceTape extends VBox {
         source = text;
         copy.setDisable(source.isEmpty());
         var children = lines.getChildren();
-        if (!append) children.clear();
+        if (!append) {
+            children.clear();
+            follow = true;
+        }
         if (text.isEmpty()) {
             children.setAll(label(streaming ? "Waiting for first token…" : "No source yet", "muted", "inset"));
             status.setText("OPENUI LANG");
@@ -71,7 +76,7 @@ final class SourceTape extends VBox {
         for (int i = 0; i < children.size(); i++)
             children.get(i).pseudoClassStateChanged(ACTIVE, streaming && i >= active);
         status.setText(streaming ? "PARSING   " + name : "OPENUI LANG    /    " + rows.length + " LINES");
-        scroll.setVvalue(streaming ? 1 : 0);
+        if (follow) scroll.setVvalue(streaming ? 1 : 0);
     }
 
     private HBox line(int number, String s, boolean cursor) {

@@ -79,10 +79,10 @@ public final class Playground extends Application {
     @Override public void start(Stage stage) {
         stage.setTitle("OpenUI  /  JavaFX Playground");
         stage.setScene(scene());
+        restart();
         stage.setMinWidth(960);
         stage.setMinHeight(620);
         stage.show();
-        restart();
         timer.start();
     }
 
@@ -182,7 +182,9 @@ public final class Playground extends Application {
             plot.content.getChildren().setAll(label("Try a shorter component name.", "muted"));
             tape.show("", false);
         } else {
-            names.getSelectionModel().select(matches.contains(component) ? component : matches.get(0));
+            String selected = matches.contains(component) ? component : matches.get(0);
+            names.getSelectionModel().select(selected);
+            if (meter == null) inspect(selected);
         }
     }
 

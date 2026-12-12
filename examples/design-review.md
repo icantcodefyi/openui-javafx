@@ -23,3 +23,7 @@ The first pass with Plex exposed a clipped “FIRST PAI…” label. Hair spaces
 ## Pass 3 · Virtualized rows and narrow windows
 
 A refresh alone left a light rectangle in the graphite gallery. The list skin creates cells outside the normal lookup path. Give the list its own theme state. Put the Live settings overlay in the scene so it shares the sheet palette, closes on Escape and can be exercised without a window. Check the next pass at 960 × 620 as well as launch size.
+
+## Pass 4 · Compact transport
+
+The 960 × 620 run confirmed the graphite cell fix. The sparkline crossed the first rule by six pixels with a two-digit rate and would get worse at 4×. Scale its x coordinates to the actual remaining cell width. A long string also drove the short-window rate nearly to zero. Use a trailing second of lexical tokens and freeze the average at completion. Require a positive root layout height before reporting first paint.

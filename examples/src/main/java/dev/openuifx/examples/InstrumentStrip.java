@@ -16,12 +16,15 @@ final class InstrumentStrip extends HBox {
     private final Label project = label("", "micro", "heavy");
     private final Label scale = label("", "micro");
     private final Polyline plot = style(new Polyline(), "trace");
+    private final Pane graph = new Pane(plot);
     private final ArrayDeque<Integer> samples = new ArrayDeque<>();
     private StreamMeter last;
 
     InstrumentStrip() {
         style(this, "strip");
-        var graph = new Pane(plot);
+        graph.setMinWidth(0);
+        plot.setManaged(false);
+        graph.widthProperty().addListener(o -> trace());
         graph.setPrefSize(80, 24);
         graph.setMaxSize(80, 24);
         var block = style(new VBox(6,
@@ -30,7 +33,7 @@ final class InstrumentStrip extends HBox {
         block.setPrefWidth(304);
         block.setMinWidth(254);
         getChildren().addAll(
-                cell("TOK/S", row(8, rate, graph), "OpenUI lexer tokens per second · last ½ s, final average"),
+                cell("TOK/S", row(8, rate, graph), "OpenUI lexer tokens per second · last second, final average"),
                 cell("FIRST PAINT", paint, "Time to first nonempty JavaFX layout, before display compositing"),
                 cell("STATEMENTS", statements, "Complete statements / total known, including pending"),
                 cell("REUSED", reused, "Successful in-place component updates"),
@@ -76,13 +79,7 @@ final class InstrumentStrip extends HBox {
                 samples.addLast(sample);
                 plot.setVisible(samples.size() > 1);
                 if (samples.size() > 40) samples.removeFirst();
-                double max = samples.stream().mapToInt(i -> i).max().orElse(1);
-                plot.getPoints().clear();
-                int x = 80 - 2 * samples.size();
-                for (int y : samples) {
-                    plot.getPoints().addAll((double) x, 22 - 20 * y / Math.max(max, 1));
-                    x += 2;
-                }
+                trace();
             }
         }
         if (meter.firstPaint >= 0) update(paint, meter.firstPaint + " ms");
@@ -90,6 +87,13 @@ final class InstrumentStrip extends HBox {
         update(reused, String.valueOf(meter.reused));
         update(recreated, String.valueOf(meter.recreated));
         update(frame, String.valueOf(meter.passes));
+    }
+
+    private void trace() {
+        double max = Math.max(1, samples.stream().mapToInt(i -> i).max().orElse(1));
+        plot.getPoints().clear();
+        int offset = 40 - samples.size();
+        for (int y : samples) plot.getPoints().addAll(graph.getWidth() * offset++ / 40, 22 - 20 * y / max);
     }
 
     private static void update(Label label, String value) {
