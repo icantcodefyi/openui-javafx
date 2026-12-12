@@ -1,0 +1,619 @@
+package dev.openuifx.components.cards;
+
+import dev.openuifx.api.ActionRef;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.Props;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.content.ContentComponents;
+import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.support.IconGlyphs;
+import dev.openuifx.components.support.MarkdownBuilder;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * All 17 Card Building Block & Card Block components:
+ * Building blocks (7): Text, BoldText, IconText, ImageText, ImageTextLarge,
+ *                      MetricIndicatorInline, MetricIndicatorWithStrikethrough
+ * Card blocks & items (10): SnippetCardBlock, SnippetCardItem, OverviewCardBlock, OverviewCardItem,
+ *                           ContextCardBlock, ContextCardItem, CompositeCardBlock, CompositeCardItem,
+ *                           VisualCardBlock, VisualCardItem.
+ */
+public final class CardComponents {
+
+    private CardComponents() {}
+
+    public static void register(ComponentRegistry registry) {
+        // Building blocks (7)
+        registry.register("Text", new InlineTextComponent(false));
+        registry.register("BoldText", new InlineTextComponent(true));
+        registry.register("IconText", new IconTextComponent());
+        registry.register("ImageText", new ImageTextComponent());
+        registry.register("ImageTextLarge", new ImageTextLargeComponent());
+        registry.register("MetricIndicatorInline", new MetricIndicatorComponent(false));
+        registry.register("MetricIndicatorWithStrikethrough", new MetricIndicatorComponent(true));
+
+        // Card blocks & items (10)
+        registry.register("SnippetCardBlock", new CardBlockComponent("snippet", 240));
+        registry.register("SnippetCardItem", new SnippetCardItemComponent());
+        registry.register("OverviewCardBlock", new CardBlockComponent("overview", 220));
+        registry.register("OverviewCardItem", new OverviewCardItemComponent());
+        registry.register("ContextCardBlock", new CardBlockComponent("context", 260));
+        registry.register("ContextCardItem", new ContextCardItemComponent());
+        registry.register("CompositeCardBlock", new CardBlockComponent("composite", 290));
+        registry.register("CompositeCardItem", new CompositeCardItemComponent());
+        registry.register("VisualCardBlock", new CardBlockComponent("visual", 250));
+        registry.register("VisualCardItem", new VisualCardItemComponent());
+    }
+
+    // ── 66. Text & 67. BoldText ──────────────────────────────────────────────
+
+    public static final class InlineTextComponent implements FxComponent {
+        private final boolean bold;
+
+        public InlineTextComponent(boolean bold) {
+            this.bold = bold;
+        }
+
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(2);
+            Label valLbl = new Label();
+            valLbl.setWrapText(true);
+            Label subLbl = new Label();
+            subLbl.getStyleClass().add("openui-inline-subtext");
+            subLbl.setWrapText(true);
+            box.getChildren().addAll(valLbl, subLbl);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
+            Label valLbl = (Label) box.getChildren().get(0);
+            Label subLbl = (Label) box.getChildren().get(1);
+
+            String variant = ComponentSupport.str(node.props(), "variant", "text");
+            String value = ComponentSupport.str(node.props(), "value", "");
+            String subtext = ComponentSupport.str(node.props(), "subtext", "");
+            String subVariant = ComponentSupport.str(node.props(), "subtextVariant", "text");
+            String size = ComponentSupport.str(node.props(), "size", "sm");
+
+            valLbl.setText(value);
+            ComponentSupport.setVariantClass(valLbl, "openui-inline-text-", size, "xs", "sm", "md", "lg");
+            ComponentSupport.setStyleFlag(valLbl, "openui-inline-bold", bold);
+            ComponentSupport.setStyleFlag(valLbl, "openui-inline-number", "number".equalsIgnoreCase(variant));
+
+            subLbl.setText(subtext);
+            subLbl.setVisible(!subtext.isEmpty());
+            subLbl.setManaged(!subtext.isEmpty());
+            ComponentSupport.setStyleFlag(subLbl, "openui-inline-number",
+                    "number".equalsIgnoreCase(subVariant) || "metric".equalsIgnoreCase(subVariant));
+            return true;
+        }
+    }
+
+    // ── 68. IconText ─────────────────────────────────────────────────────────
+
+    public static final class IconTextComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
+            Pane pane = "vertical".equals(layout) ? new VBox(8) : new HBox(10);
+            pane.getProperties().put("openui.icontext.layout", layout);
+            if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
+            update(pane, node, ctx);
+            return pane;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Pane pane)) return false;
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
+            if (!layout.equals(pane.getProperties().get("openui.icontext.layout"))) return false;
+
+            String iconVariant = ComponentSupport.str(node.props(), "iconVariant", "neutral");
+            String iconSize = ComponentSupport.str(node.props(), "iconSize", "m");
+            String title = ComponentSupport.str(node.props(), "title", "");
+            String subtitle = ComponentSupport.str(node.props(), "subtitle", "");
+            boolean bold = ComponentSupport.bool(node.props(), "bold", false);
+
+            double px = IconGlyphs.sizeTokenToPx(iconSize, 18);
+            StackPane badge = new StackPane();
+            badge.getStyleClass().add("openui-icon-badge");
+            ComponentSupport.setVariantClass(badge, "openui-icon-badge-", iconVariant,
+                    "neutral", "info", "success", "warning", "danger", "inverted", "filled", "soft");
+            UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
+            if (iconNode != null) {
+                Node rendered = ctx.render(iconNode);
+                if (rendered instanceof StackPane sp) {
+                    IconGlyphs.updateIcon(sp,
+                            ComponentSupport.str(iconNode.props(), "name", ""),
+                            ComponentSupport.strOrNull(iconNode.props(), "category"),
+                            px);
+                }
+                if (rendered != null) badge.getChildren().add(rendered);
+            } else {
+                badge.getChildren().add(IconGlyphs.createIcon("sparkles", null, px));
+            }
+            badge.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+            VBox textCol = new VBox(2);
+            Label tLbl = new Label(title);
+            tLbl.getStyleClass().add("openui-inline-text-sm");
+            if (bold) tLbl.getStyleClass().add("openui-inline-bold");
+            tLbl.setWrapText(true);
+            textCol.getChildren().add(tLbl);
+            if (!subtitle.isEmpty()) {
+                Label sLbl = new Label(subtitle);
+                sLbl.getStyleClass().add("openui-inline-subtext");
+                sLbl.setWrapText(true);
+                textCol.getChildren().add(sLbl);
+            }
+            HBox.setHgrow(textCol, Priority.ALWAYS);
+
+            pane.getChildren().setAll(badge, textCol);
+            return true;
+        }
+    }
+
+    // ── 69. ImageText ────────────────────────────────────────────────────────
+
+    public static final class ImageTextComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
+            Pane pane = "vertical".equals(layout) ? new VBox(8) : new HBox(10);
+            pane.getProperties().put("openui.imgtext.layout", layout);
+            if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
+            update(pane, node, ctx);
+            return pane;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Pane pane)) return false;
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
+            if (!layout.equals(pane.getProperties().get("openui.imgtext.layout"))) return false;
+
+            String src = ComponentSupport.str(node.props(), "src", "");
+            String alt = ComponentSupport.str(node.props(), "alt", "");
+            String title = ComponentSupport.str(node.props(), "title", "");
+            String subtitle = ComponentSupport.str(node.props(), "subtitle", "");
+            boolean bold = ComponentSupport.bool(node.props(), "bold", false);
+            double imgSize = ComponentSupport.num(node.props(), "imageSize", 40);
+
+            StackPane img = ContentComponents.buildImageFrame(src, alt.isEmpty() ? title : alt, imgSize, imgSize);
+            img.setMinSize(imgSize, imgSize);
+            img.setPrefSize(imgSize, imgSize);
+            img.setMaxSize(imgSize, imgSize);
+
+            VBox textCol = new VBox(2);
+            Label tLbl = new Label(title);
+            tLbl.getStyleClass().add("openui-inline-text-sm");
+            if (bold) tLbl.getStyleClass().add("openui-inline-bold");
+            tLbl.setWrapText(true);
+            textCol.getChildren().add(tLbl);
+            if (!subtitle.isEmpty()) {
+                Label sLbl = new Label(subtitle);
+                sLbl.getStyleClass().add("openui-inline-subtext");
+                sLbl.setWrapText(true);
+                textCol.getChildren().add(sLbl);
+            }
+            HBox.setHgrow(textCol, Priority.ALWAYS);
+
+            pane.getChildren().setAll(img, textCol);
+            return true;
+        }
+    }
+
+    // ── 70. ImageTextLarge ───────────────────────────────────────────────────
+
+    public static final class ImageTextLargeComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(8);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box)) return false;
+            String src = ComponentSupport.str(node.props(), "src", "");
+            String alt = ComponentSupport.str(node.props(), "alt", "");
+            String title = ComponentSupport.str(node.props(), "title", "");
+            String subtitle = ComponentSupport.str(node.props(), "subtitle", "");
+            boolean bold = ComponentSupport.bool(node.props(), "bold", false);
+
+            StackPane img = ContentComponents.buildImageFrame(src, alt.isEmpty() ? title : alt, 260, 150);
+            Label tLbl = new Label(title);
+            tLbl.getStyleClass().add("openui-inline-text-md");
+            if (bold) tLbl.getStyleClass().add("openui-inline-bold");
+            tLbl.setWrapText(true);
+
+            List<Node> kids = new ArrayList<>();
+            kids.add(img);
+            kids.add(tLbl);
+            if (!subtitle.isEmpty()) {
+                Label sLbl = new Label(subtitle);
+                sLbl.getStyleClass().add("openui-inline-subtext");
+                sLbl.setWrapText(true);
+                kids.add(sLbl);
+            }
+            box.getChildren().setAll(kids);
+            return true;
+        }
+    }
+
+    // ── 71. MetricIndicatorInline & 72. MetricIndicatorWithStrikethrough ─────
+
+    public static final class MetricIndicatorComponent implements FxComponent {
+        private final boolean withStrikethrough;
+
+        public MetricIndicatorComponent(boolean withStrikethrough) {
+            this.withStrikethrough = withStrikethrough;
+        }
+
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(3);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box)) return false;
+
+            String value = ComponentSupport.str(node.props(), "value", "");
+            String subtext = ComponentSupport.str(node.props(), "subtext", "");
+            String prevValue = withStrikethrough ? ComponentSupport.str(node.props(), "previousValue", "") : "";
+            Map<String, Object> trend = ComponentSupport.asMap(node.props().raw("trend"));
+
+            HBox topRow = new HBox(8);
+            topRow.setAlignment(Pos.BASELINE_LEFT);
+
+            Label valLbl = new Label(value);
+            valLbl.getStyleClass().add("openui-metric-value");
+            topRow.getChildren().add(valLbl);
+
+            if (!prevValue.isEmpty()) {
+                Text prevText = new Text(prevValue);
+                prevText.getStyleClass().add("openui-metric-prev");
+                prevText.setStrikethrough(true);
+                topRow.getChildren().add(prevText);
+            }
+
+            if (!trend.isEmpty()) {
+                String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
+                Double tv = ComponentSupport.toDouble(trend.get("value"));
+                String arrow = "down".equals(dir) ? "\u2193 " : "\u2191 ";
+                String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
+                Label badge = new Label(arrow + formatted);
+                badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
+                topRow.getChildren().add(badge);
+            }
+
+            List<Node> kids = new ArrayList<>();
+            kids.add(topRow);
+            if (!subtext.isEmpty()) {
+                Label subLbl = new Label(subtext);
+                subLbl.getStyleClass().add("openui-metric-subtext");
+                subLbl.setWrapText(true);
+                kids.add(subLbl);
+            }
+            box.getChildren().setAll(kids);
+            return true;
+        }
+    }
+
+    // ── Shared CardBlock container (grid or horizontal carousel) ─────────────
+
+    public static final class CardBlockComponent implements FxComponent {
+        private final String kind;
+        private final double tileWidth;
+
+        public CardBlockComponent(String kind, double tileWidth) {
+            this.kind = kind;
+            this.tileWidth = tileWidth;
+        }
+
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            String layout = ComponentSupport.str(node.props(), "layout", "grid").toLowerCase();
+            StackPane wrapper = new StackPane();
+            wrapper.getProperties().put("openui.cardblock.layout", layout);
+
+            if ("carousel".equals(layout)) {
+                HBox track = new HBox(12);
+                track.setPadding(new Insets(2, 2, 6, 2));
+                ScrollPane sp = new ScrollPane(track);
+                sp.getStyleClass().add("openui-carousel-scroll");
+                sp.setFitToHeight(true);
+                sp.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+                sp.setPannable(true);
+                wrapper.getChildren().add(sp);
+                wrapper.getProperties().put("openui.cardblock.container", track);
+            } else {
+                FlowPane grid = new FlowPane(12, 12);
+                grid.getStyleClass().add("openui-card-block-grid");
+                wrapper.getChildren().add(grid);
+                wrapper.getProperties().put("openui.cardblock.container", grid);
+            }
+            update(wrapper, node, ctx);
+            return wrapper;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof StackPane wrapper)) return false;
+            String layout = ComponentSupport.str(node.props(), "layout", "grid").toLowerCase();
+            if (!layout.equals(wrapper.getProperties().get("openui.cardblock.layout"))) return false;
+            Pane container = (Pane) wrapper.getProperties().get("openui.cardblock.container");
+            if (container == null) return false;
+
+            double gap = ComponentSupport.gapPx(node.props().raw("gap"), 12);
+            if (container instanceof FlowPane fp) {
+                fp.setHgap(gap);
+                fp.setVgap(gap);
+            } else if (container instanceof HBox hb) {
+                hb.setSpacing(gap);
+            }
+
+            ActionRef blockAction = node.props().action("action");
+            List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
+            List<Node> rendered = new ArrayList<>(items.size());
+            for (UINode item : items) {
+                Node card = ctx.render(item);
+                if (card != null) {
+                    if (card instanceof Region r && r.getPrefWidth() <= 0) {
+                        r.setPrefWidth(tileWidth);
+                    }
+                    if (blockAction != null) {
+                        ComponentSupport.setStyleFlag(card, "openui-card-tile-clickable", true);
+                        card.setOnMouseClicked(e -> ComponentSupport.dispatchIfPresent(blockAction, ctx));
+                    }
+                    rendered.add(card);
+                }
+            }
+            ComponentSupport.reconcileNodes(container.getChildren(), rendered);
+            ComponentSupport.applyStreamingState(wrapper, ctx);
+            return true;
+        }
+    }
+
+    // ── 73/74. SnippetCardItem ───────────────────────────────────────────────
+
+    public static final class SnippetCardItemComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            HBox tile = new HBox(12);
+            tile.getStyleClass().add("openui-card-tile");
+            tile.setAlignment(Pos.CENTER_LEFT);
+            tile.setPrefWidth(250);
+            update(tile, node, ctx);
+            return tile;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof HBox tile)) return false;
+            List<Node> kids = new ArrayList<>();
+            UINode lhs = ComponentSupport.uiChild(node.props(), "lhs");
+            if (lhs != null) {
+                Node l = ctx.render(lhs);
+                if (l != null) {
+                    HBox.setHgrow(l, Priority.ALWAYS);
+                    kids.add(l);
+                }
+            }
+            UINode rhs = ComponentSupport.uiChild(node.props(), "rhs");
+            if (rhs != null) {
+                Node r = ctx.render(rhs);
+                if (r != null) kids.add(r);
+            }
+            ComponentSupport.reconcileNodes(tile.getChildren(), kids);
+            return true;
+        }
+    }
+
+    // ── 75/76. OverviewCardItem ──────────────────────────────────────────────
+
+    public static final class OverviewCardItemComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox tile = new VBox(10);
+            tile.getStyleClass().add("openui-card-tile");
+            tile.setPrefWidth(220);
+            update(tile, node, ctx);
+            return tile;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox tile)) return false;
+            List<Node> kids = new ArrayList<>();
+            UINode top = ComponentSupport.uiChild(node.props(), "top");
+            if (top != null) {
+                Node t = ctx.render(top);
+                if (t != null) kids.add(t);
+            }
+            UINode bottom = ComponentSupport.uiChild(node.props(), "bottom");
+            if (bottom != null) {
+                Node b = ctx.render(bottom);
+                if (b != null) kids.add(b);
+            }
+            ComponentSupport.reconcileNodes(tile.getChildren(), kids);
+            return true;
+        }
+    }
+
+    // ── 77/78. ContextCardItem ───────────────────────────────────────────────
+
+    public static final class ContextCardItemComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox tile = new VBox(8);
+            tile.getStyleClass().add("openui-card-tile");
+            tile.setPrefWidth(260);
+            update(tile, node, ctx);
+            return tile;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox tile)) return false;
+            String bgColor = ComponentSupport.str(node.props(), "bgColor", "");
+            ComponentSupport.setStyleFlag(tile, "openui-card-tile-gray", "gray".equalsIgnoreCase(bgColor));
+
+            List<Node> kids = new ArrayList<>();
+            String bgSrc = ComponentSupport.str(node.props(), "bgImageSrc", "");
+            if (!bgSrc.isEmpty()) {
+                String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
+                kids.add(ContentComponents.buildImageFrame(bgSrc, bgAlt, 232, 110));
+            }
+
+            UINode titleNode = ComponentSupport.uiChild(node.props(), "title");
+            if (titleNode != null) {
+                Node tn = ctx.render(titleNode);
+                if (tn != null) kids.add(tn);
+            } else {
+                String titleStr = ComponentSupport.str(node.props(), "title", "");
+                if (!titleStr.isEmpty()) {
+                    Label lbl = new Label(titleStr);
+                    lbl.getStyleClass().add("openui-card-header-title");
+                    lbl.setWrapText(true);
+                    kids.add(lbl);
+                }
+            }
+
+            String body = ComponentSupport.str(node.props(), "body", "");
+            if (!body.isEmpty()) {
+                kids.add(MarkdownBuilder.create(body));
+            }
+            tile.getChildren().setAll(kids);
+            return true;
+        }
+    }
+
+    // ── 79/80. CompositeCardItem ─────────────────────────────────────────────
+
+    public static final class CompositeCardItemComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox tile = new VBox(10);
+            tile.getStyleClass().add("openui-card-tile");
+            tile.setPrefWidth(290);
+            update(tile, node, ctx);
+            return tile;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox tile)) return false;
+            List<Node> kids = new ArrayList<>();
+
+            UINode header = ComponentSupport.uiChild(node.props(), "header");
+            if (header != null) {
+                Node h = ctx.render(header);
+                if (h != null) kids.add(h);
+            }
+
+            for (UINode bItem : ComponentSupport.uiChildren(node.props(), "body")) {
+                Node bn = ctx.render(bItem);
+                if (bn != null) kids.add(bn);
+            }
+
+            Map<String, Object> footerMap = ComponentSupport.asMap(node.props().raw("footer"));
+            if (!footerMap.isEmpty()) {
+                Region push = new Region();
+                VBox.setVgrow(push, Priority.ALWAYS);
+                kids.add(push);
+                kids.add(new Separator());
+
+                HBox footerRow = new HBox(10);
+                footerRow.setAlignment(Pos.CENTER_LEFT);
+                Object priceObj = footerMap.get("price");
+                if (priceObj instanceof UINode priceNode) {
+                    Node p = ctx.render(priceNode);
+                    if (p != null) footerRow.getChildren().add(p);
+                }
+                Region sp = new Region();
+                HBox.setHgrow(sp, Priority.ALWAYS);
+                footerRow.getChildren().add(sp);
+
+                Object btnObj = footerMap.get("button");
+                if (btnObj instanceof UINode btnNode) {
+                    Node b = ctx.render(btnNode);
+                    if (b != null) footerRow.getChildren().add(b);
+                }
+                kids.add(footerRow);
+            }
+
+            tile.getChildren().setAll(kids);
+            return true;
+        }
+    }
+
+    // ── 81/82. VisualCardItem ────────────────────────────────────────────────
+
+    public static final class VisualCardItemComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox tile = new VBox(8);
+            tile.getStyleClass().add("openui-card-tile");
+            tile.setPrefWidth(250);
+            update(tile, node, ctx);
+            return tile;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox tile)) return false;
+            List<Node> kids = new ArrayList<>();
+
+            String bgSrc = ComponentSupport.str(node.props(), "bgImageSrc", "");
+            String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
+            StackPane media = ContentComponents.buildImageFrame(bgSrc, bgAlt.isEmpty() ? "Preview" : bgAlt, 222, 140);
+
+            UINode tag = ComponentSupport.uiChild(node.props(), "tag");
+            if (tag != null) {
+                Node tagNode = ctx.render(tag);
+                if (tagNode != null) {
+                    StackPane.setAlignment(tagNode, Pos.TOP_LEFT);
+                    StackPane.setMargin(tagNode, new Insets(8));
+                    media.getChildren().add(tagNode);
+                }
+            }
+            kids.add(media);
+
+            UINode body = ComponentSupport.uiChild(node.props(), "body");
+            if (body != null) {
+                Node b = ctx.render(body);
+                if (b != null) kids.add(b);
+            }
+            tile.getChildren().setAll(kids);
+            return true;
+        }
+    }
+}

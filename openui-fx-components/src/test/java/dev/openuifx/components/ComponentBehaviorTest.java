@@ -1,0 +1,190 @@
+package dev.openuifx.components;
+
+import dev.openuifx.api.ActionRef;
+import dev.openuifx.api.Binding;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.testdouble.FakeRenderContext;
+import dev.openuifx.components.testdouble.FxTestSupport;
+import dev.openuifx.components.testdouble.MapProps;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.VBox;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Verifies interactive, streaming, binding, form-validation, and data-normalization behaviors.
+ */
+class ComponentBehaviorTest {
+
+    private static ComponentRegistry registry;
+
+    @BeforeAll
+    static void setup() {
+        FxTestSupport.ensureToolkit();
+        registry = StandardComponents.createRegistry();
+    }
+
+    @Test
+    void inputTwoWayBindingAndFormScopeValidation() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            ctx.formScope = new FakeRenderContext.FakeFormScope("signup");
+            ctx.state.put("email", "initial@openui.dev");
+
+            UINode inputNode = new UINode("Input", "in-email", MapProps.of(
+                    "name", "email",
+                    "placeholder", "Email",
+                    "type", "email",
+                    "rules", Map.of("required", true, "email", true),
+                    "value", new Binding("email")
+            ));
+            UINode controlNode = new UINode("FormControl", "fc-email", MapProps.of(
+                    "label", "Email Address",
+                    "input", inputNode,
+                    "hint", "Work email"
+            ));
+
+            Node rendered = ctx.render(controlNode);
+            assertInstanceOf(VBox.class, rendered);
+
+            // Field registered its validation rules
+            assertTrue(ctx.formScope.rules.containsKey("email"));
+
+            // Find the TextField inside FormControl
+            TextField tf = findFirst(rendered, TextField.class);
+            assertNotNull(tf);
+            assertEquals("initial@openui.dev", tf.getText());
+
+            // Typing writes back to both $state binding and FormScope
+            tf.setText("user@example.com");
+            assertEquals("user@example.com", ctx.state.get("email"));
+            assertEquals("user@example.com", ctx.formScope.value("email"));
+
+            // Form validation error surfaces in FormControl
+            ctx.formScope.errors.put("email", "Must be a valid email");
+            ctx.render(controlNode);
+            assertTrue(tf.getStyleClass().contains("openui-input-error"));
+            Label errLabel = findLabelWithText(rendered, "Must be a valid email");
+            assertNotNull(errLabel);
+            assertTrue(errLabel.isVisible());
+        });
+    }
+
+    @Test
+    void buttonDispatchesActionOnlyWhenNotStreaming() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            ActionRef act = () -> "ToAssistant(\"Confirm\")";
+            UINode btnNode = new UINode("Button", "b1", MapProps.of(
+                    "label", "Confirm",
+                    "action", act,
+                    "variant", "primary"
+            ));
+
+            ctx.streaming = true;
+            Button btn = (Button) ctx.render(btnNode);
+            assertTrue(btn.isDisable(), "Button should show pending/disabled state while streaming");
+            btn.fire();
+            assertTrue(ctx.dispatched.isEmpty());
+
+            ctx.streaming = false;
+            Node same = ctx.render(btnNode);
+            assertSame(btn, same, "Reconciler must reuse existing Button node");
+            assertFalse(btn.isDisable());
+            btn.fire();
+            assertEquals(1, ctx.dispatched.size());
+            assertSame(act, ctx.dispatched.get(0));
+        });
+    }
+
+    @Test
+    void tabsAutoFollowStreamingContentUntilUserClicks() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            ctx.streaming = true;
+
+            UINode tab1 = new UINode("TabItem", "t1", MapProps.of(
+                    "value", "a", "trigger", "Tab A",
+                    "content", List.of(new UINode("TextContent", "c1", MapProps.of("text", "Alpha")))
+            ));
+            UINode tab2Empty = new UINode("TabItem", "t2", MapProps.of(
+                    "value", "b", "trigger", "Tab B",
+                    "content", List.of()
+            ));
+            UINode tabs1 = new UINode("Tabs", "tabs", MapProps.of("items", List.of(tab1, tab2Empty)));
+            Node node = ctx.render(tabs1);
+            assertNotNull(findLabelWithText(node, "Alpha"));
+
+            // Tab B streams content -> auto-switches to Tab B
+            UINode tab2Filled = new UINode("TabItem", "t2", MapProps.of(
+                    "value", "b", "trigger", "Tab B",
+                    "content", List.of(new UINode("TextContent", "c2", MapProps.of("text", "Beta")))
+            ));
+            UINode tabs2 = new UINode("Tabs", "tabs", MapProps.of("items", List.of(tab1, tab2Filled)));
+            Node same = ctx.render(tabs2);
+            assertSame(node, same);
+            assertNotNull(findLabelWithText(node, "Beta"));
+        });
+    }
+
+    @Test
+    void chartDataSupportHandlesStandardTabularAndLegacySliceFormats() {
+        // Tabular 2D format from Query results
+        MapProps tabular = MapProps.of(
+                "labels", List.of("day", "views", "users"),
+                "series", List.of(
+                        List.of("Mon", 100, 40),
+                        List.of("Tue", 250, 95)
+                )
+        );
+        ChartDataSupport.Chart2D parsed = ChartDataSupport.extract2D(tabular);
+        assertEquals(List.of("Mon", "Tue"), parsed.labels());
+        assertEquals(2, parsed.series().size());
+        assertEquals("views", parsed.series().get(0).category());
+        assertEquals(List.of(100.0, 250.0), parsed.series().get(0).values());
+
+        // Legacy Slice[] 1D format
+        MapProps legacySlices = MapProps.of(
+                "labels", List.of(
+                        new UINode("Slice", "s1", MapProps.of("category", "Desktop", "value", 60)),
+                        new UINode("Slice", "s2", MapProps.of("category", "Mobile", "value", 40))
+                )
+        );
+        List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(legacySlices);
+        assertEquals(2, slices.size());
+        assertEquals("Desktop", slices.get(0).category());
+        assertEquals(60.0, slices.get(0).value());
+    }
+
+    private static <T extends Node> T findFirst(Node root, Class<T> cls) {
+        if (cls.isInstance(root)) return cls.cast(root);
+        if (root instanceof javafx.scene.Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                T found = findFirst(child, cls);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static Label findLabelWithText(Node root, String text) {
+        if (root instanceof Label l && text.equals(l.getText())) return l;
+        if (root instanceof javafx.scene.Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                Label found = findLabelWithText(child, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+}
