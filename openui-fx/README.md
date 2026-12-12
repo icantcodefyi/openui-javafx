@@ -56,7 +56,7 @@ Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catal
 
 ## Verification
 
-Run `./gradlew :openui-fx:build` on JDK 17. Tests use JavaFX 21.0.6 and Monocle with software rendering. No display server is required. GitHub Actions runs the repository build on Ubuntu and publishes the JUnit totals and HTML reports.
+Run `./gradlew :openui-fx:build` on JDK 17. Tests use JavaFX 21.0.6 and Monocle with software rendering. No display server is required. GitHub Actions runs the repository build on Ubuntu with Xvfb for modules using the desktop toolkit and publishes the JUnit totals and HTML reports.
 
 The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come from upstream commit `d347e541969ff2757e9f699977e5177bbfa3eb97`. Level 1 compares canonical trees, state, errors as a multiset, unresolved names and orphans as sets, merged statement order, validation and the round-trip case. Level 2 mounts a real JavaFX stage with test renderers for the fixture library, fires buttons, edits fields and compares host events, state and tool calls. These checks exercise the core independently of the visual catalog.
 
