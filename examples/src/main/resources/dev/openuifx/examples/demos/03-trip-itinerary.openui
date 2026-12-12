@@ -1,31 +1,57 @@
 root = Stack([route, costs, plan], "column", "m")
 route = Card([
-  CardHeader("Three days in Kyoto", "14–16 November   /   Based in Higashiyama"),
+  CardHeader(
+    "Three days in Kyoto",
+    "14–16 November  /  Based in Higashiyama"),
   Tabs([east, west, south])
 ])
 east = TabItem("day1", "14 Nov", [Steps([
-  StepsItem("08:30   Kiyomizu-dera", "Walk down through Sannenzaka before lunch."),
-  StepsItem("14:00   Gion", "Follow Shirakawa Canal to the Kamo River.")
+  StepsItem("08:30  Kiyomizu-dera",
+    "Walk down through Sannenzaka before lunch."),
+  StepsItem("14:00  Gion",
+    "Follow Shirakawa Canal to the Kamo River.")
 ])])
 west = TabItem("day2", "15 Nov", [Steps([
-  StepsItem("08:00   Arashiyama", "Start at the bamboo grove, then visit Tenryu-ji."),
-  StepsItem("12:30   Katsura River", "Cross Togetsukyo Bridge for lunch.")
+  StepsItem("08:00  Arashiyama",
+    "Start at the bamboo grove, visit Tenryu-ji."),
+  StepsItem("12:30  Katsura River",
+    "Cross Togetsukyo Bridge for lunch.")
 ])])
 south = TabItem("day3", "16 Nov", [Steps([
-  StepsItem("08:00   Fushimi Inari", "Allow two hours for the lower trail."),
-  StepsItem("12:30   Uji", "Take the Nara Line to Uji for tea and a riverside walk.")
+  StepsItem("08:00  Fushimi Inari",
+    "Allow two hours for the lower trail."),
+  StepsItem("12:30  Uji",
+    "Take the Nara Line to Uji for tea.")
 ])])
 
-costs = Card([InlineHeader("Daily allowance", "Per person in yen · Lodging excluded"),
-  SingleStackedBarChart(["Meals", "Transit", "Admission"], [4500, 1100, 1400]),
-  Table([Col("Budget", ["Daily", "Three days"]), Col("Meals", ["¥4,500", "¥13,500"]),
-    Col("Transit", ["¥1,100", "¥3,300"]), Col("Admission", ["¥1,400", "¥4,200"]),
-    Col("Total", ["¥7,000", "¥21,000"])])
+costs = Card([
+  InlineHeader("Daily allowance",
+    "Per person in yen · Lodging excluded"),
+  SingleStackedBarChart(
+    ["Meals", "Transit", "Admission"],
+    [4500, 1100, 1400]),
+  Table([
+    Col("Budget", ["Daily", "Three days"]),
+    Col("Meals", ["¥4,500", "¥13,500"]),
+    Col("Transit", ["¥1,100", "¥3,300"]),
+    Col("Admission", ["¥1,400", "¥4,200"]),
+    Col("Total", ["¥7,000", "¥21,000"])
+  ])
 ])
 
 $stop = "Uji tea tasting"
-last = Query("read", {sheet: "kyoto"}, "Reading trip notes…")
-write = Mutation("save", {sheet: "kyoto", value: $stop})
-plan = Card([Form("bookmarks", actions, [field]), TextContent(last, "small")])
-field = FormControl("Stop to reserve", Input("stop", "Add a place", "text", {required: true}, $stop))
-actions = Buttons([Button("Bookmark stop", Action([@Run(write), @Run(last)]))])
+last = Query("read", {sheet: "kyoto"},
+  "Reading trip notes…")
+write = Mutation("save",
+  {sheet: "kyoto", value: $stop})
+plan = Card([
+  Form("bookmarks", actions, [field]),
+  TextContent(last, "small")
+])
+field = FormControl("Stop to reserve",
+  Input("stop", "Add a place", "text",
+    {required: true}, $stop))
+actions = Buttons([
+  Button("Bookmark stop",
+    Action([@Run(write), @Run(last)]))
+])

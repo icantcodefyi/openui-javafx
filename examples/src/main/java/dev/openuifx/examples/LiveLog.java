@@ -203,7 +203,9 @@ final class LiveLog {
     void drain(boolean finish) {
         if (!dirty && !finish) return;
         String next = clean(raw.toString());
-        app.receive(next.substring(source.length()), next, finish);
+        String delta = next.startsWith(source) ? next.substring(source.length())
+                : next.length() > source.length() ? next.substring(source.length()) : "";
+        app.receive(delta, next, finish);
         source = next;
         dirty = false;
     }

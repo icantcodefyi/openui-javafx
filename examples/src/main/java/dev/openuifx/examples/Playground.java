@@ -48,7 +48,10 @@ public final class Playground extends Application {
     private final Button find = style(button("Find component", "Search · " + MOD + "K", this::find), "nav");
     private final Label state = label("", "micro", "signal");
     private final Label progress = label("", "micro");
-    private final Label notice = label("", "notice");
+    private final Label notice = label("", "notice-text");
+    private final HBox noticeBar = style(row(8, expand(notice), button("Dismiss", "Dismiss notice", this::dismissNotice)), "notice");
+    private final VBox bottomDock = new VBox();
+    private final HBox transportBar;
     private final Button play = style(button("Pause", "Play or pause · Space", this::toggle), "primary");
     private final Button step = button("Step", "Pause and advance one chunk", this::step);
     private final Button theme = button("", "Switch paper and graphite · " + MOD + "D", this::theme);
@@ -74,6 +77,13 @@ public final class Playground extends Application {
     private int sheet, cursor;
     private double speed = 1;
     private long nextTick;
+    private boolean pendingMountHighlight;
+
+    Playground() {
+        transportBar = style(row(12, label("TAPE", "micro"), expand(position), progress), "transport");
+        noticeBar.setVisible(false);
+        noticeBar.setManaged(false);
+    }
 
     @Override public void start(Stage stage) {
         stage.setTitle("OPENUI/FX  Playground");
@@ -241,15 +251,30 @@ public final class Playground extends Application {
         center.setTop(bar);
     }
 
+    private void dismissNotice() {
+        noticeBar.setVisible(false);
+        noticeBar.setManaged(false);
+        notice.setText("");
+    }
+
+    private void showNotice(String text) {
+        notice.setText(text);
+        noticeBar.setVisible(true);
+        noticeBar.setManaged(true);
+    }
+
     void switchMode(Mode next) {
         if (mode == Mode.LIVE && next != mode) live.cancel();
         plot.closeSettings();
+        plot.clearHighlight();
+        dismissNotice();
         if (mode == next && mode == Mode.LIVE) return;
         mode = next;
         find.setVisible(mode != Mode.GALLERY);
         find.setManaged(find.isVisible());
         modes.forEach((m, b) -> b.pseudoClassStateChanged(ACTIVE, next == m));
         index.getChildren().clear();
+        bottomDock.getChildren().clear();
         center.setBottom(null);
         strip.clear();
         meter = null;
@@ -262,7 +287,7 @@ public final class Playground extends Application {
             }
             case GALLERY -> {
                 if (root.getRight() == null) toggleTape();
-                index.getChildren().addAll(label("COMPONENTS   /   " + gallery.size(), "micro", "section"),
+                index.getChildren().addAll(label("COMPONENTS / " + gallery.size(), "micro", "section"),
                         style(new StackPane(search), "search"), expand(names));
                 filter();
             }
@@ -277,6 +302,8 @@ public final class Playground extends Application {
 
     void restart() {
         if (mode != Mode.REPLAY) { switchMode(Mode.REPLAY); return; }
+        plot.clearHighlight();
+        dismissNotice();
         for (int i = 0; i < demos.size(); i++) demos.get(i).pseudoClassStateChanged(ACTIVE, i == sheet);
         source = DEMOS.get(sheet).source();
         chunks.setSeed(42);
@@ -294,8 +321,9 @@ public final class Playground extends Application {
             });
             speeds.getItems().add(item);
         }
-        toolbar(label("PLOT   /", "micro", "muted"), state, gap(), play, step, button("Restart", "Restart · " + MOD + "R", this::restart), speeds);
-        center.setBottom(style(row(12, label("TAPE", "micro"), expand(position), progress), "transport"));
+        toolbar(label("PLOT /", "micro", "muted"), state, gap(), play, step, button("Restart", "Restart · " + MOD + "R", this::restart), speeds);
+        bottomDock.getChildren().setAll(noticeBar, transportBar);
+        center.setBottom(bottomDock);
         plot.content.getChildren().setAll(begin(source));
         plot.paper.setVvalue(0);
         transport();
@@ -307,14 +335,14 @@ public final class Playground extends Application {
     private String speedLabel() { return speedLabel(speed); }
 
     private OpenUIView begin(String replay) {
-        meter = new StreamMeter(plot::mount);
+        pendingMountHighlight = false;
+        meter = new StreamMeter((id, node) -> pendingMountHighlight = true);
         view = meter.view();
         if (mode == Mode.REPLAY) view.setToolProvider(tools);
         view.setDark(dark);
         view.setAssistantListener((message, context, fields) -> {
             String text = message + (fields == null || fields.isEmpty() ? "" : "   " + fields);
-            notice.setText(text);
-            center.setBottom(notice);
+            showNotice(text);
         });
         view.setUrlOpener(url -> getHostServices().showDocument(url));
         tape.show("", true);
@@ -324,14 +352,16 @@ public final class Playground extends Application {
 
     private void inspect(String name) {
         component = name;
-        center.setBottom(null);
+        plot.clearHighlight();
+        dismissNotice();
+        bottomDock.getChildren().setAll(noticeBar);
+        center.setBottom(bottomDock);
         toolbar(label(name, "heading"), gap(), label("COMPONENT", "micro", "muted"));
         source = gallery.get(name);
         plot.content.getChildren().setAll(begin(""));
         plot.paper.setVvalue(0);
         receive(source, source, true);
-        strip.title("GALLERY", "1:1");
-        plot.mount();
+        strip.title("GALLERY", name.toUpperCase(Locale.ROOT), "1:1");
     }
 
     void pulse(long now) {
@@ -368,10 +398,15 @@ public final class Playground extends Application {
         if (end < cursor) {
             cursor = 0;
             paused = false;
+            plot.clearHighlight();
             strip.clear();
             plot.content.getChildren().setAll(begin(source));
         }
         if (end > cursor) advance(end);
+        else {
+            tape.show("", true);
+            transport();
+        }
         if (cursor < source.length() && !paused) toggle();
     }
 
@@ -398,16 +433,18 @@ public final class Playground extends Application {
         double fraction = (double) cursor / source.length();
         position.move(fraction);
         progress.setText("%3d%%".formatted((int) (100 * fraction)));
-        strip.title("DEMO %02d/%02d".formatted(sheet + 1, DEMOS.size()), speedLabel());
+        strip.title("SHEET %02d/%02d".formatted(sheet + 1, DEMOS.size()),
+                DEMOS.get(sheet).name.toUpperCase(Locale.ROOT), speedLabel());
     }
 
     OpenUIView liveView() { return begin(""); }
     Plot plot() { return plot; }
     void liveTitle(String text, String code) {
         meter = null;
+        plot.clearHighlight();
         strip.clear();
         tape.show(code, false);
-        strip.title(text, "1:1");
+        strip.title(text, "SESSION", "1:1");
     }
 
     void receive(String delta, String text, boolean finish) {
@@ -417,12 +454,34 @@ public final class Playground extends Application {
         meter.read(delta, text, finish);
         tape.show(text, !finish);
         strip.refresh(meter, mode != Mode.GALLERY);
+        if (finish) {
+            plot.clearHighlight();
+        } else {
+            syncPlotHighlight();
+        }
+    }
+
+    private void syncPlotHighlight() {
+        if (meter == null || mode == Mode.GALLERY) return;
+        String activeId = tape.activeStatement();
+        if (activeId == null || activeId.isEmpty()) activeId = meter.lastTouchedStatement();
+        javafx.scene.Node target = meter.nodeForStatement(activeId);
+        if (target != null && activeId != null && !activeId.isEmpty()) {
+            boolean fresh = pendingMountHighlight;
+            pendingMountHighlight = false;
+            plot.highlight(target, activeId, fresh);
+        } else {
+            plot.clearHighlight();
+        }
     }
 
     void measuredLayout() {
         if (meter != null) {
             meter.layout(view);
             strip.refresh(meter, mode != Mode.GALLERY);
+            if (mode == Mode.REPLAY && cursor < source.length()) {
+                syncPlotHighlight();
+            }
         }
     }
 

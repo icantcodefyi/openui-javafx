@@ -1,26 +1,38 @@
 root = Stack([fares, travel], "column", "m")
 fares = Card([
-  CardHeader("San Francisco to Tokyo", "SFO → HND   /   One way   /   USD per person"),
+  CardHeader(
+    "San Francisco to Tokyo",
+    "SFO → HND  /  One way  /  USD per person"),
   Tabs([calendar, cabins])
 ])
 calendar = TabItem("week", "Economy fares", [
-  BarChart(["5 Nov", "6 Nov", "7 Nov", "8 Nov", "9 Nov"],
-    [Series("USD", [940, 890, 915, 1040, 960])], "grouped", "", "USD", 190)
+  BarChart(
+    ["5 Nov", "6 Nov", "7 Nov", "8 Nov", "9 Nov"],
+    [Series("USD", [940, 890, 915, 1040, 960])],
+    "grouped", "", "USD", 190)
 ])
 cabins = TabItem("compare", "6 November", [
-  Table([Col("Cabin", ["Economy", "Premium", "Business"]),
+  Table([
+    Col("Cabin", ["Economy", "Premium", "Business"]),
     Col("Bags", [1, 2, 2], "number"),
-    Col("One way", ["$890", "$1,420", "$3,680"])])
+    Col("One way", ["$890", "$1,420", "$3,680"])
+  ])
 ])
 
 $name = "Maya Lin"
 $cabin = "Premium"
 $email = "maya@example.org"
-last = Query("read", {sheet: "flight"}, "Reading itinerary…")
-write = Mutation("save", {sheet: "flight", value: $name + " · " + $cabin + " · " + $email})
+last = Query("read", {sheet: "flight"},
+  "Reading itinerary…")
+write = Mutation("save", {
+  sheet: "flight",
+  value: $name + " · " + $cabin + " · " + $email
+})
 travel = Card([
-  InlineHeader("Traveler details", "6 November · Local draft only. No ticket will be issued."),
-  Form("flight", actions, [classField, who, contact]),
+  InlineHeader("Traveler details",
+    "6 November · Local draft only."),
+  Form("flight", actions,
+    [classField, who, contact]),
   TextContent(last, "small")
 ])
 classField = FormControl("Cabin", Select("cabin", [
@@ -28,6 +40,13 @@ classField = FormControl("Cabin", Select("cabin", [
   SelectItem("Premium", "Premium · $1,420"),
   SelectItem("Business", "Business · $3,680")
 ], "Choose cabin", {required: true}, $cabin))
-who = FormControl("Name on passport", Input("passenger", "Full name", "text", {required: true, minLength: 2}, $name))
-contact = FormControl("Email", Input("email", "name@example.org", "email", {required: true, email: true}, $email))
-actions = Buttons([Button("Save itinerary", Action([@Run(write), @Run(last)]))])
+who = FormControl("Name on passport",
+  Input("passenger", "Full name", "text",
+    {required: true, minLength: 2}, $name))
+contact = FormControl("Email",
+  Input("email", "name@example.org", "email",
+    {required: true, email: true}, $email))
+actions = Buttons([
+  Button("Save itinerary",
+    Action([@Run(write), @Run(last)]))
+])
