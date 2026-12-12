@@ -91,7 +91,9 @@ public final class Playground extends Application {
         live.cancel();
     }
 
-    Scene scene() {
+    Scene scene() { return scene(1380, 860); }
+
+    Scene scene(int width, int height) {
         root.setLeft(legend());
         // TODO remove the system fallback when the component library always bundles Plex.
         if (Playground.class.getResource("/dev/openuifx/components/fonts/IBMPlexMono-Regular.ttf") == null)
@@ -100,11 +102,12 @@ public final class Playground extends Application {
         root.setCenter(center);
         root.setRight(tape);
         root.setBottom(strip);
-        Scene scene = new Scene(root, 1380, 860);
+        Scene scene = new Scene(root, width, height);
+        root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), width < 1180);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("playground.css")).toExternalForm());
         tape.prefWidthProperty().bind(scene.widthProperty().multiply(.29));
-        scene.widthProperty().addListener((o, old, width) -> {
-            boolean compact = width.doubleValue() < 1180;
+        scene.widthProperty().addListener((o, old, w) -> {
+            boolean compact = w.doubleValue() < 1180;
             root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), compact);
         });
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
@@ -190,6 +193,10 @@ public final class Playground extends Application {
     }
 
     private void shortcut(KeyEvent e) {
+        if (e.getCode() == KeyCode.ESCAPE && plot.closeSettings()) {
+            e.consume();
+            return;
+        }
         if (e.isShortcutDown()) {
             switch (e.getCode()) {
                 case DIGIT1 -> switchMode(Mode.REPLAY);
@@ -213,6 +220,7 @@ public final class Playground extends Application {
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
         theme.setText((dark ? "Paper" : "Graphite") + "   " + MOD + "D");
         plot.dark(dark);
+        names.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
         names.refresh();
         if (view != null && mode != Mode.LIVE) view.setDark(dark);
         live.theme(dark);
@@ -235,6 +243,7 @@ public final class Playground extends Application {
 
     void switchMode(Mode next) {
         if (mode == Mode.LIVE && next != mode) live.cancel();
+        plot.closeSettings();
         if (mode == next && mode == Mode.LIVE) return;
         mode = next;
         find.setVisible(mode != Mode.GALLERY);

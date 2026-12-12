@@ -1,8 +1,6 @@
 package dev.openuifx.examples;
 
 import dev.openuifx.OpenUIView;
-import javafx.application.Platform;
-import javafx.geometry.Side;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
@@ -28,7 +26,7 @@ final class LiveLog {
     private final Label endpoint = label("", "muted");
     private final Label status = label("", "micro", "signal");
     private final Button send = style(button("Send", "Send prompt", this::submit), "primary");
-    private final ContextMenu settings = new ContextMenu();
+    private final VBox fields;
     private CompletableFuture<Void> request;
     private String source = "";
     private int generation;
@@ -45,12 +43,12 @@ final class LiveLog {
         base.setAccessibleText("Base URL");
         model.setAccessibleText("Model");
         key.setAccessibleText("API key");
-        var fields = style(new VBox(8, label("BASE URL", "micro"), base, label("MODEL", "micro"), model,
+        fields = style(new VBox(8, label("BASE URL", "micro"), base, label("MODEL", "micro"), model,
                 label("API KEY", "micro"), key, label("Changing the URL clears the key.", "muted"),
-                button("Done", null, settings::hide)), "fields");
+                button("Done", null, () -> app.plot().closeSettings())), "fields");
         fields.setPrefWidth(344);
-        settings.getItems().add(new CustomMenuItem(fields, false));
-        settings.setOnHidden(e -> describe());
+        model.textProperty().addListener((o, old, next) -> describe());
+        key.textProperty().addListener((o, old, next) -> describe());
         describe();
     }
 
@@ -60,9 +58,7 @@ final class LiveLog {
 
     VBox connection() { return style(new VBox(12, endpoint, status), "inset"); }
     Button settingsButton() {
-        Button b = button("Settings", null, () -> {});
-        b.setOnAction(e -> settings.show(b, Side.BOTTOM, 0, 4));
-        return b;
+        return button("Settings", null, () -> app.plot().settings(fields));
     }
     Button clearButton() {
         return button("Clear", "Clear the session log", () -> {
@@ -88,10 +84,16 @@ final class LiveLog {
             });
             plot.content.getChildren().setAll(style(new VBox(12, label("01    /    INPUT", "micro", "signal"),
                     label("Start a session", "heading"),
-                    label("Check the endpoint in Settings, then enter a prompt below.", "muted"), example), "empty"));
+                    hint(), example), "empty"));
             status.setText("IDLE");
         } else plot.content.getChildren().setAll(log);
         app.liveTitle("LIVE", source);
+    }
+
+    private Label hint() {
+        var message = label("Check the endpoint in Settings, then enter a prompt below.", "muted");
+        message.setWrapText(true);
+        return message;
     }
 
     void theme(boolean dark) {
@@ -124,6 +126,7 @@ final class LiveLog {
             log.getChildren().add(error("Set an HTTP(S) base URL and a model in Settings."));
             return;
         }
+        app.plot().closeSettings();
         int token = ++generation;
         input.clear();
         send.setText("Stop");
@@ -203,6 +206,6 @@ final class LiveLog {
         app.receive("", source, true);
         if (error != null) log.getChildren().add(error(error));
         status.setText(error == null ? "COMPLETE" : "STOPPED");
-        Platform.runLater(() -> app.plot().paper.setVvalue(1));
+        if (log.getScene() != null) app.plot().paper.setVvalue(1);
     }
 }

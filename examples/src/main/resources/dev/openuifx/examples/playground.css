@@ -154,3 +154,7 @@
 .system-fonts .letter, .system-fonts .micro, .system-fonts .readout, .system-fonts .shortcut,
 .system-fonts .speed, .system-fonts .source-line Text, .system-fonts .theme,
 .system-fonts .prompt, .system-fonts .log-prompt { -fx-font-family: "Monospaced"; }
+.catalog:graphite .list-cell { -fx-background-color: #1C1C1A; -fx-text-fill: #ECE8DE; }
+.catalog:graphite .list-cell:filled:hover { -fx-background-color: #141413; }
+.catalog:graphite .list-cell:filled:selected { -fx-background-color: #36211D; -fx-border-color: #F0603F; }
+.fields { -fx-background-color: -surface; -fx-border-color: -ink; -fx-border-width: 1; -fx-padding: 16; }

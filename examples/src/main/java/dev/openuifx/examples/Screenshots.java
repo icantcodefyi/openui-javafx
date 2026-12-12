@@ -57,7 +57,7 @@ public final class Screenshots {
     /** Drive the real transport at 1×. Keep disk encoding outside the measured replay. */
     private static final class Capture extends AnimationTimer {
         private final Playground app = new Playground();
-        private final Scene scene = app.scene();
+        private final Scene scene = app.scene(Integer.getInteger("sheet.width", 1380), Integer.getInteger("sheet.height", 860));
         private final Path out;
         private final String theme;
         private final CompletableFuture<Void> finished;

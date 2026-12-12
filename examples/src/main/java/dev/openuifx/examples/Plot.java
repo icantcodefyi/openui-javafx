@@ -37,6 +37,21 @@ final class Plot extends StackPane {
         getChildren().addAll(grid, paper, rule);
     }
 
+    private final StackPane shade = new StackPane();
+
+    void settings(VBox fields) {
+        if (closeSettings()) return;
+        fields.setMaxSize(360, Region.USE_PREF_SIZE);
+        shade.getChildren().setAll(fields);
+        shade.setAlignment(Pos.TOP_RIGHT);
+        shade.setOnMousePressed(e -> { if (e.getTarget() == shade) closeSettings(); });
+        getChildren().add(shade);
+    }
+
+    boolean closeSettings() {
+        return getChildren().remove(shade);
+    }
+
     void mount() {
         rule.setVisible(true);
         draw.playFromStart();

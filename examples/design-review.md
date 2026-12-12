@@ -19,3 +19,7 @@ The plot now reads first, with the active statement beside it. At 40% there is a
 ## Pass 2 · Integrated themes
 
 The first pass with Plex exposed a clipped “FIRST PAI…” label. Hair spaces in the mono face consume a full character. The virtualized list kept its old colors after the rest of the scene switched to graphite. A theme change during capture also introduced extra renderer updates. Use explicit tracking on static labels, refresh virtual cells and run each theme independently. At compact widths reduce margins before sacrificing the source pane.
+
+## Pass 3 · Virtualized rows and narrow windows
+
+A refresh alone left a light rectangle in the graphite gallery. The list skin creates cells outside the normal lookup path. Give the list its own theme state. Put the Live settings overlay in the scene so it shares the sheet palette, closes on Escape and can be exercised without a window. Check the next pass at 960 × 620 as well as launch size.
