@@ -1,0 +1,199 @@
+package dev.openuifx.adapter;
+
+import com.openui.lang.OpenUIErrorCode;
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.api.*;
+import javafx.collections.ListChangeListener;
+import javafx.scene.control.*;
+import org.junit.jupiter.api.*;
+
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static dev.openuifx.adapter.FxHarness.fx;
+import static org.junit.jupiter.api.Assertions.*;
+
+class RuntimeTest {
+    private FxHarness app;
+
+    @BeforeEach void mount() throws Exception { app = fx(FxHarness::new); }
+    @AfterEach void unmount() throws Exception { fx(app::close); }
+
+    @Test void standardLibraryAndTheme() throws Exception {
+        var library = StandardLibrary.load();
+        assertEquals(82, library.getComponentNames().size());
+        assertTrue(library.isBindable("Input", "value"));
+        for (String name : library.getComponentNames()) assertTrue(StandardLibrary.prompt().contains(name + "("), name);
+        fx(() -> {
+            var surface = new OpenUIView(StandardLibrary.spec(), new ComponentRegistry());
+            surface.setDark(true);
+            surface.setText("root = Stack([TextContent(\"Hi\")])");
+            surface.flush();
+            assertTrue(surface.getTheme().dark());
+            assertTrue(surface.getErrors().isEmpty(), surface.getErrors()::toString);
+            assertNotNull(surface.lookup(".openui-placeholder"));
+        });
+    }
+
+    @Test void reactiveQueryWaitsForFinishAndDiscardsStaleResults() throws Exception {
+        var requests = new LinkedHashMap<String, CompletableFuture<Object>>();
+        fx(() -> {
+            app.view.setToolProvider((tool, args) -> {
+                var future = new CompletableFuture<Object>();
+                requests.put((String) args.get("term"), future);
+                return future;
+            });
+            app.view.push("""
+                    $q = "a"
+                    root = Stack([search, response])
+                    search = Input("filter", "Search", $q)
+                    args = {term: $q}
+                    answer = Query("find", args, {value: "waiting"})
+                    response = Text(answer.value)
+                    """);
+            app.view.flush();
+            assertTrue(requests.isEmpty());
+            app.view.finish();
+            app.view.flush();
+            assertEquals("waiting", label("response"));
+            assertEquals(List.of("answer"), app.view.getQueryStatus().get("__openui_loading"));
+        });
+        requests.get("a").complete(Map.of("value", "first"));
+        app.settle();
+        fx(() -> {
+            app.type("search", "b");
+            app.view.flush();
+            assertEquals("first", label("response"));
+            assertEquals(List.of("answer"), app.view.getQueryStatus().get("__openui_refetching"));
+            app.type("search", "c");
+            app.view.flush();
+        });
+        requests.get("c").complete(Map.of("value", "new"));
+        app.settle();
+        requests.get("b").complete(Map.of("value", "old"));
+        app.settle();
+        fx(() -> assertEquals("new", label("response")));
+    }
+
+    @Test void dependentQueryWaitsAndRefreshesAfterRun() throws Exception {
+        fx(() -> {
+            app.responses.put("parent", Map.of("id", 4));
+            app.responses.put("child", Map.of("value", "ok"));
+            app.load("""
+                    root = Stack([response, refresh])
+                    first = Query("parent", {}, {id: 0})
+                    second = Query("child", {id: first.id}, {value: "pending"})
+                    response = Text(second.value)
+                    refresh = Button("Refresh", Action([@Run(first), @ToAssistant("started")]))
+                    """);
+            assertEquals(1, app.calls.size());
+        });
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(Map.of("id", 4d), app.calls.get(1).get("args"));
+            assertEquals("ok", label("response"));
+            app.responses.put("parent", Map.of("id", 5));
+            app.click("refresh");
+            assertEquals("started", app.events.get(0).get("humanFriendlyMessage"));
+        });
+        app.settle();
+        app.settle();
+        fx(() -> assertEquals(Map.of("id", 5d), app.calls.get(3).get("args")));
+    }
+
+    @Test void pollingUsesSeconds() throws Exception {
+        var calls = new CountDownLatch(2);
+        fx(() -> {
+            app.view.setToolProvider((tool, args) -> {
+                calls.countDown();
+                return CompletableFuture.completedFuture("ready");
+            });
+            app.load("root = Stack([Text(q)])\nq = Query(\"tick\", {}, \"waiting\", 0.05)");
+        });
+        assertTrue(calls.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test void failedMutationRejectsDoubleClickAndStopsSequence() throws Exception {
+        var response = new CompletableFuture<>();
+        var count = new AtomicInteger();
+        fx(() -> {
+            app.view.setToolProvider((tool, args) -> {
+                count.incrementAndGet();
+                assertEquals(Map.of("n", 3d), args);
+                return response;
+            });
+            app.load("""
+                    $n = 1
+                    root = Stack([save, status])
+                    request = Mutation("save", {n: $n})
+                    status = Text(request.status)
+                    save = Button("Save", Action([@Set($n, 3), @Run(request), @ToAssistant("saved")]))
+                    """);
+            assertEquals("idle", label("status"));
+            app.click("save");
+            app.click("save");
+            app.view.flush();
+            assertEquals("loading", label("status"));
+            assertEquals(1, count.get());
+        });
+        response.completeExceptionally(new IllegalArgumentException("denied"));
+        app.settle();
+        fx(() -> {
+            assertEquals("error", label("status"));
+            assertTrue(app.events.isEmpty());
+            assertEquals(OpenUIErrorCode.ToolError, app.view.getErrors().get(0).getCode());
+        });
+    }
+
+    @Test void formValidatesBeforeDispatchAndCollectsBoundFields() throws Exception {
+        fx(() -> {
+            app.load("""
+                    $email = ""
+                    root = Stack([Form("contact", [email, send])])
+                    email = Input("email", "Email", $email, {required: true, email: true})
+                    send = Button("Send", @ToAssistant("Send", {priority: 1}))
+                    """);
+            app.click("send");
+            app.view.flush();
+            assertTrue(app.events.isEmpty());
+            assertEquals("This field is required", ((TextField) app.find("email")).getPromptText());
+            app.type("email", "invalid");
+            app.click("send");
+            assertTrue(app.events.isEmpty());
+            app.type("email", "me@example.org");
+            app.click("send");
+            assertEquals(Map.of("contact", Map.of("email", Map.of("value", "me@example.org",
+                    "componentType", "input"))), app.events.get(0).get("formState"));
+        });
+    }
+
+    @Test void freshMessageClearsEditsAndErrorsAreObservableOnlyOnChange() throws Exception {
+        fx(() -> {
+            var changes = new AtomicInteger();
+            app.view.getErrors().addListener((ListChangeListener<? super com.openui.lang.OpenUIError>)
+                    change -> changes.incrementAndGet());
+            String invalid = "root = Stack([NoSuchType()])";
+            app.load(invalid);
+            assertNotNull(app.view.lookup(".openui-placeholder"));
+            app.load(invalid);
+            assertEquals(1, changes.get());
+            app.view.push("$s = \"partial");
+            app.view.flush();
+            assertEquals(2, changes.get());
+            assertEquals("partial", app.view.getState().get("$s"));
+            app.view.push(" string\"\nroot = Stack([Text($s)])");
+            app.view.finish();
+            app.view.flush();
+            assertEquals("partial string", app.view.getState().get("$s"));
+            app.view.push("root = Stack([Text(\"fresh\")])");
+            app.view.flush();
+            assertTrue(app.view.getState().isEmpty());
+            assertNull(app.view.lookup(".openui-placeholder"));
+        });
+    }
+
+    private String label(String id) { return ((Label) app.find(id)).getText(); }
+}
