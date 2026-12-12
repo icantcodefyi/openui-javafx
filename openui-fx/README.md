@@ -1,0 +1,83 @@
+# OpenUI for JavaFX
+
+`OpenUIView` is a JavaFX region built on `VBox`. It renders an OpenUI Lang message as native JavaFX nodes. The core supplies the parser adapter, store, form scopes, reconciliation, host events, tools and styles. The separate `openui-fx-components` module supplies the standard renderers.
+
+## Embed a view
+
+Construct the view on the JavaFX application thread. With the components module on the classpath, register the controls once and share the immutable catalog between views.
+
+```java
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.components.StandardComponents;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+var registry = new ComponentRegistry();
+StandardComponents.registerAll(registry);
+var view = new OpenUIView(StandardLibrary.load(), registry);
+view.setAssistantListener((message, context, formState) ->
+    System.out.println(message + " " + formState));
+view.setUrlOpener(url -> getHostServices().showDocument(url));
+view.setToolProvider((tool, args) -> switch (tool) {
+    case "tickets" -> CompletableFuture.completedFuture(Map.of("count", 7));
+    default -> null;
+});
+
+view.push("root = Stack([title])\ntitle = TextContent(\"Hel");
+view.push("lo\")");
+view.finish();
+```
+
+Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Use `StandardLibrary.prompt()` for the model's system message. A custom catalog can be supplied as LibrarySpec JSON or as a compiled `com.openui.lang.Library`, including host functions.
+
+### Input and lifecycle
+
+- `push(delta)`, `finish()`, `setText(full)`, `applyPatch(patch)` and `reset()` accept calls from any thread. Calls are queued in order. Consecutive deltas share a buffer. An on-demand `AnimationTimer` drains it once per pulse. `flush()` on the FX thread applies queued work immediately for a snapshot or test.
+- `setText` installs a completed program and preserves user edits. `applyPatch` merges a completed edit by statement name with the official merger, including deletion and reachability pruning. `getText()` returns the last applied source. Use `reset()` for an unrelated message. A push after finish starts a new message automatically.
+- Configure callbacks and read snapshots on the FX thread. Observe `streamingProperty()` and `errorsProperty()`, or read `isStreaming()` and `getErrors()`. Diagnostics clear during streaming and publish only when the completed list changes. `getState()` returns an immutable snapshot. `setDark(true)` or `setTheme(theme)` updates the mounted controls.
+- `setActionListener` receives all host events with type, message, params, form name and form state. `setAssistantListener` receives the message, arbitrary context and form snapshot for `@ToAssistant`. `setUrlOpener` receives HTTP and HTTPS links only. Register a named custom action with `setActionHandler(name, params -> ...)`. No URL opens automatically.
+- `ToolProvider.call(name, args)` runs on the FX thread and should return promptly. Complete its future with JSON-compatible data from any thread. Return null for an unknown tool. `getQueryStatus()` includes results, mutation states, `__openui_loading`, `__openui_refetching` and `__openui_errors`. Polling uses seconds and pauses while the view has no visible window. Reset invalidates pending completions without cancelling host-owned futures.
+
+## How a frame works
+
+1. `adapter.Program` feeds live chunks to the Kotlin streaming parser. A partial string can render before its closing quote. The store updates pristine defaults while preserving user writes. The runtime waits for completion before starting tools.
+2. `adapter.Session` evaluates the tree against the current store and tool results. `Values` exposes lazy Java props in positional order. Bindings round-trip through the evaluator. `Fields` validates registered inputs with the upstream structured validators. The nearest named form owns its fields. Page-level events carry page fields and state variables.
+3. `Reconciler` keys nodes by parent path, property, statement or inline component ID and occurrence. A reference keeps its identity when an unresolved sibling appears. Nodes without an ID use their array position. A renderer implements `FxComponent.create` and `update`, calls `ctx.render(child)` for nested components, and returns false from `update` only when replacement is necessary. Avoid resetting unchanged text or replacing unchanged child lists. The runtime never requests focus. Missing renderers get inline labels. Unknown catalog calls are dropped by the parser and listed below the valid content.
+4. `ctx.dispatch` executes steps in order. A null plan uses the button label. Set expressions and mutation arguments evaluate against current state. A mutation suspends the remaining steps until success and rejects a second run while loading. A query refresh runs independently. Requests have per-statement versions and cache keys, keeping previous data visible and ignoring stale completions. Async callbacks return to the FX thread.
+5. The view loads `openui-fx.css` and picks up the optional standard component stylesheet from the classpath. The root uses `openui-fx` and `openui-root`, plus `dark` and `openui-dark` in dark mode.
+
+### Compatibility with openui-lang 1.3.0
+
+**Streaming rule 7** in [the written language spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md#4-streaming) makes a final redefinition win. Given a completed `title = Text("Hello")` followed by `title = Text("New`, the pending frame shows **Hello** and the finished frame shows **New**. Kotlin 1.3.0's incremental finish keeps the first value. This adapter performs one batch parse of the accumulated source on the end signal. The regression runs through a mounted JavaFX label.
+
+Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catalog` admits an array in the compiled ActionExpression union so a plain action list stays data. Only an action plan is dispatchable. The original JSON stays intact. This adapter reads Kotlin module-internal schema and function accessors, so recheck it when upgrading the pinned dependency.
+
+## Verification
+
+Run `./gradlew :openui-fx:build` on JDK 17. Tests use JavaFX 21.0.6 and Monocle with software rendering. No display server is required. GitHub Actions runs the repository build on Ubuntu and publishes the JUnit totals and HTML reports.
+
+The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come from upstream commit `d347e541969ff2757e9f699977e5177bbfa3eb97`. Level 1 compares canonical trees, state, errors as a multiset, unresolved names and orphans as sets, merged statement order, validation and the round-trip case. Level 2 mounts a real JavaFX stage with test renderers for the fixture library, fires buttons, edits fields and compares host events, state and tool calls. These checks exercise the core independently of the visual catalog.
+
+| Suite | Passed | Skipped | Failed |
+| --- | ---: | ---: | ---: |
+| Level 1, including 58 programs and one 19-vector validation case | 59 | 0 | 0 |
+| Level 2, nine action and three state interactions | 12 | 0 | 0 |
+| Streaming, including every split of all 58 programs | 61 | 0 | 0 |
+| Runtime and host integration | 11 | 0 | 0 |
+| **Total** | **143** | **0** | **0** |
+
+Streaming tests evaluate intermediate frames at every two-chunk boundary, one character at a time and with four seeded random chunk patterns. Editing cases use the merged program. Additional mounted checks cover end-of-stream redefinition, background coalescing, focus, caret, selection, scroll and edits across patches.
+
+## Reproduce the standard library
+
+The bundled JSON and prompt were generated from `@openuidev/react-ui@0.20.3` and `@openuidev/lang-core@1.3.0`. Run this as an ES module in a temporary npm project with those packages installed. Copy the two outputs into `src/main/resources/dev/openuifx/` alongside the upstream license.
+
+```js
+import { writeFileSync } from "node:fs";
+import { openuiLibrary, openuiPromptOptions } from "@openuidev/react-ui/genui-lib";
+
+writeFileSync("standard.json", JSON.stringify(openuiLibrary.toSpec(), null, 2) + "\n");
+writeFileSync("prompt.txt", openuiLibrary.prompt(openuiPromptOptions));
+```
