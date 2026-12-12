@@ -44,6 +44,7 @@ public final class OpenUIView extends VBox {
     private final Object lock = new Object();
     private final List<Runnable> commands = new ArrayList<>();
     private final StringBuilder deltas = new StringBuilder();
+    private boolean hasDelta;
     private boolean scheduled;
     private final AnimationTimer pulse = new AnimationTimer() {
         @Override public void handle(long now) { flush(); }
@@ -72,6 +73,7 @@ public final class OpenUIView extends VBox {
     public void push(String delta) {
         synchronized (lock) {
             deltas.append(Objects.requireNonNull(delta));
+            hasDelta = true;
             schedule();
         }
     }
@@ -82,7 +84,16 @@ public final class OpenUIView extends VBox {
         submit(() -> session.set(full));
     }
     public void finish() { submit(session::finish); }
-    public void reset() { submit(session::reset); }
+    public void reset() {
+        // Discard any unapplied commands and deltas so resetting mid-burst skips obsolete parses.
+        synchronized (lock) {
+            deltas.setLength(0);
+            hasDelta = false;
+            commands.clear();
+            commands.add(session::reset);
+            schedule();
+        }
+    }
     public void applyPatch(String patch) {
         Objects.requireNonNull(patch);
         submit(() -> session.patch(patch));
@@ -97,9 +108,11 @@ public final class OpenUIView extends VBox {
     }
 
     private void collectDeltas() {
-        if (deltas.isEmpty()) return;
+        // Track presence explicitly so an empty delta (e.g. an initial SSE frame) still starts a session.
+        if (!hasDelta) return;
         String delta = deltas.toString();
         deltas.setLength(0);
+        hasDelta = false;
         commands.add(() -> session.push(delta));
     }
 
@@ -126,7 +139,6 @@ public final class OpenUIView extends VBox {
             commands.clear();
         }
         work.forEach(Runnable::run);
-        streaming.set(session.streaming());
         Node root = session.render();
         var problems = session.errors();
         if (root != content) {
@@ -138,7 +150,9 @@ public final class OpenUIView extends VBox {
         // evaluated tree, so valid siblings retain both their position and focus.
         var missing = new LinkedHashSet<String>();
         for (var problem : problems) {
-            if (problem.getCode() == OpenUIErrorCode.UnknownComponent) missing.add(problem.getComponent());
+            if (problem.getCode() == OpenUIErrorCode.UnknownComponent && problem.getComponent() != null) {
+                missing.add(problem.getComponent());
+            }
         }
         unknown.entrySet().removeIf(entry -> {
             if (missing.contains(entry.getKey())) return false;
@@ -152,6 +166,8 @@ public final class OpenUIView extends VBox {
             return label;
         });
         if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
+        // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
+        streaming.set(session.streaming());
     }
 
     public boolean isStreaming() { return streaming.get(); }
