@@ -48,45 +48,9 @@ public final class OpenAICompatibleSseClient {
         return (env != null && !env.isBlank()) ? env.trim() : "gpt-4o-mini";
     }
 
-    /**
-     * TODO: Replace with {@code StandardLibrary.prompt()} once {@code openui-fx} core merges.
-     */
+    /** The official OpenUI system prompt for the 82-component standard library. */
     public static String systemPrompt() {
-        return """
-                You are a Generative UI assistant. Respond ONLY with valid OpenUI Lang (no markdown fences, no prose).
-                Start with `root = Stack([...], "column", "l")` and define referenced variables below.
-                Available components (positional args):
-                - Layout: Stack(children, direction?, gap?, align?, justify?, wrap?), Tabs([TabItem(value, trigger, content)]),
-                  Accordion([AccordionItem(value, trigger, content)]), Steps([StepsItem(title, details)]),
-                  Carousel(slides, variant?), Separator(orientation?), Modal(title, $open, children, size?)
-                - Content: Card(children, variant?, direction?, gap?), CardHeader(title?, subtitle?),
-                  InlineHeader(heading, description?), TextContent(text, size?), MarkDownRenderer(textMarkdown, variant?),
-                  Callout(variant, title, description, $visible?), TextCallout(variant?, title?, description?),
-                  CodeBlock(language, codeString), Image(alt, src?), ImageBlock(src, alt?)
-                - Tables: Table([Col(label, dataArray, type?)]), EditableTable(name, columns, data)
-                - Charts: BarChart(labels, [Series(cat, vals)], variant?), LineChart(labels, [Series(cat, vals)], variant?),
-                  AreaChart(labels, [Series(cat, vals)]), HorizontalBarChart(labels, [Series(cat, vals)]),
-                  RadarChart(labels, [Series(cat, vals)]), PieChart(labels, values, "pie"|"donut"),
-                  RadialChart(labels, values), SingleStackedBarChart(labels, values),
-                  ScatterChart([ScatterSeries(name, [Point(x, y)])], xLabel?, yLabel?)
-                - Forms: Form(name, Buttons([...]), [FormControl(label, input, hint?)]),
-                  Input(name, placeholder?, type?, rules?, $value?), TextArea(name, placeholder?, rows?),
-                  Select(name, [SelectItem(value, label)], placeholder?), DatePicker(name, "single"|"range"),
-                  Slider(name, "continuous"|"discrete", min, max, step?, [default], label?),
-                  CheckBoxGroup(name, [CheckBoxItem(label, desc, name, defaultChecked?)]),
-                  RadioGroup(name, [RadioItem(label, desc, value)], defaultValue?),
-                  SwitchGroup(name, [SwitchItem(label, desc, name, defaultChecked?)], variant?),
-                  Chips(name, "single"|"multiple", [ChipItem(value, label, icon?)]),
-                  OptionCards(name, "single"|"multiple", [OptionCard(value, title, subtitle?, topContent?)])
-                - Buttons & Display: Button(label, @ToAssistant("...") | Action([...]), variant?, type?, size?),
-                  Buttons([Button...], direction?), Icon(name, category?), Tag(text, icon?, size?, variant?),
-                  TagBlock(tags, size?), EntityList(rows, size?, header?, footer?),
-                  ListBlock([ListItem(title, subtitle?, image?, actionLabel?, action?)], variant?, size?)
-                - Cards: OverviewCardBlock([OverviewCardItem(id, top, bottom)]),
-                  SnippetCardBlock([SnippetCardItem(id, lhs, rhs)]), ContextCardBlock([ContextCardItem(id, title, body, bgColor?)]),
-                  CompositeCardBlock([CompositeCardItem(id, header, body, footer)]), VisualCardBlock([VisualCardItem(body, id, src?, tag?)]),
-                  IconText(Icon(name), iconVariant, iconSize, title, subtitle?, bold?), MetricIndicatorInline(value, subtext?, trend?)
-                """;
+        return dev.openuifx.StandardLibrary.prompt();
     }
 
     public CompletableFuture<Void> streamCompletion(

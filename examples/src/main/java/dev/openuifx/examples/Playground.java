@@ -1,5 +1,7 @@
 package dev.openuifx.examples;
 
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -69,8 +71,7 @@ public final class Playground extends Application {
     private final OpenAICompatibleSseClient sseClient = new OpenAICompatibleSseClient();
     private final List<OpenAICompatibleSseClient.Message> chatHistory = new ArrayList<>();
 
-    // TODO(core-merge): swap EmbeddedOpenUIView -> dev.openuifx.OpenUIView once openui-fx core lands.
-    private OpenUIViewSurface uiView;
+    private OpenUIView uiView;
     private BorderPane rootPane;
     private TextArea codeView;
     private Label streamStatsLabel;
@@ -98,9 +99,11 @@ public final class Playground extends Application {
 
     @Override
     public void start(Stage stage) {
-        uiView = new EmbeddedOpenUIView();
+        uiView = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
         uiView.setAssistantListener(this::handleAssistantAction);
-        uiView.setEventLogListener(this::showEventToast);
+        uiView.setActionListener(event -> showEventToast(event.type() + ": "
+                + (event.humanFriendlyMessage() != null ? event.humanFriendlyMessage() : event.params())));
+        uiView.setUrlOpener(url -> getHostServices().showDocument(url));
 
         rootPane = new BorderPane();
         rootPane.getStyleClass().add("openui-root");
@@ -143,7 +146,7 @@ public final class Playground extends Application {
             } else {
                 rootPane.getStyleClass().remove("openui-dark");
             }
-            uiView.setDarkMode(darkMode);
+            uiView.setDark(darkMode);
         });
 
         Region spacer = new Region();
@@ -278,7 +281,7 @@ public final class Playground extends Application {
         VBox leftPane = new VBox(0, codeTop, codeView, liveChatBar);
 
         // Right: Live native JavaFX OpenUIView inside smooth ScrollPane
-        ScrollPane rightScroll = new ScrollPane(uiView.asNode());
+        ScrollPane rightScroll = new ScrollPane(uiView);
         rightScroll.setFitToWidth(true);
         rightScroll.setStyle("-fx-background-color: -oui-bg; -fx-background: -oui-bg;");
 
@@ -489,8 +492,8 @@ public final class Playground extends Application {
         );
     }
 
-    private void handleAssistantAction(OpenUIViewSurface.AssistantEvent event) {
-        String summary = event.message() + (event.formValues().isEmpty() ? "" : " | form=" + event.formValues());
+    private void handleAssistantAction(String message, Object context, Map<String, Object> formState) {
+        String summary = message + (formState == null || formState.isEmpty() ? "" : " | form=" + formState);
         showEventToast("@ToAssistant dispatched: " + summary);
         if (currentMode == Mode.LIVE) {
             sendLivePrompt(summary);

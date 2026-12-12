@@ -1,5 +1,9 @@
 package dev.openuifx.examples;
 
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.StandardComponents;
+
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -21,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Streams every bundled .openui demo and every 82-Component Gallery category through
- * {@link EmbeddedOpenUIView} (backed by {@code com.openui:openui-lang:1.3.0}) to prove
+ * the core {@link OpenUIView} to prove
  * zero parse/render failures and zero unknown components.
  */
 class PlaygroundDemosTest {
@@ -75,13 +79,14 @@ class PlaygroundDemosTest {
         }
 
         onFx(() -> {
-            EmbeddedOpenUIView view = new EmbeddedOpenUIView();
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             // Simulate realistic chunked streaming
             int step = 37;
             for (int i = 0; i < source.length(); i += step) {
                 view.push(source.substring(i, Math.min(source.length(), i + step)));
             }
             view.finish();
+            view.flush();
             assertFalse(view.getChildren().isEmpty(), "Expected rendered root node for " + resource);
             assertNoUnknownComponents(view, resource);
         });
@@ -92,11 +97,12 @@ class PlaygroundDemosTest {
         Map<String, String> categories = ComponentGalleryBuilder.categories();
         assertEquals(8, categories.size());
         onFx(() -> {
-            EmbeddedOpenUIView view = new EmbeddedOpenUIView();
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             for (Map.Entry<String, String> entry : categories.entrySet()) {
                 view.reset();
                 view.push(entry.getValue());
                 view.finish();
+                view.flush();
                 assertFalse(view.getChildren().isEmpty(), "Gallery rendered empty: " + entry.getKey());
                 assertNoUnknownComponents(view, entry.getKey());
             }
@@ -111,8 +117,8 @@ class PlaygroundDemosTest {
     }
 
     private static void assertNoUnknownComponents(Node node, String label) {
-        if (node instanceof Label l && l.getText() != null && l.getText().startsWith("[Unknown:")) {
-            fail("Unknown component rendered in " + label + ": " + l.getText());
+        if (node.getStyleClass().contains("openui-placeholder")) {
+            fail("Unknown component rendered in " + label + ": " + node);
         }
         if (node instanceof Parent p) {
             for (Node child : p.getChildrenUnmodifiable()) {
