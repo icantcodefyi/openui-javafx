@@ -1,80 +1,36 @@
-$confirmReset = false
-$savedBanner = false
+root = Stack([access, policy, details], "column", "m")
+access = Card([
+  CardHeader("Workspace access", "North Studio   /   48 seats   /   October review"),
+  Tabs([seatMix, roles])
+])
+seatMix = TabItem("seats", "Seat allocation", [
+  SingleStackedBarChart(["Admins", "Editors", "Viewers"], [6, 28, 14])
+])
+roles = TabItem("roles", "Permissions", [
+  Table([Col("Role", ["Admin", "Editor", "Viewer"]),
+    Col("Seats", [6, 28, 14], "number"),
+    Col("Projects", ["All", "Assigned", "Assigned"]),
+    Col("Billing", ["Manage", "Hidden", "Hidden"])])
+])
 
-root = Stack([header, savedToast, switchesCard, authCard, permissionsCard, sdkCard, policiesAccordion, dangerCard, resetModal], "column", "l")
+$mode = "Invite only"
+last = Query("read", {sheet: "access"}, "Reading policy…")
+write = Mutation("save", {sheet: "access", value: $mode})
+policy = Card([
+  InlineHeader("New members", "Draft a policy for the next review."),
+  Form("access", actions, [choice]), TextContent(last, "small")
+])
+choice = FormControl("How can members join?", RadioGroup("join", [
+  RadioItem("Invite only", "An admin sends each invitation.", "Invite only"),
+  RadioItem("Domain match", "Members with a verified studio address can join.", "Domain match")
+], "Invite only", null, $mode))
+actions = Buttons([Button("Save policy draft", Action([@Run(write), @Run(last)]))])
 
-header = Card([
-  CardHeader("Workspace Security & API Configuration", "Manage authentication policies, rate limits, and role permissions"),
-  Buttons([
-    Button("Save Settings", Action([@Set($savedBanner, true)]), "primary", "normal", "small"),
-    Button("Rotate All Keys...", Action([@Set($confirmReset, true)]), "secondary", "destructive", "small")
-  ], "row")
-], "card", "row", "m", "center", "between")
-
-savedToast = Callout("success", "Workspace Settings Saved", "Your updated security and rate-limit configuration is now live across all edge nodes.", $savedBanner)
-
-switchesCard = Card([
-  InlineHeader("Runtime Guardrails", "Toggle real-time protection mechanisms"),
-  SwitchGroup("guardrails", [
-    SwitchItem("Enforce Hardware MFA", "Require FIDO2/Passkey sign-in for all organization admins", "mfa", true),
-    SwitchItem("Audit Log Streaming", "Forward structured JSON audit events to SIEM webhook", "audit", true),
-    SwitchItem("Strict Egress Allowlist", "Block outbound tool calls to unverified domains", "egress", false),
-    SwitchItem("Auto-Expire Inactive Tokens", "Revoke personal API keys unused for 30 days", "expire", true)
-  ], "sunk")
-], "card")
-
-authCard = Card([
-  InlineHeader("Authentication & Rate Limiting", "Configure SSO provider mode and burst thresholds"),
-  RadioGroup("authMode", [
-    RadioItem("SAML 2.0 + OIDC Enterprise SSO", "Federated identity via Okta, Entra ID, or Google Workspace", "sso"),
-    RadioItem("Passkeys + Magic Link", "Passwordless authentication for smaller teams", "passkey"),
-    RadioItem("Hybrid Mode", "Allow both SSO and scoped service accounts", "hybrid")
-  ], "sso"),
-  Separator("horizontal"),
-  Slider("rateLimit", "discrete", 100, 5000, 100, [1500], "API Rate Limit (requests / minute)")
-], "card")
-
-permissionsCard = Card([
-  InlineHeader("Role Access Matrix (Inline Editable)", "Edit roles, permissions, and review dates directly in the table"),
-  EditableTable("rbac", [
-    {type: "text", key: "role", header: "Role Name"},
-    {type: "select", key: "scope", header: "Scope", options: [
-      {value: "read", label: "Read Only"},
-      {value: "write", label: "Read / Write"},
-      {value: "admin", label: "Full Admin"}
-    ]},
-    {type: "number", key: "members", header: "Seats"},
-    {type: "date-single", key: "review", header: "Next Review"}
-  ], [
-    {id: "r1", values: ["Platform SRE", "admin", 6, "2027-01-15"]},
-    {id: "r2", values: ["Product Eng", "write", 28, "2027-02-01"]},
-    {id: "r3", values: ["Data Analyst", "read", 14, "2027-03-10"]}
+details = Accordion([
+  AccordionItem("guests", "What happens to existing guests?", [
+    TextContent("Guest access stays tied to individual projects. Invitations expire after seven days.")
+  ]),
+  AccordionItem("billing", "When do seats count toward billing?", [
+    TextContent("A seat becomes active when the new member joins.")
   ])
-], "card")
-
-sdkCard = Card([
-  InlineHeader("JavaFX Client Integration Snippet", "Embed OpenUIView in any Java 17+ desktop application"),
-  CodeBlock("java", "ComponentRegistry registry = StandardComponents.createRegistry();\nOpenUIView view = new OpenUIView(registry);\nview.setAssistantListener(prompt -> llmClient.stream(prompt, view::push, view::finish));")
-], "card")
-
-policiesAccordion = Card([
-  InlineHeader("Compliance Policies", "Expand a section to inspect current controls"),
-  Accordion([
-    AccordionItem("soc2", "SOC 2 Type II Controls", [TextContent("Automated evidence collection runs daily across IAM, encryption-at-rest, and CI/CD pipelines.", "default")]),
-    AccordionItem("gdpr", "Data Residency & Retention", [TextContent("EU tenant data remains pinned in eu-west-1 with configurable 90-day log retention.", "default")]),
-    AccordionItem("keys", "KMS Envelope Encryption", [TextContent("All workspace secrets are encrypted using customer-managed AES-256-GCM keys.", "default")])
-  ])
-], "card")
-
-dangerCard = Card([
-  InlineHeader("Danger Zone", "Irreversible workspace operations"),
-  Buttons([Button("Open Key Rotation Modal", Action([@Set($confirmReset, true)]), "secondary", "destructive", "small")], "row")
-], "sunk")
-
-resetModal = Modal("Rotate All Workspace API Keys?", $confirmReset, [
-  Callout("error", "Active integrations will pause", "Existing keys will be revoked immediately. Make sure your services are configured for dual-key failover."),
-  Buttons([
-    Button("Confirm Rotation", Action([@Set($confirmReset, false), @ToAssistant("Rotate all workspace API keys and generate fresh credentials")]), "primary", "destructive", "medium"),
-    Button("Cancel", Action([@Set($confirmReset, false)]), "secondary", "normal", "medium")
-  ], "row")
-], "md")
+])

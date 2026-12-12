@@ -3,6 +3,7 @@ package dev.openuifx.examples;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
+import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.image.PixelReader;
@@ -13,72 +14,129 @@ import javafx.scene.paint.Color;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.FutureTask;
 
 /**
  * Renders each bundled demo off-screen and writes PNGs, so the README images always match the code.
  * Run with {@code ./gradlew :examples:screenshots}; no window is shown.
  */
 public final class Screenshots {
-    private static final String[] DEMOS = {
-            "01-ops-dashboard", "02-flight-booking", "03-trip-itinerary",
-            "04-analytics-report", "05-settings-panel", "06-product-catalog"
-    };
-
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args.length > 0 ? args[0] : "docs");
         Files.createDirectories(out);
-        CountDownLatch started = new CountDownLatch(1);
-        Platform.startup(started::countDown);
-        started.await();
-        CountDownLatch done = new CountDownLatch(1);
-        Platform.runLater(() -> {
-            try {
-                for (String demo : DEMOS) {
-                    render(demo, false, out.resolve(demo + ".png"));
-                }
-                render("01-ops-dashboard", false, out.resolve("playground-light.png"));
-                render("01-ops-dashboard", true, out.resolve("playground-dark.png"));
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            } finally {
-                done.countDown();
+        Platform.startup(() -> {});
+        try {
+            for (String theme : new String[]{"light", "dark"}) {
+                var finished = new CompletableFuture<Void>();
+                Platform.runLater(() -> {
+                    try {
+                        new Capture(out, theme, finished).start();
+                    } catch (Throwable t) {
+                        finished.completeExceptionally(t);
+                    }
+                });
+                finished.get();
             }
-        });
-        done.await();
-        Platform.exit();
+            for (var demo : Playground.DEMOS)
+                render(demo, false, out.resolve(demo.file() + ".png"));
+            render(Playground.DEMOS.get(0), false, out.resolve("playground-light.png"));
+            render(Playground.DEMOS.get(0), true, out.resolve("playground-dark.png"));
+        } finally {
+            Platform.exit();
+        }
     }
 
-    private static void render(String demo, boolean dark, Path file) throws IOException {
-        OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-        view.setDark(dark);
-        StackPane root = new StackPane(view);
-        root.setStyle("-fx-padding: 24; -fx-background-color: " + (dark ? "#0f1115" : "#f6f7f9") + ";");
-        Scene scene = new Scene(root, 1100, 10);
-        scene.setFill(dark ? Color.web("#0f1115") : Color.web("#f6f7f9"));
-        scene.getStylesheets().add(StandardComponents.stylesheetUrl());
-        view.push(load(demo));
-        view.finish();
+    /** Drive the real transport at 1×. Keep disk encoding outside the measured replay. */
+    private static final class Capture extends AnimationTimer {
+        private final Playground app = new Playground();
+        private final Scene scene = app.scene(Integer.getInteger("sheet.width", 1380), Integer.getInteger("sheet.height", 860));
+        private final Path out;
+        private final String theme;
+        private final CompletableFuture<Void> finished;
+        private WritableImage stream;
+
+        Capture(Path out, String theme, CompletableFuture<Void> finished) {
+            this.out = out;
+            this.theme = theme;
+            this.finished = finished;
+            if (theme.equals("dark")) app.theme();
+            app.restart();
+        }
+
+        @Override public void handle(long now) {
+            try {
+                boolean settled = app.fraction() == 1;
+                app.pulse(now);
+                layout();
+                if (stream == null && app.fraction() >= .4) {
+                    stream = scene.snapshot(null);
+                    System.out.println(theme + " mid " + app.measurements());
+                }
+                if (settled) {
+                    stop();
+                    System.out.println(theme + " end " + app.measurements());
+                    write("stream", stream);
+                    write("replay", scene.snapshot(null));
+                    app.switchMode(Playground.Mode.GALLERY);
+                    layout();
+                    write("gallery", scene.snapshot(null));
+                    app.switchMode(Playground.Mode.LIVE);
+                    layout();
+                    write("live", scene.snapshot(null));
+                    finished.complete(null);
+                }
+            } catch (Throwable t) {
+                stop();
+                finished.completeExceptionally(t);
+            }
+        }
+
+        private void layout() {
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            app.measuredLayout();
+        }
+
+        private void write(String name, WritableImage image) throws IOException {
+            Path file = out.resolve("app-" + name + "-" + theme + ".png");
+            ImageIO.write(toBuffered(image), "png", file.toFile());
+        }
+    }
+
+    private static void render(Playground.Demo demo, boolean dark, Path file) throws Exception {
+        var create = new FutureTask<>(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setDark(dark);
+            view.setToolProvider(new DemoTools());
+            view.push(demo.source());
+            view.finish();
+            view.flush();
+            return view;
+        });
+        Platform.runLater(create);
+        var view = create.get();
+        // The tool provider posts even immediately completed queries to the next FX turn.
+        var capture = new FutureTask<>(() -> snapshot(view, dark));
+        Platform.runLater(capture);
+        ImageIO.write(toBuffered(capture.get()), "png", file.toFile());
+    }
+
+    private static WritableImage snapshot(OpenUIView view, boolean dark) {
         view.flush();
+        StackPane root = new StackPane(view);
+        root.setStyle("-fx-padding: 24; -fx-background-color: " + (dark ? "#141413" : "#F3F0E8") + ";");
+        Scene scene = new Scene(root, 1100, 10);
+        scene.setFill(dark ? Color.web("#141413") : Color.web("#F3F0E8"));
+        scene.getStylesheets().add(StandardComponents.stylesheetUrl());
         root.applyCss();
         root.layout();
         double height = Math.min(2400, root.prefHeight(1100));
         root.resize(1100, height);
         root.layout();
-        WritableImage image = root.snapshot(null, new WritableImage(1100, (int) Math.ceil(height)));
-        ImageIO.write(toBuffered(image), "png", file.toFile());
-        System.out.println("wrote " + file + " (" + (int) height + "px)");
-    }
-
-    private static String load(String demo) throws IOException {
-        try (InputStream in = Screenshots.class.getResourceAsStream("demos/" + demo + ".openui")) {
-            if (in == null) throw new IOException("missing demo " + demo);
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        return root.snapshot(null, new WritableImage(1100, (int) Math.ceil(height)));
     }
 
     private static BufferedImage toBuffered(WritableImage image) {

@@ -78,18 +78,17 @@ public final class OpenAICompatibleSseClient {
             reqBuilder.header("Authorization", "Bearer " + apiKey);
         }
 
-        return http.sendAsync(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream())
-                .thenAccept(response -> {
-                    if (response.statusCode() >= 400) {
-                        String errBody = "";
-                        try (BufferedReader br = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
-                            StringBuilder sb = new StringBuilder();
-                            String l;
-                            while ((l = br.readLine()) != null) sb.append(l);
-                            errBody = sb.toString();
-                        } catch (Exception ignored) {}
-                        String msg = "HTTP " + response.statusCode() + ": " + errBody;
-                        Platform.runLater(() -> onErrorFx.accept(msg));
+        var responseFuture = http.sendAsync(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream());
+        var stream = responseFuture.thenAcceptAsync(response -> {
+                    if (response.statusCode() >= 300) {
+                        try { response.body().close(); } catch (java.io.IOException ignored) {}
+                        String hint = switch (response.statusCode()) {
+                            case 401, 403 -> "Check the API key in Settings.";
+                            case 404 -> "Check the base URL and model in Settings.";
+                            case 429 -> "Rate limit reached. Try again later.";
+                            default -> "Check the endpoint and model in Settings.";
+                        };
+                        Platform.runLater(() -> onErrorFx.accept("HTTP " + response.statusCode() + " · " + hint));
                         return;
                     }
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
@@ -97,22 +96,30 @@ public final class OpenAICompatibleSseClient {
                         while ((line = reader.readLine()) != null) {
                             if (!line.startsWith("data:")) continue;
                             String data = line.substring(5).trim();
-                            if (data.isEmpty() || "[DONE]".equals(data)) break;
+                            if (data.isEmpty()) continue;
+                            if ("[DONE]".equals(data)) break;
                             String delta = extractDeltaContent(data);
                             if (delta != null && !delta.isEmpty()) {
-                                String cleaned = delta;
-                                Platform.runLater(() -> onDeltaFx.accept(cleaned));
+                                Platform.runLater(() -> onDeltaFx.accept(delta));
                             }
                         }
                         Platform.runLater(onCompleteFx);
                     } catch (Exception e) {
-                        Platform.runLater(() -> onErrorFx.accept("Stream error: " + e.getMessage()));
+                        Platform.runLater(() -> onErrorFx.accept("Stream interrupted. Check the connection and retry."));
                     }
                 })
                 .exceptionally(ex -> {
-                    Platform.runLater(() -> onErrorFx.accept("Connection failed: " + ex.getMessage()));
+                    Platform.runLater(() -> onErrorFx.accept("Connection failed. Verify the base URL and server availability."));
                     return null;
                 });
+        stream.whenComplete((ignored, failure) -> {
+            if (!stream.isCancelled()) return;
+            // Cancelling a dependent future alone leaves a blocked SSE reader running.
+            if (!responseFuture.cancel(true)) responseFuture.thenAcceptAsync(response -> {
+                try { response.body().close(); } catch (java.io.IOException ignoredClose) {}
+            });
+        });
+        return stream;
     }
 
     private static String buildRequestJson(String model, List<Message> history) {

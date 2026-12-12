@@ -1,0 +1,338 @@
+# Stack Separator
+root = Stack([
+  TextContent("08:45   Depart"),
+  Separator("vertical"),
+  TextContent("10:15   Arrive")
+], "row", "m", "center")
+
+# Tabs TabItem
+root = Stack([Tabs([one, two])])
+one = TabItem("a", "Outbound", [
+  TextContent("08:45   Kyoto → Osaka")
+])
+two = TabItem("b", "Return", [
+  TextContent("17:10   Osaka → Kyoto")
+])
+
+# Accordion AccordionItem
+root = Stack([Accordion([
+  AccordionItem("cycles", "Bicycles", [
+    TextContent("Fold bikes before boarding.")
+  ]),
+  AccordionItem("bags", "Luggage", [
+    TextContent("Use the overhead racks.")
+  ])
+])])
+
+# Steps StepsItem
+root = Stack([Steps([
+  StepsItem("08:00", "Check in at reception."),
+  StepsItem("08:30", "Meet in the workshop."),
+  StepsItem("09:00", "Begin the field survey.")
+])])
+
+# Carousel
+root = Stack([Carousel([
+  [TextContent("01   North platform")],
+  [TextContent("02   River crossing")],
+  [TextContent("03   South platform")]
+])])
+
+# Modal
+$open = false
+root = Stack([launch, dialog])
+launch = Button("View manifest",
+  Action([@Set($open, true)]))
+dialog = Modal("Manifest", $open, [
+  TextContent("Four crates · 86 kg")
+])
+
+# Card CardHeader
+root = Stack([Card([
+  CardHeader("Field survey", "Sheet 3 of 4"),
+  TextContent("Last revised on 7 April.")
+])])
+
+# TextContent
+root = Stack([
+  TextContent("Field notes", "large-heavy"),
+  TextContent("Next reading at **14:30**."),
+  TextContent("Times in UTC", "small")
+])
+
+# MarkDownRenderer
+root = Stack([MarkDownRenderer(
+  "## Equipment\n- **2** levels\n- **3** tripods\n> Keep upright."
+)])
+
+# Callout
+root = Stack([Callout("warning",
+  "Frost expected", "Cover the outdoor probes."
+)])
+
+# TextCallout
+root = Stack([TextCallout("info",
+  "Time zone", "Readings use **UTC**."
+)])
+
+# Image
+root = Stack([Image("Contour drawing", "SAMPLE")])
+
+# ImageBlock
+root = Stack([ImageBlock("SAMPLE", "West ridge")])
+
+# ImageGallery
+root = Stack([ImageGallery([
+  {src: "SAMPLE", alt: "Ridge", details: "10 m intervals"},
+  {src: "DETAIL", alt: "Summit", details: "5 m intervals"}
+])])
+
+# CodeBlock
+root = Stack([CodeBlock("java",
+  "view.push(delta);\nview.finish();"
+)])
+
+# InlineHeader
+root = Stack([InlineHeader(
+  "Elevation", "Metres above sea level"
+)])
+
+# Table Col
+root = Stack([Table([
+  Col("Station", ["North", "Ridge", "Lake"]),
+  Col("Elevation (m)", [420, 780, 310], "number"),
+  Col("Wind (km/h)", [12, 28, 7], "number")
+])])
+
+# EditableTable
+root = Stack([EditableTable("roster", [
+  {type: "text", key: "site", header: "Station"},
+  {type: "number", key: "n", header: "Crew"}
+], [
+  {id: "1", values: ["Summit", 3]},
+  {id: "2", values: ["Base", 6]}
+])])
+
+# BarChart Series
+root = Stack([BarChart(
+  ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  [north, south], "grouped", "", "Rain (mm)"
+)])
+north = Series("North", [7, 14, 9, 18, 12])
+south = Series("South", [5, 11, 8, 12, 6])
+
+# LineChart
+root = Stack([LineChart(
+  ["06", "08", "10", "12", "14", "16", "18"],
+  [ridge, lake], "linear", "Hour", "°C"
+)])
+ridge = Series("Ridge", [5, 7, 11, 14, 12, 10, 6])
+lake = Series("Lake", [9, 10, 13, 17, 18, 14, 11])
+
+# AreaChart
+root = Stack([AreaChart(
+  ["06", "08", "10", "12", "14", "16"],
+  [Series("Flow", [2, 5, 11, 8, 6, 4])],
+  "linear", "Hour", "m³/s"
+)])
+
+# RadarChart
+root = Stack([RadarChart(
+  ["Speed", "Range", "Grip", "Comfort", "Storage"],
+  [Series("Trail", [6, 9, 10, 7, 8]),
+   Series("Road", [10, 7, 6, 8, 5])]
+)])
+
+# HorizontalBarChart
+root = Stack([HorizontalBarChart(
+  ["Lake", "Ridge", "Forest"],
+  [Series("Distance", [11, 8, 4])],
+  "grouped", "km"
+)])
+
+# PieChart
+root = Stack([PieChart(
+  ["Forest", "Meadow", "Water"],
+  [52, 31, 17], "donut"
+)])
+
+# RadialChart
+root = Stack([RadialChart(
+  ["North", "South", "West"], [90, 62, 48]
+)])
+
+# SingleStackedBarChart
+root = Stack([SingleStackedBarChart(
+  ["Rail", "Road", "Foot"], [38, 17, 6]
+)])
+
+# Slice
+root = Stack([
+  Slice("Land", 71), Slice("Water", 29),
+  TextContent("Slice is a hidden data marker. PieChart takes parallel arrays."),
+  PieChart(["Land", "Water"], [71, 29])
+])
+
+# ScatterChart ScatterSeries Point
+root = Stack([ScatterChart([series],
+  "Elevation (m)", "Temperature (°C)"
+)])
+series = ScatterSeries("Noon", [
+  Point(100, 19), Point(260, 18),
+  Point(310, 15), Point(570, 14),
+  Point(660, 10), Point(830, 9)
+])
+
+# Form FormControl
+root = Stack([Form("report", send, [
+  FormControl("Station", Input("name",
+    "Station name", "text", {required: true}))
+])])
+send = Buttons([Button("Submit",
+  @ToAssistant("Report received"))])
+
+# Label Input
+root = Stack([Label("Station"),
+  Input("station", "Station name", "text")
+])
+
+# TextArea
+root = Stack([TextArea("notes",
+  "Add observations…", 4
+)])
+
+# Select SelectItem
+root = Stack([Select("station", [
+  SelectItem("a", "North bank"),
+  SelectItem("b", "West ridge")
+], "Choose a station")])
+
+# DatePicker
+root = Stack([DatePicker("survey", "range")])
+
+# Slider
+root = Stack([Slider("minutes",
+  "discrete", 5, 60, 5, [20], "Interval (min)"
+)])
+
+# CheckBoxGroup CheckBoxItem
+root = Stack([CheckBoxGroup("kit", [
+  CheckBoxItem("Compass", "Brass", "c", true),
+  CheckBoxItem("Map", "Waterproof", "m", false)
+])])
+
+# RadioGroup RadioItem
+root = Stack([RadioGroup("units", [
+  RadioItem("Metric", "Metres", "m"),
+  RadioItem("Imperial", "Feet", "ft")
+], "m")])
+
+# SwitchGroup SwitchItem
+root = Stack([SwitchGroup("log", [
+  SwitchItem("Record GPS", "Every minute", "gps", true),
+  SwitchItem("Sync", "When online", "sync", false)
+])])
+
+# Chips ChipItem
+root = Stack([Chips("sky", "multiple", [
+  ChipItem("fog", "Fog"),
+  ChipItem("rain", "Rain"),
+  ChipItem("snow", "Snow")
+], null, ["fog"])])
+
+# OptionCards OptionCard
+root = Stack([OptionCards("route", "single", [
+  OptionCard("east", "East pass", "8 km"),
+  OptionCard("west", "River trail", "11 km")
+], null, "east")])
+
+# Button Buttons
+root = Stack([Buttons([
+  Button("Save", @ToAssistant("Save entry")),
+  Button("Cancel", @ToAssistant("Cancel entry"),
+    "secondary")
+])])
+
+# IconButton Icon
+root = Stack([IconButton("Refresh",
+  Icon("refresh-cw"), @ToAssistant("Refresh")
+)])
+
+# TagBlock
+root = Stack([TagBlock(
+  ["Alpine", "Gravel", "Loop"], "sm"
+)])
+
+# Tag
+root = Stack([Tag("Surveyed", Icon("check"),
+  "md", "success"
+)])
+
+# EntityList
+root = Stack([EntityList([
+  {left: "Ascent", right: "720 m"},
+  {left: "Descent", right: "610 m"}
+])])
+
+# ListBlock ListItem
+root = Stack([ListBlock([
+  ListItem("Trailhead", "08:30"),
+  ListItem("Summit", "11:45"),
+  ListItem("Shelter", "13:10")
+], "number")])
+
+# SnippetCardBlock SnippetCardItem IconText
+root = Stack([SnippetCardBlock([
+  SnippetCardItem("a", title, value)
+], "grid")])
+title = IconText(Icon("map-pin"),
+  "neutral", "m", "Distance", "Round trip")
+value = BoldText("number", "12 km")
+
+# OverviewCardBlock OverviewCardItem MetricIndicatorInline
+root = Stack([OverviewCardBlock([
+  OverviewCardItem("a", title, metric)
+], "grid")])
+title = IconText(Icon("activity"),
+  "neutral", "m", "Footfall", "Visitors")
+metric = MetricIndicatorInline("2,310",
+  "Last week", {direction: "up", value: 5})
+
+# ContextCardBlock ContextCardItem
+root = Stack([ContextCardBlock([
+  ContextCardItem("n", "North trail",
+    "Expect **snow** above 900 m."),
+  ContextCardItem("s", "South trail",
+    "Bridge closed for repairs.")
+], "grid")])
+
+# CompositeCardBlock CompositeCardItem Text BoldText
+root = Stack([CompositeCardBlock([
+  CompositeCardItem("kit", title, [detail],
+    {price: price})
+], "grid")])
+title = Text("text", "Map case")
+detail = Text("text", "Waterproof", "A4")
+price = BoldText("number", "$19", "per case")
+
+# VisualCardBlock VisualCardItem
+root = Stack([VisualCardBlock([
+  VisualCardItem(BoldText("text", "North ridge"),
+    "a", "SAMPLE", Tag("1:500"), "Contours")
+], "grid")])
+
+# ImageText
+root = Stack([ImageText("SAMPLE", "Contours",
+  "North ridge", "Sheet 4", true, "horizontal", 64
+)])
+
+# ImageTextLarge
+root = Stack([ImageTextLarge("SAMPLE",
+  "Contours", "North ridge", "Sheet 4", true
+)])
+
+# MetricIndicatorWithStrikethrough
+root = Stack([MetricIndicatorWithStrikethrough(
+  "$18", "Map case", "$24",
+  {direction: "down", value: 25}
+)])
