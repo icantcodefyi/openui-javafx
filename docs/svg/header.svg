@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="232" viewBox="0 0 880 232" role="img" aria-label="OPENUI/FX — Streams LLM answers into native JavaFX controls">
+  <title>OPENUI/FX</title>
+  <rect width="880" height="232" fill="#F3F0E8"/>
+
+  <!-- Corner registration marks -->
+  <g stroke="#5C5A54" stroke-width="1" fill="none">
+    <path d="M4 16h8M16 4v8M868 16h8M864 4v8M4 216h8M16 220v8M868 216h8M864 220v8"/>
+  </g>
+
+  <!-- Interior surface fills (drawn before outer frame stroke) -->
+  <rect x="16" y="16" width="848" height="32" fill="#FBF9F4"/>
+  <rect x="608" y="174" width="256" height="42" fill="#FBF9F4"/>
+
+  <!-- Top specification bar -->
+  <line x1="16" y1="48" x2="864" y2="48" stroke="#CFCABD" stroke-width="1"/>
+  <text x="32" y="36" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="2" fill="#5C5A54">OPENUI-JAVAFX · SPECIFICATION SHEET</text>
+  <text x="848" y="36" text-anchor="end" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" letter-spacing="1.6" fill="#5C5A54">OPENUI 1.0  /  JAVAFX 21  /  JDK 17+</text>
+
+  <!-- Subtle plotter registration dot grid in left drafting field -->
+  <g fill="#D8D3C6">
+    <circle cx="48" cy="72" r="1"/><circle cx="88" cy="72" r="1"/><circle cx="128" cy="72" r="1"/><circle cx="168" cy="72" r="1"/><circle cx="208" cy="72" r="1"/><circle cx="248" cy="72" r="1"/><circle cx="288" cy="72" r="1"/><circle cx="328" cy="72" r="1"/><circle cx="368" cy="72" r="1"/><circle cx="408" cy="72" r="1"/><circle cx="448" cy="72" r="1"/><circle cx="488" cy="72" r="1"/><circle cx="528" cy="72" r="1"/><circle cx="568" cy="72" r="1"/>
+    <circle cx="48" cy="112" r="1"/><circle cx="88" cy="112" r="1"/><circle cx="128" cy="112" r="1"/><circle cx="168" cy="112" r="1"/><circle cx="208" cy="112" r="1"/><circle cx="248" cy="112" r="1"/><circle cx="288" cy="112" r="1"/><circle cx="328" cy="112" r="1"/><circle cx="368" cy="112" r="1"/><circle cx="408" cy="112" r="1"/><circle cx="448" cy="112" r="1"/><circle cx="488" cy="112" r="1"/><circle cx="528" cy="112" r="1"/><circle cx="568" cy="112" r="1"/>
+    <circle cx="48" cy="152" r="1"/><circle cx="88" cy="152" r="1"/><circle cx="128" cy="152" r="1"/><circle cx="168" cy="152" r="1"/><circle cx="208" cy="152" r="1"/><circle cx="248" cy="152" r="1"/><circle cx="288" cy="152" r="1"/><circle cx="328" cy="152" r="1"/><circle cx="368" cy="152" r="1"/><circle cx="408" cy="152" r="1"/><circle cx="448" cy="152" r="1"/><circle cx="488" cy="152" r="1"/><circle cx="528" cy="152" r="1"/><circle cx="568" cy="152" r="1"/>
+    <circle cx="48" cy="192" r="1"/><circle cx="88" cy="192" r="1"/><circle cx="128" cy="192" r="1"/><circle cx="168" cy="192" r="1"/><circle cx="208" cy="192" r="1"/><circle cx="248" cy="192" r="1"/><circle cx="288" cy="192" r="1"/><circle cx="328" cy="192" r="1"/><circle cx="368" cy="192" r="1"/><circle cx="408" cy="192" r="1"/><circle cx="448" cy="192" r="1"/><circle cx="488" cy="192" r="1"/><circle cx="528" cy="192" r="1"/><circle cx="568" cy="192" r="1"/>
+  </g>
+
+  <!-- Official brand mark (exact geometry from mark-ink.svg, vertically centered in 48..216) -->
+  <g transform="translate(36 84) scale(1.5)">
+    <path d="M4 12h4M12 4v4M52 4v4M56 12h4M4 52h4M12 56v4M52 56v4M56 52h4" stroke="#1A1A18" stroke-width="1.5" fill="none"/>
+    <rect x="12" y="12" width="40" height="40" stroke="#1A1A18" stroke-width="4" fill="none"/>
+    <path d="M22 44V22H42V30" stroke="#1A1A18" stroke-width="4" fill="none" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M42 30V39" stroke="#E0482C" stroke-width="4" stroke-linecap="butt"/>
+    <circle cx="42" cy="41" r="3.4" fill="#E0482C"/>
+  </g>
+
+  <!-- Official wordmark: OPENUI/FX in Plex Mono SemiBold, tracked +1.5, only slash vermilion -->
+  <text x="156" y="114" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="40" font-weight="600" letter-spacing="1.5" fill="#1A1A18">OPENUI<tspan fill="#E0482C">/</tspan>FX</text>
+
+  <!-- Pen-plotted vermilion rule (draws left to right once) -->
+  <line x1="156" y1="130" x2="536" y2="130" stroke="#CFCABD" stroke-width="1"/>
+  <line x1="156" y1="130" x2="536" y2="130" stroke="#E0482C" stroke-width="2">
+    <animate attributeName="x2" from="156" to="536" dur="0.75s" begin="0.1s" fill="freeze" calcMode="spline" keySplines="0.22 1 0.36 1" keyTimes="0;1"/>
+  </line>
+
+  <!-- Subtitle -->
+  <text x="156" y="156" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="13" fill="#1A1A18">Streams LLM answers into native JavaFX controls</text>
+  <text x="156" y="180" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" letter-spacing="1.2" fill="#5C5A54">ZERO WEBVIEW  ·  82/82 COMPONENTS  ·  59/59 L1  ·  12/12 L2</text>
+
+  <!-- Engineering Title Block (x=608..864, y=48..216) -->
+  <g>
+    <line x1="608" y1="48" x2="608" y2="216" stroke="#1A1A18" stroke-width="1"/>
+    <line x1="608" y1="90" x2="864" y2="90" stroke="#CFCABD" stroke-width="1"/>
+    <line x1="608" y1="132" x2="864" y2="132" stroke="#CFCABD" stroke-width="1"/>
+    <line x1="608" y1="174" x2="864" y2="174" stroke="#CFCABD" stroke-width="1"/>
+    <line x1="693" y1="48" x2="693" y2="90" stroke="#CFCABD" stroke-width="1"/>
+    <line x1="779" y1="48" x2="779" y2="90" stroke="#CFCABD" stroke-width="1"/>
+    <line x1="736" y1="132" x2="736" y2="174" stroke="#CFCABD" stroke-width="1"/>
+
+    <text x="620" y="63" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">SHEET</text>
+    <text x="620" y="81" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="13" font-weight="600" fill="#1A1A18">01</text>
+
+    <text x="705" y="63" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">REV</text>
+    <text x="705" y="81" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="13" font-weight="600" fill="#1A1A18">0.1</text>
+
+    <text x="791" y="63" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">SCALE</text>
+    <text x="791" y="81" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="13" font-weight="600" fill="#1A1A18">1:1</text>
+
+    <text x="620" y="105" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">DRAWN BY</text>
+    <text x="620" y="123" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12.5" font-weight="600" fill="#1A1A18">icantcodefyi</text>
+
+    <text x="620" y="147" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">DATE</text>
+    <text x="620" y="165" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12.5" font-weight="600" fill="#1A1A18">2026-12</text>
+
+    <text x="748" y="147" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">TRACK</text>
+    <text x="748" y="165" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="#1A1A18">RENDERER</text>
+
+    <text x="620" y="189" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.8" fill="#5C5A54">PROGRAM</text>
+    <text x="620" y="206" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.2" fill="#1A1A18">BURN THE CHAT · OPENUI</text>
+  </g>
+
+  <!-- Outer drafting frame (drawn last so corners stay crisp) -->
+  <rect x="16" y="16" width="848" height="200" fill="none" stroke="#1A1A18" stroke-width="1"/>
+</svg>
