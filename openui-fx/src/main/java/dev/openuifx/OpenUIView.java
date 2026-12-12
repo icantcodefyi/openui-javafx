@@ -51,8 +51,11 @@ public final class OpenUIView extends VBox {
     public OpenUIView(Library library, ComponentRegistry registry) {
         session = new Session(library, registry, this::invalidateFrame, this::emit);
         setFillWidth(true);
-        getStyleClass().add("openui-fx");
+        getStyleClass().addAll("openui-fx", "openui-root");
         getStylesheets().add(Objects.requireNonNull(getClass().getResource("openui-fx.css")).toExternalForm());
+        var components = getClass().getResource("components/openui-fx-components.css");
+        if (components != null) getStylesheets().add(components.toExternalForm());
+        else getStyleClass().add("openui-standalone");
         sceneProperty().addListener((obs, previous, scene) -> {
             session.polling(scene != null);
             if (scene != null) invalidateFrame();
@@ -132,7 +135,11 @@ public final class OpenUIView extends VBox {
         for (var problem : problems) {
             if (problem.getCode() == OpenUIErrorCode.UnknownComponent) missing.add(problem.getComponent());
         }
-        unknown.keySet().removeIf(type -> !missing.contains(type) && getChildren().remove(unknown.get(type)));
+        unknown.entrySet().removeIf(entry -> {
+            if (missing.contains(entry.getKey())) return false;
+            getChildren().remove(entry.getValue());
+            return true;
+        });
         for (String type : missing) unknown.computeIfAbsent(type, name -> {
             var label = new Label("Unsupported component · " + name);
             label.getStyleClass().add("openui-placeholder");
@@ -154,8 +161,8 @@ public final class OpenUIView extends VBox {
     public void setTheme(Theme next) {
         theme = Objects.requireNonNull(next);
         session.theme(theme);
-        getStyleClass().remove("dark");
-        if (theme.dark()) getStyleClass().add("dark");
+        getStyleClass().removeAll("dark", "openui-dark");
+        if (theme.dark()) getStyleClass().addAll("dark", "openui-dark");
         invalidateFrame();
     }
 

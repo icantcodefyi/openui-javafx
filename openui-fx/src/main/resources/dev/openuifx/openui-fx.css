@@ -1,9 +1,9 @@
 .openui-fx {
-    -oui-ink: #192238;
-    -oui-muted: #647087;
+    -oui-ink: #0f172a;
+    -oui-muted: #64748b;
     -oui-surface: #ffffff;
-    -oui-border: #dce1eb;
-    -oui-accent: #3458da;
+    -oui-border: #e2e8f0;
+    -oui-accent: #2563eb;
     -oui-on-accent: white;
     -fx-font-size: 14px;
     -fx-base: -oui-surface;
@@ -15,14 +15,14 @@
     -fx-accent: -oui-accent;
 }
 .openui-fx.dark {
-    -oui-ink: #edf1fa;
-    -oui-muted: #a6b1c6;
-    -oui-surface: #161c29;
-    -oui-border: #354054;
-    -oui-accent: #91aaff;
-    -oui-on-accent: #101829;
+    -oui-ink: #f8fafc;
+    -oui-muted: #94a3b8;
+    -oui-surface: #131c31;
+    -oui-border: #25334a;
+    -oui-accent: #3b82f6;
+    -oui-on-accent: white;
 }
-.openui-fx .button {
+.openui-standalone .button {
     -fx-background-radius: 8;
     -fx-background-color: -oui-accent;
     -fx-text-fill: -oui-on-accent;
@@ -30,21 +30,21 @@
     -fx-padding: 9 16;
     -fx-cursor: hand;
 }
-.openui-fx .button:hover { -fx-background-color: derive(-oui-accent, -9%); }
-.openui-fx .button:pressed { -fx-background-color: derive(-oui-accent, -18%); }
-.openui-fx .button:focused {
+.openui-standalone .button:hover { -fx-background-color: derive(-oui-accent, -9%); }
+.openui-standalone .button:pressed { -fx-background-color: derive(-oui-accent, -18%); }
+.openui-standalone .button:focused {
     -fx-background-insets: -3, -1, 0;
     -fx-background-color: -oui-accent, -oui-surface, -oui-accent;
 }
-.openui-fx .text-input, .openui-fx .combo-box-base {
+.openui-standalone .text-input, .openui-standalone .combo-box-base {
     -fx-text-fill: -oui-ink;
     -fx-prompt-text-fill: -oui-muted;
     -fx-background-radius: 8, 7;
     -fx-background-color: -oui-border, -oui-surface;
     -fx-background-insets: 0, 1;
 }
-.openui-fx .text-input { -fx-padding: 9 11; }
-.openui-fx .text-input:focused, .openui-fx .combo-box-base:focused {
+.openui-standalone .text-input { -fx-padding: 9 11; }
+.openui-standalone .text-input:focused, .openui-standalone .combo-box-base:focused {
     -fx-background-color: -oui-accent, -oui-surface;
     -fx-background-insets: -1, 1;
 }

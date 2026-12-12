@@ -4,10 +4,10 @@ import java.util.List;
 
 /** Design tokens used by both the stylesheet and custom drawings. */
 public enum Themes implements Theme {
-    LIGHT("#3458da", "#192238", "#647087", "#ffffff", "#dce1eb",
-            List.of("#3458da", "#008a83", "#e79431", "#9762cc", "#d95867", "#369ac9")),
-    DARK("#91aaff", "#edf1fa", "#a6b1c6", "#161c29", "#354054",
-            List.of("#91aaff", "#54cdbd", "#ffc074", "#c799ff", "#ff8897", "#67ccff"));
+    LIGHT("#2563eb", "#0f172a", "#64748b", "#ffffff", "#e2e8f0",
+            List.of("#2563eb", "#008a83", "#e79431", "#9762cc", "#d95867", "#369ac9")),
+    DARK("#3b82f6", "#f8fafc", "#94a3b8", "#131c31", "#25334a",
+            List.of("#3b82f6", "#54cdbd", "#ffc074", "#c799ff", "#ff8897", "#67ccff"));
 
     private final String accent, foreground, muted, surface, border;
     private final List<String> palette;

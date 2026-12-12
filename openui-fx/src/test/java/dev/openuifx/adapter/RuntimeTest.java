@@ -5,7 +5,9 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.*;
 import javafx.collections.ListChangeListener;
+import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.*;
 
 import java.util.*;
@@ -192,6 +194,92 @@ class RuntimeTest {
             app.view.flush();
             assertTrue(app.view.getState().isEmpty());
             assertNull(app.view.lookup(".openui-placeholder"));
+        });
+    }
+
+    @Test void deferredChildrenCanMountBetweenPulses() throws Exception {
+        fx(() -> {
+            app.registry.register("Card", new FxComponent() {
+                public Node create(UINode ui, RenderContext ctx) {
+                    var box = new VBox(new Button("Expand"));
+                    update(box, ui, ctx);
+                    return box;
+                }
+                public boolean update(Node node, UINode ui, RenderContext ctx) {
+                    var children = ((VBox) node).getChildren();
+                    var button = (Button) children.get(0);
+                    var info = ui.props().children("children").get(0);
+                    button.setOnAction(event -> children.add(ctx.render(info)));
+                    if (children.size() > 1) assertSame(children.get(1), ctx.render(info));
+                    return true;
+                }
+            });
+            app.load("root = Stack([Card(\"More\", [details])])\ndetails = Text(\"Revealed\")");
+            ((Button) app.view.lookup(".button")).fire();
+            assertEquals("Revealed", label("details"));
+            app.view.flush();
+            assertEquals("Revealed", label("details"));
+        });
+    }
+
+    @Test void cyclesAndTheirDependentsStayBlocked() throws Exception {
+        fx(() -> {
+            app.responses.put("tool", "data");
+            app.load("""
+                    root = Stack([Text(c)])
+                    a = Query("tool", {from: b}, "a")
+                    b = Query("tool", {from: a}, "b")
+                    c = Query("tool", {from: a}, "c")
+                    """);
+            assertTrue(app.calls.isEmpty());
+            assertTrue(app.view.getErrors().stream().anyMatch(e -> e.getCode() == OpenUIErrorCode.QueryCycle));
+        });
+    }
+
+    @Test void standardControlsReachHostCallbacks() throws Exception {
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), app.registry);
+            var messages = new ArrayList<Object>();
+            view.setAssistantListener((message, context, state) -> {
+                messages.add(message);
+                messages.add(context);
+                messages.add(state.get("$name"));
+            });
+            view.setUrlOpener(messages::add);
+            view.setText("""
+                    $name = ""
+                    root = Stack([name, go])
+                    name = Input("name", "Name", "text", null, $name)
+                    go = Button("Send", Action([@ToAssistant("Hi", 0), @OpenUrl("https://example.org"),
+                        @OpenUrl("file:///not-a-web-url")]))
+                    """);
+            view.flush();
+            ((TextField) view.lookup("#name")).setText("Lin");
+            view.flush();
+            ((Button) view.lookup("#go")).fire();
+            assertEquals(List.of("Hi", 0d, "Lin", "https://example.org"), messages);
+        });
+    }
+
+    @Test void resetInvalidatesInFlightActionContinuation() throws Exception {
+        var pending = new CompletableFuture<>();
+        fx(() -> {
+            app.view.setToolProvider((tool, args) -> pending);
+            app.load("""
+                    root = Stack([save])
+                    save = Button("Save", Action([@Run(request), @ToAssistant("done")]))
+                    request = Mutation("save", {})
+                    """);
+            app.click("save");
+            app.view.reset();
+            app.view.flush();
+        });
+        pending.complete("done");
+        app.settle();
+        fx(() -> {
+            assertTrue(app.events.isEmpty());
+            assertTrue(app.view.getChildren().isEmpty());
+            assertTrue(app.view.getState().isEmpty());
         });
     }
 

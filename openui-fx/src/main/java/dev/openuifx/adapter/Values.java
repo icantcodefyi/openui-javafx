@@ -28,8 +28,13 @@ final class Values {
     }
 
     static UINode node(OpenUIElement e, String path, Library lib) {
-        String key = path + (e.getStatementId() == null ? "" : "#" + e.getStatementId());
+        String identity = identity(e);
+        String key = path + (identity == null ? "" : "#" + identity);
         return new UINode(e.getTypeName(), key, new Properties(e, key, lib));
+    }
+
+    private static String identity(OpenUIElement element) {
+        return element.getStatementId() != null ? element.getStatementId() : element.getComponentId();
     }
 
     private static Object convert(OpenUIValue value, String path, Library lib) {
@@ -45,8 +50,8 @@ final class Values {
                 // Unresolved siblings disappear from arrays. Use per-id occurrence numbers
                 // for references, so a later insertion before a field cannot move its key.
                 String index = Integer.toString(items.size());
-                if (item instanceof OpenUIElement child && child.getStatementId() != null) {
-                    index = "ref" + occurrences.merge(child.getStatementId(), 1, Integer::sum);
+                if (item instanceof OpenUIElement child && identity(child) != null) {
+                    index = "ref" + occurrences.merge(identity(child), 1, Integer::sum);
                 }
                 items.add(convert(item, path + "[" + index + "]", lib));
             }

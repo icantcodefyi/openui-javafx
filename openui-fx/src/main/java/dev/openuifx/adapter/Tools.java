@@ -18,6 +18,8 @@ final class Tools {
         String key;
         long version;
         boolean pending, retry, failed;
+        OpenUIValue defaults;
+        List<String> parents = List.of();
         double interval;
         PauseTransition timer;
 
@@ -61,11 +63,34 @@ final class Tools {
     Map<String, Object> status() {
         var loading = new ArrayList<String>();
         var refetching = new ArrayList<String>();
+        Map<String, Object> snapshot = new LinkedHashMap<>();
         queries.forEach((id, q) -> {
-            if (q.pending) (data.containsKey(id) ? refetching : loading).add(id);
+            snapshot.put(id, unwrap(data.getOrDefault(id, q.defaults)));
+            if (pending(id)) {
+                loading.add(id);
+                if (data.containsKey(id)) refetching.add(id);
+            }
         });
-        return Map.of("__openui_loading", List.copyOf(loading), "__openui_refetching", List.copyOf(refetching),
-                "__openui_errors", Map.copyOf(errors));
+        mutations.forEach((id, m) -> snapshot.put(id, map((OpenUIObject) of(Map.of(
+                "status", m.getStatus().getWire(), "data", m.getData(), "error", m.getError())))));
+        snapshot.put("__openui_loading", List.copyOf(loading));
+        snapshot.put("__openui_refetching", List.copyOf(refetching));
+        snapshot.put("__openui_errors", List.copyOf(errors.values()));
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    private boolean pending(String id) {
+        var visited = new HashSet<String>();
+        var queue = new ArrayDeque<String>();
+        queue.add(id);
+        while (!queue.isEmpty()) {
+            String current = queue.removeFirst();
+            var q = queries.get(current);
+            if (q == null || !visited.add(current)) continue;
+            if (q.pending) return true;
+            if (q.key == null) queue.addAll(q.parents);
+        }
+        return false;
     }
 
     void sync() {
@@ -76,6 +101,8 @@ final class Tools {
             active.add(id);
             var q = queries.computeIfAbsent(id, ignored -> new Request());
             var node = program.toQueryNode(statement, session.context());
+            q.defaults = node.getDefaults();
+            q.parents = Objects.requireNonNullElse(node.getWaitFor(), List.of());
             double interval = Objects.requireNonNullElse(node.getRefreshInterval(), 0d);
             if (interval != q.interval) {
                 q.stop();
@@ -98,8 +125,14 @@ final class Tools {
             errors.remove(id);
             return true;
         });
-        for (var m : program.getMutationStatements()) active.add(m.getStatementId());
-        mutations.keySet().retainAll(active);
+        var mutationIds = new HashSet<String>();
+        for (var m : program.getMutationStatements()) {
+            String id = m.getStatementId();
+            mutationIds.add(id);
+            mutations.putIfAbsent(id, new MutationResult(MutationResult.Status.Idle, NIL, NIL));
+        }
+        mutations.keySet().retainAll(mutationIds);
+        active.addAll(mutationIds);
         errors.keySet().retainAll(active);
     }
 

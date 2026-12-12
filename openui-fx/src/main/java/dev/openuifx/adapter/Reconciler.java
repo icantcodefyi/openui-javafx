@@ -11,7 +11,7 @@ final class Reconciler {
     private record Mounted(String type, FxComponent renderer, Node node, Context context) {}
     private final Session session;
     private final ComponentRegistry registry;
-    private Map<String, Mounted> mounted = Map.of();
+    private Map<String, Mounted> mounted = new HashMap<>();
     private Map<String, Mounted> next;
     private final Fields page;
     private final Map<String, Fields> forms = new HashMap<>();
@@ -63,7 +63,10 @@ final class Reconciler {
             session.renderError(ui, failure);
             return placeholder(ui.type());
         }
-        next.put(key, new Mounted(ui.type(), renderer, node, context));
+        // A tab or accordion can mount a child in an event handler between frames.
+        // Make it reusable now, then prune inactive siblings on the next full pass.
+        Map<String, Mounted> destination = next != null ? next : mounted;
+        destination.put(key, new Mounted(ui.type(), renderer, node, context));
         return node;
     }
 
@@ -77,7 +80,10 @@ final class Reconciler {
     private final class Context implements RenderContext {
         UINode current;
         Fields fields;
-        public Node render(UINode child) { return Reconciler.this.render(child, fields); }
+        public Node render(UINode child) {
+            if (next == null) session.changed();
+            return Reconciler.this.render(child, fields);
+        }
         public boolean isStreaming() { return session.streaming(); }
         public FormScope form() { return fields; }
         public Theme theme() { return session.theme; }
