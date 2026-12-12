@@ -21,3 +21,10 @@ Rules:
   (add methods with defaults); never break signatures without noting it in CONTRACT.md.
 - Java 17, JavaFX 21, Gradle wrapper (`./gradlew`). No WebView.
 - Commit often with clear messages on your own branch.
+
+## Core integration
+
+- `dev.openuifx.OpenUIView` accepts `StandardLibrary.load()` and a ComponentRegistry. `dev.openuifx.StandardLibrary.prompt()` returns the generated system prompt.
+- New types under `dev.openuifx.api` are AssistantListener (message, context, formState), ToolProvider (tool, args → CompletableFuture), ActionEvent and Themes (LIGHT / DARK). No existing signatures change.
+- `view.setText(full)` loads completed text, `push(delta)` streams until `finish()`. `view.setDark(boolean)`, `view.setTheme(Theme)`, `view.setUrlOpener(Consumer<String>)`, `view.setActionListener(Consumer<ActionEvent>)`, `getState()`, `getErrors()`, `errorsProperty()` and `streamingProperty()` are available.
+- `ctx.form()` is always a scope. Its formName() is null outside a Form. Values are raw field values, the runtime wraps them for host events. `ctx.dispatch(null)` sends the current button label as a default assistant message. CSS root classes are openui-fx and dark.

@@ -1,0 +1,31 @@
+package dev.openuifx.api;
+
+import java.util.List;
+
+/** Design tokens used by both the stylesheet and custom drawings. */
+public enum Themes implements Theme {
+    LIGHT("#3458da", "#192238", "#647087", "#ffffff", "#dce1eb",
+            List.of("#3458da", "#008a83", "#e79431", "#9762cc", "#d95867", "#369ac9")),
+    DARK("#91aaff", "#edf1fa", "#a6b1c6", "#161c29", "#354054",
+            List.of("#91aaff", "#54cdbd", "#ffc074", "#c799ff", "#ff8897", "#67ccff"));
+
+    private final String accent, foreground, muted, surface, border;
+    private final List<String> palette;
+
+    Themes(String accent, String foreground, String muted, String surface, String border, List<String> palette) {
+        this.accent = accent;
+        this.foreground = foreground;
+        this.muted = muted;
+        this.surface = surface;
+        this.border = border;
+        this.palette = palette;
+    }
+
+    public String accent() { return accent; }
+    public String foreground() { return foreground; }
+    public String muted() { return muted; }
+    public String surface() { return surface; }
+    public String border() { return border; }
+    public List<String> palette() { return palette; }
+    public boolean dark() { return this == DARK; }
+}
