@@ -6,6 +6,7 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
+import dev.openuifx.components.support.PlotterMotion;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -13,7 +14,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -26,6 +27,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -69,12 +71,6 @@ public final class TableComponents {
             state.grid.getStyleClass().add("openui-table-grid");
             state.grid.setMaxWidth(Double.MAX_VALUE);
 
-            ScrollPane scroller = new ScrollPane(state.grid);
-            scroller.getStyleClass().add("openui-carousel-scroll");
-            scroller.setFitToWidth(true);
-            scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-            scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-
             state.prevBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
             state.prevBtn.setGraphic(IconGlyphs.createIcon("chevron-left", null, 14));
             state.prevBtn.setOnAction(e -> {
@@ -99,9 +95,10 @@ public final class TableComponents {
             state.pager.setAlignment(Pos.CENTER_RIGHT);
             state.pager.getChildren().addAll(state.prevBtn, state.pageInfo, state.nextBtn);
 
-            wrapper.getChildren().addAll(scroller, state.pager);
+            wrapper.getChildren().addAll(state.grid, state.pager);
             wrapper.getProperties().put("openui.table.state", state);
             update(wrapper, node, ctx);
+            PlotterMotion.animateEntrance(wrapper, ctx);
             return wrapper;
         }
 
@@ -158,17 +155,18 @@ public final class TableComponents {
             for (int c = 0; c < cols.size(); c++) {
                 ColumnConstraints cc = new ColumnConstraints();
                 cc.setHgrow(Priority.ALWAYS);
-                cc.setMinWidth(80);
+                cc.setMinWidth(72);
+                cc.setFillWidth(true);
                 grid.getColumnConstraints().add(cc);
 
-                Label hdr = new Label(cols.get(c).label());
+                boolean isNum = "number".equalsIgnoreCase(cols.get(c).type());
+                Label hdr = new Label(cols.get(c).label().toUpperCase(Locale.ROOT));
                 hdr.getStyleClass().add("openui-table-header-cell");
                 hdr.setMaxWidth(Double.MAX_VALUE);
-                if ("number".equalsIgnoreCase(cols.get(c).type())) {
-                    hdr.setAlignment(Pos.CENTER_RIGHT);
-                }
+                hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 HBox hdrWrap = new HBox(hdr);
                 hdrWrap.getStyleClass().add("openui-table-header-row");
+                hdrWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 HBox.setHgrow(hdr, Priority.ALWAYS);
                 grid.add(hdrWrap, c, 0);
             }
@@ -179,32 +177,49 @@ public final class TableComponents {
             int start = state.currentPage * PAGE_SIZE;
             int end = Math.min(start + PAGE_SIZE, totalRows);
 
-            for (int ri = start; ri < end; ri++) {
-                int gridRow = (ri - start) + 1;
-                for (int ci = 0; ci < cols.size(); ci++) {
-                    ColDef col = cols.get(ci);
-                    Object cell = ri < col.data().size() ? col.data().get(ri) : null;
+            if (totalRows == 0) {
+                boolean streaming = state.lastCtx != null && state.lastCtx.isStreaming();
+                Label emptyLbl = new Label(streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]");
+                emptyLbl.getStyleClass().add("openui-table-empty");
+                HBox emptyRow = new HBox(emptyLbl);
+                emptyRow.setAlignment(Pos.CENTER);
+                grid.add(emptyRow, 0, 1, cols.size(), 1);
+            } else {
+                for (int ri = start; ri < end; ri++) {
+                    int gridRow = (ri - start) + 1;
+                    boolean isLastRow = (ri == end - 1);
+                    for (int ci = 0; ci < cols.size(); ci++) {
+                        ColDef col = cols.get(ci);
+                        Object cell = ri < col.data().size() ? col.data().get(ri) : null;
+                        boolean isNum = "number".equalsIgnoreCase(col.type());
 
-                    HBox cellWrap = new HBox();
-                    cellWrap.getStyleClass().add("openui-table-row");
-                    cellWrap.setAlignment("number".equalsIgnoreCase(col.type()) ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
-                    cellWrap.setPadding(new Insets(8, 12, 8, 12));
+                        HBox cellWrap = new HBox();
+                        cellWrap.getStyleClass().add("openui-table-row");
+                        if (isLastRow) cellWrap.getStyleClass().add("openui-table-row-last");
+                        cellWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
 
-                    if (cell instanceof UINode uiCell && state.lastCtx != null) {
-                        Node rendered = state.lastCtx.render(uiCell);
-                        if (rendered != null) cellWrap.getChildren().add(rendered);
-                    } else {
-                        String text = formatCell(cell, col.type());
-                        Label l = new Label(text);
-                        l.getStyleClass().add("openui-table-cell");
-                        l.setPadding(Insets.EMPTY);
-                        if ("number".equalsIgnoreCase(col.type())) {
-                            l.getStyleClass().add("openui-table-cell-number");
+                        if (cell instanceof UINode uiCell && state.lastCtx != null) {
+                            Node rendered = state.lastCtx.render(uiCell);
+                            if (rendered != null) cellWrap.getChildren().add(rendered);
+                        } else {
+                            String text = formatCell(cell, col.type());
+                            Label l = new Label(text);
+                            l.getStyleClass().add("openui-table-cell");
+                            l.setMinHeight(Region.USE_PREF_SIZE);
+                            if (isNum) {
+                                l.getStyleClass().add("openui-table-cell-number");
+                                l.setAlignment(Pos.CENTER_RIGHT);
+                                l.setMaxWidth(Double.MAX_VALUE);
+                                HBox.setHgrow(l, Priority.ALWAYS);
+                            } else {
+                                l.setWrapText(true);
+                                l.setMaxWidth(Double.MAX_VALUE);
+                                HBox.setHgrow(l, Priority.ALWAYS);
+                            }
+                            cellWrap.getChildren().add(l);
                         }
-                        l.setWrapText(true);
-                        cellWrap.getChildren().add(l);
+                        grid.add(cellWrap, ci, gridRow);
                     }
-                    grid.add(cellWrap, ci, gridRow);
                 }
             }
 
@@ -267,11 +282,7 @@ public final class TableComponents {
 
             EditableTableState state = new EditableTableState();
             state.grid.getStyleClass().add("openui-table-grid");
-
-            ScrollPane scroller = new ScrollPane(state.grid);
-            scroller.getStyleClass().add("openui-carousel-scroll");
-            scroller.setFitToWidth(true);
-            scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            state.grid.setMaxWidth(Double.MAX_VALUE);
 
             Button addRowBtn = new Button("+ Add Row");
             addRowBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
@@ -300,9 +311,10 @@ public final class TableComponents {
             HBox footer = new HBox(8, addRowBtn, state.statusLbl, spacer, saveBtn);
             footer.setAlignment(Pos.CENTER_LEFT);
 
-            wrapper.getChildren().addAll(scroller, footer);
+            wrapper.getChildren().addAll(state.grid, footer);
             wrapper.getProperties().put("openui.editable.state", state);
             update(wrapper, node, ctx);
+            PlotterMotion.animateEntrance(wrapper, ctx);
             return wrapper;
         }
 
@@ -377,10 +389,11 @@ public final class TableComponents {
                 EditCol col = state.columns.get(c);
                 ColumnConstraints cc = new ColumnConstraints();
                 cc.setHgrow(Priority.ALWAYS);
-                cc.setMinWidth(col.width() != null ? col.width() : 110);
+                cc.setMinWidth(col.width() != null ? col.width() : 100);
+                cc.setFillWidth(true);
                 grid.getColumnConstraints().add(cc);
 
-                Label hdr = new Label(col.header());
+                Label hdr = new Label(col.header().toUpperCase(Locale.ROOT));
                 hdr.getStyleClass().add("openui-table-header-cell");
                 hdr.setMaxWidth(Double.MAX_VALUE);
                 HBox wrap = new HBox(hdr);
@@ -391,6 +404,7 @@ public final class TableComponents {
 
             for (int r = 0; r < state.rows.size(); r++) {
                 final int rowIdx = r;
+                boolean isLastRow = (r == state.rows.size() - 1);
                 Map<String, Object> rowMap = state.rows.get(r);
                 List<Object> vals = (List<Object>) rowMap.computeIfAbsent("values", k -> new ArrayList<>());
                 while (vals.size() < state.columns.size()) vals.add("");
@@ -398,7 +412,8 @@ public final class TableComponents {
                 for (int c = 0; c < state.columns.size(); c++) {
                     final int colIdx = c;
                     EditCol col = state.columns.get(c);
-                    String currentVal = vals.get(c) == null ? "" : String.valueOf(vals.get(c));
+                    Object rawCell = vals.get(c);
+                    String currentVal = formatEditableValue(rawCell, col.type());
 
                     Node editor = buildEditor(col, currentVal, nextVal -> {
                         state.userEdited = true;
@@ -408,22 +423,54 @@ public final class TableComponents {
 
                     HBox cell = new HBox(editor);
                     cell.getStyleClass().add("openui-table-row");
-                    cell.setPadding(new Insets(5, 8, 5, 8));
+                    if (isLastRow) cell.getStyleClass().add("openui-table-row-last");
+                    cell.setPadding(new Insets(6, 10, 6, 10));
                     HBox.setHgrow(editor, Priority.ALWAYS);
                     grid.add(cell, c, rowIdx + 1);
                 }
             }
         }
 
+        private String formatEditableValue(Object raw, String type) {
+            if (raw == null) return "";
+            if ("number".equalsIgnoreCase(type)) {
+                Double d = ComponentSupport.toDouble(raw);
+                if (d != null) {
+                    if (d == Math.rint(d) && Math.abs(d) < 1e12) {
+                        return Long.toString(d.longValue());
+                    }
+                    return String.valueOf(d);
+                }
+            }
+            return String.valueOf(raw);
+        }
+
         private Node buildEditor(EditCol col, String initial, java.util.function.Consumer<Object> onChange) {
-            return switch (col.type().toLowerCase()) {
+            return switch (col.type().toLowerCase(Locale.ROOT)) {
                 case "select" -> {
-                    ComboBox<String> cb = new ComboBox<>();
+                    ComboBox<SelectOpt> cb = new ComboBox<>();
                     cb.getStyleClass().add("openui-select");
                     cb.setMaxWidth(Double.MAX_VALUE);
-                    for (SelectOpt opt : col.options()) cb.getItems().add(opt.value());
-                    if (!initial.isEmpty()) cb.setValue(initial);
-                    cb.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n));
+                    cb.setCellFactory(lv -> new ListCell<>() {
+                        @Override protected void updateItem(SelectOpt item, boolean empty) {
+                            super.updateItem(item, empty);
+                            setText(empty || item == null ? null : item.label());
+                        }
+                    });
+                    cb.setButtonCell(new ListCell<>() {
+                        @Override protected void updateItem(SelectOpt item, boolean empty) {
+                            super.updateItem(item, empty);
+                            setText(empty || item == null ? null : item.label());
+                        }
+                    });
+                    cb.getItems().addAll(col.options());
+                    if (!initial.isEmpty()) {
+                        col.options().stream()
+                                .filter(o -> o.value().equals(initial))
+                                .findFirst()
+                                .ifPresent(cb::setValue);
+                    }
+                    cb.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n.value()));
                     yield cb;
                 }
                 case "date-single" -> {
@@ -438,7 +485,7 @@ public final class TableComponents {
                 }
                 case "number" -> {
                     TextField tf = new TextField(initial);
-                    tf.getStyleClass().add("openui-input");
+                    tf.getStyleClass().addAll("openui-input", "openui-inline-number");
                     tf.textProperty().addListener((obs, o, n) -> {
                         Double d = ComponentSupport.toDouble(n);
                         onChange.accept(d != null ? d : n);

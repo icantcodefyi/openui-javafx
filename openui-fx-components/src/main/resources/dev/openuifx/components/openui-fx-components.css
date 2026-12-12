@@ -122,13 +122,23 @@
     -fx-padding: 8;
 }
 
-/* Streaming / pending state: subtle dashed outline & reduced opacity */
-.openui-streaming {
-    -fx-opacity: 0.72;
+/* Streaming / pending state: leaf interactive controls only (prevents nested opacity compounding) */
+.openui-btn.openui-streaming,
+.openui-input.openui-streaming,
+.openui-textarea.openui-streaming,
+.openui-select.openui-streaming,
+.openui-datepicker.openui-streaming,
+.openui-chip.openui-streaming,
+.openui-option-card.openui-streaming,
+.openui-switch-track.openui-streaming,
+.openui-slider-box.openui-streaming {
+    -fx-opacity: 0.62;
 }
 .openui-btn.openui-streaming,
 .openui-input.openui-streaming,
-.openui-select.openui-streaming {
+.openui-select.openui-streaming,
+.openui-chip.openui-streaming,
+.openui-option-card.openui-streaming {
     -fx-border-style: segments(4, 3);
 }
 
@@ -181,6 +191,9 @@
 .openui-root .scroll-bar .decrement-arrow {
     -fx-shape: "";
     -fx-padding: 0;
+}
+.openui-root .scroll-bar:disabled {
+    -fx-opacity: 0;
 }
 .openui-root .scroll-pane > .corner {
     -fx-background-color: transparent;
@@ -348,6 +361,10 @@
 
 .openui-accordion-trigger:hover {
     -fx-background-color: -oui-surface-hover;
+}
+.openui-accordion-trigger:focused {
+    -fx-border-color: -oui-accent;
+    -fx-border-width: 1;
 }
 .openui-accordion-trigger-open {
     -fx-background-color: -oui-surface-sunk;
@@ -671,6 +688,7 @@
     -fx-font-size: 12px;
     -fx-text-fill: -oui-code-fg;
     -fx-padding: 12 14;
+    -fx-alignment: top-left;
 }
 
 /* Images — drafted plate frames */
@@ -1360,6 +1378,9 @@
 .openui-switch-track:hover {
     -fx-border-color: -oui-fg;
 }
+.openui-switch-track:focused {
+    -fx-border-color: -oui-accent;
+}
 .openui-switch-track-on {
     -fx-background-color: -oui-ink-solid;
     -fx-border-color: -oui-ink-solid;
@@ -1396,6 +1417,9 @@
     -fx-background-color: -oui-surface-hover;
     -fx-border-color: -oui-fg;
 }
+.openui-chip:focused {
+    -fx-border-color: -oui-accent;
+}
 .openui-chip-selected {
     -fx-background-color: -oui-accent-soft;
     -fx-border-color: -oui-accent;
@@ -1423,6 +1447,9 @@
 .openui-option-card:hover {
     -fx-border-color: -oui-fg;
     -fx-background-color: -oui-surface-hover;
+}
+.openui-option-card:focused {
+    -fx-border-color: -oui-accent;
 }
 .openui-option-card-selected {
     -fx-border-color: -oui-accent -oui-border-strong -oui-border-strong -oui-border-strong;
@@ -1549,7 +1576,15 @@
     -fx-tick-label-fill: -oui-muted;
     -fx-tick-label-font-family: "IBM Plex Mono", monospace;
     -fx-tick-label-font-size: 10.5px;
-    -fx-border-color: -oui-border-strong;
+    -fx-border-color: transparent;
+}
+.openui-chart .axis:bottom {
+    -fx-border-color: -oui-border-strong transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.openui-chart .axis:left {
+    -fx-border-color: transparent -oui-border-strong transparent transparent;
+    -fx-border-width: 0 1 0 0;
 }
 .openui-chart .axis-tick-mark,
 .openui-chart .axis-minor-tick-mark {
