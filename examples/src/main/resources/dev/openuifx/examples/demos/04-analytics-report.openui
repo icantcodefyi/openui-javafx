@@ -2,7 +2,7 @@ root = Stack([growth, mix, review], "column", "m")
 growth = Card([
   CardHeader("Quarterly subscriptions", "Q4   /   Monthly recurring revenue   /   USD thousands"),
   AreaChart(months, [team, studio], "linear", "", "USD (k)", 220),
-  TextContent("December closed at **$805k** across both plans, up **$187k** since October.")
+  TextContent("December closed at $805k across both plans, up $187k since October.")
 ])
 months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 team = Series("Team", [310, 345, 390, 420, 475, 530])

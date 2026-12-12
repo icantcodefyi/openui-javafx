@@ -1,17 +1,15 @@
-root = Stack([report, services, handover], "column", "m")
+root = Stack([header, trend, summary, services, handover], "column", "m")
 
-report = Card([
-  CardHeader("Checkout latency", "Production   /   14 Oct   /   08:00–15:00 UTC"),
-  trend, summary
-])
-trend = LineChart(hours, [east, west], "linear", "UTC", "p99 (ms)", 240)
+header = CardHeader("Checkout latency",
+  "Production   /   14 Oct   /   08:00–15:00 UTC")
+trend = LineChart(hours, [east, west], "linear", "UTC", "p99 (ms)", 214)
 hours = ["08", "09", "10", "11", "12", "13", "14", "15"]
 east = Series("US East", [95, 108, 98, 119, 142, 124, 131, 116])
 west = Series("EU West", [122, 134, 141, 185, 318, 266, 194, 152])
 summary = TextCallout("warning", "EU West peaked at 318 ms",
   "Two hourly samples exceeded the **250 ms** target. Both regions are back within budget.")
 
-services = Card([Tabs([byRegion, byService])])
+services = Tabs([byRegion, byService])
 byRegion = TabItem("regions", "Regions", [
   BarChart(["US East", "EU West"], [Series("Requests / s", [4780, 3640])], "grouped")
 ])
@@ -25,6 +23,10 @@ owners = Col("On call", ["A. Patel", "L. Park", "D. Li", "M. Ortiz"])
 $note = "Review the noon deployment with L. Park"
 last = Query("read", {sheet: "ops"}, "Reading shift log…")
 write = Mutation("save", {sheet: "ops", value: $note})
-handover = Card([Form("shift", actions, [entry]), TextContent(last, "small")])
+handover = Card([
+  InlineHeader("Shift log", "15:00 UTC   /   Checkout"),
+  Form("shift", actions, [entry]),
+  TextContent(last, "small")
+])
 entry = FormControl("Handover note", Input("note", "Next action", "text", {required: true}, $note))
 actions = Buttons([Button("Log handover", Action([@Run(write), @Run(last)]))])

@@ -3,6 +3,7 @@ package dev.openuifx.examples;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
+import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.image.PixelReader;
@@ -15,9 +16,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.FutureTask;
 import java.util.concurrent.CompletableFuture;
-import javafx.animation.AnimationTimer;
+import java.util.concurrent.FutureTask;
 
 /**
  * Renders each bundled demo off-screen and writes PNGs, so the README images always match the code.
@@ -40,15 +40,10 @@ public final class Screenshots {
                 });
                 finished.get();
             }
-            FutureTask<Void> demos = new FutureTask<>(() -> {
-                for (var demo : Playground.DEMOS)
-                    render(demo, false, out.resolve(demo.file() + ".png"));
-                render(Playground.DEMOS.get(0), false, out.resolve("playground-light.png"));
-                render(Playground.DEMOS.get(0), true, out.resolve("playground-dark.png"));
-                return null;
-            });
-            Platform.runLater(demos);
-            demos.get();
+            for (var demo : Playground.DEMOS)
+                render(demo, false, out.resolve(demo.file() + ".png"));
+            render(Playground.DEMOS.get(0), false, out.resolve("playground-light.png"));
+            render(Playground.DEMOS.get(0), true, out.resolve("playground-dark.png"));
         } finally {
             Platform.exit();
         }
@@ -111,26 +106,37 @@ public final class Screenshots {
         }
     }
 
-    private static void render(Playground.Demo demo, boolean dark, Path file) throws IOException {
-        OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-        view.setDark(dark);
-        view.setToolProvider(new DemoTools());
+    private static void render(Playground.Demo demo, boolean dark, Path file) throws Exception {
+        var create = new FutureTask<>(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setDark(dark);
+            view.setToolProvider(new DemoTools());
+            view.push(demo.source());
+            view.finish();
+            view.flush();
+            return view;
+        });
+        Platform.runLater(create);
+        var view = create.get();
+        // The tool provider posts even immediately completed queries to the next FX turn.
+        var capture = new FutureTask<>(() -> snapshot(view, dark));
+        Platform.runLater(capture);
+        ImageIO.write(toBuffered(capture.get()), "png", file.toFile());
+    }
+
+    private static WritableImage snapshot(OpenUIView view, boolean dark) {
+        view.flush();
         StackPane root = new StackPane(view);
         root.setStyle("-fx-padding: 24; -fx-background-color: " + (dark ? "#141413" : "#F3F0E8") + ";");
         Scene scene = new Scene(root, 1100, 10);
         scene.setFill(dark ? Color.web("#141413") : Color.web("#F3F0E8"));
         scene.getStylesheets().add(StandardComponents.stylesheetUrl());
-        view.push(demo.source());
-        view.finish();
-        view.flush();
         root.applyCss();
         root.layout();
         double height = Math.min(2400, root.prefHeight(1100));
         root.resize(1100, height);
         root.layout();
-        WritableImage image = root.snapshot(null, new WritableImage(1100, (int) Math.ceil(height)));
-        ImageIO.write(toBuffered(image), "png", file.toFile());
-        System.out.println("wrote " + file + " (" + (int) height + "px)");
+        return root.snapshot(null, new WritableImage(1100, (int) Math.ceil(height)));
     }
 
     private static BufferedImage toBuffered(WritableImage image) {

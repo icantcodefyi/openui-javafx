@@ -27,3 +27,14 @@ A refresh alone left a light rectangle in the graphite gallery. The list skin cr
 ## Pass 4 · Compact transport
 
 The 960 × 620 run confirmed the graphite cell fix. The sparkline crossed the first rule by six pixels with a two-digit rate and would get worse at 4×. Scale its x coordinates to the actual remaining cell width. A long string also drove the short-window rate nearly to zero. Use a trailing second of lexical tokens and freeze the average at completion. Require a positive root layout height before reporting first paint.
+
+## Pass 5 · Opening frame and exports
+
+The integrated component theme fixed the dim chart. The outer card around the opening plot still pushed all four service rows out of view when the last tab mounted. A single Stack now lays out the header, chart, annotation and tabs directly. The table fits at launch size. Standalone exports were capturing the query defaults. Snapshot one FX turn later so the session notebook has answered.
+
+## Reading the instrument
+
+- TOK/S counts OpenUI lexer tokens, excluding newlines and EOF. The trace samples the trailing second about eight times per second. The final value is the overall average over active elapsed time. A quoted string is a single token. Replay speed controls delivery, so this is not a renderer benchmark.
+- FIRST PAINT uses the first post-layout observation of a positive-height rendered root. It includes time waiting for enough input to draw. It cannot measure when the physical display presents that frame.
+- STATEMENTS shows parsed statements excluding an incomplete tail, over the known total. Replay can pre-parse its complete source. Live can only include known unresolved references and the partial tail in its denominator.
+- REUSED counts successful in-place component updates. RECREATED counts calls to create at a key previously mounted in this message, including tab remounts. PASS counts successful root renders. These numbers include user- and tool-triggered reconciliations. They exclude internal JavaFX skin nodes.

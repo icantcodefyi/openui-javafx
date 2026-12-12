@@ -15,7 +15,7 @@ specs = TabItem("specs", "Specifications", [
 ])
 shortlist = ContextCardBlock([
   ContextCardItem("a", "A16", "Compact tower for writing and code review."),
-  ContextCardItem("b", "B32", "Cuts **65 seconds** from the A16 build time."),
+  ContextCardItem("b", "B32", "Cuts 65 seconds from the A16 build time."),
   ContextCardItem("c", "C64", "Extra memory for concurrent builds and virtual machines.")
 ], "grid")
 $model = "B32"
