@@ -11,6 +11,12 @@ import javafx.util.Duration;
 import java.util.Locale;
 
 final class SheetUI {
+    static final String ICON_PLAY = "M3 2 L10 6 L3 10 Z";
+    static final String ICON_PAUSE = "M2.5 2 H5 V10 H2.5 Z M7 2 H9.5 V10 H7 Z";
+    static final String ICON_STEP = "M2 2 L7.5 6 L2 10 Z M8.5 2 H10 V10 H8.5 Z";
+    static final String ICON_RESET = "M9.5 6 A3.8 3.8 0 1 1 8.4 3.3 M8.8 1.5 L8.8 4 L6.3 4";
+    static final String ICON_PRESENT = "M1.5 2.5 H10.5 V9.5 H1.5 Z M4.5 4.5 L8 6 L4.5 7.5 Z";
+
     private SheetUI() {}
 
     static <T extends Node> T style(T node, String... styles) {
@@ -54,11 +60,10 @@ final class SheetUI {
     }
 
     /** Crisp 12x12 technical-drawing vector glyph (no emoji). */
-    static Node glyph(String svgPath, String... classes) {
+    static Node glyph(String svgPath, boolean stroked) {
         var path = new SVGPath();
         path.setContent(svgPath);
-        path.getStyleClass().add("glyph");
-        path.getStyleClass().addAll(classes);
+        path.getStyleClass().add(stroked ? "glyph-stroke" : "glyph-fill");
         var box = new StackPane(path);
         box.setMinSize(12, 12);
         box.setPrefSize(12, 12);
@@ -77,6 +82,27 @@ final class SheetUI {
             button.setTooltip(tooltip);
         }
         return button;
+    }
+
+    /** Full-width sidebar button with title flush-left and shortcut aligned flush-right. */
+    static Button navButton(String title, String shortcut, String hint, Runnable action, String... classes) {
+        Button button = style(button(title, hint, action), classes);
+        var left = style(new Label(title), "sheet-text", "nav-label");
+        var right = label(shortcut, "shortcut");
+        var content = row(8, left, gap(), right);
+        content.setMaxWidth(Double.MAX_VALUE);
+        button.setGraphic(content);
+        button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        button.setMaxWidth(Double.MAX_VALUE);
+        return button;
+    }
+
+    static void updateNavLabel(Button button, String title, String shortcut) {
+        button.setText(title);
+        if (button.getGraphic() instanceof HBox box && box.getChildren().size() >= 3) {
+            if (box.getChildren().get(0) instanceof Label l) l.setText(title);
+            if (box.getChildren().get(2) instanceof Label r) r.setText(shortcut);
+        }
     }
 
     static HBox row(double gap, Node... items) {

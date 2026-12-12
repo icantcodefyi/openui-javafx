@@ -4,10 +4,13 @@ import dev.openuifx.OpenUIView;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.css.PseudoClass;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -39,28 +42,38 @@ public final class Playground extends Application {
             new Demo("Workstations", "06-product-catalog"));
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
     private static final String MOD = System.getProperty("os.name").startsWith("Mac") ? "⌘" : "Ctrl+";
+    private static final long DEMO_HOLD_NANOS = 2_400_000_000L;
 
     private final BorderPane root = style(new BorderPane(), "sheet");
     private final BorderPane center = new BorderPane();
     private final Plot plot = new Plot();
     private final InstrumentStrip strip = new InstrumentStrip();
     private final SourceTape tape = new SourceTape(this::toggleTape);
-    private final Button find = style(button("Find component", "Search · " + MOD + "K", this::find), "nav");
-    private final Label state = label("", "micro", "signal");
+    private final Button find = navButton("Find component", MOD + "K", "Search · " + MOD + "K", this::find, "nav", "footer-nav");
+    private final Button theme = navButton("Graphite", MOD + "D", "Switch paper and graphite · " + MOD + "D", this::theme, "nav", "theme");
+    private final Circle stateDot = style(new Circle(3), "status-dot");
+    private final Label state = label("", "micro");
+    private final Label sheetNum = label("", "micro", "muted");
+    private final Label sheetTitle = label("", "sheet-heading");
     private final Label progress = label("", "micro");
     private final Label notice = label("", "notice-text");
     private final HBox noticeBar = style(row(8, expand(notice), button("Dismiss", "Dismiss notice", this::dismissNotice)), "notice");
     private final VBox bottomDock = new VBox();
     private final HBox transportBar;
-    private final Button play = style(button("Pause", "Play or pause · Space", this::toggle), "primary");
-    private final Button step = button("Step", "Pause and advance one chunk", this::step);
-    private final Button theme = button("", "Switch paper and graphite · " + MOD + "D", this::theme);
+    private final Button play = style(button("Pause", "Play or pause · Space", this::toggle), "primary", "transport-btn");
+    private final Button step = style(button("Step", "Pause and advance one chunk · .", this::step), "transport-btn");
+    private final Button restartBtn = style(button("Restart", "Restart sheet · " + MOD + "R", this::restart), "transport-btn");
+    private final Button presentBtn = style(button("Present", "Presentation reel 01→06 · " + MOD + "P", this::togglePresentation), "transport-btn");
     private final Button showSource = button("Source", "Show source inspector", this::toggleTape);
+    private final MenuButton speeds = style(new MenuButton("1×"), "speed");
     private final TextField search = style(new TextField(), "entry");
+    private final Button clearSearch = style(button("×", "Clear filter", () -> search.clear()), "clear-search");
     private final VBox index = new VBox();
+    private final VBox controlsGuide;
     private final List<Button> demos = new ArrayList<>();
     private final Map<Mode, Button> modes = new EnumMap<>(Mode.class);
     private final Map<String, String> gallery = ComponentGalleryBuilder.snippets();
+    private final List<String> allComponents = gallery.keySet().stream().sorted().toList();
     private final ListView<String> names = style(new ListView<>(), "catalog");
     private final DemoTools tools = new DemoTools();
     private final Random chunks = new Random(42);
@@ -69,27 +82,63 @@ public final class Playground extends Application {
     private final AnimationTimer timer = new AnimationTimer() {
         @Override public void handle(long now) { pulse(now); }
     };
-    private boolean dark, paused;
+    private VBox legendPane;
+    private boolean dark, paused, presenting;
     private Mode mode;
     private OpenUIView view;
     private StreamMeter meter;
     private String source = "", component = "BarChart";
     private int sheet, cursor;
     private double speed = 1;
-    private long nextTick;
+    private long nextTick, demoHoldUntil;
     private boolean pendingMountHighlight;
 
     Playground() {
         transportBar = style(row(12, label("TAPE", "micro"), expand(position), progress), "transport");
         noticeBar.setVisible(false);
         noticeBar.setManaged(false);
+        step.setGraphic(glyph(ICON_STEP, false));
+        restartBtn.setGraphic(glyph(ICON_RESET, true));
+        presentBtn.setGraphic(glyph(ICON_PRESENT, true));
+        for (double value : new double[]{.5, 1, 1.5, 2, 3, 4}) {
+            var item = new MenuItem(speedLabel(value));
+            item.setOnAction(e -> {
+                speed = value;
+                speeds.setText(speedLabel());
+                transport();
+            });
+            speeds.getItems().add(item);
+        }
+        speeds.setTooltip(new Tooltip("Playback speed"));
+        controlsGuide = buildControlsGuide();
+    }
+
+    private VBox buildControlsGuide() {
+        return style(new VBox(5,
+                label("CONTROLS", "micro", "muted"),
+                keymapRow("Space", "Play / pause"),
+                keymapRow(".", "Step chunk"),
+                keymapRow(MOD + "R", "Restart sheet"),
+                keymapRow(MOD + "P", "Demo reel"),
+                keymapRow(MOD + "[ ]", "Switch sheet")), "sidebar-guide");
+    }
+
+    private static HBox keymapRow(String keys, String desc) {
+        var k = label(keys, "micro", "keymap-key");
+        k.setMinWidth(52);
+        return row(6, k, label(desc, "muted", "guide-copy"));
     }
 
     @Override public void start(Stage stage) {
+        var rawArgs = getParameters() != null ? getParameters().getRaw() : List.<String>of();
+        boolean launchDemo = rawArgs.contains("--demo");
+        boolean launchDark = rawArgs.contains("--dark");
         stage.setTitle("OPENUI/FX  Playground");
         BrandMark.applyIcons(stage);
         stage.setScene(scene());
-        restart();
+        if (launchDark) theme();
+        if (launchDemo) enterPresentation();
+        else restart();
         stage.setMinWidth(960);
         stage.setMinHeight(620);
         stage.show();
@@ -104,7 +153,8 @@ public final class Playground extends Application {
     Scene scene() { return scene(1380, 860); }
 
     Scene scene(int width, int height) {
-        root.setLeft(legend());
+        legendPane = legend();
+        root.setLeft(legendPane);
         // TODO remove the system fallback when the component library always bundles Plex.
         if (Playground.class.getResource("/dev/openuifx/components/fonts/IBMPlexMono-Regular.ttf") == null)
             root.getStyleClass().add("system-fonts");
@@ -115,14 +165,13 @@ public final class Playground extends Application {
         Scene scene = new Scene(root, width, height);
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), width < 1180);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("playground.css")).toExternalForm());
-        tape.prefWidthProperty().bind(scene.widthProperty().multiply(.29));
+        tape.prefWidthProperty().bind(scene.widthProperty().multiply(.30));
         scene.widthProperty().addListener((o, old, w) -> {
             boolean compact = w.doubleValue() < 1180;
             root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), compact);
         });
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
         scene.addPostLayoutPulseListener(this::measuredLayout);
-        theme.setText("Graphite   " + MOD + "D");
         return scene;
     }
 
@@ -135,10 +184,8 @@ public final class Playground extends Application {
                 case GALLERY -> "Gallery";
                 case LIVE -> "Live";
             };
-            Button b = style(button(name, name + " · " + MOD + (m.ordinal() + 1), () -> switchMode(m)), "nav");
-            b.setGraphic(label(MOD + (m.ordinal() + 1), "shortcut"));
-            b.setContentDisplay(ContentDisplay.RIGHT);
-            b.setMaxWidth(Double.MAX_VALUE);
+            String sc = MOD + (m.ordinal() + 1);
+            Button b = navButton(name, sc, name + " · " + sc, () -> switchMode(m), "nav", "mode-nav");
             modes.put(m, b);
             legend.getChildren().add(b);
         }
@@ -166,28 +213,38 @@ public final class Playground extends Application {
         });
         search.setPromptText("Find component   " + MOD + "K");
         search.setAccessibleText("Search all components");
-        search.textProperty().addListener((o, a, b) -> filter());
+        search.textProperty().addListener((o, a, b) -> {
+            clearSearch.setVisible(!b.isEmpty());
+            clearSearch.setManaged(!b.isEmpty());
+            filter();
+        });
         search.setOnAction(e -> names.requestFocus());
-        theme.getStyleClass().add("theme");
-        theme.setMaxWidth(Double.MAX_VALUE);
+        clearSearch.setVisible(false);
+        clearSearch.setManaged(false);
 
-        find.setGraphic(label(MOD + "K", "shortcut"));
-        find.setContentDisplay(ContentDisplay.RIGHT);
-        find.setMaxWidth(Double.MAX_VALUE);
         legend.getChildren().addAll(expand(index), find, theme);
         return legend;
     }
 
     private void filter() {
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
-        var matches = gallery.keySet().stream().filter(s -> s.toLowerCase(Locale.ROOT).contains(query)).sorted().toList();
+        var matches = allComponents.stream().filter(s -> s.toLowerCase(Locale.ROOT).contains(query)).toList();
         names.getItems().setAll(matches);
         if (matches.isEmpty()) {
             meter = null;
+            plot.clearHighlight();
             strip.clear();
-            strip.title("GALLERY", "1:1");
-            toolbar(label("No results", "heading"));
-            plot.content.getChildren().setAll(label("Try a shorter component name.", "muted"));
+            strip.title("GALLERY", "0 MATCHES", "1:1");
+            toolbar(label("No matching components", "heading"));
+            var card = style(new VBox(10,
+                    label("00  /  NO MATCHES", "micro", "muted"),
+                    label("No component matches \"" + search.getText().strip() + "\"", "heading"),
+                    label("Try a broader term such as Chart, Table, Card, or Form.", "muted"),
+                    button("Clear filter", "Reset search query", () -> {
+                        search.clear();
+                        search.requestFocus();
+                    })), "empty");
+            plot.content.getChildren().setAll(card);
             tape.show("", false);
         } else {
             String selected = matches.contains(component) ? component : matches.get(0);
@@ -197,38 +254,91 @@ public final class Playground extends Application {
     }
 
     private void find() {
+        if (presenting) exitPresentation();
         if (mode != Mode.GALLERY) switchMode(Mode.GALLERY);
         search.requestFocus();
         search.selectAll();
     }
 
     private void shortcut(KeyEvent e) {
-        if (e.getCode() == KeyCode.ESCAPE && plot.closeSettings()) {
-            e.consume();
-            return;
+        if (e.getCode() == KeyCode.ESCAPE) {
+            if (plot.closeSettings()) { e.consume(); return; }
+            if (presenting) { exitPresentation(); e.consume(); return; }
         }
         if (e.isShortcutDown()) {
             switch (e.getCode()) {
-                case DIGIT1 -> switchMode(Mode.REPLAY);
-                case DIGIT2 -> switchMode(Mode.GALLERY);
-                case DIGIT3 -> switchMode(Mode.LIVE);
+                case DIGIT1 -> { if (presenting) exitPresentation(); switchMode(Mode.REPLAY); }
+                case DIGIT2 -> { if (presenting) exitPresentation(); switchMode(Mode.GALLERY); }
+                case DIGIT3 -> { if (presenting) exitPresentation(); switchMode(Mode.LIVE); }
                 case D -> theme();
                 case K -> find();
+                case P -> togglePresentation();
                 case R -> { if (mode == Mode.REPLAY) restart(); else return; }
+                case OPEN_BRACKET -> { if (!stepSheet(-1)) return; }
+                case CLOSE_BRACKET -> { if (!stepSheet(1)) return; }
                 default -> { return; }
             }
-        } else if (e.getCode() == KeyCode.SPACE && mode == Mode.REPLAY) {
+        } else if ((e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.PERIOD) && mode == Mode.REPLAY) {
             for (var n = root.getScene().getFocusOwner(); n != null; n = n.getParent())
                 if (n instanceof OpenUIView || n instanceof TextInputControl) return;
-            toggle();
+            if (e.getCode() == KeyCode.SPACE) toggle();
+            else step();
         } else return;
         e.consume();
     }
 
+    private boolean stepSheet(int delta) {
+        if (mode == Mode.REPLAY) {
+            sheet = Math.floorMod(sheet + delta, DEMOS.size());
+            restart();
+            return true;
+        }
+        if (mode == Mode.GALLERY && !names.getItems().isEmpty()) {
+            int idx = names.getSelectionModel().getSelectedIndex();
+            int next = Math.floorMod(idx + delta, names.getItems().size());
+            names.getSelectionModel().select(next);
+            names.scrollTo(next);
+            return true;
+        }
+        return false;
+    }
+
+    void togglePresentation() {
+        if (presenting) exitPresentation();
+        else enterPresentation();
+    }
+
+    void enterPresentation() {
+        presenting = true;
+        demoHoldUntil = 0;
+        speed = 1;
+        speeds.setText(speedLabel());
+        sheet = 0;
+        root.setLeft(null);
+        if (root.getRight() == null) toggleTape();
+        tape.setPresentation(true);
+        if (mode != Mode.REPLAY) switchMode(Mode.REPLAY);
+        else restart();
+    }
+
+    void exitPresentation() {
+        if (!presenting) return;
+        presenting = false;
+        demoHoldUntil = 0;
+        root.setLeft(legendPane);
+        tape.setPresentation(false);
+        if (mode == Mode.REPLAY) {
+            buildReplayToolbar();
+            transport();
+        }
+    }
+
+    boolean isPresenting() { return presenting; }
+
     void theme() {
         dark = !dark;
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
-        theme.setText((dark ? "Paper" : "Graphite") + "   " + MOD + "D");
+        updateNavLabel(theme, dark ? "Paper" : "Graphite", MOD + "D");
         plot.dark(dark);
         names.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
         names.refresh();
@@ -243,11 +353,13 @@ public final class Playground extends Application {
         showSource.setVisible(!open);
     }
 
-    private void toolbar(javafx.scene.Node... items) {
+    private void toolbar(Node... items) {
         var bar = style(row(8, items), "toolbar");
-        bar.getChildren().add(showSource);
-        showSource.setManaged(root.getRight() == null);
-        showSource.setVisible(showSource.isManaged());
+        if (!presenting) {
+            bar.getChildren().add(showSource);
+            showSource.setManaged(root.getRight() == null);
+            showSource.setVisible(showSource.isManaged());
+        }
         center.setTop(bar);
     }
 
@@ -283,20 +395,34 @@ public final class Playground extends Application {
             case REPLAY -> {
                 index.getChildren().add(label("DEMO SHEETS", "micro", "section"));
                 index.getChildren().addAll(demos);
+                index.getChildren().addAll(gap(), controlsGuide);
                 restart();
             }
             case GALLERY -> {
                 if (root.getRight() == null) toggleTape();
+                var searchBox = style(new StackPane(search, clearSearch), "search");
+                StackPane.setAlignment(clearSearch, Pos.CENTER_RIGHT);
                 index.getChildren().addAll(label("COMPONENTS / " + gallery.size(), "micro", "section"),
-                        style(new StackPane(search), "search"), expand(names));
+                        searchBox, expand(names));
                 filter();
             }
             case LIVE -> {
-                index.getChildren().addAll(label("CONNECTION", "micro", "section"), live.connection());
+                index.getChildren().addAll(label("CONNECTION", "micro", "section"), expand(live.connection()));
                 toolbar(label("Session log", "heading"), gap(), live.clearButton(), live.settingsButton());
                 center.setBottom(live.composer());
                 live.show();
             }
+        }
+    }
+
+    private void buildReplayToolbar() {
+        var statusCluster = style(row(6, stateDot, state), "status-cluster");
+        if (presenting) {
+            var exit = style(button("ESC · Exit", "Exit presentation mode · Esc", this::exitPresentation), "exit-present");
+            var divider = style(new Region(), "v-rule");
+            toolbar(BrandMark.lockup(), divider, sheetNum, sheetTitle, gap(), statusCluster, exit);
+        } else {
+            toolbar(sheetNum, sheetTitle, statusCluster, gap(), play, step, restartBtn, speeds, presentBtn);
         }
     }
 
@@ -310,18 +436,10 @@ public final class Playground extends Application {
         cursor = 0;
         paused = false;
         nextTick = 0;
-        var speeds = new MenuButton(speedLabel());
-        style(speeds, "speed");
-        for (double value : new double[]{.5, 1, 1.5, 2, 3, 4}) {
-            var item = new MenuItem(speedLabel(value));
-            item.setOnAction(e -> {
-                speed = value;
-                speeds.setText(speedLabel());
-                transport();
-            });
-            speeds.getItems().add(item);
-        }
-        toolbar(label("PLOT /", "micro", "muted"), state, gap(), play, step, button("Restart", "Restart · " + MOD + "R", this::restart), speeds);
+        demoHoldUntil = 0;
+        sheetNum.setText("%02d".formatted(sheet + 1));
+        sheetTitle.setText(DEMOS.get(sheet).name);
+        buildReplayToolbar();
         bottomDock.getChildren().setAll(noticeBar, transportBar);
         center.setBottom(bottomDock);
         plot.content.getChildren().setAll(begin(source));
@@ -356,7 +474,11 @@ public final class Playground extends Application {
         dismissNotice();
         bottomDock.getChildren().setAll(noticeBar);
         center.setBottom(bottomDock);
-        toolbar(label(name, "heading"), gap(), label("COMPONENT", "micro", "muted"));
+        int idx = allComponents.indexOf(name) + 1;
+        var prev = button("‹", "Previous component · " + MOD + "[", () -> stepSheet(-1));
+        var next = button("›", "Next component · " + MOD + "]", () -> stepSheet(1));
+        toolbar(label(name, "heading"), gap(),
+                label("%02d / %02d".formatted(idx, allComponents.size()), "micro", "muted"), prev, next);
         source = gallery.get(name);
         plot.content.getChildren().setAll(begin(""));
         plot.paper.setVvalue(0);
@@ -366,16 +488,25 @@ public final class Playground extends Application {
 
     void pulse(long now) {
         if (mode == Mode.LIVE) live.drain(false);
-        if (mode == Mode.REPLAY && !paused && cursor < source.length() && now >= nextTick) {
-            long period = (long) (50_000_000 / speed);
-            // A 4× tape can deliver more than one chunk between screen refreshes.
-            if (nextTick == 0 || now - nextTick > 250_000_000) nextTick = now;
-            int end = cursor;
-            while (nextTick <= now && end < source.length()) {
-                end = chunkEnd(end);
-                nextTick += period;
+        if (mode == Mode.REPLAY && !paused) {
+            if (cursor < source.length() && now >= nextTick) {
+                long period = (long) (50_000_000 / speed);
+                // A 4× tape can deliver more than one chunk between screen refreshes.
+                if (nextTick == 0 || now - nextTick > 250_000_000) nextTick = now;
+                int end = cursor;
+                while (nextTick <= now && end < source.length()) {
+                    end = chunkEnd(end);
+                    nextTick += period;
+                }
+                advance(end);
+            } else if (presenting && cursor == source.length() && sheet + 1 < DEMOS.size()) {
+                if (demoHoldUntil == 0) {
+                    demoHoldUntil = now + DEMO_HOLD_NANOS;
+                } else if (now >= demoHoldUntil) {
+                    sheet++;
+                    restart();
+                }
             }
-            advance(end);
         }
         strip.refresh(meter, mode != Mode.GALLERY);
     }
@@ -395,6 +526,7 @@ public final class Playground extends Application {
     private void seek(double fraction) {
         int end = (int) Math.round(fraction * source.length());
         if (end == cursor) return;
+        demoHoldUntil = 0;
         if (end < cursor) {
             cursor = 0;
             paused = false;
@@ -414,6 +546,7 @@ public final class Playground extends Application {
         if (cursor == source.length()) { restart(); return; }
         paused = !paused;
         nextTick = 0;
+        demoHoldUntil = 0;
         if (paused) meter.pause(); else meter.resume();
         transport();
     }
@@ -427,9 +560,29 @@ public final class Playground extends Application {
     private void transport() {
         boolean done = cursor == source.length();
         if (done) meter.resume();
-        state.setText(done ? "COMPLETE" : paused ? "PAUSED" : "STREAMING");
-        play.setText(done || paused ? "Play" : "Pause");
+        state.getStyleClass().removeAll("signal", "ochre-text", "muted");
+        stateDot.getStyleClass().removeAll("active-dot", "warn-dot", "idle-dot");
+        if (done) {
+            state.setText("[ COMPLETE ]");
+            state.getStyleClass().add("muted");
+            stateDot.getStyleClass().add("idle-dot");
+            play.setText("Replay");
+            play.setGraphic(glyph(ICON_RESET, true));
+        } else if (paused) {
+            state.setText("[ PAUSED ]");
+            state.getStyleClass().add("ochre-text");
+            stateDot.getStyleClass().add("warn-dot");
+            play.setText("Play");
+            play.setGraphic(glyph(ICON_PLAY, false));
+        } else {
+            state.setText("[ STREAMING ]");
+            state.getStyleClass().add("signal");
+            stateDot.getStyleClass().add("active-dot");
+            play.setText("Pause");
+            play.setGraphic(glyph(ICON_PAUSE, false));
+        }
         step.setDisable(done);
+        restartBtn.setDisable(cursor == 0 || done);
         double fraction = (double) cursor / source.length();
         position.move(fraction);
         progress.setText("%3d%%".formatted((int) (100 * fraction)));
@@ -439,12 +592,12 @@ public final class Playground extends Application {
 
     OpenUIView liveView() { return begin(""); }
     Plot plot() { return plot; }
-    void liveTitle(String text, String code) {
+    void liveTitle(String text, String detail, String code) {
         meter = null;
         plot.clearHighlight();
         strip.clear();
         tape.show(code, false);
-        strip.title(text, "SESSION", "1:1");
+        strip.title(text, detail, "1:1");
     }
 
     void receive(String delta, String text, boolean finish) {
@@ -465,7 +618,7 @@ public final class Playground extends Application {
         if (meter == null || mode == Mode.GALLERY) return;
         String activeId = tape.activeStatement();
         if (activeId == null || activeId.isEmpty()) activeId = meter.lastTouchedStatement();
-        javafx.scene.Node target = meter.nodeForStatement(activeId);
+        Node target = meter.nodeForStatement(activeId);
         if (target != null && activeId != null && !activeId.isEmpty()) {
             boolean fresh = pendingMountHighlight;
             pendingMountHighlight = false;
@@ -485,6 +638,7 @@ public final class Playground extends Application {
         }
     }
 
+    int sheetIndex() { return sheet; }
     double fraction() { return (double) cursor / source.length(); }
 
     String measurements() {

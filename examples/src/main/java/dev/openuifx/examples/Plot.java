@@ -155,10 +155,11 @@ final class Plot extends StackPane {
         setTick(7, x + w, y + h - arm, x + w, y + h);
 
         tag.applyCss();
-        double tw = Math.max(80, tag.prefWidth(-1));
+        double tw = Math.max(88, tag.prefWidth(-1));
         double th = Math.max(18, tag.prefHeight(-1));
-        double tx = Math.max(x + 6, x + w - tw - 8);
-        double ty = Math.max(6, y - th + 1);
+        double tx = Math.max(x + 6, x + w - tw);
+        double below = y + h + 3;
+        double ty = (below + th <= getHeight() - 8) ? below : Math.max(6, y - th - 3);
         tag.resizeRelocate(tx, ty, tw, th);
     }
 

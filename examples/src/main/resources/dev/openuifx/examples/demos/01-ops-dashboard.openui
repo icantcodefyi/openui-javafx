@@ -26,9 +26,8 @@ byRegion = TabItem("regions", "Regions", [
     [Series("Requests / s", [4780, 3640])],
     "grouped")
 ])
-byService = TabItem("services", "Request path", [
-  path
-])
+byService = TabItem(
+  "services", "Request path", [path])
 path = Table([service, us, eu, owners])
 service = Col("Service",
   ["Gateway", "Checkout", "Ledger", "Inventory"])

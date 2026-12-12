@@ -6,7 +6,8 @@
     -rule: #CFCABD;
     -signal: #E0482C;
     -signal-text: #AA321D;
-    -ochre: #805515;
+    -ochre: #8A5A12;
+    -ok: #2F7D4F;
     -selection: #F5E3D8;
     -fx-background-color: -paper;
     -fx-font-family: "IBM Plex Sans";
@@ -16,11 +17,12 @@
     -paper: #141413;
     -surface: #1C1C1A;
     -ink: #ECE8DE;
-    -secondary: #B6B2A7;
+    -secondary: #A8A499;
     -rule: #3A3934;
     -signal: #F0603F;
     -signal-text: #FF795B;
     -ochre: #E2B76F;
+    -ok: #5EC287;
     -selection: #36211D;
 }
 .sheet-text, .entry, .key, .speed > .label, .catalog .list-cell {
@@ -30,14 +32,24 @@
 .micro, .shortcut, .readout, .source-line .text, .gutter, .speed, .prompt, .log-prompt {
     -fx-font-family: "IBM Plex Mono";
 }
-.micro, .shortcut { -fx-font-size: 12px; }
-.heavy, .heading, .brand { -fx-font-weight: bold; }
+.micro, .shortcut { -fx-font-size: 11.5px; }
+.heavy, .heading, .sheet-heading, .brand { -fx-font-weight: bold; }
 .brand { -fx-font-size: 22px; }
 .heading { -fx-font-size: 18px; }
+.sheet-heading { -fx-font-size: 15px; -fx-text-fill: -ink; }
 .readout { -fx-font-size: 18px; }
 .muted, .shortcut, .section { -fx-text-fill: -secondary; }
 .signal, .error { -fx-text-fill: -signal-text; }
+.ochre-text { -fx-text-fill: -ochre; }
+.ok-text { -fx-text-fill: -ok; }
 .mark { -fx-fill: transparent; -fx-stroke: -signal; -fx-stroke-width: 1.7; }
+
+/* Hairline vector glyphs (zero emoji) */
+.glyph-fill { -fx-fill: -ink; }
+.glyph-stroke { -fx-fill: transparent; -fx-stroke: -ink; -fx-stroke-width: 1.5; -fx-stroke-line-cap: square; }
+.key.primary .glyph-fill { -fx-fill: #141413; }
+.key.primary .glyph-stroke { -fx-stroke: #141413; }
+
 .key, .entry, .speed {
     -fx-border-width: 1;
     -fx-border-color: -rule;
@@ -45,62 +57,119 @@
     -fx-background-insets: 0;
     -fx-background-radius: 0;
     -fx-border-radius: 0;
-    -fx-padding: 5 12;
+    -fx-padding: 5 11;
     -fx-min-height: 32;
     -fx-prompt-text-fill: -secondary;
     -fx-highlight-fill: -selection;
     -fx-highlight-text-fill: -ink;
 }
 .key, .speed { -fx-cursor: hand; }
-.speed { -fx-padding: 0 4; -fx-min-width: 68; }
+.transport-btn { -fx-graphic-text-gap: 7; -fx-padding: 5 11; }
+.speed { -fx-padding: 0 4; -fx-min-width: 62; }
 .speed > .arrow-button > .arrow { -fx-background-color: -ink; }
 .key:hover, .speed:hover { -fx-background-color: -paper; -fx-border-color: -secondary; }
 .key:pressed { -fx-background-color: -rule; }
-.key.primary { -fx-background-color: -signal; -fx-border-color: -signal; -fx-text-fill: #141413; -fx-font-weight: bold; }
+.key:disabled { -fx-opacity: 0.45; -fx-cursor: default; }
+.key.primary { -fx-background-color: -signal; -fx-border-color: -signal; -fx-text-fill: #141413; -fx-font-weight: bold; -fx-min-width: 78; }
 .key.primary:hover { -fx-border-color: -ink; }
+.key.toggle:on {
+    -fx-background-color: -selection;
+    -fx-border-color: -signal;
+    -fx-text-fill: -signal-text;
+}
+.key.exit-present {
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-size: 11px;
+    -fx-padding: 4 10;
+    -fx-min-height: 28;
+    -fx-text-fill: -secondary;
+}
+.key.clear-search {
+    -fx-border-width: 0;
+    -fx-background-color: transparent;
+    -fx-min-height: 24;
+    -fx-padding: 2 8;
+    -fx-text-fill: -secondary;
+    -fx-font-family: "IBM Plex Mono";
+}
+.key.clear-search:hover { -fx-text-fill: -ink; -fx-background-color: transparent; }
+
 .legend, .tape, .toolbar, .strip, .transport, .composer, .tape-state, .notice, .empty {
     -fx-background-color: -surface;
     -fx-border-color: -rule;
 }
 .legend { -fx-border-width: 0 1 0 0; -fx-pref-width: 224; -fx-min-width: 224; }
 .tape { -fx-border-width: 0 0 0 1; }
-.toolbar { -fx-padding: 0 16; -fx-border-width: 0 0 1 0; -fx-pref-height: 64; -fx-min-height: 64; }
-.legend .toolbar { -fx-padding: 0 20; }
+.toolbar { -fx-padding: 0 16; -fx-border-width: 0 0 1 0; -fx-pref-height: 58; -fx-min-height: 58; }
+.legend .toolbar { -fx-padding: 0 18; }
+.v-rule { -fx-background-color: -rule; -fx-min-width: 1; -fx-pref-width: 1; -fx-max-width: 1; -fx-min-height: 22; -fx-max-height: 22; }
+
+/* Navigation hierarchy: mode tabs use architectural ink; active demo/component uses vermilion pen */
 .key.nav {
     -fx-background-color: transparent;
-    -fx-padding: 10 20;
+    -fx-padding: 10 18;
     -fx-border-width: 0 0 1 3;
     -fx-border-color: transparent transparent -rule transparent;
     -fx-alignment: center-left;
-    -fx-graphic-text-gap: 16;
+    -fx-graphic-text-gap: 12;
 }
 .key.nav:hover { -fx-background-color: -paper; }
-.key.nav:active {
+.key.nav.mode-nav:active {
+    -fx-background-color: -paper;
+    -fx-border-color: transparent transparent -rule -ink;
+}
+.key.nav.mode-nav:active .nav-label { -fx-font-weight: bold; -fx-text-fill: -ink; }
+.key.nav.mode-nav:active .shortcut { -fx-text-fill: -ink; }
+
+.key.demo { -fx-padding: 8 16; -fx-border-width: 0 0 0 3; -fx-border-color: transparent; }
+.key.demo:active {
     -fx-background-color: -selection;
     -fx-font-weight: bold;
-    -fx-border-color: transparent transparent -rule -signal;
+    -fx-border-color: transparent transparent transparent -signal;
 }
-.key.nav:active .sheet-text { -fx-text-fill: -signal-text; }
-.key.demo { -fx-padding: 9 16; -fx-border-color: transparent; }
-.key.theme { -fx-alignment: center-left; -fx-padding: 12 20; -fx-border-width: 1 0 0 0; }
-.section { -fx-padding: 24 0 12 20; }
-.inset { -fx-padding: 8 20; }
-.search { -fx-padding: 0 12 12 12; }
+.key.demo:active .sheet-text { -fx-text-fill: -signal-text; }
+
+.key.footer-nav {
+    -fx-padding: 10 18;
+    -fx-border-width: 1 0 0 0;
+    -fx-border-color: -rule transparent transparent transparent;
+}
+.key.theme {
+    -fx-padding: 11 18;
+    -fx-border-width: 1 0 0 0;
+    -fx-border-color: -rule transparent transparent transparent;
+}
+.key.theme .nav-label { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12px; }
+
+.section { -fx-padding: 18 0 10 18; }
+.inset { -fx-padding: 6 18 14 18; }
+.search { -fx-padding: 0 12 10 12; }
+.sidebar-guide {
+    -fx-padding: 14 18 14 18;
+    -fx-border-width: 1 0 0 0;
+    -fx-border-color: -rule transparent transparent transparent;
+}
+.keymap-key { -fx-text-fill: -ink; -fx-font-size: 11px; }
+.env-var { -fx-text-fill: -ink; -fx-font-size: 11px; }
+.guide-copy { -fx-font-size: 11.5px; }
+
 .catalog, .catalog .list-cell {
     -fx-background-color: -surface;
     -fx-background-insets: 0;
     -fx-padding: 0;
     -fx-font-size: 13px;
 }
-.catalog .list-cell { -fx-padding: 0 8 0 20; -fx-border-width: 0 0 0 3; -fx-border-color: transparent; }
+.catalog .list-cell { -fx-padding: 0 8 0 18; -fx-border-width: 0 0 0 3; -fx-border-color: transparent; }
 .catalog .list-cell:filled:hover { -fx-background-color: -paper; }
 .catalog .list-cell:filled:selected { -fx-background-color: -selection; -fx-border-color: -signal; -fx-font-weight: bold; }
+
+/* Hairline scrollbars without Modena arrow buttons */
 .paper-scroll, .paper-scroll > .viewport, .paper-scroll > .corner {
     -fx-padding: 0;
     -fx-background-color: transparent;
     -fx-background-insets: 0;
 }
-.paper-scroll > .scroll-bar, .catalog .scroll-bar { -fx-background-color: transparent; -fx-font-size: 9; }
+.paper-scroll > .scroll-bar, .catalog .scroll-bar { -fx-background-color: transparent; -fx-font-size: 8; }
 .paper-scroll > .scroll-bar .thumb, .catalog .scroll-bar .thumb {
     -fx-background-color: -rule;
     -fx-background-radius: 0;
@@ -121,6 +190,8 @@
     -fx-shape: "";
     -fx-padding: 0;
 }
+
+/* Drafting canvas & live pen-plotter highlight */
 .plot-content { -fx-padding: 28 32 32 32; }
 .plot-active-frame {
     -fx-fill: transparent;
@@ -128,19 +199,10 @@
     -fx-stroke-width: 1;
     -fx-opacity: 0.35;
 }
-.plot-active-rail {
-    -fx-background-color: -signal;
-}
-.plot-active-rule {
-    -fx-background-color: -signal;
-}
-.plot-active-tick {
-    -fx-stroke: -signal;
-    -fx-stroke-width: 1.5;
-}
-.plot-pen-dot {
-    -fx-fill: -signal;
-}
+.plot-active-rail { -fx-background-color: -signal; }
+.plot-active-rule { -fx-background-color: -signal; }
+.plot-active-tick { -fx-stroke: -signal; -fx-stroke-width: 1.5; }
+.plot-pen-dot { -fx-fill: -signal; }
 .plot-active-tag {
     -fx-background-color: -surface;
     -fx-border-color: -signal;
@@ -151,48 +213,34 @@
     -fx-font-weight: bold;
     -fx-text-fill: -signal-text;
 }
-.settings-shade {
-    -fx-background-color: rgba(20, 20, 19, 0.16);
-}
-.sheet:graphite .settings-shade {
-    -fx-background-color: rgba(0, 0, 0, 0.45);
-}
-.tape-fill {
-    -fx-background-color: -ink;
-}
-.status-dot {
-    -fx-fill: -signal;
-}
-.key.toggle:on {
-    -fx-background-color: -selection;
-    -fx-border-color: -signal;
-    -fx-text-fill: -signal-text;
-}
-.notice-text {
-    -fx-font-family: "IBM Plex Mono";
-    -fx-font-size: 12px;
-    -fx-text-fill: -ink;
-}
-.trace-axis {
-    -fx-stroke: -rule;
-    -fx-stroke-width: 1;
-}
-.ratio {
-    -fx-font-size: 11px;
-}
-.title-word {
-    -fx-font-family: "IBM Plex Mono";
-    -fx-font-weight: bold;
-    -fx-font-size: 12px;
-    -fx-fill: -ink;
-}
-.transport, .tape-state, .composer, .notice { -fx-padding: 0 16; -fx-border-width: 1 0 0 0; -fx-pref-height: 48; -fx-min-height: 48; }
-.position .track { -fx-background-insets: 0; -fx-background-color: -rule; -fx-background-radius: 0; -fx-pref-height: 3; }
-.position .thumb { -fx-padding: 10 3; -fx-background-insets: 0; -fx-background-color: -signal; -fx-background-radius: 0; }
+.settings-shade { -fx-background-color: rgba(20, 20, 19, 0.16); }
+.sheet:graphite .settings-shade { -fx-background-color: rgba(0, 0, 0, 0.45); }
+
+/* Status indicators (BRAND.md: written with dot, not coloured pill) */
+.status-cluster { -fx-padding: 0 0 0 8; }
+.status-dot { -fx-fill: -signal; }
+.active-dot { -fx-fill: -signal; }
+.warn-dot { -fx-fill: -ochre; }
+.idle-dot { -fx-fill: -secondary; }
+
+/* Tape scrubber & footer */
+.transport, .tape-state, .composer, .notice { -fx-padding: 0 16; -fx-border-width: 1 0 0 0; -fx-pref-height: 44; -fx-min-height: 44; }
+.tape-fill { -fx-background-color: -ink; }
+.tick { -fx-stroke: -secondary; -fx-stroke-width: 1; }
+.position .track { -fx-background-insets: 0; -fx-background-color: -secondary; -fx-background-radius: 0; -fx-pref-height: 1; }
+.position .thumb { -fx-padding: 11 3; -fx-background-insets: 0; -fx-background-color: -signal; -fx-background-radius: 0; }
+.notice-text { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12px; -fx-text-fill: -ink; }
+
+/* Bottom instrument strip */
 .strip { -fx-border-color: -ink; -fx-border-width: 1 0 0 0; }
-.cell-meter, .title-block { -fx-border-color: -rule; -fx-border-width: 0 1 0 0; -fx-padding: 12 16; -fx-alignment: center-left; }
+.cell-meter, .title-block { -fx-border-color: -rule; -fx-border-width: 0 1 0 0; -fx-padding: 10 14; -fx-alignment: center-left; }
 .title-block { -fx-border-color: -ink; -fx-border-width: 0 0 0 1; }
 .trace { -fx-stroke: -signal; -fx-stroke-width: 1.4; -fx-fill: transparent; }
+.trace-axis { -fx-stroke: -rule; -fx-stroke-width: 1; }
+.ratio { -fx-font-size: 11px; }
+.title-word { -fx-font-family: "IBM Plex Mono"; -fx-font-weight: bold; -fx-font-size: 12px; -fx-fill: -ink; }
+
+/* Source inspector */
 .listing { -fx-padding: 10 0; }
 .source-line { -fx-border-width: 0 0 0 3; -fx-border-color: transparent; -fx-padding: 2 14 2 0; -fx-min-height: 19; }
 .source-line:parsing { -fx-border-color: -signal; -fx-background-color: -selection; }
@@ -203,39 +251,100 @@
 .source-line .literal { -fx-fill: -ochre; }
 .source-line .call { -fx-fill: -signal-text; -fx-font-weight: bold; }
 .source-line .cursor { -fx-fill: -signal; }
-.empty { -fx-border-width: 1; -fx-padding: 24; }
-.composer { -fx-pref-height: 56; }
-.prompt { -fx-border-color: transparent; }
+
+/* Live session & empty cards */
+.empty { -fx-border-width: 1; -fx-padding: 22; }
+.key-callout {
+    -fx-background-color: -paper;
+    -fx-border-color: -rule -rule -rule -ochre;
+    -fx-border-width: 1 1 1 3;
+    -fx-padding: 10 12;
+}
+.error-box {
+    -fx-background-color: -surface;
+    -fx-border-color: -rule -rule -rule -signal;
+    -fx-border-width: 1 1 1 3;
+    -fx-padding: 10 12;
+}
+.composer { -fx-pref-height: 54; }
+.prompt { -fx-border-color: -rule; -fx-background-color: -paper; }
+.fields { -fx-background-color: -surface; -fx-border-color: -ink; -fx-border-width: 1; -fx-padding: 16; }
+
+/* Focus rings */
 .key:focus-visible, .speed:focus-visible, .entry:focused, .catalog:focused, .position:focus-visible {
     -fx-border-color: -signal;
     -fx-border-width: 2;
     -fx-border-insets: 0;
 }
 .key.primary:focus-visible { -fx-border-color: -ink; }
-.tick { -fx-stroke: -secondary; -fx-stroke-width: 1; }
-.position .track { -fx-pref-height: 1; -fx-background-color: -secondary; }
-.position .thumb { -fx-padding: 12 3; }
-.key.primary { -fx-text-fill: #090908; -fx-min-width: 68; }
-.legend .key.theme { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12px; }
-.letter { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12; -fx-fill: -ink; }
+
+/* Flat technical popups & tooltips (no Modena gradients or drop shadows) */
+.context-menu {
+    -fx-background-color: -surface;
+    -fx-border-color: -ink;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 2 0;
+    -fx-effect: null;
+}
+.menu-item {
+    -fx-background-color: transparent;
+    -fx-padding: 6 14;
+}
+.menu-item .label {
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-size: 12px;
+    -fx-text-fill: -ink;
+}
+.menu-item:focused, .menu-item:hover {
+    -fx-background-color: -selection;
+}
+.menu-item:focused .label, .menu-item:hover .label {
+    -fx-text-fill: -signal-text;
+}
+.tooltip {
+    -fx-background-color: #1A1A18;
+    -fx-text-fill: #ECE8DE;
+    -fx-border-color: #3A3934;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-size: 11px;
+    -fx-padding: 5 8;
+    -fx-effect: null;
+}
+
+/* Tracked micro legends */
+.letter { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 11.5px; -fx-fill: -ink; }
 .heavy .letter { -fx-font-weight: bold; }
 .muted .letter, .section .letter { -fx-fill: -secondary; }
-.sheet:compact .cell-meter, .sheet:compact .title-block { -fx-padding: 12 8; }
-.sheet:compact .toolbar { -fx-padding: 0 8; -fx-spacing: 4; }
-.sheet:compact .key { -fx-padding: 6 8; }
-.sheet:compact .key.nav { -fx-padding: 8 16; }
-.sheet:compact .legend { -fx-pref-width: 184; -fx-min-width: 184; }
-.sheet:compact .plot-content { -fx-padding: 24; }
-.sheet:compact .letter { -fx-font-size: 11px; }
-.sheet:compact .readout { -fx-font-size: 16px; }
+
+/* Compact layout (< 1180 px) */
+.sheet:compact .cell-meter, .sheet:compact .title-block { -fx-padding: 8 8; }
+.sheet:compact .toolbar { -fx-padding: 0 10; -fx-spacing: 5; }
+.sheet:compact .key { -fx-padding: 5 8; }
+.sheet:compact .transport-btn { -fx-padding: 5 8; -fx-graphic-text-gap: 5; }
+.sheet:compact .key.nav { -fx-padding: 8 14; }
+.sheet:compact .key.demo { -fx-padding: 7 12; }
+.sheet:compact .legend { -fx-pref-width: 190; -fx-min-width: 190; }
+.sheet:compact .plot-content { -fx-padding: 20 22; }
+.sheet:compact .letter { -fx-font-size: 10.5px; }
+.sheet:compact .readout { -fx-font-size: 15px; }
+.sheet:compact .sheet-heading { -fx-font-size: 13.5px; }
+.sheet:compact .sidebar-guide { -fx-padding: 10 14; }
+
+/* System font fallback */
 .sheet.system-fonts { -fx-font-family: "System"; }
 .system-fonts .letter, .system-fonts .micro, .system-fonts .readout, .system-fonts .shortcut,
 .system-fonts .speed, .system-fonts .source-line Text, .system-fonts .theme,
 .system-fonts .prompt, .system-fonts .log-prompt { -fx-font-family: "Monospaced"; }
+
+/* Virtualized ListView dark theme */
 .catalog:graphite .list-cell { -fx-background-color: #1C1C1A; -fx-text-fill: #ECE8DE; }
 .catalog:graphite .list-cell:filled:hover { -fx-background-color: #141413; }
 .catalog:graphite .list-cell:filled:selected { -fx-background-color: #36211D; -fx-border-color: #F0603F; }
-.fields { -fx-background-color: -surface; -fx-border-color: -ink; -fx-border-width: 1; -fx-padding: 16; }
 
 /* OPENUI/FX mark and wordmark (docs/brand/BRAND.md) */
 .mark-ink { -fx-fill: transparent; -fx-stroke: -ink; -fx-stroke-width: 4; -fx-stroke-line-cap: square; }
