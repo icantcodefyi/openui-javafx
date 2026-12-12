@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 
 /**
  * Renders each bundled demo off-screen and writes PNGs, so the README images always match the code.
@@ -35,22 +36,36 @@ public final class Screenshots {
         CountDownLatch started = new CountDownLatch(1);
         Platform.startup(started::countDown);
         started.await();
-        CountDownLatch done = new CountDownLatch(1);
-        Platform.runLater(() -> {
-            try {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+                for (boolean dark : new boolean[]{false, true}) {
+                    capture(out, "stream", Playground.Mode.REPLAY, dark, 0.4);
+                    capture(out, "replay", Playground.Mode.REPLAY, dark, 1);
+                    capture(out, "gallery", Playground.Mode.GALLERY, dark, 1);
+                    capture(out, "live", Playground.Mode.LIVE, dark, 1);
+                }
                 for (String demo : DEMOS) {
                     render(demo, false, out.resolve(demo + ".png"));
                 }
                 render("01-ops-dashboard", false, out.resolve("playground-light.png"));
                 render("01-ops-dashboard", true, out.resolve("playground-dark.png"));
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            } finally {
-                done.countDown();
-            }
+                return null;
         });
-        done.await();
-        Platform.exit();
+        Platform.runLater(task);
+        try {
+            task.get();
+        } finally {
+            Platform.exit();
+        }
+    }
+
+    private static void capture(Path out, String name, Playground.Mode mode, boolean dark, double progress)
+            throws IOException {
+        Playground app = new Playground();
+        Scene scene = app.scene();
+        app.snapshot(mode, dark, progress);
+        Path file = out.resolve("app-" + name + (dark ? "-dark" : "-light") + ".png");
+        ImageIO.write(toBuffered(scene.snapshot(null)), "png", file.toFile());
+        System.out.println("wrote " + file);
     }
 
     private static void render(String demo, boolean dark, Path file) throws IOException {

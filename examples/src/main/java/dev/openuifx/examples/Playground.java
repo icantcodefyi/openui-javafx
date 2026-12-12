@@ -52,7 +52,7 @@ import java.util.Random;
  */
 public final class Playground extends Application {
 
-    private enum Mode { REPLAY, LIVE, GALLERY }
+    enum Mode { REPLAY, LIVE, GALLERY }
 
     private record DemoEntry(String title, String resourcePath) {
         @Override public String toString() { return title; }
@@ -99,6 +99,14 @@ public final class Playground extends Application {
 
     @Override
     public void start(Stage stage) {
+        Scene scene = scene();
+        stage.setTitle("OpenUI Playground");
+        stage.setScene(scene);
+        stage.show();
+        startDemoReplay(DEMOS.get(0));
+    }
+
+    Scene scene() {
         uiView = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
         uiView.setAssistantListener(this::handleAssistantAction);
         uiView.setActionListener(event -> showEventToast(event.type() + ": "
@@ -115,12 +123,24 @@ public final class Playground extends Application {
         Scene scene = new Scene(rootPane, 1380, 860);
         scene.getStylesheets().add(StandardComponents.stylesheetUrl());
 
-        stage.setTitle("openui-javafx — Native JavaFX OpenUI Renderer Playground (82/82 Components)");
-        stage.setScene(scene);
-        stage.show();
+        return scene;
+    }
 
-        // Kick off first demo replay immediately so the window opens alive!
-        startDemoReplay(DEMOS.get(0));
+    void snapshot(Mode mode, boolean dark, double progress) {
+        if (dark) {
+            rootPane.getStyleClass().add("openui-dark");
+            uiView.setDark(true);
+        }
+        if (mode != Mode.REPLAY) {
+            var toggles = rootPane.lookupAll(".openui-tab-trigger");
+            toggles.stream().filter(t -> ((ToggleButton)t).getText().startsWith(mode==Mode.LIVE ? "Live" : "82")).forEach(t -> ((ToggleButton)t).fire());
+        } else {
+            switchMode(mode);
+            while (replayCursor < progress * replaySource.length()) tickReplay();
+            if (progress == 1) tickReplay();
+            stopReplay();
+        }
+        uiView.flush();
     }
 
     private VBox buildTopBar() {

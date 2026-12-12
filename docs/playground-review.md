@@ -1,0 +1,13 @@
+# Playground design review
+
+## Before
+
+Eight off-screen scenes at 1380 × 860, covering the same four states in light and dark.
+
+- **P1 · The wrong thing wins.** A navy slab of unhighlighted source on the left takes the first glance. The actual demo starts flush against a divider two toolbars down. “Error Rate” sits alone on a second row. The chart barely makes it into frame.
+- **P1 · The replay lies about its state.** At 100% the header says “Done”, the button still says “Pause” and the footer says “Streaming”. “Speed” has no units. A judge has no way to tell if controls survive a frame or if a new tree replaces them.
+- **P1 · The gallery advertises itself.** The first screen spends three cards claiming coverage, 60 fps and native rendering. Nothing measures that frame rate. Finding a particular control means guessing its category, scrolling and then hunting through the entire program.
+- **P1 · Live looks broken.** Two empty rectangles fill almost the entire window. The prompt is squeezed beneath endpoint settings in the small pane. Switching from replay can leave the old result on screen. An action can replace the only visible turn.
+- **P2 · Details fight the platform.** Near-black text on the dark toolbar, a bright default scrollbar, a tab strip, badges, pills and button variants all compete. The launch behavior and real controls are worth keeping.
+
+A first-time judge should see the plot develop before reading anything. A returning developer should be able to stop at a specific chunk, identify the active statement, then find and copy an isolated example. Use those tasks to check every pass.
