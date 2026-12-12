@@ -12,3 +12,13 @@ dependencies {
 }
 tasks.test { useJUnitPlatform() }
 application { mainClass.set("dev.openuifx.examples.Playground") }
+
+tasks.register<JavaExec>("screenshots") {
+    description = "Render every bundled demo off-screen into docs/*.png"
+    group = "documentation"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("dev.openuifx.examples.Screenshots")
+    jvmArgs = listOf("--module-path", classpath.filter { it.name.startsWith("javafx") }.asPath,
+        "--add-modules", "javafx.controls", "-Djava.awt.headless=true")
+    args(rootProject.file("docs").absolutePath)
+}

@@ -1,14 +1,31 @@
 # openui-javafx
 
-**Native JavaFX 21 renderer for [OpenUI Lang](https://github.com/thesysdev/openui) — zero WebView, 82/82 standard library components, 60fps incremental streaming.**
+**Native JavaFX 21 renderer for [OpenUI Lang](https://github.com/thesysdev/openui) — zero WebView, 82/82 standard library components, 59/59 + 12/12 official conformance, incremental streaming.**
+
+[![CI](https://github.com/YOUR_GITHUB_USER/openui-javafx/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_GITHUB_USER/openui-javafx/actions/workflows/ci.yml)
 
 Built for the **Burn The Chat** buildathon (Renderer Track). Turn any streaming LLM response into crisp, interactive, native desktop controls on macOS, Windows, and Linux — complete with charts, validated forms, reactive `$state` bindings, tables, modals, and Light/Dark theming.
 
-![Streaming Demo](docs/demo-streaming.gif)
-
-| Light Theme — Ops Dashboard | Dark Theme — Product Analytics |
+| Light theme | Dark theme |
 | :---: | :---: |
 | ![Light Mode](docs/playground-light.png) | ![Dark Mode](docs/playground-dark.png) |
+
+| Flight booking form | Trip itinerary | Settings panel |
+| :---: | :---: | :---: |
+| ![Flight booking](docs/02-flight-booking.png) | ![Itinerary](docs/03-trip-itinerary.png) | ![Settings](docs/05-settings-panel.png) |
+
+Every image above is rendered by `./gradlew :examples:screenshots` from the bundled demos, so it always matches the code.
+
+## Spec coverage, verified in CI
+
+| Suite | Result |
+| --- | ---: |
+| Official OpenUI 1.0 conformance, level 1 (program, streaming, editing, errors, validation) | **59 / 59** |
+| Official OpenUI 1.0 conformance, level 2 (real JavaFX clicks and typing) | **12 / 12** |
+| Standard library components rendered natively | **82 / 82** |
+| Total JUnit tests (`./gradlew build`) | **239 passing** |
+
+Fixtures are copied unchanged from `thesysdev/openui` `spec/fixtures/1.0`; see [openui-fx/README.md](openui-fx/README.md) for the harness, the pinned upstream commit, and the two documented compatibility adaptations (including streaming rule 7, where we follow the written spec).
 
 ---
 
@@ -17,7 +34,7 @@ Built for the **Burn The Chat** buildathon (Renderer Track). Turn any streaming 
 Requires **Java 17+** (Gradle wrapper and JavaFX 21 are downloaded automatically — no API key needed for Offline Replay or the 82-Component Gallery):
 
 ```bash
-git clone https://github.com/thesysdev/openui-javafx.git && cd openui-javafx && ./gradlew :examples:run
+git clone https://github.com/YOUR_GITHUB_USER/openui-javafx.git && cd openui-javafx && ./gradlew :examples:run
 ```
 
 The Playground opens with three built-in modes:
@@ -30,20 +47,20 @@ The Playground opens with three built-in modes:
 ## Embed in 10 Lines
 
 ```java
-ComponentRegistry registry = StandardComponents.createRegistry();
-OpenUIView view = new OpenUIView(registry);
-view.setAssistantListener(event -> streamNextTurn(event.message(), view::push, view::finish));
+OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+view.setAssistantListener((message, context, formState) -> sendNextTurn(message, formState));
+view.setToolProvider((tool, args) -> myTools.call(tool, args)); // Query / Mutation
 
 Scene scene = new Scene(new ScrollPane(view), 1024, 720);
-scene.getStylesheets().add(StandardComponents.stylesheetUrl());
 
-// As SSE token deltas arrive from your LLM:
-Platform.runLater(() -> view.push(delta));
-// When the stream finishes:
-Platform.runLater(view::finish);
+// System prompt for your LLM:  StandardLibrary.prompt()
+// As deltas arrive (any thread; coalesced to one render per frame):
+view.push(delta);
+// When the stream ends:
+view.finish();
 ```
 
-Toggle dark mode on any root container by adding the `.openui-dark` CSS class alongside `.openui-root`.
+`view.setDark(true)` switches to the dark theme.
 
 ---
 
