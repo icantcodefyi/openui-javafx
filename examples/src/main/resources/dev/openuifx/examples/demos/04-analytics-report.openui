@@ -1,0 +1,59 @@
+root = Stack([header, summaryRow, chartsGrid1, chartsGrid2, scatterCard, execSummary], "column", "l")
+
+header = Card([
+  CardHeader("Q4 Product & Revenue Analytics", "SaaS growth telemetry across acquisition, retention, and enterprise segments"),
+  SingleStackedBarChart(["Enterprise", "Mid-Market", "Self-Serve", "Starter"], [46, 28, 18, 8])
+], "card")
+
+summaryRow = ContextCardBlock([ctx1, ctx2, ctx3], "grid")
+ctx1 = ContextCardItem("c1", Tag("ARR Growth +38%", Icon("trending-up"), "sm", "success"), "Net-new ARR hit **$4.82M** in Q4 driven by 124% net dollar retention in Enterprise.", "gray")
+ctx2 = ContextCardItem("c2", Tag("Activation 74%", Icon("sparkles"), "sm", "info"), "Interactive onboarding cut time-to-first-value from **14 minutes** down to **3.8 minutes**.", "gray")
+ctx3 = ContextCardItem("c3", Tag("Churn 1.4%", Icon("shield-check"), "sm", "neutral"), "Logo churn reached an all-time low after launching native desktop SDKs.", "gray")
+
+chartsGrid1 = Stack([pieCard, areaCard], "row", "m")
+
+pieCard = Card([
+  InlineHeader("Acquisition Channel Mix", "Share of qualified signups (Donut)"),
+  PieChart(["Organic Search", "Developer Docs", "GitHub & OSS", "Partner Referrals"], [42, 26, 20, 12], "donut", "circular")
+], "card")
+
+areaCard = Card([
+  InlineHeader("Monthly Recurring Revenue ($k)", "Cumulative expansion vs new business"),
+  AreaChart(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], [sNewMrr, sExpMrr], "natural", "Month", "MRR ($k)", 250)
+], "card")
+sNewMrr = Series("New MRR", [310, 345, 390, 420, 475, 530])
+sExpMrr = Series("Expansion MRR", [120, 140, 165, 198, 230, 275])
+
+chartsGrid2 = Stack([radarCard, radialCard], "row", "m")
+
+radarCard = Card([
+  InlineHeader("Platform Scorecard", "Current quarter vs Q3 benchmark"),
+  RadarChart(["Speed", "Reliability", "DX", "Docs", "Security"], [sQ4Score, sQ3Score])
+], "card")
+sQ4Score = Series("Q4 Actual", [94, 98, 92, 88, 96])
+sQ3Score = Series("Q3 Baseline", [80, 91, 78, 74, 89])
+
+radialCard = Card([
+  InlineHeader("OKR Completion (%)", "Core engineering & growth pillars"),
+  RadialChart(["Enterprise ARR", "SDK Coverage", "p99 Latency", "NPS Target"], [96, 100, 88, 91])
+], "card")
+
+scatterCard = Card([
+  InlineHeader("Account Expansion vs Weekly Active Usage", "Enterprise cohort correlation (Horizontal Bar + Scatter)"),
+  Tabs([
+    TabItem("hbar", "Top Regions", [
+      HorizontalBarChart(["North America", "Western Europe", "Japan & APAC", "Nordics", "LATAM"], [Series("ARR ($k)", [2450, 1380, 620, 410, 240])], "grouped", "ARR ($k)")
+    ]),
+    TabItem("scatter", "Usage Correlation", [
+      ScatterChart([
+        ScatterSeries("Enterprise", [Point(18, 42), Point(32, 68), Point(48, 85), Point(64, 112), Point(82, 145)]),
+        ScatterSeries("Mid-Market", [Point(12, 22), Point(25, 38), Point(40, 54), Point(55, 71)])
+      ], "Weekly Active Users", "Annual Contract ($k)")
+    ])
+  ])
+], "card")
+
+execSummary = Card([
+  InlineHeader("Executive Takeaways", "Generated narrative synthesis"),
+  MarkDownRenderer("### Key Highlights\n- **Enterprise velocity**: 18 multi-year deals closed in December with average ACV up **24%**.\n- **Zero-WebView Native DX**: Switching desktop clients to native JavaFX cut memory usage by `62%`.\n> Recommendation: Prioritize self-serve team billing and SSO templates in Q1.", "sunk")
+], "card")

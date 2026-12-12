@@ -1,0 +1,58 @@
+$passenger = "Maya Lin"
+$email = "maya.lin@openui.dev"
+
+root = Stack([hero, bookingCard, fareSummary], "column", "l")
+
+hero = Card([
+  CardHeader("Flight Booking & Seat Configurator", "SFO → HND · Non-stop transpacific itinerary"),
+  TagBlock(["ANA NH7", "Boeing 787-9 Dreamliner", "11h 15m", "Free 24h Cancellation"], "sm")
+], "card")
+
+bookingCard = Card([
+  InlineHeader("Traveler & Cabin Preferences", "All fields validate live before confirming your reservation"),
+  Form("flightBooking", formBtns, [fcCabin, fcPassenger, fcEmail, fcOrigin, fcDates, fcChips, fcBudget, fcExtras, fcNotes])
+], "card")
+
+fcCabin = FormControl("Cabin Class", OptionCards("cabin", "single", [optEco, optPrem, optBiz], {required: true}, "premium"), "Select your preferred cabin experience")
+optEco = OptionCard("economy", "Economy", "31\" pitch · 1 checked bag · $890", Icon("plane", "travel"))
+optPrem = OptionCard("premium", "Premium Economy", "38\" pitch · Priority boarding · $1,420", Icon("star"))
+optBiz = OptionCard("business", "Business Suite", "Lie-flat pod · Lounge access · $3,680", Icon("sparkles"))
+
+fcPassenger = FormControl("Passenger Full Name", Input("passenger", "Full name as on passport", "text", {required: true, minLength: 2}, $passenger), "Must match government-issued ID")
+fcEmail = FormControl("Confirmation Email", Input("email", "you@domain.com", "email", {required: true, email: true}, $email), "E-ticket and boarding pass sent here")
+
+fcOrigin = FormControl("Departure Airport", Select("origin", [optSfo, optLax, optSea, optJfk], "Select departure hub", {required: true}, null, "medium"))
+optSfo = SelectItem("SFO", "San Francisco International (SFO)")
+optLax = SelectItem("LAX", "Los Angeles International (LAX)")
+optSea = SelectItem("SEA", "Seattle-Tacoma International (SEA)")
+optJfk = SelectItem("JFK", "New York JFK International (JFK)")
+
+fcDates = FormControl("Travel Dates", DatePicker("dates", "range", {required: true}), "Choose departure and return dates")
+
+fcChips = FormControl("Flight Preferences", Chips("prefs", "multiple", [chDirect, chWindow, chVeg, chWifi], null, ["direct", "window"]), "Optional preferences")
+chDirect = ChipItem("direct", "Non-stop only", Icon("zap"))
+chWindow = ChipItem("window", "Window seat", Icon("compass"))
+chVeg = ChipItem("veg", "Vegetarian meal", Icon("utensils"))
+chWifi = ChipItem("wifi", "High-speed Wi-Fi", Icon("wifi"))
+
+fcBudget = FormControl("Max Total Budget (USD)", Slider("budget", "discrete", 800, 5000, 100, [2200], "Price cap per traveler"))
+
+fcExtras = FormControl("Optional Add-Ons", CheckBoxGroup("extras", [chkBag, chkFlex, chkCarbon]))
+chkBag = CheckBoxItem("Extra Checked Bag (+23 kg)", "Add a second checked suitcase for $75", "extra_bag", false)
+chkFlex = CheckBoxItem("Flexible Rebooking", "Zero change fees up to 2 hours before departure", "flex_change", true)
+chkCarbon = CheckBoxItem("Sustainable Aviation Fuel Offset", "Offset 1.1t CO₂e via verified SAF credits (+$28)", "carbon_offset", true)
+
+fcNotes = FormControl("Special Assistance or Notes", TextArea("notes", "Dietary notes, frequent flyer number, or accessibility requests...", 3))
+
+formBtns = Buttons([submitBtn, holdBtn], "row")
+submitBtn = Button("Confirm & Hold Reservation", @ToAssistant("Book this flight with the selected passenger and cabin preferences"), "primary", "normal", "medium")
+holdBtn = Button("Compare Alternate Dates", @ToAssistant("Show cheaper fares within 3 days of these dates"), "secondary", "normal", "medium")
+
+fareSummary = Card([
+  InlineHeader("Estimated Fare Breakdown", "Taxes and carrier surcharges included"),
+  EntityList([
+    {left: "Base Fare (Premium Economy)", right: "$1,190.00", rightVariant: "number"},
+    {left: "Taxes & Airport Fees", right: "$152.00", rightVariant: "number"},
+    {left: "Flexible Rebooking + SAF Offset", right: "$78.00", rightVariant: "number"}
+  ], "default", {left: "Line Item", right: "Amount"}, {left: "Estimated Total", right: "$1,420.00", rightVariant: "number"})
+], "sunk")

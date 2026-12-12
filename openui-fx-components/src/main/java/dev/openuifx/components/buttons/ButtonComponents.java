@@ -1,0 +1,142 @@
+package dev.openuifx.components.buttons;
+
+import dev.openuifx.api.ActionRef;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.support.IconGlyphs;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.VBox;
+
+import java.util.Objects;
+
+/**
+ * Button components (3): Button, Buttons, IconButton.
+ */
+public final class ButtonComponents {
+
+    private ButtonComponents() {}
+
+    public static void register(ComponentRegistry registry) {
+        registry.register("Button", new ButtonComponent());
+        registry.register("Buttons", new ButtonsComponent());
+        registry.register("IconButton", new IconButtonComponent());
+    }
+
+    // ── 22. Button ───────────────────────────────────────────────────────────
+
+    public static final class ButtonComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            Button btn = new Button();
+            btn.getStyleClass().add("openui-btn");
+            update(btn, node, ctx);
+            return btn;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Button btn)) return false;
+
+            String label = ComponentSupport.str(node.props(), "label", "");
+            if (!Objects.equals(btn.getText(), label)) {
+                btn.setText(label);
+            }
+
+            String variant = ComponentSupport.str(node.props(), "variant", "primary");
+            String type = ComponentSupport.str(node.props(), "type", "normal");
+            String size = ComponentSupport.str(node.props(), "size", "medium");
+
+            ComponentSupport.setVariantClass(btn, "openui-btn-", variant, "primary", "secondary", "tertiary");
+            ComponentSupport.setStyleFlag(btn, "openui-btn-destructive", "destructive".equalsIgnoreCase(type));
+            ComponentSupport.setVariantClass(btn, "openui-btn-", size, "extra-small", "small", "medium", "large");
+
+            ActionRef action = node.props().action("action");
+            btn.setDisable(ctx.isStreaming());
+            ComponentSupport.applyStreamingState(btn, ctx);
+            btn.setOnAction(e -> ComponentSupport.dispatchIfPresent(action, ctx));
+            return true;
+        }
+    }
+
+    // ── 23. Buttons ──────────────────────────────────────────────────────────
+
+    public static final class ButtonsComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            String dir = ComponentSupport.str(node.props(), "direction", "row");
+            Pane pane = "column".equalsIgnoreCase(dir) ? new VBox(8) : new HBox(8);
+            pane.getStyleClass().add("openui-buttons");
+            pane.getProperties().put("openui.buttons.dir", dir.toLowerCase());
+            if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
+            update(pane, node, ctx);
+            return pane;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Pane pane)) return false;
+            String dir = ComponentSupport.str(node.props(), "direction", "row").toLowerCase();
+            if (!Objects.equals(pane.getProperties().get("openui.buttons.dir"), dir)) {
+                return false;
+            }
+            ComponentSupport.reconcileChildren(
+                    pane.getChildren(),
+                    ComponentSupport.uiChildren(node.props(), "buttons"),
+                    ctx
+            );
+            ComponentSupport.applyStreamingState(pane, ctx);
+            return true;
+        }
+    }
+
+    // ── 24. IconButton ───────────────────────────────────────────────────────
+
+    public static final class IconButtonComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            Button btn = new Button();
+            btn.getStyleClass().addAll("openui-btn", "openui-icon-btn");
+            update(btn, node, ctx);
+            return btn;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Button btn)) return false;
+            String name = ComponentSupport.str(node.props(), "name", "");
+            if (!name.isEmpty()) {
+                btn.setTooltip(new Tooltip(name));
+                btn.setAccessibleText(name);
+            }
+
+            String variant = ComponentSupport.str(node.props(), "variant", "secondary");
+            String size = ComponentSupport.str(node.props(), "size", "medium");
+            String shape = ComponentSupport.str(node.props(), "shape", "square");
+
+            ComponentSupport.setVariantClass(btn, "openui-btn-", variant, "primary", "secondary", "tertiary");
+            ComponentSupport.setVariantClass(btn, "openui-btn-", size, "extra-small", "small", "medium", "large");
+            ComponentSupport.setStyleFlag(btn, "openui-icon-btn-circle", "circle".equalsIgnoreCase(shape));
+
+            UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
+            if (iconNode != null) {
+                btn.setGraphic(ctx.render(iconNode));
+            } else {
+                btn.setGraphic(IconGlyphs.createIcon(name, null, IconGlyphs.sizeTokenToPx(size, 16)));
+            }
+
+            ActionRef action = node.props().action("action");
+            btn.setDisable(ctx.isStreaming());
+            ComponentSupport.applyStreamingState(btn, ctx);
+            btn.setOnAction(e -> ComponentSupport.dispatchIfPresent(action, ctx));
+            return true;
+        }
+    }
+}

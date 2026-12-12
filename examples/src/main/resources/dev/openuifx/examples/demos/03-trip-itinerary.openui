@@ -1,0 +1,60 @@
+root = Stack([banner, quickFacts, dayTabs, highlightsCarousel, budgetCard], "column", "l")
+
+banner = Card([
+  CardHeader("Kyoto 5-Day Cultural & Culinary Itinerary", "Autumn foliage season · Slow travel pace · JR Pass friendly"),
+  TextCallout("info", "Best Local Transit Tip", "Pick up an **ICOCA card** at Kyoto Station — it works on all city buses, subways, and Keihan trains to Fushimi Inari.")
+], "card")
+
+quickFacts = SnippetCardBlock([fact1, fact2, fact3], "grid")
+fact1 = SnippetCardItem("f1", IconText(Icon("calendar", "time"), "info", "m", "Duration", "Nov 14 – Nov 18", true), BoldText("text", "5 Days", "4 Nights", "text", "md"))
+fact2 = SnippetCardItem("f2", IconText(Icon("map-pin", "location"), "success", "m", "Base District", "Higashiyama Ward", true), BoldText("text", "Central", "Walkable", "text", "md"))
+fact3 = SnippetCardItem("f3", IconText(Icon("dollar-sign", "finance"), "warning", "m", "Est. Budget", "Per traveler", true), BoldText("number", "$1,640", "Mid-luxury", "text", "md"))
+
+dayTabs = Card([
+  InlineHeader("Day-by-Day Schedule", "Tap a day to inspect timings and neighborhood highlights"),
+  Tabs([day1, day2, day3])
+], "card")
+
+day1 = TabItem("day1", "Day 1 · Higashiyama", [
+  Steps([
+    StepsItem("08:30 · Kiyomizu-dera Temple", "Arrive early before tour buses to enjoy sweeping wooden stage views over crimson maples."),
+    StepsItem("11:00 · Ninenzaka & Sannenzaka Lanes", "Stroll preserved stone alleys, stop at a traditional matcha teahouse, and browse local ceramics."),
+    StepsItem("18:30 · Pontocho Alley Kaiseki", "Riverside multi-course autumn dinner featuring matsutake mushrooms and Kyoto tofu.")
+  ])
+])
+
+day2 = TabItem("day2", "Day 2 · Arashiyama", [
+  Steps([
+    StepsItem("07:30 · Bamboo Grove Sunrise", "Walk the quiet emerald bamboo trail and continue straight into **Okochi Sanso Garden**."),
+    StepsItem("11:30 · Tenryu-ji Zen Garden", "UNESCO World Heritage pond garden framed by Arashiyama mountain foliage."),
+    StepsItem("15:00 · Hozugawa Riverbank Coffee", "Relax by Togetsukyo Bridge with pour-over coffee and warm yatsuhashi sweets.")
+  ])
+])
+
+day3 = TabItem("day3", "Day 3 · Fushimi & Uji", [
+  Steps([
+    StepsItem("08:00 · Fushimi Inari Taisha", "Hike past the lower crowds to Yotsutsuji intersection for panoramic views of Kyoto."),
+    StepsItem("12:30 · Uji Matcha Pilgrimage", "Sample stone-ground ceremonial matcha along Byodoin Omotesando street."),
+    StepsItem("16:00 · Nishiki Market Tasting Walk", "Sample grilled skewers, yuba sashimi, and pickled vegetables in Kyoto's kitchen.")
+  ])
+])
+
+highlightsCarousel = Card([
+  InlineHeader("Neighborhood Spotlight Cards", "Swipe or click arrows to explore top curated stops"),
+  Carousel([
+    [Tag("Must See", Icon("star"), "sm", "warning"), TextContent("Gion Shirakawa at Dusk", "large"), TextContent("Lantern-lit willow canals and historic machiya townhouses — magical right after sunset.", "default")],
+    [Tag("Culinary", Icon("utensils"), "sm", "success"), TextContent("Nishiki Food Market", "large"), TextContent("Five blocks of 100+ artisanal stalls offering seasonal pickles, fresh mochi, and matcha sweets.", "default")],
+    [Tag("Zen Garden", Icon("compass"), "sm", "info"), TextContent("Nanzen-ji Aqueduct", "large"), TextContent("Red-brick Meiji era aqueduct winding peacefully through temple cedar groves.", "default")]
+  ], "sunk")
+], "card")
+
+budgetCard = Card([
+  InlineHeader("Trip Cost Estimate", "Per person in USD"),
+  EntityList([
+    {left: "Boutique Ryokan (4 nights)", right: "$920", rightVariant: "number"},
+    {left: "Dining & Matcha Cafes", right: "$420", rightVariant: "number"},
+    {left: "Shinkansen & ICOCA Transit", right: "$185", rightVariant: "number"},
+    {left: "Temple Admissions & Experiences", right: "$115", rightVariant: "number"}
+  ], "default", {left: "Category", right: "Budget"}, {left: "Total Estimated Cost", right: "$1,640", rightVariant: "number"}),
+  Buttons([Button("Customize for 7 Days", @ToAssistant("Extend this Kyoto itinerary to 7 days by adding Nara and Osaka"), "primary")], "row")
+], "card")
