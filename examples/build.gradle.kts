@@ -29,3 +29,16 @@ tasks.register<JavaExec>("screenshots") {
     }
     args(rootProject.file("docs").absolutePath)
 }
+
+tasks.register<JavaExec>("video") {
+    description = "Render the Playground demo, README loop and poster with FFmpeg"
+    group = "documentation"
+    val suites = listOf(project(":openui-fx"), project(":openui-fx-components"), project)
+    dependsOn(suites.map { "${it.path}:test" })
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("dev.openuifx.examples.VideoRenderer")
+    jvmArgs("--module-path", classpath.filter { it.name.startsWith("javafx") }.asPath,
+        "--add-modules", "javafx.controls", "-Djava.awt.headless=true")
+    args(rootProject.file("docs/media").absolutePath)
+    args(suites.map { it.layout.buildDirectory.dir("test-results/test").get().asFile.absolutePath })
+}
