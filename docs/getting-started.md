@@ -1,0 +1,178 @@
+# Show your first OpenUI card
+
+Use JDK 17 and a desktop session. From a checkout, run the [hello app](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) with the Gradle wrapper.
+
+```sh
+./gradlew :examples-hello:run
+```
+
+A card appears with the heading **First stream**. Every 300 ms the app adds a chunk. The label shows **Hello** before the closing quote arrives, then **Hello from JavaFX!**. The program is bundled with the app. No API key is needed.
+
+## Install in your own project
+
+Choose a [release tag](https://github.com/icantcodefyi/openui-javafx/releases) and keep the leading `v`. The examples use `v0.1.0`. [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds each tag on the first request. The components module brings in the core renderer and parser. Your app supplies JavaFX Controls.
+
+### Gradle
+
+Use this `build.gradle.kts` for a Java application with Gradle 8.14.3.
+
+```kotlin
+plugins {
+    application
+    id("org.openjfx.javafxplugin") version "0.1.0"
+}
+
+repositories {
+    mavenCentral()
+    maven("https://jitpack.io") {
+        content { includeGroup("com.github.icantcodefyi.openui-javafx") }
+    }
+}
+
+java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
+javafx { version = "21.0.6"; modules("javafx.controls") }
+dependencies {
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.1.0")
+}
+application { mainClass.set("dev.openuifx.hello.HelloStream") }
+```
+
+### Maven
+
+Add these entries under `<project>` in `pom.xml`. Merge them with existing sections if present.
+
+```xml
+<properties>
+  <maven.compiler.release>17</maven.compiler.release>
+  <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+</properties>
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+<dependencies>
+  <dependency>
+    <groupId>org.openjfx</groupId>
+    <artifactId>javafx-controls</artifactId>
+    <version>21.0.6</version>
+  </dependency>
+  <dependency>
+    <groupId>com.github.icantcodefyi.openui-javafx</groupId>
+    <artifactId>openui-fx-components</artifactId>
+    <version>v0.1.0</version>
+  </dependency>
+</dependencies>
+<build>
+  <plugins>
+    <plugin>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-maven-plugin</artifactId>
+      <version>0.0.8</version>
+      <configuration>
+        <mainClass>dev.openuifx.hello.HelloStream</mainClass>
+      </configuration>
+    </plugin>
+  </plugins>
+</build>
+```
+
+If you supply every renderer yourself, use `com.github.icantcodefyi.openui-javafx:openui-fx:v0.1.0` and build your own `ComponentRegistry`.
+
+## Run the app
+
+Save this as `src/main/java/dev/openuifx/hello/HelloStream.java`. Run `./gradlew run` or `mvn javafx:run` from your project.
+
+```java
+package dev.openuifx.hello;
+
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.StandardComponents;
+import java.util.List;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+
+public final class HelloStream extends Application {
+    @Override public void start(Stage stage) {
+        var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        view.setPadding(new Insets(16));
+        stage.setScene(new Scene(view, 420, 180));
+        stage.setTitle("OPENUI/FX");
+        stage.show();
+
+        var chunks = List.of(
+            "root = Card([header, body])\n",
+            "header = CardHeader(\"First stream\")\n",
+            "body = TextContent(\"Hello",
+            " from",
+            " JavaFX!\")"
+        );
+        var next = chunks.iterator();
+        var timer = new Timeline(new KeyFrame(Duration.millis(300), e -> view.push(next.next())));
+        timer.setCycleCount(chunks.size());
+        timer.setOnFinished(e -> view.finish());
+        timer.play();
+    }
+
+    public static void main(String[] args) { launch(args); }
+}
+```
+
+## Embed the view
+
+`OpenUIView` extends `VBox`. Add it to an existing layout or put it in a `ScrollPane` with `setFitToWidth(true)` for long messages.
+
+- Create the view, register callbacks and read properties on the JavaFX application thread. Observe `streamingProperty()` for progress and `errorsProperty()` for diagnostics.
+- Call `push(delta)` from any thread. The view batches consecutive chunks until the next pulse. Call `finish()` once at the end. The next push starts a new message. For tests, call `flush()` on the FX thread to apply pending changes immediately.
+- Use `setText(program)` for a complete message, `applyPatch(patch)` for an edit and `reset()` to clear the session. All three accept calls from any thread.
+- The view loads its CSS automatically. Call `view.setDark(true)` for Graphite or `view.setDark(false)` for Paper on the FX thread. Use `view.setTheme(theme)` for a custom `dev.openuifx.api.Theme`.
+
+For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
+
+### Override a component
+
+Import `dev.openuifx.api.*`, `javafx.scene.Node` and `javafx.scene.control.Label`. Replace the first line of `start` with this code to render `TextContent` as a plain label.
+
+```java
+ComponentRegistry registry = StandardComponents.createRegistry();
+registry.register("TextContent", new FxComponent() {
+    @Override public Node create(UINode node, RenderContext ctx) {
+        return new Label(node.props().string("text"));
+    }
+
+    @Override public boolean update(Node existing, UINode node, RenderContext ctx) {
+        if (!(existing instanceof Label label)) return false;
+        label.setText(node.props().string("text"));
+        return true;
+    }
+});
+var view = new OpenUIView(StandardLibrary.load(), registry);
+```
+
+Return `true` to keep the mounted node. Return `false` only when it needs replacement. For a new component name, also add its signature and props to the [library spec](../openui-fx/src/main/resources/dev/openuifx/standard.json), pass the updated JSON string to `new OpenUIView(librarySpecJson, registry)` and include the signature in the model prompt.
+
+### Connect tools and assistant messages
+
+Import `dev.openuifx.api.ToolProvider`, `dev.openuifx.api.AssistantListener`, `java.util.Map` and `java.util.concurrent.CompletableFuture`. Install the callbacks after creating `view`.
+
+```java
+ToolProvider tools = (tool, args) -> switch (tool) {
+    case "tickets" -> CompletableFuture.completedFuture(Map.of("count", 7));
+    default -> null;
+};
+view.setToolProvider(tools);
+
+AssistantListener assistant = (message, context, formState) -> System.out.println(message);
+view.setAssistantListener(assistant);
+```
+
+`Query` and `Mutation` call the provider on the FX thread. Return promptly and complete the future with JSON-compatible data from any thread. Return `null` for an unknown tool.
+
+`@ToAssistant` delivers the message, optional JSON context and form state on the FX thread. Start the next request asynchronously. See the [core guide](../openui-fx/README.md) for URL handlers, custom actions and query status.
