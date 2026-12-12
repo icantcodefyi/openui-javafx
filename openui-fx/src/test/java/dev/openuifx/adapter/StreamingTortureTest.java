@@ -905,7 +905,13 @@ class StreamingTortureTest {
         String first = Files.readString(demoFiles().get(1), StandardCharsets.UTF_8);
         String second = Files.readString(demoFiles().get(2), StandardCharsets.UTF_8);
         var registry = standardTestRegistry(null);
-        Snapshot expectedSecond = fx(() -> renderBatch(second, registry));
+        // Query errors such as tool-not-found arrive on a later FX turn, so both views settle before comparing.
+        var batch = fx(() -> {
+            var v = new OpenUIView(STD_LIBRARY, registry);
+            v.setText(second);
+            return v;
+        });
+        Snapshot expectedSecond = settled(batch);
 
         var view = fx(() -> new OpenUIView(STD_LIBRARY, registry));
         var error = new AtomicReference<Throwable>();
@@ -932,11 +938,23 @@ class StreamingTortureTest {
         }
         worker.join(5_000);
         assertNull(error.get());
-        Snapshot actual = fx(() -> {
-            view.flush();
-            return Snapshot.capture(view);
-        });
-        assertEquals(expectedSecond, actual);
+        assertEquals(expectedSecond, settled(view));
+    }
+
+    /** Flush, let queued FX work (asynchronous tool results) run, and repeat until nothing changes. */
+    private static Snapshot settled(OpenUIView view) throws Exception {
+        Snapshot last = null;
+        for (int i = 0; i < 10; i++) {
+            fx(view::flush);
+            fx(() -> null);
+            Snapshot now = fx(() -> {
+                view.flush();
+                return Snapshot.capture(view);
+            });
+            if (now.equals(last)) return now;
+            last = now;
+        }
+        return last;
     }
 
     // ── 15. Edge-case hardening tests (regression tests for core streaming bugs) ─
