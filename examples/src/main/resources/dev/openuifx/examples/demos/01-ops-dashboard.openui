@@ -1,57 +1,30 @@
-root = Stack([header, alertBanner, kpis, chartTabs, serviceSection], "column", "l")
+root = Stack([report, services, handover], "column", "m")
 
-header = Card([
-  CardHeader("Cloud Ops & SRE Control Plane", "Production cluster telemetry · us-east-1 & eu-west-1"),
-  Buttons([refreshBtn, incidentBtn], "row")
-], "card", "row", "m", "center", "between")
-
-refreshBtn = Button("Trigger Health Check", @ToAssistant("Run a full cluster health check across all regions"), "primary", "normal", "small")
-incidentBtn = Button("View Runbook", @ToAssistant("Open the P1 latency runbook"), "secondary", "normal", "small")
-
-alertBanner = Callout("warning", "Elevated p99 Latency in eu-west-1", "Checkout API p99 reached **318 ms** (+42 ms vs baseline). Auto-scaling group added 4 nodes at 13:14 UTC.")
-
-kpis = OverviewCardBlock([kpi1, kpi2, kpi3, kpi4], "grid")
-kpi1 = OverviewCardItem("rps", IconText(Icon("activity", "charts"), "info", "m", "Throughput", "Requests / sec", true), MetricIndicatorInline("48,920", "Peak 54.1k", {direction: "up", value: 14.2}))
-kpi2 = OverviewCardItem("uptime", IconText(Icon("shield-check", "security"), "success", "m", "Global SLA", "30-day rolling", true), MetricIndicatorInline("99.98%", "Target 99.95%", {direction: "up", value: 0.03}))
-kpi3 = OverviewCardItem("lat", IconText(Icon("clock", "time"), "warning", "m", "API p99", "Edge to origin", true), MetricIndicatorInline("142 ms", "Baseline 118 ms", {direction: "down", value: 8.4}))
-kpi4 = OverviewCardItem("err", IconText(Icon("alert-triangle", "alerts"), "danger", "m", "Error Rate", "5xx responses", true), MetricIndicatorInline("0.04%", "19 errors / hr", {direction: "down", value: 12.0}))
-
-chartTabs = Card([
-  CardHeader("Live Traffic & Resource Utilization", "Switch views across latency, throughput, and regional distribution"),
-  Tabs([tabTraffic, tabRegional, tabCapacity])
-], "card")
-
-tabTraffic = TabItem("traffic", "Traffic & Latency", [
-  LineChart(["09:00", "10:00", "11:00", "12:00", "13:00", "14:00"], [sRps, sP99], "natural", "UTC Hour", "Load / Latency", 260)
+report = Card([
+  CardHeader("Checkout latency", "Production   /   14 Oct   /   08:00–15:00 UTC"),
+  trend, summary
 ])
-sRps = Series("Throughput (kRPS)", [34, 41, 46, 52, 49, 54])
-sP99 = Series("p99 Latency (ms)", [112, 118, 129, 165, 148, 142])
+trend = LineChart(hours, [east, west], "linear", "UTC", "p99 (ms)", 240)
+hours = ["08", "09", "10", "11", "12", "13", "14", "15"]
+east = Series("US East", [95, 108, 98, 119, 142, 124, 131, 116])
+west = Series("EU West", [122, 134, 141, 185, 318, 266, 194, 152])
+summary = TextCallout("warning", "EU West peaked at 318 ms",
+  "Two hourly samples exceeded the **250 ms** target. Both regions are back within budget.")
 
-tabRegional = TabItem("regional", "Regional Split", [
-  BarChart(["us-east-1", "us-west-2", "eu-west-1", "ap-south-1"], [sHealthy, sDegraded], "grouped", "Region", "Active Pods", 260)
+services = Card([Tabs([byRegion, byService])])
+byRegion = TabItem("regions", "Regions", [
+  BarChart(["US East", "EU West"], [Series("Requests / s", [4780, 3640])], "grouped")
 ])
-sHealthy = Series("Healthy Pods", [48, 32, 26, 18])
-sDegraded = Series("Warming Pods", [2, 1, 6, 1])
+byService = TabItem("services", "Request path", [path])
+path = Table([service, us, eu, owners])
+service = Col("Service", ["Gateway", "Checkout", "Ledger", "Inventory"])
+us = Col("US East · ms", [18, 116, 39, 25], "number")
+eu = Col("EU West · ms", [21, 152, 48, 30], "number")
+owners = Col("On call", ["A. Patel", "L. Park", "D. Li", "M. Ortiz"])
 
-tabCapacity = TabItem("capacity", "Memory Headroom", [
-  AreaChart(["09:00", "10:00", "11:00", "12:00", "13:00", "14:00"], [sMem, sCpu], "linear", "UTC Hour", "Percent %", 260)
-])
-sMem = Series("Memory %", [61, 64, 68, 74, 71, 69])
-sCpu = Series("CPU %", [42, 48, 55, 67, 58, 54])
-
-serviceSection = Card([
-  InlineHeader("Core Microservices", "Real-time pod health, error budget, and live RPS"),
-  Table([colService, colRegion, colRps, colLatency, colStatus])
-], "card")
-
-colService = Col("Service", ["gateway-edge", "checkout-api", "payments-ledger", "search-index", "auth-token"], "string")
-colRegion = Col("Primary Region", ["us-east-1", "eu-west-1", "us-east-1", "us-west-2", "global"], "string")
-colRps = Col("RPS", [24100, 8420, 4190, 9310, 12800], "number")
-colLatency = Col("p95 (ms)", [18, 194, 42, 31, 14], "number")
-colStatus = Col("Status", [
-  Tag("Healthy", Icon("circle-check"), "sm", "success"),
-  Tag("Degraded", Icon("alert-triangle"), "sm", "warning"),
-  Tag("Healthy", Icon("circle-check"), "sm", "success"),
-  Tag("Healthy", Icon("circle-check"), "sm", "success"),
-  Tag("Healthy", Icon("circle-check"), "sm", "success")
-], "action")
+$note = "Review the noon deployment with L. Park"
+last = Query("read", {sheet: "ops"}, "Reading shift log…")
+write = Mutation("save", {sheet: "ops", value: $note})
+handover = Card([Form("shift", actions, [entry]), TextContent(last, "small")])
+entry = FormControl("Handover note", Input("note", "Next action", "text", {required: true}, $note))
+actions = Buttons([Button("Log handover", Action([@Run(write), @Run(last)]))])

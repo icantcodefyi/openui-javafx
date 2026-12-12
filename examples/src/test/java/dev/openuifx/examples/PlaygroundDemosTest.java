@@ -7,7 +7,8 @@ import dev.openuifx.components.StandardComponents;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.Label;
+import javafx.scene.control.Button;
+import javafx.scene.Scene;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -78,17 +79,41 @@ class PlaygroundDemosTest {
             source = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
 
+        AtomicReference<OpenUIView> rendered = new AtomicReference<>();
         onFx(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-            // Simulate realistic chunked streaming
+            rendered.set(view);
+            view.setToolProvider(new DemoTools());
+            new Scene(view, 720, 900);
             int step = 37;
             for (int i = 0; i < source.length(); i += step) {
                 view.push(source.substring(i, Math.min(source.length(), i + step)));
+                view.flush();
             }
             view.finish();
             view.flush();
             assertFalse(view.getChildren().isEmpty(), "Expected rendered root node for " + resource);
             assertNoUnknownComponents(view, resource);
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+            assertTrue(view.getQueryStatus().containsKey("write"));
+        });
+        onFx(() -> {
+            OpenUIView view = rendered.get();
+            view.flush();
+            assertEquals("No entry saved in this session", view.getQueryStatus().get("last"));
+            view.applyCss();
+            view.lookupAll(".button").stream().filter(Button.class::isInstance).map(Button.class::cast)
+                    .filter(b -> b.getText().matches("Save .*|Bookmark stop|Log handover"))
+                    .findFirst().orElseThrow().fire();
+        });
+        // Mutation completion and query completion each run on a later FX turn.
+        onFx(() -> rendered.get().flush());
+        onFx(() -> {
+            OpenUIView view = rendered.get();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+            assertTrue(view.getQueryStatus().get("last").toString().startsWith("Saved locally · "),
+                    () -> view.getQueryStatus().toString());
         });
     }
 

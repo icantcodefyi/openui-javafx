@@ -71,6 +71,7 @@ public final class Screenshots {
     private static void render(String demo, boolean dark, Path file) throws IOException {
         OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
         view.setDark(dark);
+        view.setToolProvider(new DemoTools());
         StackPane root = new StackPane(view);
         root.setStyle("-fx-padding: 24; -fx-background-color: " + (dark ? "#0f1115" : "#f6f7f9") + ";");
         Scene scene = new Scene(root, 1100, 10);

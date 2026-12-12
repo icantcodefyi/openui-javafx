@@ -1,73 +1,29 @@
-root = Stack([header, products, visualRow, compareCard], "column", "l")
-
-header = Card([
-  CardHeader("Developer Hardware Storefront", "Curated workstations & peripherals for low-latency native engineering"),
-  TextCallout("success", "Buildathon Bundle Discount", "Save up to **20%** when pairing a Studio workstation with a mechanical keyboard and 5K monitor.")
-], "card")
-
-products = CompositeCardBlock([prod1, prod2, prod3], "grid")
-
-prod1 = CompositeCardItem(
-  "p1",
-  IconText(Icon("laptop", "dev"), "soft", "l", "Studio Pro 16", "M4 Max · 64GB Unified · 2TB NVMe", true),
-  [
-    TagBlock(["In Stock", "24h Ship", "3-Yr Care"], "sm"),
-    EntityList([
-      {left: "CPU / GPU", right: "16-Core / 40-Core"},
-      {left: "Display", right: "16.2\" 120Hz Mini-LED"},
-      {left: "Battery", right: "Up to 22 hrs"}
-    ], "small")
-  ],
-  {
-    price: MetricIndicatorWithStrikethrough("$3,499", "Free express shipping", "$3,899", {direction: "down", value: 10}),
-    button: Button("Order Now", @ToAssistant("Configure and order Studio Pro 16"), "primary", "normal", "small")
-  }
-)
-
-prod2 = CompositeCardItem(
-  "p2",
-  IconText(Icon("monitor", "dev"), "info", "l", "Chroma 5K Display", "27-inch · 218 PPI · P3 Wide Color", true),
-  [
-    TagBlock(["Nano-Texture", "Thunderbolt 4"], "sm"),
-    EntityList([
-      {left: "Resolution", right: "5120 × 2880"},
-      {left: "Brightness", right: "600 nits"},
-      {left: "Host Power", right: "96W USB-C PD"}
-    ], "small")
-  ],
-  {
-    price: MetricIndicatorWithStrikethrough("$1,399", "In stock", "$1,599", {direction: "down", value: 12.5}),
-    button: Button("Add to Setup", @ToAssistant("Add Chroma 5K Display to my cart"), "primary", "normal", "small")
-  }
-)
-
-prod3 = CompositeCardItem(
-  "p3",
-  IconText(Icon("keyboard", "dev"), "success", "l", "Tactile 75% Pro", "CNC Aluminum · Hot-Swap · QMK/VIA", true),
-  [
-    TagBlock(["Gasket Mount", "Tri-Mode Wireless"], "sm"),
-    EntityList([
-      {left: "Switches", right: "Boba U4T Tactile"},
-      {left: "Polling Rate", right: "1000 Hz USB / 2.4G"},
-      {left: "Battery", right: "4000 mAh"}
-    ], "small")
-  ],
-  {
-    price: MetricIndicatorWithStrikethrough("$219", "Limited batch", "$269", {direction: "down", value: 18.5}),
-    button: Button("Select Board", @ToAssistant("Compare switch options for Tactile 75% Pro"), "secondary", "normal", "small")
-  }
-)
-
-visualRow = VisualCardBlock([vis1, vis2, vis3], "grid")
-vis1 = VisualCardItem(BoldText("text", "Minimalist Desk Rig", "Single-cable Thunderbolt dock setup", "text", "md"), "v1", "", Tag("Desk Tour", Icon("sparkles"), "sm", "info"), "Minimalist Desk Rig")
-vis2 = VisualCardItem(BoldText("text", "Acoustic Studio Kit", "Open-back planar headphones + DAC", "text", "md"), "v2", "", Tag("Audio", Icon("headphones"), "sm", "success"), "Acoustic Studio Kit")
-vis3 = VisualCardItem(BoldText("text", "Travel Dev Kit", "65W GaN charger + split portable board", "text", "md"), "v3", "", Tag("Portable", Icon("briefcase"), "sm", "neutral"), "Travel Dev Kit")
-
-compareCard = Card([
-  InlineHeader("Recommended Next Actions", "Click any item to ask the hardware advisor"),
-  ListBlock([
-    ListItem("Compare Studio Pro 16 vs Desktop Mini", "Side-by-side Gradle compile benchmarks & thermal noise", null, "Compare", @ToAssistant("Compare Studio Pro 16 vs Desktop Mini for Java compilation")),
-    ListItem("Check Enterprise Volume Pricing", "10+ seats with MDM pre-enrollment and zero-touch setup", null, "Inquire", @ToAssistant("Show enterprise volume discounts for 15 developer laptops")),
-    ListItem("Build a Custom $2,500 Setup", "Optimize display, keyboard, and dock within a fixed budget", null, "Optimize", @ToAssistant("Build the best developer desk setup under $2,500"))
-  ], "number", "default")
-], "card")
+root = Stack([equipment, shortlist, order], "column", "m")
+equipment = Card([
+  CardHeader("Studio workstations", "Procurement   /   Desktop towers   /   Prices before tax"),
+  Tabs([bench, specs])
+])
+bench = TabItem("bench", "Build time", [
+  HorizontalBarChart(["A16", "B32", "C64"], [Series("Seconds", [186, 121, 94])], "grouped", "Seconds"),
+  TextContent("Median of five clean builds of the same project. Lower is faster.", "small")
+])
+specs = TabItem("specs", "Specifications", [
+  Table([Col("Model", ["A16", "B32", "C64"]),
+    Col("Memory", ["16 GB", "32 GB", "64 GB"]),
+    Col("SSD", ["512 GB", "1 TB", "2 TB"]),
+    Col("Price", ["$980", "$1,490", "$2,180"])])
+])
+shortlist = ContextCardBlock([
+  ContextCardItem("a", "A16", "Compact tower for writing and code review."),
+  ContextCardItem("b", "B32", "Cuts **65 seconds** from the A16 build time."),
+  ContextCardItem("c", "C64", "Extra memory for concurrent builds and virtual machines.")
+], "grid")
+$model = "B32"
+last = Query("read", {sheet: "hardware"}, "Reading shortlist…")
+write = Mutation("save", {sheet: "hardware", value: $model})
+order = Card([Form("order", actions, [pick]), TextContent(last, "small")])
+pick = FormControl("Preferred model", Select("model", [
+  SelectItem("A16", "A16 · $980"), SelectItem("B32", "B32 · $1,490"),
+  SelectItem("C64", "C64 · $2,180")
+], "Choose a tower", {required: true}, $model))
+actions = Buttons([Button("Save preference", Action([@Run(write), @Run(last)]))])
