@@ -28,6 +28,7 @@ final class InstrumentStrip extends HBox {
                 row(8, label("OPENUI  /  JAVAFX", "micro", "heavy"), gap(), project),
                 row(8, scale, gap(), label(LocalDate.now().toString(), "micro"))), "title-block");
         block.setPrefWidth(304);
+        block.setMinWidth(254);
         getChildren().addAll(
                 cell("TOK/S", row(8, rate, graph), "OpenUI lexer tokens per second · last ½ s, final average"),
                 cell("FIRST PAINT", paint, "Time to first nonempty JavaFX layout, before display compositing"),
@@ -43,6 +44,8 @@ final class InstrumentStrip extends HBox {
 
     private static VBox cell(String title, Region contents, String hint) {
         var cell = style(expand(new VBox(3, label(title, "micro", "muted"), contents)), "cell-meter");
+        cell.setPrefWidth(110);
+        cell.setMinWidth(Region.USE_COMPUTED_SIZE);
         Tooltip.install(cell, new Tooltip(hint));
         return cell;
     }
@@ -55,6 +58,7 @@ final class InstrumentStrip extends HBox {
     void clear() {
         last = null;
         samples.clear();
+        plot.setVisible(false);
         plot.getPoints().clear();
         for (var label : new Label[]{rate, paint, statements, reused, recreated, frame}) label.setText("—");
     }
@@ -70,6 +74,7 @@ final class InstrumentStrip extends HBox {
             if (sample != null) {
                 rate.setText(sample.toString());
                 samples.addLast(sample);
+                plot.setVisible(samples.size() > 1);
                 if (samples.size() > 40) samples.removeFirst();
                 double max = samples.stream().mapToInt(i -> i).max().orElse(1);
                 plot.getPoints().clear();
@@ -80,13 +85,14 @@ final class InstrumentStrip extends HBox {
                 }
             }
         }
-        if (meter.firstPaint >= 0) paint.setText(meter.firstPaint + " ms");
-        statements.setText(meter.resolved + " / " + (meter.resolved + meter.pending));
-        reused.setText(String.valueOf(meter.reused));
-        recreated.setText(String.valueOf(meter.recreated));
-        if (meter.passes != Integer.parseInt(frame.getText().equals("—") ? "-1" : frame.getText())) {
-            frame.setText(String.valueOf(meter.passes));
-            recreated.setAccessibleText(meter.created + " created, " + meter.recreated + " recreated");
-        }
+        if (meter.firstPaint >= 0) update(paint, meter.firstPaint + " ms");
+        update(statements, meter.resolved + " / " + (meter.resolved + meter.pending));
+        update(reused, String.valueOf(meter.reused));
+        update(recreated, String.valueOf(meter.recreated));
+        update(frame, String.valueOf(meter.passes));
+    }
+
+    private static void update(Label label, String value) {
+        if (!value.equals(label.getText())) label.setText(value);
     }
 }

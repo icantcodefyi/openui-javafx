@@ -134,3 +134,8 @@
     -fx-border-insets: 0;
 }
 .key.primary:focus-visible { -fx-border-color: -ink; }
+.tick { -fx-stroke: -secondary; -fx-stroke-width: 1; }
+.position .track { -fx-pref-height: 1; -fx-background-color: -secondary; }
+.position .thumb { -fx-padding: 12 3; }
+.key.primary { -fx-text-fill: #090908; -fx-min-width: 68; }
+.legend .key.theme { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12px; }

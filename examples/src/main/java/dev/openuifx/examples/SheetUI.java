@@ -15,7 +15,12 @@ final class SheetUI {
     }
 
     static Label label(String text, String... classes) {
-        return style(style(new Label(text), "sheet-text"), classes);
+        var label = style(style(new Label(text), "sheet-text"), classes);
+        if (label.getStyleClass().contains("micro") && text.matches("[A-Z ]+")) {
+            label.setAccessibleText(text);
+            label.setText(String.join("\u200a", text.split("")));
+        }
+        return label;
     }
 
     static Button button(String title, String hint, Runnable action) {

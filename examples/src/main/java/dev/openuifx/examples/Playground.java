@@ -4,13 +4,11 @@ import dev.openuifx.OpenUIView;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.css.PseudoClass;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
-import javafx.scene.text.Font;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -48,10 +46,11 @@ public final class Playground extends Application {
     private final Plot plot = new Plot();
     private final InstrumentStrip strip = new InstrumentStrip();
     private final SourceTape tape = new SourceTape(this::toggleTape);
+    private final Button find = style(button("Find component", "Search · " + MOD + "K", this::find), "nav");
     private final Label state = label("", "micro", "signal");
     private final Label progress = label("", "micro");
     private final Label notice = label("", "notice");
-    private final Button play = button("Pause", "Play or pause · Space", this::toggle);
+    private final Button play = style(button("Pause", "Play or pause · Space", this::toggle), "primary");
     private final Button step = button("Step", "Pause and advance one chunk", this::step);
     private final Button theme = button("", "Switch paper and graphite · " + MOD + "D", this::theme);
     private final Button showSource = button("Source", "Show source inspector", this::toggleTape);
@@ -63,12 +62,12 @@ public final class Playground extends Application {
     private final ListView<String> names = style(new ListView<>(), "catalog");
     private final DemoTools tools = new DemoTools();
     private final Random chunks = new Random(42);
-    private final Slider position = style(new Slider(0, 1, 0), "position");
+    private final TapePosition position = new TapePosition(this::seek);
     private final LiveLog live = new LiveLog(this);
     private final AnimationTimer timer = new AnimationTimer() {
         @Override public void handle(long now) { pulse(now); }
     };
-    private boolean dark, paused, changingPosition;
+    private boolean dark, paused;
     private Mode mode;
     private OpenUIView view;
     private StreamMeter meter;
@@ -103,10 +102,7 @@ public final class Playground extends Application {
         tape.prefWidthProperty().bind(scene.widthProperty().multiply(.29));
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
         scene.addPostLayoutPulseListener(this::measuredLayout);
-        position.valueProperty().addListener((o, old, value) -> {
-            if (!changingPosition && mode == Mode.REPLAY) seek(value.doubleValue());
-        });
-        theme.setText("Graphite");
+        theme.setText("Graphite   " + MOD + "D");
         return scene;
     }
 
@@ -156,7 +152,7 @@ public final class Playground extends Application {
         search.setOnAction(e -> names.requestFocus());
         theme.getStyleClass().add("theme");
         theme.setMaxWidth(Double.MAX_VALUE);
-        var find = style(button("Find component", "Search · " + MOD + "K", this::find), "nav");
+
         find.setGraphic(label(MOD + "K", "shortcut"));
         find.setContentDisplay(ContentDisplay.RIGHT);
         find.setMaxWidth(Double.MAX_VALUE);
@@ -208,7 +204,7 @@ public final class Playground extends Application {
     void theme() {
         dark = !dark;
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
-        theme.setText(dark ? "Paper" : "Graphite");
+        theme.setText((dark ? "Paper" : "Graphite") + "   " + MOD + "D");
         plot.dark(dark);
         if (view != null) view.setDark(dark);
         live.theme(dark);
@@ -231,7 +227,10 @@ public final class Playground extends Application {
 
     void switchMode(Mode next) {
         if (mode == Mode.LIVE && next != mode) live.cancel();
+        if (mode == next && mode == Mode.LIVE) return;
         mode = next;
+        find.setVisible(mode != Mode.GALLERY);
+        find.setManaged(find.isVisible());
         modes.forEach((m, b) -> b.pseudoClassStateChanged(ACTIVE, next == m));
         index.getChildren().clear();
         center.setBottom(null);
@@ -278,16 +277,11 @@ public final class Playground extends Application {
             });
             speeds.getItems().add(item);
         }
-        toolbar(state, gap(), stylePrimary(play), step, button("Restart", "Restart · " + MOD + "R", this::restart), speeds);
+        toolbar(label("PLOT   /", "micro", "muted"), state, gap(), play, step, button("Restart", "Restart · " + MOD + "R", this::restart), speeds);
         center.setBottom(style(row(12, label("TAPE", "micro"), expand(position), progress), "transport"));
         plot.content.getChildren().setAll(begin(source));
         plot.paper.setVvalue(0);
         transport();
-    }
-
-    private Button stylePrimary(Button b) {
-        if (!b.getStyleClass().contains("primary")) style(b, "primary");
-        return b;
     }
 
     private static String speedLabel(double value) {
@@ -341,7 +335,11 @@ public final class Playground extends Application {
     private void seek(double fraction) {
         int end = (int) Math.round(fraction * source.length());
         if (end == cursor) return;
-        if (end < cursor) restart();
+        if (end < cursor) {
+            cursor = 0;
+            paused = false;
+            plot.content.getChildren().setAll(begin(source));
+        }
         if (end > cursor) advance(end);
         if (cursor < source.length() && !paused) toggle();
     }
@@ -365,17 +363,17 @@ public final class Playground extends Application {
         state.setText(done ? "COMPLETE" : paused ? "PAUSED" : "STREAMING");
         play.setText(done || paused ? "Play" : "Pause");
         step.setDisable(done);
-        changingPosition = true;
         double fraction = (double) cursor / source.length();
-        position.setValue(fraction);
+        position.move(fraction);
         progress.setText("%3d%%".formatted((int) (100 * fraction)));
-        changingPosition = false;
         strip.title("DEMO %02d/%02d".formatted(sheet + 1, DEMOS.size()), speedLabel());
     }
 
     OpenUIView liveView() { return begin(""); }
     Plot plot() { return plot; }
     void liveTitle(String text, String code) {
+        meter = null;
+        strip.clear();
         tape.show(code, false);
         strip.title(text, "1:1");
     }
@@ -396,7 +394,13 @@ public final class Playground extends Application {
         }
     }
 
-    double fraction() { return position.getValue(); }
+    double fraction() { return (double) cursor / source.length(); }
+
+    String measurements() {
+        return "tokens/s=%d layout=%dms statements=%d pending=%d reused=%d created=%d recreated=%d passes=%d"
+                .formatted(meter.rate, meter.firstPaint, meter.resolved, meter.pending, meter.reused,
+                        meter.created, meter.recreated, meter.passes);
+    }
 
     public static void main(String[] args) { launch(args); }
 }

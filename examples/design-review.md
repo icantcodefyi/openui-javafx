@@ -11,3 +11,7 @@ Eight off-screen scenes at 1380 × 860, covering the same four states in light a
 - **P2 · Details fight the platform.** Near-black text on the dark toolbar, a bright default scrollbar, a tab strip, badges, pills and button variants all compete. The launch behavior and real controls are worth keeping.
 
 A first-time judge should see the plot develop before reading anything. A returning developer should be able to stop at a specific chunk, identify the active statement, then find and copy an isolated example. Use those tasks to check every pass.
+
+## Pass 1 · Sheet hierarchy
+
+The plot now reads first, with the active statement beside it. At 40% there is a complete two-series chart and an explanation of the spike. But the old graph persists under blank Gallery and Live metrics. The tape has no scale. Gallery repeats the search action at the foot of the index. Clear the trace explicitly, graduate the tape, give the readouts stable widths and remove the duplicate action.
