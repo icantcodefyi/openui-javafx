@@ -39,6 +39,7 @@ final class LiveLog {
     private final Button clearBtn;
     private final Button settingsBtn;
     private final VBox fields;
+    private final VBox envBlock;
     private CompletableFuture<Void> request;
     private final StringBuilder raw = new StringBuilder();
     private boolean dirty;
@@ -84,6 +85,12 @@ final class LiveLog {
                 }))), "fields");
         fields.setPrefWidth(344);
         this.settingsBtn = button("Settings", "Configure endpoint and API key", () -> app.plot().settings(fields));
+        this.envBlock = style(new VBox(6,
+                label("ENVIRONMENT", "micro", "muted"),
+                label("OPENAI_BASE_URL", "micro", "env-var"),
+                label("OPENAI_API_KEY", "micro", "env-var"),
+                label("OPENAI_MODEL", "micro", "env-var"),
+                wrapMuted("Works with OpenAI, OpenUI Gateway, and local Ollama.")), "sidebar-guide");
         model.textProperty().addListener((o, old, next) -> describe());
         key.textProperty().addListener((o, old, next) -> describe());
         describe();
@@ -155,15 +162,14 @@ final class LiveLog {
         send.setDisable(request == null && input.getText().isBlank());
     }
 
+    void setGuideVisible(boolean visible) {
+        envBlock.setVisible(visible);
+        envBlock.setManaged(visible);
+    }
+
     VBox connection() {
         var configure = button("Configure…", "Open endpoint settings", () -> app.plot().settings(fields));
         configure.setMaxWidth(Double.MAX_VALUE);
-        var envBlock = style(new VBox(6,
-                label("ENVIRONMENT", "micro", "muted"),
-                label("OPENAI_BASE_URL", "micro", "env-var"),
-                label("OPENAI_API_KEY", "micro", "env-var"),
-                label("OPENAI_MODEL", "micro", "env-var"),
-                wrapMuted("Works with OpenAI, OpenUI Gateway, and local Ollama.")), "sidebar-guide");
         var top = style(new VBox(8,
                 hostLabel,
                 modelLabel,

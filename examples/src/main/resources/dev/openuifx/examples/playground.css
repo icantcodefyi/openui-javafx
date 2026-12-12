@@ -64,14 +64,21 @@
     -fx-highlight-text-fill: -ink;
 }
 .key, .speed { -fx-cursor: hand; }
-.transport-btn { -fx-graphic-text-gap: 7; -fx-padding: 5 11; }
-.speed { -fx-padding: 0 4; -fx-min-width: 62; }
+.transport-btn { -fx-graphic-text-gap: 6; -fx-padding: 5 9; }
+.speed { -fx-padding: 0 3; -fx-min-width: 56; }
 .speed > .arrow-button > .arrow { -fx-background-color: -ink; }
 .key:hover, .speed:hover { -fx-background-color: -paper; -fx-border-color: -secondary; }
 .key:pressed { -fx-background-color: -rule; }
 .key:disabled { -fx-opacity: 0.45; -fx-cursor: default; }
-.key.primary { -fx-background-color: -signal; -fx-border-color: -signal; -fx-text-fill: #141413; -fx-font-weight: bold; -fx-min-width: 78; }
+.key.primary { -fx-background-color: -signal; -fx-border-color: -signal; -fx-text-fill: #141413; -fx-font-weight: bold; -fx-min-width: 72; }
 .key.primary:hover { -fx-border-color: -ink; }
+.key.primary:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: -paper;
+    -fx-border-color: -rule;
+    -fx-text-fill: -secondary;
+}
+.key.icon-key { -fx-min-width: 32; -fx-pref-width: 32; -fx-padding: 4 0; -fx-alignment: center; }
 .key.toggle:on {
     -fx-background-color: -selection;
     -fx-border-color: -signal;
@@ -217,11 +224,11 @@
 .sheet:graphite .settings-shade { -fx-background-color: rgba(0, 0, 0, 0.45); }
 
 /* Status indicators (BRAND.md: written with dot, not coloured pill) */
-.status-cluster { -fx-padding: 0 0 0 8; }
+.status-cluster { -fx-padding: 0 0 0 4; }
 .status-dot { -fx-fill: -signal; }
-.active-dot { -fx-fill: -signal; }
-.warn-dot { -fx-fill: -ochre; }
-.idle-dot { -fx-fill: -secondary; }
+.active-dot { -fx-fill: -signal; -fx-stroke: transparent; }
+.warn-dot { -fx-fill: -ochre; -fx-stroke: transparent; }
+.idle-dot { -fx-fill: transparent; -fx-stroke: -secondary; -fx-stroke-width: 1.4; }
 
 /* Tape scrubber & footer */
 .transport, .tape-state, .composer, .notice { -fx-padding: 0 16; -fx-border-width: 1 0 0 0; -fx-pref-height: 44; -fx-min-height: 44; }
@@ -323,12 +330,16 @@
 
 /* Compact layout (< 1180 px) */
 .sheet:compact .cell-meter, .sheet:compact .title-block { -fx-padding: 8 8; }
-.sheet:compact .toolbar { -fx-padding: 0 10; -fx-spacing: 5; }
+.sheet:compact .toolbar { -fx-padding: 0 8; -fx-spacing: 5; }
+.sheet:compact .tape .toolbar { -fx-padding: 0 8; -fx-spacing: 4; }
 .sheet:compact .key { -fx-padding: 5 8; }
+.sheet:compact .key.primary { -fx-min-width: 68; }
 .sheet:compact .transport-btn { -fx-padding: 5 8; -fx-graphic-text-gap: 5; }
+.sheet:compact .speed { -fx-min-width: 54; -fx-padding: 0 2; }
+.sheet:compact .status-cluster { -fx-padding: 0; }
 .sheet:compact .key.nav { -fx-padding: 8 14; }
 .sheet:compact .key.demo { -fx-padding: 7 12; }
-.sheet:compact .legend { -fx-pref-width: 190; -fx-min-width: 190; }
+.sheet:compact .legend { -fx-pref-width: 186; -fx-min-width: 186; }
 .sheet:compact .plot-content { -fx-padding: 20 22; }
 .sheet:compact .letter { -fx-font-size: 10.5px; }
 .sheet:compact .readout { -fx-font-size: 15px; }

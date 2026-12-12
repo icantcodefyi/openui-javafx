@@ -97,6 +97,9 @@ public final class Playground extends Application {
         transportBar = style(row(12, label("TAPE", "micro"), expand(position), progress), "transport");
         noticeBar.setVisible(false);
         noticeBar.setManaged(false);
+        sheetNum.setMinWidth(Region.USE_PREF_SIZE);
+        sheetTitle.setMinWidth(Region.USE_PREF_SIZE);
+        state.setMinWidth(Region.USE_PREF_SIZE);
         step.setGraphic(glyph(ICON_STEP, false));
         restartBtn.setGraphic(glyph(ICON_RESET, true));
         presentBtn.setGraphic(glyph(ICON_PRESENT, true));
@@ -166,10 +169,9 @@ public final class Playground extends Application {
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), width < 1180);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("playground.css")).toExternalForm());
         tape.prefWidthProperty().bind(scene.widthProperty().multiply(.30));
-        scene.widthProperty().addListener((o, old, w) -> {
-            boolean compact = w.doubleValue() < 1180;
-            root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), compact);
-        });
+        scene.widthProperty().addListener((o, old, w) -> updateResponsive(w.doubleValue(), scene.getHeight()));
+        scene.heightProperty().addListener((o, old, h) -> updateResponsive(scene.getWidth(), h.doubleValue()));
+        updateResponsive(width, height);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
         scene.addPostLayoutPulseListener(this::measuredLayout);
         return scene;
@@ -303,6 +305,21 @@ public final class Playground extends Application {
         return false;
     }
 
+    private void updateResponsive(double width, double height) {
+        boolean compact = width < 1180;
+        root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), compact);
+        boolean showTitle = presenting || !compact;
+        sheetNum.setVisible(showTitle);
+        sheetNum.setManaged(showTitle);
+        sheetTitle.setVisible(showTitle);
+        sheetTitle.setManaged(showTitle);
+        presentBtn.setContentDisplay(compact ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT);
+        boolean tall = height >= 730;
+        controlsGuide.setVisible(tall);
+        controlsGuide.setManaged(tall);
+        live.setGuideVisible(tall);
+    }
+
     void togglePresentation() {
         if (presenting) exitPresentation();
         else enterPresentation();
@@ -319,6 +336,7 @@ public final class Playground extends Application {
         tape.setPresentation(true);
         if (mode != Mode.REPLAY) switchMode(Mode.REPLAY);
         else restart();
+        if (root.getScene() != null) updateResponsive(root.getScene().getWidth(), root.getScene().getHeight());
     }
 
     void exitPresentation() {
@@ -331,6 +349,7 @@ public final class Playground extends Application {
             buildReplayToolbar();
             transport();
         }
+        if (root.getScene() != null) updateResponsive(root.getScene().getWidth(), root.getScene().getHeight());
     }
 
     boolean isPresenting() { return presenting; }
@@ -354,7 +373,7 @@ public final class Playground extends Application {
     }
 
     private void toolbar(Node... items) {
-        var bar = style(row(8, items), "toolbar");
+        var bar = style(row(6, items), "toolbar");
         if (!presenting) {
             bar.getChildren().add(showSource);
             showSource.setManaged(root.getRight() == null);
@@ -475,8 +494,8 @@ public final class Playground extends Application {
         bottomDock.getChildren().setAll(noticeBar);
         center.setBottom(bottomDock);
         int idx = allComponents.indexOf(name) + 1;
-        var prev = button("‹", "Previous component · " + MOD + "[", () -> stepSheet(-1));
-        var next = button("›", "Next component · " + MOD + "]", () -> stepSheet(1));
+        var prev = style(button("‹", "Previous component · " + MOD + "[", () -> stepSheet(-1)), "icon-key");
+        var next = style(button("›", "Next component · " + MOD + "]", () -> stepSheet(1)), "icon-key");
         toolbar(label(name, "heading"), gap(),
                 label("%02d / %02d".formatted(idx, allComponents.size()), "micro", "muted"), prev, next);
         source = gallery.get(name);
