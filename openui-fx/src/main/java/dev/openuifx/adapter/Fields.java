@@ -1,0 +1,97 @@
+package dev.openuifx.adapter;
+
+import com.openui.lang.*;
+import dev.openuifx.api.Binding;
+import dev.openuifx.api.FormScope;
+import dev.openuifx.api.UINode;
+
+import java.util.*;
+import static dev.openuifx.adapter.Values.*;
+
+/** One form instance. Values live in the session store, registrations last one render. */
+final class Fields implements FormScope {
+    private record Field(String type, Binding binding, List<ParsedRule> rules) {}
+    private final String name;
+    private final Session session;
+    private final Map<String, Field> registered = new LinkedHashMap<>();
+    private final Map<String, String> errors = new HashMap<>();
+
+    Fields(String name, Session session) {
+        this.name = name;
+        this.session = session;
+    }
+
+    void begin() { registered.clear(); }
+    public String formName() { return name; }
+    public String error(String field) { return errors.get(field); }
+
+    private OpenUIObject values() {
+        if (name == null) return session.store.getSnapshot();
+        return session.store.get(name) instanceof OpenUIObject o ? o : EMPTY;
+    }
+
+    private OpenUIValue current(String field) {
+        var registration = registered.get(field);
+        if (registration != null && registration.binding != null)
+            return session.store.get(registration.binding.stateName());
+        var entry = values().get(field);
+        return entry instanceof OpenUIObject o ? o.get("value") : entry;
+    }
+
+    public Object value(String field) { return unwrap(current(field)); }
+
+    public void setValue(String field, Object value) {
+        var registration = registered.get(field);
+        errors.remove(field);
+        if (registration != null && registration.binding != null) {
+            session.write(registration.binding.stateName(), of(value), false);
+            return;
+        }
+        var wrapped = of(Map.of("componentType", registration == null ? "input" : registration.type,
+                "value", of(value)));
+        if (name == null) session.write(field, wrapped, false);
+        else {
+            var fields = new LinkedHashMap<String, Object>(map(values()));
+            fields.put(field, wrapped);
+            session.write(name, of(fields), false);
+        }
+    }
+
+    void track(UINode node) {
+        var props = node.props();
+        String field = props.string("name");
+        if (field != null && !node.type().equals("Form")) {
+            registered.put(field, new Field(node.type().toLowerCase(Locale.ROOT), props.binding("value"),
+                    RuleValidationKt.parseStructuredRules(of(props.raw("rules")))));
+        }
+    }
+
+    public void registerField(String field, Object rules) {
+        var prior = registered.getOrDefault(field, new Field("input", null, List.of()));
+        registered.put(field, new Field(prior.type, prior.binding, RuleValidationKt.parseStructuredRules(of(rules))));
+    }
+
+    boolean validate() {
+        errors.clear();
+        if (name == null) return true;
+        registered.forEach((key, field) -> {
+            var error = RuleValidationKt.validateRules(Objects.requireNonNullElse(current(key), NIL), field.rules);
+            if (error != null) errors.put(key, error);
+        });
+        return errors.isEmpty();
+    }
+
+    Map<String, Object> payload() {
+        if (name == null) return session.pageState();
+        var data = new LinkedHashMap<>(map(values()));
+        registered.forEach((field, registration) -> {
+            if (registration.binding != null) {
+                var item = new LinkedHashMap<String, Object>();
+                item.put("value", value(field));
+                item.put("componentType", registration.type);
+                data.put(field, Collections.unmodifiableMap(item));
+            }
+        });
+        return Map.of(name, Collections.unmodifiableMap(data));
+    }
+}

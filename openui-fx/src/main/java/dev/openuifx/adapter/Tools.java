@@ -1,0 +1,214 @@
+package dev.openuifx.adapter;
+
+import com.openui.lang.*;
+import dev.openuifx.api.ToolProvider;
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
+import javafx.util.Duration;
+
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.BiConsumer;
+
+import static dev.openuifx.adapter.Values.*;
+
+/** All bookkeeping stays on the FX thread, including completion of already-completed futures. */
+final class Tools {
+    private static final class Request {
+        String key;
+        long version;
+        boolean pending, retry, failed;
+        double interval;
+        PauseTransition timer;
+
+        void stop() {
+            if (timer != null) timer.stop();
+            timer = null;
+        }
+    }
+
+    private final Session session;
+    private final Map<String, Request> queries = new LinkedHashMap<>();
+    final Map<String, OpenUIValue> data = new HashMap<>();
+    final Map<String, MutationResult> mutations = new HashMap<>();
+    final Map<String, OpenUIError> errors = new LinkedHashMap<>();
+    private ToolProvider provider;
+    private boolean polling = true;
+    private long generation;
+
+    Tools(Session session) { this.session = session; }
+
+    void provider(ToolProvider next) {
+        if (provider == next) return;
+        clear();
+        provider = next;
+    }
+
+    void clear() {
+        generation++;
+        queries.values().forEach(Request::stop);
+        queries.clear();
+        mutations.clear();
+        errors.clear();
+        data.clear();
+    }
+
+    void polling(boolean enabled) {
+        polling = enabled;
+        if (!enabled) queries.values().forEach(Request::stop);
+    }
+
+    Map<String, Object> status() {
+        var loading = new ArrayList<String>();
+        var refetching = new ArrayList<String>();
+        queries.forEach((id, q) -> {
+            if (q.pending) (data.containsKey(id) ? refetching : loading).add(id);
+        });
+        return Map.of("__openui_loading", List.copyOf(loading), "__openui_refetching", List.copyOf(refetching),
+                "__openui_errors", Map.copyOf(errors));
+    }
+
+    void sync() {
+        var program = session.result();
+        var active = new HashSet<String>();
+        for (var statement : program.getQueryStatements()) {
+            String id = statement.getStatementId();
+            active.add(id);
+            var q = queries.computeIfAbsent(id, ignored -> new Request());
+            var node = program.toQueryNode(statement, session.context());
+            double interval = Objects.requireNonNullElse(node.getRefreshInterval(), 0d);
+            if (interval != q.interval) {
+                q.stop();
+                q.interval = interval;
+            }
+            if (waiting(node)) {
+                q.stop();
+                q.version++;
+                q.pending = false;
+                q.key = null;
+                continue;
+            }
+            if (!node.getCacheKey().equals(q.key)) fetch(node, q);
+            else if (!q.pending) schedule(id, q);
+        }
+        queries.keySet().removeIf(id -> {
+            if (active.contains(id)) return false;
+            queries.get(id).stop();
+            data.remove(id);
+            errors.remove(id);
+            return true;
+        });
+        for (var m : program.getMutationStatements()) active.add(m.getStatementId());
+        mutations.keySet().retainAll(active);
+        errors.keySet().retainAll(active);
+    }
+
+    private boolean waiting(QueryNode node) {
+        if (node.getWaitFor() == null) return false;
+        for (String parent : node.getWaitFor()) {
+            var upstream = queries.get(parent);
+            if (!data.containsKey(parent) || upstream == null || upstream.failed) return true;
+        }
+        return false;
+    }
+
+    private void schedule(String id, Request q) {
+        if (!polling || q.timer != null || !(q.interval > 0) || !Double.isFinite(q.interval)) return;
+        q.timer = new PauseTransition(Duration.seconds(q.interval));
+        q.timer.setOnFinished(event -> {
+            q.timer = null;
+            invalidate(id);
+            session.changed();
+        });
+        q.timer.play();
+    }
+
+    void invalidate(String id) {
+        var q = queries.get(id);
+        if (q == null) return;
+        if (q.pending) q.retry = true;
+        else q.key = null;
+    }
+
+    private void fetch(QueryNode node, Request q) {
+        String id = node.getStatementId();
+        q.stop();
+        q.key = node.getCacheKey();
+        q.pending = true;
+        q.retry = false;
+        q.failed = false;
+        errors.remove(id);
+        long version = ++q.version;
+        call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Query, (value, failure) -> {
+            if (queries.get(id) != q || q.version != version) return;
+            q.pending = false;
+            // State can change between this completion and the next render pulse.
+            var statement = session.result().getQueryStatements().stream()
+                    .filter(s -> s.getStatementId().equals(id)).findFirst().orElse(null);
+            if (statement == null) return;
+            var latest = session.result().toQueryNode(statement, session.context());
+            if (!waiting(latest) && latest.getCacheKey().equals(q.key)) {
+                if (failure == null) data.put(id, value);
+                else {
+                    q.failed = true;
+                    errors.put(id, failure);
+                }
+            } else q.key = null;
+            if (q.retry) q.key = null;
+            session.changed();
+        });
+    }
+
+    void mutate(String id, Runnable onSuccess) {
+        var previous = mutations.get(id);
+        if (previous != null && previous.getStatus() == MutationResult.Status.Loading) return;
+        var program = session.result();
+        for (var m : program.getMutationStatements()) {
+            if (!id.equals(m.getStatementId())) continue;
+            var node = program.toMutationNode(m, session.context());
+            var loading = new MutationResult(MutationResult.Status.Loading, NIL, NIL);
+            mutations.put(id, loading);
+            errors.remove(id);
+            session.changed();
+            call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Mutation, (value, failure) -> {
+                if (mutations.get(id) != loading) return;
+                if (failure == null) {
+                    mutations.put(id, new MutationResult(MutationResult.Status.Success, value, NIL));
+                    if (session.result() == program) onSuccess.run();
+                } else {
+                    errors.put(id, failure);
+                    mutations.put(id, new MutationResult(MutationResult.Status.Error, NIL, of(failure.getMessage())));
+                }
+                session.changed();
+            });
+            return;
+        }
+    }
+
+    private void call(String id, String tool, OpenUIValue args, OpenUIErrorSource source,
+                      BiConsumer<OpenUIValue, OpenUIError> accept) {
+        long epoch = generation;
+        CompletableFuture<?> future;
+        try {
+            future = provider == null ? null : provider.call(tool, args instanceof OpenUIObject o ? map(o) : Map.of());
+        } catch (RuntimeException ex) {
+            future = CompletableFuture.failedFuture(ex);
+        }
+        boolean missing = future == null;
+        if (missing) future = CompletableFuture.failedFuture(new IllegalArgumentException("Tool not found: " + tool));
+        future.whenComplete((result, exception) -> Platform.runLater(() -> {
+            if (epoch != generation) return;
+            Throwable cause = exception instanceof CompletionException ? exception.getCause() : exception;
+            OpenUIValue value = NIL;
+            if (cause == null) {
+                try { value = of(result); }
+                catch (IllegalArgumentException invalid) { cause = invalid; }
+            }
+            var error = cause == null ? null : new OpenUIError(source,
+                    missing ? OpenUIErrorCode.ToolNotFound : OpenUIErrorCode.ToolError,
+                    Objects.toString(cause.getMessage(), cause.toString()), id, source.name(), null, tool,
+                    missing ? "Register a ToolProvider for " + tool : null, null);
+            accept.accept(value, error);
+        }));
+    }
+}
