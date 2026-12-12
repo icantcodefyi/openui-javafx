@@ -118,18 +118,20 @@ class PlaygroundDemosTest {
     }
 
     @Test
-    void allGalleryCategoriesRenderCleanly() {
-        Map<String, String> categories = ComponentGalleryBuilder.categories();
-        assertEquals(8, categories.size());
+    void allGallerySnippetsRenderCleanly() {
+        Map<String, String> categories = ComponentGalleryBuilder.snippets();
+        assertEquals(java.util.Set.copyOf(StandardComponents.ALL_COMPONENT_NAMES), categories.keySet());
         onFx(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             for (Map.Entry<String, String> entry : categories.entrySet()) {
                 view.reset();
+                assertTrue(entry.getValue().contains(entry.getKey() + "("), entry.getKey());
                 view.push(entry.getValue());
                 view.finish();
                 view.flush();
                 assertFalse(view.getChildren().isEmpty(), "Gallery rendered empty: " + entry.getKey());
                 assertNoUnknownComponents(view, entry.getKey());
+                assertTrue(view.getErrors().isEmpty(), () -> entry.getKey() + view.getErrors());
             }
         });
     }

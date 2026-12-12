@@ -244,7 +244,7 @@ public final class Playground extends Application {
     }
 
     private HBox buildGalleryBar() {
-        Map<String, String> categories = ComponentGalleryBuilder.categories();
+        Map<String, String> categories = ComponentGalleryBuilder.snippets();
         galleryPicker = new ComboBox<>();
         galleryPicker.getItems().addAll(categories.keySet());
         galleryPicker.getSelectionModel().selectFirst();
@@ -256,7 +256,7 @@ public final class Playground extends Application {
         streamGalleryBtn.getStyleClass().addAll("openui-btn", "openui-btn-primary", "openui-btn-small");
         streamGalleryBtn.setOnAction(e -> {
             String key = galleryPicker.getValue();
-            String src = ComponentGalleryBuilder.categories().getOrDefault(key, "");
+            String src = ComponentGalleryBuilder.snippets().getOrDefault(key, "");
             startTextReplay(src);
         });
 
@@ -452,7 +452,7 @@ public final class Playground extends Application {
 
     private void renderSelectedGallery() {
         String key = galleryPicker.getValue();
-        String src = ComponentGalleryBuilder.categories().getOrDefault(key, "");
+        String src = ComponentGalleryBuilder.snippets().getOrDefault(key, "");
         uiView.reset();
         uiView.push(src);
         uiView.finish();
