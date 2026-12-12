@@ -1,0 +1,57 @@
+.openui-fx {
+    -oui-ink: #192238;
+    -oui-muted: #647087;
+    -oui-surface: #ffffff;
+    -oui-border: #dce1eb;
+    -oui-accent: #3458da;
+    -oui-on-accent: white;
+    -fx-font-size: 14px;
+    -fx-base: -oui-surface;
+    -fx-background: -oui-surface;
+    -fx-control-inner-background: -oui-surface;
+    -fx-text-background-color: -oui-ink;
+    -fx-focus-color: -oui-accent;
+    -fx-faint-focus-color: transparent;
+    -fx-accent: -oui-accent;
+}
+.openui-fx.dark {
+    -oui-ink: #edf1fa;
+    -oui-muted: #a6b1c6;
+    -oui-surface: #161c29;
+    -oui-border: #354054;
+    -oui-accent: #91aaff;
+    -oui-on-accent: #101829;
+}
+.openui-fx .button {
+    -fx-background-radius: 8;
+    -fx-background-color: -oui-accent;
+    -fx-text-fill: -oui-on-accent;
+    -fx-font-weight: bold;
+    -fx-padding: 9 16;
+    -fx-cursor: hand;
+}
+.openui-fx .button:hover { -fx-background-color: derive(-oui-accent, -9%); }
+.openui-fx .button:pressed { -fx-background-color: derive(-oui-accent, -18%); }
+.openui-fx .button:focused {
+    -fx-background-insets: -3, -1, 0;
+    -fx-background-color: -oui-accent, -oui-surface, -oui-accent;
+}
+.openui-fx .text-input, .openui-fx .combo-box-base {
+    -fx-text-fill: -oui-ink;
+    -fx-prompt-text-fill: -oui-muted;
+    -fx-background-radius: 8, 7;
+    -fx-background-color: -oui-border, -oui-surface;
+    -fx-background-insets: 0, 1;
+}
+.openui-fx .text-input { -fx-padding: 9 11; }
+.openui-fx .text-input:focused, .openui-fx .combo-box-base:focused {
+    -fx-background-color: -oui-accent, -oui-surface;
+    -fx-background-insets: -1, 1;
+}
+.openui-fx .openui-placeholder {
+    -fx-font-size: 12px;
+    -fx-padding: 5 9;
+    -fx-border-radius: 6;
+    -fx-border-color: -oui-border;
+    -fx-text-fill: -oui-muted;
+}

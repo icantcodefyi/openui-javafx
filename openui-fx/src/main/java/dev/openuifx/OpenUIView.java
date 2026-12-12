@@ -1,0 +1,171 @@
+package dev.openuifx;
+
+import com.openui.lang.Library;
+import com.openui.lang.OpenUIError;
+import dev.openuifx.adapter.Program;
+import dev.openuifx.adapter.Session;
+import dev.openuifx.api.*;
+import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
+import javafx.beans.property.*;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.layout.StackPane;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+/**
+ * Native, pulse-paced OpenUI surface. Construct and configure on the FX thread.
+ * The text operations may be called on any thread and take effect in submission order.
+ */
+public final class OpenUIView extends StackPane {
+    private final ReadOnlyBooleanWrapper streaming = new ReadOnlyBooleanWrapper(this, "streaming");
+    private final ObservableList<OpenUIError> diagnostics = FXCollections.observableArrayList();
+    private final ReadOnlyListWrapper<OpenUIError> errors = new ReadOnlyListWrapper<>(this, "errors",
+            FXCollections.unmodifiableObservableList(diagnostics));
+    private final Map<String, Consumer<Map<String, Object>>> actions = new HashMap<>();
+    private final Session session;
+    private AssistantListener assistant;
+    private Consumer<String> urlOpener;
+    private Consumer<ActionEvent> listener;
+    private Theme theme = Themes.LIGHT;
+
+    private final Object lock = new Object();
+    private final List<Runnable> commands = new ArrayList<>();
+    private final StringBuilder deltas = new StringBuilder();
+    private boolean scheduled;
+    private final AnimationTimer pulse = new AnimationTimer() {
+        @Override public void handle(long now) { flush(); }
+    };
+
+    public OpenUIView(String librarySpecJson, ComponentRegistry registry) {
+        this(Program.library(librarySpecJson), registry);
+    }
+
+    public OpenUIView(Library library, ComponentRegistry registry) {
+        session = new Session(library, registry, this::invalidateFrame, this::emit);
+        setAlignment(Pos.TOP_LEFT);
+        getStyleClass().add("openui-fx");
+        getStylesheets().add(Objects.requireNonNull(getClass().getResource("openui-fx.css")).toExternalForm());
+        sceneProperty().addListener((obs, previous, scene) -> {
+            session.polling(scene != null);
+            if (scene != null) invalidateFrame();
+        });
+        session.polling(false);
+    }
+
+    /** Begin or continue a message. A push after finish starts a fresh session. */
+    public void push(String delta) {
+        synchronized (lock) {
+            deltas.append(Objects.requireNonNull(delta));
+            schedule();
+        }
+    }
+
+    /** Replace the complete program, preserving user edits. Use reset for an unrelated message. */
+    public void setText(String full) {
+        Objects.requireNonNull(full);
+        submit(() -> session.set(full));
+    }
+    public void finish() { submit(session::finish); }
+    public void reset() { submit(session::reset); }
+    public void applyPatch(String patch) {
+        Objects.requireNonNull(patch);
+        submit(() -> session.patch(patch));
+    }
+
+    private void submit(Runnable command) {
+        synchronized (lock) {
+            collectDeltas();
+            commands.add(command);
+            schedule();
+        }
+    }
+
+    private void collectDeltas() {
+        if (deltas.isEmpty()) return;
+        String delta = deltas.toString();
+        deltas.setLength(0);
+        commands.add(() -> session.push(delta));
+    }
+
+    private void invalidateFrame() { synchronized (lock) { schedule(); } }
+
+    private void schedule() {
+        if (scheduled) return;
+        scheduled = true;
+        Platform.runLater(() -> {
+            synchronized (lock) { if (scheduled) pulse.start(); }
+        });
+    }
+
+    /** Apply queued input immediately on the FX thread, e.g. before taking a snapshot. */
+    public void flush() {
+        if (!Platform.isFxApplicationThread()) throw new IllegalStateException("flush requires the FX thread");
+        pulse.stop();
+        List<Runnable> work;
+        synchronized (lock) {
+            if (!scheduled) return;
+            scheduled = false;
+            collectDeltas();
+            work = List.copyOf(commands);
+            commands.clear();
+        }
+        work.forEach(Runnable::run);
+        streaming.set(session.streaming());
+        Node root = session.render();
+        var problems = session.errors();
+        if (root == null) getChildren().clear();
+        else if (getChildren().isEmpty() || getChildren().get(0) != root) getChildren().setAll(root);
+        if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
+    }
+
+    public boolean isStreaming() { return streaming.get(); }
+    public ReadOnlyBooleanProperty streamingProperty() { return streaming.getReadOnlyProperty(); }
+    public ObservableList<OpenUIError> getErrors() { return errors.get(); }
+    public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }
+    public String getText() { return session.text(); }
+    public Map<String, Object> getState() { return session.state(); }
+    public Map<String, Object> getQueryStatus() { return session.status(); }
+    public Theme getTheme() { return theme; }
+    public void setDark(boolean dark) { setTheme(dark ? Themes.DARK : Themes.LIGHT); }
+    public void setTheme(Theme next) {
+        theme = Objects.requireNonNull(next);
+        session.theme(theme);
+        getStyleClass().remove("dark");
+        if (theme.dark()) getStyleClass().add("dark");
+        invalidateFrame();
+    }
+
+    public void setAssistantListener(AssistantListener callback) { assistant = callback; }
+    public void setUrlOpener(Consumer<String> callback) { urlOpener = callback; }
+    public void setActionListener(Consumer<ActionEvent> callback) { listener = callback; }
+    public void setActionHandler(String name, Consumer<Map<String, Object>> callback) {
+        if (callback == null) actions.remove(name);
+        else actions.put(name, callback);
+    }
+    public void setToolProvider(ToolProvider provider) {
+        session.provider(provider);
+        invalidateFrame();
+    }
+
+    private void emit(ActionEvent event) {
+        if (listener != null) listener.accept(event);
+        switch (event.type()) {
+            case "continue_conversation" -> {
+                if (assistant != null)
+                    assistant.onMessage(event.humanFriendlyMessage(), event.params().get("context"), event.formState());
+            }
+            case "open_url" -> {
+                if (urlOpener != null) urlOpener.accept((String) event.params().get("url"));
+            }
+            default -> {
+                var handler = actions.get(event.type());
+                if (handler != null) handler.accept(event.params());
+            }
+        }
+    }
+}
