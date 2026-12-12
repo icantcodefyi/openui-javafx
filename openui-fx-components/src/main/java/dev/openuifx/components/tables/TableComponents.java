@@ -159,7 +159,7 @@ public final class TableComponents {
             for (int c = 0; c < cols.size(); c++) {
                 ColumnConstraints cc = new ColumnConstraints();
                 cc.setHgrow(Priority.ALWAYS);
-                cc.setMinWidth(72);
+                cc.setMinWidth("number".equalsIgnoreCase(cols.get(c).type()) ? 88 : 72);
                 cc.setFillWidth(true);
                 grid.getColumnConstraints().add(cc);
 
@@ -170,6 +170,7 @@ public final class TableComponents {
                 hdr.setWrapText(true);
                 hdr.setMinHeight(Region.USE_PREF_SIZE);
                 hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+                if (isNum) hdr.setTextAlignment(javafx.scene.text.TextAlignment.RIGHT);
                 HBox hdrWrap = new HBox(hdr);
                 hdrWrap.getStyleClass().add("openui-table-header-row");
                 hdrWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);

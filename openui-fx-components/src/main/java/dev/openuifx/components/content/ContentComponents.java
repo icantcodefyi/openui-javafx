@@ -212,7 +212,8 @@ public final class ContentComponents {
             box.setAlignment(Pos.TOP_LEFT);
 
             StackPane iconSlot = new StackPane();
-            iconSlot.setPadding(new Insets(2, 0, 0, 0));
+            iconSlot.setAlignment(Pos.TOP_LEFT);
+            iconSlot.setPadding(new Insets(1, 0, 0, 0));
 
             Label title = new Label();
             title.getStyleClass().add("openui-callout-title");
@@ -295,7 +296,12 @@ public final class ContentComponents {
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
             VBox desc = MarkdownBuilder.create("");
-            box.getChildren().addAll(title, desc);
+            Label severity = new Label();
+            severity.getStyleClass().add("openui-notice-key");
+            severity.setMinWidth(Region.USE_PREF_SIZE);
+            HBox heading = new HBox(8, severity, title);
+            heading.setAlignment(Pos.BASELINE_LEFT);
+            box.getChildren().addAll(heading, desc);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -307,10 +313,18 @@ public final class ContentComponents {
             String variant = ComponentSupport.str(node.props(), "variant", "neutral").toLowerCase();
             ComponentSupport.setVariantClass(box, "openui-text-callout-", variant,
                     "neutral", "info", "warning", "success", "danger");
-            Label title = (Label) box.getChildren().get(0);
+            HBox heading = (HBox) box.getChildren().get(0);
+            Label severity = (Label) heading.getChildren().get(0);
+            Label title = (Label) heading.getChildren().get(1);
+            boolean showKey = !"neutral".equals(variant);
+            severity.setText(showKey ? "[ " + variant.toUpperCase(Locale.ROOT) + " ]" : "");
+            severity.setManaged(showKey);
+            severity.setVisible(showKey);
             VBox desc = (VBox) box.getChildren().get(1);
             String t = ComponentSupport.str(node.props(), "title", "");
             String d = ComponentSupport.str(node.props(), "description", "");
+            heading.setManaged(showKey || !t.isEmpty());
+            heading.setVisible(heading.isManaged());
             title.setText(t);
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
@@ -340,17 +354,16 @@ public final class ContentComponents {
         frame.getProperties().put("openui.img.src", src);
         frame.getProperties().put("openui.img.alt", alt);
 
+        frame.setAccessibleText(alt);
         Image img = ComponentSupport.loadImageAsync(src);
-        VBox placeholder = new VBox(6,
-                IconGlyphs.createIcon("image", null, 24),
-                new Label(alt == null || alt.isBlank() ? "Image" : alt)
-        );
+        Label status = new Label(img == null ? "[ NO IMAGE ]" : "[ LOADING ]");
+        status.setWrapText(true);
+        status.getStyleClass().add("openui-image-caption");
+        VBox placeholder = new VBox(6, IconGlyphs.createIcon("image", null, 24));
+        if (maxHeight >= 80) placeholder.getChildren().add(status);
         placeholder.setAlignment(Pos.CENTER);
         placeholder.getStyleClass().add("openui-image-placeholder");
-        if (placeholder.getChildren().get(1) instanceof Label l) {
-            l.setWrapText(true);
-            l.getStyleClass().add("openui-image-caption");
-        }
+        if (maxHeight < 80) placeholder.setPadding(Insets.EMPTY);
 
         if (img == null) {
             frame.setMinHeight(Math.min(120, maxHeight));
@@ -358,6 +371,7 @@ public final class ContentComponents {
             return;
         }
 
+        frame.setMinHeight(Region.USE_COMPUTED_SIZE);
         ImageView view = new ImageView(img);
         view.setPreserveRatio(true);
         view.setSmooth(true);
@@ -376,6 +390,7 @@ public final class ContentComponents {
             boolean ready = !img.isError() && img.getProgress() >= 1.0 && img.getWidth() > 0;
             view.setVisible(ready);
             placeholder.setVisible(!ready);
+            if (img.isError()) status.setText("[ UNAVAILABLE ]");
         };
         img.progressProperty().addListener((obs, o, n) -> syncVisibility.run());
         img.errorProperty().addListener((obs, o, n) -> syncVisibility.run());

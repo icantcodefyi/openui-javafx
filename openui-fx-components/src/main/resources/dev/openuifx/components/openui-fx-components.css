@@ -13,14 +13,15 @@
     -oui-surface-hover: #EFECE3;
     -oui-border: #CFCABD;
     -oui-border-subtle: #DFDBD0;
-    -oui-border-strong: #8F8A7E;
+    -oui-border-strong: #827E73;
     -oui-fg: #1A1A18;
     -oui-fg-secondary: #3A3934;
     -oui-muted: #5C5A54;
     -oui-accent: #E0482C;
     -oui-accent-hover: #C23A20;
     -oui-accent-soft: rgba(224, 72, 44, 0.08);
-    -oui-accent-fg: #FBF9F4;
+    -oui-accent-fg: #141413;
+    -oui-link: #9C321D;
     -oui-ink-solid: #1A1A18;
     -oui-ink-solid-hover: #2E2D29;
     -oui-on-ink: #FBF9F4;
@@ -29,13 +30,13 @@
     -oui-info: #345675;
     -oui-info-bg: rgba(52, 86, 117, 0.06);
     -oui-info-border: rgba(52, 86, 117, 0.34);
-    -oui-success: #2F7D4F;
+    -oui-success: #236941;
     -oui-success-bg: rgba(47, 125, 79, 0.07);
     -oui-success-border: rgba(47, 125, 79, 0.36);
-    -oui-warning: #A66B14;
+    -oui-warning: #85540D;
     -oui-warning-bg: rgba(183, 121, 31, 0.08);
     -oui-warning-border: rgba(183, 121, 31, 0.40);
-    -oui-danger: #C2362B;
+    -oui-danger: #AF3026;
     -oui-danger-bg: rgba(194, 54, 43, 0.07);
     -oui-danger-border: rgba(194, 54, 43, 0.40);
     -oui-neutral-bg: #ECE8DD;
@@ -76,12 +77,13 @@
     -oui-surface-hover: #282824;
     -oui-border: #3A3934;
     -oui-border-subtle: #2C2B27;
-    -oui-border-strong: #636159;
+    -oui-border-strong: #79766C;
     -oui-fg: #ECE8DE;
     -oui-fg-secondary: #CBC6BA;
     -oui-muted: #A8A499;
     -oui-accent: #F0603F;
     -oui-accent-hover: #F57A5E;
+    -oui-link: #FA8B6E;
     -oui-accent-soft: rgba(240, 96, 63, 0.14);
     -oui-accent-fg: #141413;
     -oui-ink-solid: #ECE8DE;
@@ -98,7 +100,7 @@
     -oui-warning: #DDA243;
     -oui-warning-bg: rgba(221, 162, 67, 0.11);
     -oui-warning-border: rgba(221, 162, 67, 0.40);
-    -oui-danger: #E56358;
+    -oui-danger: #F17E73;
     -oui-danger-bg: rgba(229, 99, 88, 0.11);
     -oui-danger-border: rgba(229, 99, 88, 0.42);
     -oui-neutral-bg: #262622;
@@ -122,24 +124,21 @@
     -fx-padding: 8;
 }
 
-/* Streaming / pending state: leaf interactive controls only (prevents nested opacity compounding) */
-.openui-btn.openui-streaming,
-.openui-input.openui-streaming,
-.openui-textarea.openui-streaming,
-.openui-select.openui-streaming,
-.openui-datepicker.openui-streaming,
+/* Text entry stays live while the stream is open. Only blocked actions look pending. */
+.openui-btn.openui-streaming:disabled,
 .openui-chip.openui-streaming,
 .openui-option-card.openui-streaming,
-.openui-switch-track.openui-streaming,
-.openui-slider-box.openui-streaming {
-    -fx-opacity: 0.62;
-}
-.openui-btn.openui-streaming,
-.openui-input.openui-streaming,
-.openui-select.openui-streaming,
-.openui-chip.openui-streaming,
-.openui-option-card.openui-streaming {
+.openui-switch-track.openui-streaming {
+    -fx-opacity: 0.74;
     -fx-border-style: segments(4, 3);
+}
+.openui-fx .openui-placeholder {
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-muted;
+    -fx-border-color: -oui-border;
+    -fx-border-radius: 0;
+    -fx-padding: 8 12;
 }
 
 /* Subtle corner registration ticks & plotter top rule */
@@ -310,7 +309,7 @@
     -fx-background-radius: 0;
     -fx-border-radius: 0;
     -fx-border-color: transparent transparent transparent transparent;
-    -fx-border-width: 0 0 2 0;
+    -fx-border-width: 1 1 2 1;
     -fx-cursor: hand;
 }
 
@@ -553,7 +552,7 @@
 .openui-md-h4 .openui-md-text { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; -fx-font-size: 12px; }
 .openui-md-bullet {
     -fx-font-family: "IBM Plex Mono", monospace;
-    -fx-text-fill: -oui-accent;
+    -fx-text-fill: -oui-link;
     -fx-font-size: 12px;
 }
 .openui-md-inline-code {
@@ -568,13 +567,13 @@
     -fx-border-radius: 1;
 }
 .openui-md-link {
-    -fx-text-fill: -oui-accent;
+    -fx-text-fill: -oui-link;
     -fx-underline: true;
     -fx-padding: 0;
 }
 .openui-md-blockquote {
-    -fx-border-color: transparent transparent transparent -oui-accent;
-    -fx-border-width: 0 0 0 2;
+    -fx-border-color: transparent transparent transparent -oui-border-strong;
+    -fx-border-width: 0 0 0 1;
     -fx-padding: 4 0 4 12;
     -fx-background-color: transparent;
 }
@@ -583,68 +582,39 @@
     -fx-background-color: -oui-accent-soft;
     -fx-border-color: -oui-accent;
     -fx-border-width: 1;
-    -fx-text-fill: -oui-accent;
+    -fx-text-fill: -oui-link;
     -fx-font-size: 10px;
     -fx-padding: 0 4;
     -fx-background-radius: 1;
     -fx-border-radius: 1;
 }
 
-/* Callout & TextCallout — ruled instrument notices with left semantic bar */
-.openui-callout {
+/* Severity is carried by the symbol or the printed legend. */
+.openui-callout, .openui-text-callout {
     -fx-padding: 12 16;
-    -fx-background-radius: 0;
-    -fx-border-radius: 0;
-    -fx-border-width: 1 1 1 3;
-    -fx-spacing: 12;
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
 }
-.openui-callout-info {
-    -fx-background-color: -oui-info-bg;
-    -fx-border-color: -oui-border -oui-border -oui-border -oui-info;
-}
-.openui-callout-info .openui-icon-path { -fx-stroke: -oui-info; }
-.openui-callout-success {
-    -fx-background-color: -oui-success-bg;
-    -fx-border-color: -oui-border -oui-border -oui-border -oui-success;
-}
+.openui-callout { -fx-spacing: 12; }
+.openui-text-callout { -fx-spacing: 4; }
+.openui-callout-info .openui-icon-path    { -fx-stroke: -oui-info; }
 .openui-callout-success .openui-icon-path { -fx-stroke: -oui-success; }
-.openui-callout-warning {
-    -fx-background-color: -oui-warning-bg;
-    -fx-border-color: -oui-border -oui-border -oui-border -oui-warning;
-}
 .openui-callout-warning .openui-icon-path { -fx-stroke: -oui-warning; }
-.openui-callout-error, .openui-callout-danger {
-    -fx-background-color: -oui-danger-bg;
-    -fx-border-color: -oui-border -oui-border -oui-border -oui-danger;
-}
-.openui-callout-error .openui-icon-path,
-.openui-callout-danger .openui-icon-path { -fx-stroke: -oui-danger; }
-.openui-callout-neutral {
-    -fx-background-color: -oui-surface-sunk;
-    -fx-border-color: -oui-border -oui-border -oui-border -oui-border-strong;
-}
+.openui-callout-error .openui-icon-path   { -fx-stroke: -oui-danger; }
 .openui-callout-title {
     -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
-    -fx-font-size: 13.5px;
+    -fx-font-size: 14px;
     -fx-text-fill: -oui-fg;
 }
-.openui-callout-desc {
-    -fx-font-size: 13px;
-    -fx-text-fill: -oui-fg-secondary;
+.openui-notice-key {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
 }
-
-.openui-text-callout {
-    -fx-padding: 10 14;
-    -fx-border-width: 1 1 1 3;
-    -fx-background-radius: 0;
-    -fx-border-radius: 0;
-    -fx-spacing: 3;
-}
-.openui-text-callout-neutral { -fx-border-color: -oui-border -oui-border -oui-border -oui-border-strong; -fx-background-color: -oui-surface-sunk; }
-.openui-text-callout-info    { -fx-border-color: -oui-border -oui-border -oui-border -oui-info;          -fx-background-color: -oui-info-bg; }
-.openui-text-callout-success { -fx-border-color: -oui-border -oui-border -oui-border -oui-success;       -fx-background-color: -oui-success-bg; }
-.openui-text-callout-warning { -fx-border-color: -oui-border -oui-border -oui-border -oui-warning;       -fx-background-color: -oui-warning-bg; }
-.openui-text-callout-danger  { -fx-border-color: -oui-border -oui-border -oui-border -oui-danger;        -fx-background-color: -oui-danger-bg; }
+.openui-text-callout-info .openui-notice-key    { -fx-text-fill: -oui-info; }
+.openui-text-callout-success .openui-notice-key { -fx-text-fill: -oui-success; }
+.openui-text-callout-warning .openui-notice-key { -fx-text-fill: -oui-warning; }
+.openui-text-callout-danger .openui-notice-key  { -fx-text-fill: -oui-danger; }
 
 /* CodeBlock — crisp graphite listing with mono strip */
 .openui-codeblock {
@@ -664,7 +634,7 @@
 }
 .openui-codeblock-lang {
     -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
-    -fx-font-size: 10.5px;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-code-muted;
 }
 .openui-codeblock-copy {
@@ -673,7 +643,7 @@
     -fx-border-color: -oui-code-border;
     -fx-border-width: 1;
     -fx-text-fill: -oui-code-fg;
-    -fx-font-size: 10.5px;
+    -fx-font-size: 11px;
     -fx-padding: 2 8;
     -fx-background-radius: 2;
     -fx-border-radius: 2;
@@ -681,7 +651,7 @@
 }
 .openui-codeblock-copy:hover {
     -fx-border-color: -oui-accent;
-    -fx-text-fill: -oui-accent;
+    -fx-text-fill: -oui-link;
 }
 .openui-codeblock-text {
     -fx-font-family: "IBM Plex Mono", monospace;
@@ -717,6 +687,8 @@
  * ========================================================================== */
 
 .openui-btn {
+    -fx-background-insets: 0;
+    -fx-border-width: 1;
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-background-radius: 2;
     -fx-border-radius: 2;
@@ -732,8 +704,7 @@
 .openui-btn-primary {
     -fx-background-color: -oui-ink-solid;
     -fx-text-fill: -oui-on-ink;
-    -fx-border-color: -oui-ink-solid -oui-ink-solid -oui-ink-solid -oui-ink-solid;
-    -fx-border-width: 1 1 2 1;
+    -fx-border-color: -oui-ink-solid;
 }
 .openui-btn-primary:hover {
     -fx-background-color: -oui-ink-solid-hover;
@@ -746,7 +717,6 @@
 }
 .openui-btn-primary:focused {
     -fx-border-color: -oui-accent;
-    -fx-border-width: 1 1 2 1;
 }
 
 .openui-btn-secondary {
@@ -758,8 +728,6 @@
 .openui-btn-secondary:hover {
     -fx-background-color: -oui-surface-hover;
     -fx-border-color: -oui-fg -oui-fg -oui-accent -oui-fg;
-    -fx-border-width: 1 1 2 1;
-    -fx-padding: 8 16 7 16;
 }
 .openui-btn-secondary:armed {
     -fx-background-color: -oui-surface-sunk;
@@ -787,12 +755,6 @@
 }
 
 .openui-btn-destructive.openui-btn-primary {
-    -fx-background-color: -oui-danger;
-    -fx-text-fill: #FBF9F4;
-    -fx-border-color: -oui-danger;
-}
-.openui-dark .openui-btn-destructive.openui-btn-primary,
-.dark .openui-btn-destructive.openui-btn-primary {
     -fx-background-color: #B5352B;
     -fx-text-fill: #FBF9F4;
     -fx-border-color: #B5352B;
@@ -807,10 +769,9 @@
 }
 .openui-btn-destructive.openui-btn-secondary:hover {
     -fx-border-color: -oui-danger;
-    -fx-background-color: -oui-danger;
+    -fx-background-color: #B5352B;
     -fx-text-fill: #FBF9F4;
     -fx-border-width: 1;
-    -fx-padding: 8 16;
 }
 .openui-btn-destructive.openui-btn-tertiary {
     -fx-text-fill: -oui-danger;
@@ -821,9 +782,21 @@
 .openui-btn-medium      { -fx-padding: 8 16; -fx-font-size: 12px; }
 .openui-btn-large       { -fx-padding: 10 20; -fx-font-size: 13px; }
 
-.openui-btn-secondary.openui-btn-extra-small:hover { -fx-padding: 4 10 3 10; }
-.openui-btn-secondary.openui-btn-small:hover       { -fx-padding: 6 12 5 12; }
-.openui-btn-secondary.openui-btn-large:hover       { -fx-padding: 10 20 9 20; }
+/* An outside focus rule stays visible on selected and destructive controls. */
+.openui-root .openui-btn:focused,
+.openui-root .openui-chip:focused,
+.openui-root .openui-option-card:focused,
+.openui-root .openui-switch-track:focused,
+.openui-root .check-box:focused > .box,
+.openui-root .radio-button:focused > .radio {
+    -fx-border-insets: -2, 0;
+    -fx-border-color: -oui-accent, -oui-border-strong;
+    -fx-border-width: 1, 1;
+}
+.openui-root .openui-option-card-selected:focused {
+    -fx-border-width: 1, 2 1 1 1;
+}
+.openui-btn-primary:armed .openui-icon-path { -fx-stroke: -oui-accent-fg; }
 
 .openui-icon-btn {
     -fx-padding: 7;
@@ -857,6 +830,7 @@
     -fx-spacing: 5;
 }
 .openui-tag-sm { -fx-padding: 1 4; }
+.openui-table-row > .openui-tag { -fx-padding: 0; }
 .openui-tag-md { -fx-padding: 2 5; }
 .openui-tag-lg { -fx-padding: 3 6; }
 
@@ -864,13 +838,13 @@
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
 }
-.openui-tag-sm .openui-tag-label { -fx-font-size: 10.5px; }
+.openui-tag-sm .openui-tag-label { -fx-font-size: 11px; }
 .openui-tag-lg .openui-tag-label { -fx-font-size: 12px; }
 
 .openui-tag-bracket {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
-    -fx-text-fill: -oui-border-strong;
+    -fx-text-fill: -oui-muted;
 }
 .openui-tag-dot {
     -fx-fill: -oui-muted;
@@ -997,7 +971,7 @@
 .openui-list-subtitle { -fx-text-fill: -oui-muted; -fx-font-size: 12px; }
 .openui-list-action-label {
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
-    -fx-text-fill: -oui-accent;
+    -fx-text-fill: -oui-link;
     -fx-font-size: 11.5px;
 }
 
@@ -1020,19 +994,19 @@
     -fx-background-radius: 0;
     -fx-border-color: transparent transparent -oui-border-strong transparent;
     -fx-border-width: 0 0 1 0;
-    -fx-padding: 9 12;
+    -fx-padding: 8 12;
 }
 .openui-table-header-cell {
     -fx-padding: 0;
     -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
-    -fx-font-size: 10.5px;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-muted;
 }
 .openui-table-row {
     -fx-background-color: transparent;
     -fx-border-color: transparent transparent -oui-border-subtle transparent;
     -fx-border-width: 0 0 1 0;
-    -fx-padding: 9 12;
+    -fx-padding: 8 12;
 }
 .openui-table-row-last {
     -fx-border-width: 0;
@@ -1101,7 +1075,7 @@
     -fx-background-color: -oui-surface;
     -fx-background-insets: 0;
     -fx-background-radius: 2;
-    -fx-border-color: -oui-border -oui-border -oui-border-strong -oui-border;
+    -fx-border-color: -oui-border-strong;
     -fx-border-width: 1;
     -fx-border-radius: 2;
     -fx-text-fill: -oui-fg;
@@ -1115,11 +1089,11 @@
     -fx-padding: 7 10;
 }
 .openui-input:hover, .openui-textarea:hover, .openui-select:hover, .openui-datepicker:hover {
-    -fx-border-color: -oui-border-strong;
+    -fx-border-color: -oui-fg-secondary;
 }
 .openui-input:focused, .openui-textarea:focused, .openui-select:focused, .openui-datepicker:focused,
 .openui-datepicker:contains-focus {
-    -fx-border-color: -oui-border -oui-border -oui-accent -oui-border;
+    -fx-border-color: -oui-border-strong -oui-border-strong -oui-accent -oui-border-strong;
     -fx-border-width: 1 1 2 1;
     -fx-padding: 7 10 6 10;
 }
@@ -1202,8 +1176,8 @@
     -fx-text-fill: -oui-fg;
 }
 .combo-box-popup .list-view .list-cell:filled:selected {
-    -fx-border-color: transparent transparent transparent -oui-accent;
-    -fx-border-width: 0 0 0 2;
+    -fx-border-color: transparent transparent transparent -oui-border-strong;
+    -fx-border-width: 0 0 0 1;
 }
 
 /* DatePicker — replace Modena arrow-button & popup */
@@ -1272,7 +1246,6 @@
 .openui-input-error:hover,
 .openui-input-error:focused {
     -fx-border-color: -oui-danger;
-    -fx-border-width: 1 1 2 1;
 }
 
 /* Custom CheckBox — crisp hairline square, zero Modena 3D look */
@@ -1337,7 +1310,7 @@
     -fx-border-color: -oui-accent;
 }
 .openui-root .radio-button:selected > .radio {
-    -fx-border-color: -oui-accent;
+    -fx-border-color: -oui-ink-solid;
     -fx-background-color: -oui-surface;
 }
 .openui-root .radio-button > .radio > .dot {
@@ -1347,7 +1320,7 @@
     -fx-padding: 3.5;
 }
 .openui-root .radio-button:selected > .radio > .dot {
-    -fx-background-color: -oui-accent;
+    -fx-background-color: -oui-ink-solid;
 }
 
 /* CheckBox / Radio / Switch rows */
@@ -1404,7 +1377,7 @@
     -fx-arc-height: 1;
 }
 .openui-switch-track-on .openui-switch-thumb {
-    -fx-fill: -oui-accent;
+    -fx-fill: -oui-on-ink;
 }
 
 /* Chips — rectangular hairline toggle plates */
@@ -1433,18 +1406,12 @@
 .openui-chip:focused {
     -fx-border-color: -oui-accent;
 }
-.openui-chip-selected {
-    -fx-background-color: -oui-accent-soft;
-    -fx-border-color: -oui-accent;
-    -fx-border-width: 1 1 1 3;
-    -fx-padding: 5 11 5 9;
+.openui-chip.openui-chip-selected {
+    -fx-background-color: -oui-ink-solid;
+    -fx-border-color: -oui-ink-solid;
 }
-.openui-chip-selected .label {
-    -fx-text-fill: -oui-fg;
-}
-.openui-chip-selected .openui-icon-path {
-    -fx-stroke: -oui-accent;
-}
+.openui-chip-selected .label { -fx-text-fill: -oui-on-ink; }
+.openui-chip-selected .openui-icon-path { -fx-stroke: -oui-on-ink; }
 
 /* OptionCards — ruled equal-width drafting frames */
 .openui-option-card {
@@ -1465,13 +1432,13 @@
     -fx-border-color: -oui-accent;
 }
 .openui-option-card-selected {
-    -fx-border-color: -oui-accent -oui-border-strong -oui-border-strong -oui-border-strong;
+    -fx-border-color: -oui-ink-solid -oui-border-strong -oui-border-strong -oui-border-strong;
     -fx-border-width: 2 1 1 1;
     -fx-padding: 13 16 14 16;
-    -fx-background-color: -oui-accent-soft;
+    -fx-background-color: -oui-surface-sunk;
 }
 .openui-option-card-selected .openui-icon-path {
-    -fx-stroke: -oui-accent;
+    -fx-stroke: -oui-ink-solid;
 }
 .openui-option-card-title {
     -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
@@ -1491,7 +1458,7 @@
 .openui-slider-value {
     -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
     -fx-font-size: 13px;
-    -fx-text-fill: -oui-accent;
+    -fx-text-fill: -oui-fg;
 }
 .openui-root .slider .track {
     -fx-background-color: -oui-border-strong;
@@ -1616,6 +1583,7 @@
     -fx-padding: 8 0 0 0;
 }
 .openui-chart .chart-legend-item {
+    -fx-padding: 0 6;
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
     -fx-text-fill: -oui-fg-secondary;
@@ -1696,7 +1664,7 @@
 .openui-chart .chart-pie-label {
     -fx-fill: -oui-muted;
     -fx-font-family: "IBM Plex Mono", monospace;
-    -fx-font-size: 10.5px;
+    -fx-font-size: 11px;
 }
 .openui-chart .chart-pie-label-line {
     -fx-stroke: -oui-border-strong;
@@ -1780,7 +1748,7 @@
     -fx-border-color: -oui-success-border;
     -fx-border-width: 1;
     -fx-text-fill: -oui-success;
-    -fx-font-size: 10.5px;
+    -fx-font-size: 11px;
     -fx-padding: 1 5;
     -fx-background-radius: 1;
     -fx-border-radius: 1;
@@ -1791,7 +1759,7 @@
     -fx-border-color: -oui-danger-border;
     -fx-border-width: 1;
     -fx-text-fill: -oui-danger;
-    -fx-font-size: 10.5px;
+    -fx-font-size: 11px;
     -fx-padding: 1 5;
     -fx-background-radius: 1;
     -fx-border-radius: 1;
