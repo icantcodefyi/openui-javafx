@@ -2,6 +2,7 @@ package dev.openuifx;
 
 import com.openui.lang.Library;
 import com.openui.lang.OpenUIError;
+import com.openui.lang.OpenUIErrorCode;
 import dev.openuifx.adapter.Program;
 import dev.openuifx.adapter.Session;
 import dev.openuifx.api.*;
@@ -10,9 +11,9 @@ import javafx.application.Platform;
 import javafx.beans.property.*;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.geometry.Pos;
+import javafx.scene.control.Label;
 import javafx.scene.Node;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -21,7 +22,7 @@ import java.util.function.Consumer;
  * Native, pulse-paced OpenUI surface. Construct and configure on the FX thread.
  * The text operations may be called on any thread and take effect in submission order.
  */
-public final class OpenUIView extends StackPane {
+public final class OpenUIView extends VBox {
     private final ReadOnlyBooleanWrapper streaming = new ReadOnlyBooleanWrapper(this, "streaming");
     private final ObservableList<OpenUIError> diagnostics = FXCollections.observableArrayList();
     private final ReadOnlyListWrapper<OpenUIError> errors = new ReadOnlyListWrapper<>(this, "errors",
@@ -31,6 +32,8 @@ public final class OpenUIView extends StackPane {
     private AssistantListener assistant;
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
+    private Node content;
+    private final Map<String, Label> unknown = new LinkedHashMap<>();
     private Theme theme = Themes.LIGHT;
 
     private final Object lock = new Object();
@@ -47,7 +50,7 @@ public final class OpenUIView extends StackPane {
 
     public OpenUIView(Library library, ComponentRegistry registry) {
         session = new Session(library, registry, this::invalidateFrame, this::emit);
-        setAlignment(Pos.TOP_LEFT);
+        setFillWidth(true);
         getStyleClass().add("openui-fx");
         getStylesheets().add(Objects.requireNonNull(getClass().getResource("openui-fx.css")).toExternalForm());
         sceneProperty().addListener((obs, previous, scene) -> {
@@ -118,8 +121,24 @@ public final class OpenUIView extends StackPane {
         streaming.set(session.streaming());
         Node root = session.render();
         var problems = session.errors();
-        if (root == null) getChildren().clear();
-        else if (getChildren().isEmpty() || getChildren().get(0) != root) getChildren().setAll(root);
+        if (root != content) {
+            if (content != null) getChildren().remove(content);
+            if (root != null) getChildren().add(0, root);
+            content = root;
+        }
+        // The parser drops out-of-catalog calls. Keep their notices outside the
+        // evaluated tree, so valid siblings retain both their position and focus.
+        var missing = new LinkedHashSet<String>();
+        for (var problem : problems) {
+            if (problem.getCode() == OpenUIErrorCode.UnknownComponent) missing.add(problem.getComponent());
+        }
+        unknown.keySet().removeIf(type -> !missing.contains(type) && getChildren().remove(unknown.get(type)));
+        for (String type : missing) unknown.computeIfAbsent(type, name -> {
+            var label = new Label("Unsupported component · " + name);
+            label.getStyleClass().add("openui-placeholder");
+            getChildren().add(label);
+            return label;
+        });
         if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
     }
 
