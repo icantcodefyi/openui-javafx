@@ -1,0 +1,123 @@
+package dev.openuifx.examples;
+
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Label;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Streams every bundled .openui demo and every 82-Component Gallery category through
+ * {@link EmbeddedOpenUIView} (backed by {@code com.openui:openui-lang:1.3.0}) to prove
+ * zero parse/render failures and zero unknown components.
+ */
+class PlaygroundDemosTest {
+
+    private static final AtomicBoolean FX_READY = new AtomicBoolean(false);
+
+    @BeforeAll
+    static void startFx() throws Exception {
+        if (FX_READY.compareAndSet(false, true)) {
+            CountDownLatch latch = new CountDownLatch(1);
+            try {
+                Platform.startup(latch::countDown);
+                assertTrue(latch.await(10, TimeUnit.SECONDS));
+            } catch (IllegalStateException ignored) {}
+        }
+    }
+
+    private static void onFx(Runnable task) {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> err = new AtomicReference<>();
+        Platform.runLater(() -> {
+            try { task.run(); }
+            catch (Throwable t) { err.set(t); }
+            finally { latch.countDown(); }
+        });
+        try {
+            assertTrue(latch.await(15, TimeUnit.SECONDS), "FX task timed out");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            fail(e);
+        }
+        if (err.get() != null) {
+            fail("Exception on FX thread", err.get());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/dev/openuifx/examples/demos/01-ops-dashboard.openui",
+            "/dev/openuifx/examples/demos/02-flight-booking.openui",
+            "/dev/openuifx/examples/demos/03-trip-itinerary.openui",
+            "/dev/openuifx/examples/demos/04-analytics-report.openui",
+            "/dev/openuifx/examples/demos/05-settings-panel.openui",
+            "/dev/openuifx/examples/demos/06-product-catalog.openui"
+    })
+    void demoStreamsAndRendersCleanly(String resource) throws Exception {
+        String source;
+        try (InputStream in = Playground.class.getResourceAsStream(resource)) {
+            assertNotNull(in, "Missing resource " + resource);
+            source = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        onFx(() -> {
+            EmbeddedOpenUIView view = new EmbeddedOpenUIView();
+            // Simulate realistic chunked streaming
+            int step = 37;
+            for (int i = 0; i < source.length(); i += step) {
+                view.push(source.substring(i, Math.min(source.length(), i + step)));
+            }
+            view.finish();
+            assertFalse(view.getChildren().isEmpty(), "Expected rendered root node for " + resource);
+            assertNoUnknownComponents(view, resource);
+        });
+    }
+
+    @Test
+    void allGalleryCategoriesRenderCleanly() {
+        Map<String, String> categories = ComponentGalleryBuilder.categories();
+        assertEquals(8, categories.size());
+        onFx(() -> {
+            EmbeddedOpenUIView view = new EmbeddedOpenUIView();
+            for (Map.Entry<String, String> entry : categories.entrySet()) {
+                view.reset();
+                view.push(entry.getValue());
+                view.finish();
+                assertFalse(view.getChildren().isEmpty(), "Gallery rendered empty: " + entry.getKey());
+                assertNoUnknownComponents(view, entry.getKey());
+            }
+        });
+    }
+
+    @Test
+    void sseDeltaExtractorParsesEscapedChunks() {
+        String sse = "{\"choices\":[{\"delta\":{\"content\":\"root = Stack([\\\"hi\\\"])\\n\"}}]}";
+        assertEquals("root = Stack([\"hi\"])\n", OpenAICompatibleSseClient.extractDeltaContent(sse));
+        assertNull(OpenAICompatibleSseClient.extractDeltaContent("{\"choices\":[{\"delta\":{}}]}"));
+    }
+
+    private static void assertNoUnknownComponents(Node node, String label) {
+        if (node instanceof Label l && l.getText() != null && l.getText().startsWith("[Unknown:")) {
+            fail("Unknown component rendered in " + label + ": " + l.getText());
+        }
+        if (node instanceof Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                assertNoUnknownComponents(child, label);
+            }
+        }
+    }
+}

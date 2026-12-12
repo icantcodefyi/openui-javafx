@@ -1,0 +1,1265 @@
+{
+  "id": "openui-standard",
+  "version": "1.0.0",
+  "root": "Stack",
+  "schema": {
+    "properties": {
+      "Stack": {
+        "$ref": "#/$defs/Stack"
+      },
+      "Tabs": {
+        "$ref": "#/$defs/Tabs"
+      },
+      "TabItem": {
+        "$ref": "#/$defs/TabItem"
+      },
+      "Accordion": {
+        "$ref": "#/$defs/Accordion"
+      },
+      "AccordionItem": {
+        "$ref": "#/$defs/AccordionItem"
+      },
+      "Steps": {
+        "$ref": "#/$defs/Steps"
+      },
+      "StepsItem": {
+        "$ref": "#/$defs/StepsItem"
+      },
+      "Carousel": {
+        "$ref": "#/$defs/Carousel"
+      },
+      "Separator": {
+        "$ref": "#/$defs/Separator"
+      },
+      "Modal": {
+        "$ref": "#/$defs/Modal"
+      },
+      "Card": {
+        "$ref": "#/$defs/Card"
+      },
+      "CardHeader": {
+        "$ref": "#/$defs/CardHeader"
+      },
+      "TextContent": {
+        "$ref": "#/$defs/TextContent"
+      },
+      "MarkDownRenderer": {
+        "$ref": "#/$defs/MarkDownRenderer"
+      },
+      "Callout": {
+        "$ref": "#/$defs/Callout"
+      },
+      "TextCallout": {
+        "$ref": "#/$defs/TextCallout"
+      },
+      "Image": {
+        "$ref": "#/$defs/Image"
+      },
+      "ImageBlock": {
+        "$ref": "#/$defs/ImageBlock"
+      },
+      "ImageGallery": {
+        "$ref": "#/$defs/ImageGallery"
+      },
+      "CodeBlock": {
+        "$ref": "#/$defs/CodeBlock"
+      },
+      "InlineHeader": {
+        "$ref": "#/$defs/InlineHeader"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "Col": {
+        "$ref": "#/$defs/Col"
+      },
+      "EditableTable": {
+        "$ref": "#/$defs/EditableTable"
+      },
+      "BarChart": {
+        "$ref": "#/$defs/BarChart"
+      },
+      "LineChart": {
+        "$ref": "#/$defs/LineChart"
+      },
+      "AreaChart": {
+        "$ref": "#/$defs/AreaChart"
+      },
+      "RadarChart": {
+        "$ref": "#/$defs/RadarChart"
+      },
+      "HorizontalBarChart": {
+        "$ref": "#/$defs/HorizontalBarChart"
+      },
+      "Series": {
+        "$ref": "#/$defs/Series"
+      },
+      "PieChart": {
+        "$ref": "#/$defs/PieChart"
+      },
+      "RadialChart": {
+        "$ref": "#/$defs/RadialChart"
+      },
+      "SingleStackedBarChart": {
+        "$ref": "#/$defs/SingleStackedBarChart"
+      },
+      "Slice": {
+        "$ref": "#/$defs/Slice"
+      },
+      "ScatterChart": {
+        "$ref": "#/$defs/ScatterChart"
+      },
+      "ScatterSeries": {
+        "$ref": "#/$defs/ScatterSeries"
+      },
+      "Point": {
+        "$ref": "#/$defs/Point"
+      },
+      "Form": {
+        "$ref": "#/$defs/Form"
+      },
+      "FormControl": {
+        "$ref": "#/$defs/FormControl"
+      },
+      "Label": {
+        "$ref": "#/$defs/Label"
+      },
+      "Input": {
+        "$ref": "#/$defs/Input"
+      },
+      "TextArea": {
+        "$ref": "#/$defs/TextArea"
+      },
+      "Select": {
+        "$ref": "#/$defs/Select"
+      },
+      "SelectItem": {
+        "$ref": "#/$defs/SelectItem"
+      },
+      "DatePicker": {
+        "$ref": "#/$defs/DatePicker"
+      },
+      "Slider": {
+        "$ref": "#/$defs/Slider"
+      },
+      "CheckBoxGroup": {
+        "$ref": "#/$defs/CheckBoxGroup"
+      },
+      "CheckBoxItem": {
+        "$ref": "#/$defs/CheckBoxItem"
+      },
+      "RadioGroup": {
+        "$ref": "#/$defs/RadioGroup"
+      },
+      "RadioItem": {
+        "$ref": "#/$defs/RadioItem"
+      },
+      "SwitchGroup": {
+        "$ref": "#/$defs/SwitchGroup"
+      },
+      "SwitchItem": {
+        "$ref": "#/$defs/SwitchItem"
+      },
+      "Chips": {
+        "$ref": "#/$defs/Chips"
+      },
+      "ChipItem": {
+        "$ref": "#/$defs/ChipItem"
+      },
+      "OptionCards": {
+        "$ref": "#/$defs/OptionCards"
+      },
+      "OptionCard": {
+        "$ref": "#/$defs/OptionCard"
+      },
+      "Button": {
+        "$ref": "#/$defs/Button"
+      },
+      "Buttons": {
+        "$ref": "#/$defs/Buttons"
+      },
+      "IconButton": {
+        "$ref": "#/$defs/IconButton"
+      },
+      "TagBlock": {
+        "$ref": "#/$defs/TagBlock"
+      },
+      "Tag": {
+        "$ref": "#/$defs/Tag"
+      },
+      "Icon": {
+        "$ref": "#/$defs/Icon"
+      },
+      "EntityList": {
+        "$ref": "#/$defs/EntityList"
+      },
+      "ListBlock": {
+        "$ref": "#/$defs/ListBlock"
+      },
+      "ListItem": {
+        "$ref": "#/$defs/ListItem"
+      },
+      "SnippetCardBlock": {
+        "$ref": "#/$defs/SnippetCardBlock"
+      },
+      "SnippetCardItem": {
+        "$ref": "#/$defs/SnippetCardItem"
+      },
+      "OverviewCardBlock": {
+        "$ref": "#/$defs/OverviewCardBlock"
+      },
+      "OverviewCardItem": {
+        "$ref": "#/$defs/OverviewCardItem"
+      },
+      "ContextCardBlock": {
+        "$ref": "#/$defs/ContextCardBlock"
+      },
+      "ContextCardItem": {
+        "$ref": "#/$defs/ContextCardItem"
+      },
+      "CompositeCardBlock": {
+        "$ref": "#/$defs/CompositeCardBlock"
+      },
+      "CompositeCardItem": {
+        "$ref": "#/$defs/CompositeCardItem"
+      },
+      "VisualCardBlock": {
+        "$ref": "#/$defs/VisualCardBlock"
+      },
+      "VisualCardItem": {
+        "$ref": "#/$defs/VisualCardItem"
+      },
+      "Text": {
+        "$ref": "#/$defs/Text"
+      },
+      "BoldText": {
+        "$ref": "#/$defs/BoldText"
+      },
+      "IconText": {
+        "$ref": "#/$defs/IconText"
+      },
+      "ImageText": {
+        "$ref": "#/$defs/ImageText"
+      },
+      "ImageTextLarge": {
+        "$ref": "#/$defs/ImageTextLarge"
+      },
+      "MetricIndicatorInline": {
+        "$ref": "#/$defs/MetricIndicatorInline"
+      },
+      "MetricIndicatorWithStrikethrough": {
+        "$ref": "#/$defs/MetricIndicatorWithStrikethrough"
+      }
+    },
+    "$defs": {
+      "Stack": {
+        "type": "object",
+        "properties": {
+          "children": {},
+          "direction": {},
+          "gap": {},
+          "align": {},
+          "justify": {},
+          "wrap": {}
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "Tabs": {
+        "type": "object",
+        "properties": {
+          "items": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TabItem": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "trigger": {},
+          "content": {}
+        },
+        "required": [
+          "value",
+          "trigger",
+          "content"
+        ]
+      },
+      "Accordion": {
+        "type": "object",
+        "properties": {
+          "items": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AccordionItem": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "trigger": {},
+          "content": {}
+        },
+        "required": [
+          "value",
+          "trigger",
+          "content"
+        ]
+      },
+      "Steps": {
+        "type": "object",
+        "properties": {
+          "items": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "StepsItem": {
+        "type": "object",
+        "properties": {
+          "title": {},
+          "details": {}
+        },
+        "required": [
+          "title",
+          "details"
+        ]
+      },
+      "Carousel": {
+        "type": "object",
+        "properties": {
+          "children": {},
+          "variant": {}
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "Separator": {
+        "type": "object",
+        "properties": {
+          "orientation": {},
+          "decorative": {}
+        },
+        "required": []
+      },
+      "Modal": {
+        "type": "object",
+        "properties": {
+          "title": {},
+          "open": {
+            "x-openui-bindable": true
+          },
+          "children": {},
+          "size": {}
+        },
+        "required": [
+          "title",
+          "children"
+        ]
+      },
+      "Card": {
+        "type": "object",
+        "properties": {
+          "children": {},
+          "variant": {},
+          "direction": {},
+          "gap": {},
+          "align": {},
+          "justify": {},
+          "wrap": {}
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "CardHeader": {
+        "type": "object",
+        "properties": {
+          "title": {},
+          "subtitle": {}
+        },
+        "required": []
+      },
+      "TextContent": {
+        "type": "object",
+        "properties": {
+          "text": {},
+          "size": {}
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "MarkDownRenderer": {
+        "type": "object",
+        "properties": {
+          "textMarkdown": {},
+          "variant": {}
+        },
+        "required": [
+          "textMarkdown"
+        ]
+      },
+      "Callout": {
+        "type": "object",
+        "properties": {
+          "variant": {},
+          "title": {},
+          "description": {},
+          "visible": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "variant",
+          "title",
+          "description"
+        ]
+      },
+      "TextCallout": {
+        "type": "object",
+        "properties": {
+          "variant": {},
+          "title": {},
+          "description": {}
+        },
+        "required": []
+      },
+      "Image": {
+        "type": "object",
+        "properties": {
+          "alt": {},
+          "src": {}
+        },
+        "required": [
+          "alt"
+        ]
+      },
+      "ImageBlock": {
+        "type": "object",
+        "properties": {
+          "src": {},
+          "alt": {}
+        },
+        "required": [
+          "src"
+        ]
+      },
+      "ImageGallery": {
+        "type": "object",
+        "properties": {
+          "images": {}
+        },
+        "required": [
+          "images"
+        ]
+      },
+      "CodeBlock": {
+        "type": "object",
+        "properties": {
+          "language": {},
+          "codeString": {}
+        },
+        "required": [
+          "language",
+          "codeString"
+        ]
+      },
+      "InlineHeader": {
+        "type": "object",
+        "properties": {
+          "heading": {},
+          "description": {}
+        },
+        "required": [
+          "heading"
+        ]
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "columns": {}
+        },
+        "required": [
+          "columns"
+        ]
+      },
+      "Col": {
+        "type": "object",
+        "properties": {
+          "label": {},
+          "data": {},
+          "type": {}
+        },
+        "required": [
+          "label",
+          "data"
+        ]
+      },
+      "EditableTable": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "columns": {},
+          "data": {}
+        },
+        "required": []
+      },
+      "BarChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "series": {},
+          "variant": {},
+          "xLabel": {},
+          "yLabel": {},
+          "height": {}
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "LineChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "series": {},
+          "variant": {},
+          "xLabel": {},
+          "yLabel": {},
+          "height": {}
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "AreaChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "series": {},
+          "variant": {},
+          "xLabel": {},
+          "yLabel": {},
+          "height": {}
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "RadarChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "series": {}
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "HorizontalBarChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "series": {},
+          "variant": {},
+          "xLabel": {},
+          "yLabel": {}
+        },
+        "required": [
+          "labels",
+          "series"
+        ]
+      },
+      "Series": {
+        "type": "object",
+        "properties": {
+          "category": {},
+          "values": {}
+        },
+        "required": [
+          "category",
+          "values"
+        ]
+      },
+      "PieChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "values": {},
+          "variant": {},
+          "appearance": {}
+        },
+        "required": [
+          "labels",
+          "values"
+        ]
+      },
+      "RadialChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "values": {}
+        },
+        "required": [
+          "labels",
+          "values"
+        ]
+      },
+      "SingleStackedBarChart": {
+        "type": "object",
+        "properties": {
+          "labels": {},
+          "values": {}
+        },
+        "required": [
+          "labels",
+          "values"
+        ]
+      },
+      "Slice": {
+        "type": "object",
+        "properties": {
+          "category": {},
+          "value": {}
+        },
+        "required": [
+          "category",
+          "value"
+        ]
+      },
+      "ScatterChart": {
+        "type": "object",
+        "properties": {
+          "datasets": {},
+          "xLabel": {},
+          "yLabel": {}
+        },
+        "required": [
+          "datasets"
+        ]
+      },
+      "ScatterSeries": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "points": {}
+        },
+        "required": [
+          "name",
+          "points"
+        ]
+      },
+      "Point": {
+        "type": "object",
+        "properties": {
+          "x": {},
+          "y": {},
+          "z": {}
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "Form": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "buttons": {},
+          "fields": {}
+        },
+        "required": [
+          "name",
+          "buttons"
+        ]
+      },
+      "FormControl": {
+        "type": "object",
+        "properties": {
+          "label": {},
+          "input": {},
+          "hint": {}
+        },
+        "required": [
+          "label",
+          "input"
+        ]
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "text": {}
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Input": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "placeholder": {},
+          "type": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "TextArea": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "placeholder": {},
+          "rows": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Select": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "items": {},
+          "placeholder": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          },
+          "size": {}
+        },
+        "required": [
+          "name",
+          "items"
+        ]
+      },
+      "SelectItem": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "label": {}
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
+      "DatePicker": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "mode": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Slider": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "variant": {},
+          "min": {},
+          "max": {},
+          "step": {},
+          "defaultValue": {},
+          "label": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name",
+          "variant",
+          "min",
+          "max"
+        ]
+      },
+      "CheckBoxGroup": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "items": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name",
+          "items"
+        ]
+      },
+      "CheckBoxItem": {
+        "type": "object",
+        "properties": {
+          "label": {},
+          "description": {},
+          "name": {},
+          "defaultChecked": {}
+        },
+        "required": [
+          "label",
+          "description",
+          "name"
+        ]
+      },
+      "RadioGroup": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "items": {},
+          "defaultValue": {},
+          "rules": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name",
+          "items"
+        ]
+      },
+      "RadioItem": {
+        "type": "object",
+        "properties": {
+          "label": {},
+          "description": {},
+          "value": {}
+        },
+        "required": [
+          "label",
+          "description",
+          "value"
+        ]
+      },
+      "SwitchGroup": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "items": {},
+          "variant": {},
+          "value": {
+            "x-openui-bindable": true
+          }
+        },
+        "required": [
+          "name",
+          "items"
+        ]
+      },
+      "SwitchItem": {
+        "type": "object",
+        "properties": {
+          "label": {},
+          "description": {},
+          "name": {},
+          "defaultChecked": {}
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Chips": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "type": {},
+          "items": {},
+          "rules": {},
+          "defaultValue": {}
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ChipItem": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "label": {},
+          "icon": {},
+          "disabled": {}
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
+      "OptionCards": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "type": {},
+          "items": {},
+          "rules": {},
+          "defaultValue": {}
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "OptionCard": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "title": {},
+          "subtitle": {},
+          "topContent": {},
+          "disabled": {}
+        },
+        "required": [
+          "value",
+          "title"
+        ]
+      },
+      "Button": {
+        "type": "object",
+        "properties": {
+          "label": {},
+          "action": {},
+          "variant": {},
+          "type": {},
+          "size": {}
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "Buttons": {
+        "type": "object",
+        "properties": {
+          "buttons": {},
+          "direction": {}
+        },
+        "required": [
+          "buttons"
+        ]
+      },
+      "IconButton": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "icon": {},
+          "action": {},
+          "variant": {},
+          "size": {},
+          "shape": {}
+        },
+        "required": [
+          "name",
+          "icon"
+        ]
+      },
+      "TagBlock": {
+        "type": "object",
+        "properties": {
+          "tags": {},
+          "size": {}
+        },
+        "required": [
+          "tags"
+        ]
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "text": {},
+          "icon": {},
+          "size": {},
+          "variant": {}
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Icon": {
+        "type": "object",
+        "properties": {
+          "name": {},
+          "category": {}
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "EntityList": {
+        "type": "object",
+        "properties": {
+          "rows": {},
+          "size": {},
+          "header": {},
+          "footer": {}
+        },
+        "required": []
+      },
+      "ListBlock": {
+        "type": "object",
+        "properties": {
+          "items": {},
+          "variant": {},
+          "size": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ListItem": {
+        "type": "object",
+        "properties": {
+          "title": {},
+          "subtitle": {},
+          "image": {},
+          "actionLabel": {},
+          "action": {}
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "SnippetCardBlock": {
+        "type": "object",
+        "properties": {
+          "items": {},
+          "layout": {},
+          "responsive": {},
+          "action": {},
+          "gap": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "SnippetCardItem": {
+        "type": "object",
+        "properties": {
+          "id": {},
+          "lhs": {},
+          "rhs": {}
+        },
+        "required": [
+          "lhs"
+        ]
+      },
+      "OverviewCardBlock": {
+        "type": "object",
+        "properties": {
+          "items": {},
+          "layout": {},
+          "responsive": {},
+          "action": {},
+          "gap": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "OverviewCardItem": {
+        "type": "object",
+        "properties": {
+          "id": {},
+          "top": {},
+          "bottom": {}
+        },
+        "required": [
+          "top"
+        ]
+      },
+      "ContextCardBlock": {
+        "type": "object",
+        "properties": {
+          "items": {},
+          "layout": {},
+          "responsive": {},
+          "action": {},
+          "gap": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ContextCardItem": {
+        "type": "object",
+        "properties": {
+          "id": {},
+          "title": {},
+          "body": {},
+          "bgColor": {},
+          "bgImageSrc": {},
+          "bgImageAlt": {}
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "CompositeCardBlock": {
+        "type": "object",
+        "properties": {
+          "items": {},
+          "layout": {},
+          "responsive": {},
+          "action": {},
+          "gap": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CompositeCardItem": {
+        "type": "object",
+        "properties": {
+          "id": {},
+          "header": {},
+          "body": {},
+          "footer": {}
+        },
+        "required": []
+      },
+      "VisualCardBlock": {
+        "type": "object",
+        "properties": {
+          "items": {},
+          "layout": {},
+          "responsive": {},
+          "action": {},
+          "gap": {}
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "VisualCardItem": {
+        "type": "object",
+        "properties": {
+          "body": {},
+          "id": {},
+          "bgImageSrc": {},
+          "tag": {},
+          "bgImageAlt": {}
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "Text": {
+        "type": "object",
+        "properties": {
+          "variant": {},
+          "value": {},
+          "subtext": {},
+          "subtextVariant": {},
+          "size": {}
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "BoldText": {
+        "type": "object",
+        "properties": {
+          "variant": {},
+          "value": {},
+          "subtext": {},
+          "subtextVariant": {},
+          "size": {}
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "IconText": {
+        "type": "object",
+        "properties": {
+          "icon": {},
+          "iconVariant": {},
+          "iconSize": {},
+          "title": {},
+          "subtitle": {},
+          "bold": {},
+          "layout": {}
+        },
+        "required": [
+          "icon",
+          "title"
+        ]
+      },
+      "ImageText": {
+        "type": "object",
+        "properties": {
+          "src": {},
+          "alt": {},
+          "title": {},
+          "subtitle": {},
+          "bold": {},
+          "layout": {},
+          "imageSize": {}
+        },
+        "required": [
+          "src",
+          "title"
+        ]
+      },
+      "ImageTextLarge": {
+        "type": "object",
+        "properties": {
+          "src": {},
+          "alt": {},
+          "title": {},
+          "subtitle": {},
+          "bold": {}
+        },
+        "required": [
+          "src",
+          "title"
+        ]
+      },
+      "MetricIndicatorInline": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "subtext": {},
+          "trend": {}
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "MetricIndicatorWithStrikethrough": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "subtext": {},
+          "previousValue": {},
+          "trend": {}
+        },
+        "required": [
+          "value"
+        ]
+      }
+    }
+  }
+}
