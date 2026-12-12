@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 80" width="800" height="160" role="img" aria-label="openui-javafx">
+  <title>openui-javafx</title>
+  <rect width="400" height="80" fill="#F3F0E8"/>
+  <g transform="translate(8 8)"><path d="M4 12h4M12 4v4M52 4v4M56 12h4M4 52h4M12 56v4M52 56v4M56 52h4" stroke="#1A1A18" stroke-width="1.5" fill="none"/><rect x="12" y="12" width="40" height="40" stroke="#1A1A18" stroke-width="4" fill="none"/><path d="M22 44V22H42V30" stroke="#1A1A18" stroke-width="4" fill="none" stroke-linecap="square" stroke-linejoin="miter"/><path d="M42 30V39" stroke="#E0482C" stroke-width="4" stroke-linecap="butt"/><circle cx="42" cy="41" r="3.4" fill="#E0482C"/></g>
+  <text x="88" y="47" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="27" font-weight="600" letter-spacing="1.5" fill="#1A1A18">OPENUI<tspan fill="#E0482C">/</tspan>FX</text>
+  <text x="89" y="64" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="1.9" fill="#5C5A54">NATIVE JAVAFX RENDERER FOR OPENUI LANG</text>
+</svg>

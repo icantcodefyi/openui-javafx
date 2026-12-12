@@ -158,3 +158,11 @@
 .catalog:graphite .list-cell:filled:hover { -fx-background-color: #141413; }
 .catalog:graphite .list-cell:filled:selected { -fx-background-color: #36211D; -fx-border-color: #F0603F; }
 .fields { -fx-background-color: -surface; -fx-border-color: -ink; -fx-border-width: 1; -fx-padding: 16; }
+
+/* OPENUI/FX mark and wordmark (docs/brand/BRAND.md) */
+.mark-ink { -fx-fill: transparent; -fx-stroke: -ink; -fx-stroke-width: 4; -fx-stroke-line-cap: square; }
+.mark-pen { -fx-fill: transparent; -fx-stroke: -signal; -fx-stroke-width: 4; -fx-stroke-line-cap: butt; }
+.mark-tip { -fx-fill: -signal; }
+.mark-ticks { -fx-fill: transparent; -fx-stroke: -ink; -fx-stroke-width: 1.5; }
+.wordmark { -fx-font-family: "IBM Plex Mono"; -fx-font-weight: bold; -fx-font-size: 19px; -fx-fill: -ink; }
+.wordmark-slash { -fx-fill: -signal; }

@@ -8,7 +8,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
-import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -77,7 +76,8 @@ public final class Playground extends Application {
     private long nextTick;
 
     @Override public void start(Stage stage) {
-        stage.setTitle("OpenUI  /  JavaFX Playground");
+        stage.setTitle("OPENUI/FX  Playground");
+        BrandMark.applyIcons(stage);
         stage.setScene(scene());
         restart();
         stage.setMinWidth(960);
@@ -117,9 +117,7 @@ public final class Playground extends Application {
     }
 
     private VBox legend() {
-        var mark = style(new SVGPath(), "mark");
-        mark.setContent("M0 12H24 M12 0V24 M4 4H20V20H4Z M8 8L16 16 M8 16L16 8");
-        var brand = style(row(12, mark, label("OpenUI", "brand")), "toolbar");
+        var brand = style(BrandMark.lockup(), "toolbar");
         var legend = style(new VBox(0, brand), "legend");
         for (Mode m : Mode.values()) {
             String name = switch (m) {
