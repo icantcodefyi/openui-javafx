@@ -70,6 +70,54 @@ class ComponentGallerySnapshotTest {
     }
 
     @Test
+    void focusAndHoverPreserveButtonGeometry() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var ctx = new FakeRenderContext(registry);
+            Node button = ctx.render(ui("IconButton", "settings", "name", "settings", "variant", "secondary"));
+            var root = new StackPane(button);
+            root.getStyleClass().add("openui-root");
+            Scene scene = new Scene(root);
+            scene.getStylesheets().add(StandardComponents.stylesheetUrl());
+            root.applyCss();
+            double width = button.prefWidth(-1);
+            double height = button.prefHeight(-1);
+            for (String state : List.of("hover", "focused", "armed")) {
+                button.pseudoClassStateChanged(PseudoClass.getPseudoClass(state), true);
+                root.applyCss();
+                assertEquals(width, button.prefWidth(-1), 0.01, state);
+                assertEquals(height, button.prefHeight(-1), 0.01, state);
+            }
+        });
+    }
+
+    @Test
+    void barFillsAreFlatInBothOrientationsAndThemes() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            for (Themes theme : Themes.values()) {
+                FakeRenderContext ctx = new FakeRenderContext(registry);
+                ctx.theme = theme;
+                for (String type : List.of("BarChart", "HorizontalBarChart")) {
+                    Node chart = ctx.render(ui(type, type, "labels", List.of("A", "B"),
+                            "series", List.of(ui("Series", "s", "category", "Count", "values", List.of(18, 9)))));
+                    var root = new StackPane(chart);
+                    root.getStyleClass().add("openui-root");
+                    if (theme.dark()) root.getStyleClass().add("openui-dark");
+                    Scene scene = new Scene(root, 640, 320);
+                    scene.getStylesheets().add(StandardComponents.stylesheetUrl());
+                    root.applyCss();
+                    root.layout();
+                    var plot = (javafx.scene.chart.XYChart<?, ?>) chart.lookup(".openui-chart");
+                    var bar = (StackPane) plot.getData().get(0).getData().get(0).getNode();
+                    assertNotNull(bar);
+                    assertEquals(Color.web(theme.dark() ? "#ECE8DE" : "#1A1A18"),
+                            bar.getBackground().getFills().get(0).getFill());
+                    assertTrue(bar.getChildren().get(0).isVisible());
+                }
+            }
+        });
+    }
+
+    @Test
     void renderAllComponentGallerySheets() {
         FxTestSupport.runOnFxAndWait(() -> {
             try {
@@ -134,30 +182,29 @@ class ComponentGallerySnapshotTest {
                 "variant", "card", "direction", "column", "gap", "s",
                 "children", List.of(
                         ui("CardHeader", "lc-ch", "title", "Layout & Content Specification", "subtitle", "Cards, typography scale, markdown, callouts, tabs, accordion, steps, carousel, code, images"),
-                        ui("Separator", "lc-sep", "orientation", "horizontal"),
                         ui("Stack", "lc-type", "direction", "column", "gap", "xs", "children", List.of(
                                 ui("TextContent", "t-lh", "text", "Display Heavy — 24px Instrument Scale", "size", "large-heavy"),
                                 ui("TextContent", "t-l", "text", "Section Lead — 17px Regular Sans", "size", "large"),
-                                ui("TextContent", "t-d", "text", "Body Default — 13.5px readable technical prose with clean line rhythm.", "size", "default"),
+                                ui("TextContent", "t-d", "text", "Body default — 13.5px · Last sample received at 14:00 UTC.", "size", "default"),
                                 ui("TextContent", "t-sh", "text", "SMALL HEAVY LABEL · METADATA", "size", "small-heavy"),
-                                ui("TextContent", "t-s", "text", "Secondary caption — 12px muted ink on paper.", "size", "small")
+                                ui("TextContent", "t-s", "text", "Secondary caption — 12px · Sensor 04", "size", "small")
                         ))
                 ));
 
         UINode callouts = ui("Card", "lc-callouts", "variant", "card", "children", List.of(
-                ui("InlineHeader", "ih-cal", "heading", "Callouts & TextCallouts", "description", "Muted ink-like semantic accents without neon fills"),
+                ui("InlineHeader", "ih-cal", "heading", "Callouts & TextCallouts", "description", "Sampling log · 09:00–14:00 UTC"),
                 ui("Callout", "cal-info", "variant", "info", "title", "Telemetry Calibration", "description", "Sampling interval locked to **250 ms** across 4 clusters."),
-                ui("Callout", "cal-ok", "variant", "success", "title", "Verification Passed", "description", "All **239** conformance checks passed with zero drift."),
+                ui("Callout", "cal-ok", "variant", "success", "title", "Verification Passed", "description", "All four clusters returned the same **checksum**."),
                 ui("Callout", "cal-warn", "variant", "warning", "title", "Elevated Latency", "description", "eu-west-1 p99 reached **318 ms** (+42 ms vs baseline)."),
                 ui("Callout", "cal-err", "variant", "error", "title", "Circuit Breaker Open", "description", "Upstream ledger timeout after **3 retries**."),
-                ui("TextCallout", "tcal-1", "variant", "neutral", "title", "Drafting Note", "description", "TextCallout uses a crisp left accent rule and inline `monospace` tokens.")
+                ui("TextCallout", "tcal-1", "variant", "neutral", "title", "Operator note", "description", "Use `eu-west-1` as the reference for the next capture.")
         ));
 
         UINode tabsAndAcc = ui("Card", "lc-tabs-acc", "variant", "card", "children", List.of(
                 ui("Tabs", "tabs-1", "items", List.of(
                         ui("TabItem", "ti-1", "value", "md", "trigger", "Markdown & Code", "content", List.of(
                                 ui("MarkDownRenderer", "md-1", "variant", "sunk", "textMarkdown",
-                                        "### Calibration Summary\nMeasured throughput reached **48,920 RPS** with `p99 = 142ms` [1].\n- Zero drop shadows or gradients\n- Hairline 1px rules on an 8px grid\n> Precision instruments communicate through alignment and contrast."),
+                                        "### Calibration Summary\nMeasured throughput reached **48,920 RPS** with `p99 = 142ms` [1].\n- East · 28,800 requests per second\n- West · 20,120 requests per second\n> Repeat this run after the cache expires."),
                                 ui("CodeBlock", "cb-1", "language", "java", "codeString",
                                         "ComponentRegistry reg = StandardComponents.createRegistry();\nOpenUIView view = new OpenUIView(StandardLibrary.load(), reg);")
                         )),
@@ -185,11 +232,11 @@ class ComponentGallerySnapshotTest {
                 ui("InlineHeader", "ih-med", "heading", "Carousel & Image Frames", "description", "Ruled placeholders and horizontal deck"),
                 ui("Carousel", "car-1", "variant", "sunk", "children", List.of(
                         List.of(ui("Tag", "ct1", "text", "Specimen A", "variant", "warning", "size", "sm"),
-                                ui("TextContent", "cx1", "text", "First curated drafting card with clean wrapping copy.", "size", "default")),
+                                ui("TextContent", "cx1", "text", "Check the sensor lead before repeating the measurement.", "size", "default")),
                         List.of(ui("Tag", "ct2", "text", "Specimen B", "variant", "success", "size", "sm"),
-                                ui("TextContent", "cx2", "text", "Second card aligned to the same height.", "size", "default")),
+                                ui("TextContent", "cx2", "text", "Within 0.2 mm of the reference.", "size", "default")),
                         List.of(ui("Tag", "ct3", "text", "Specimen C", "variant", "info", "size", "sm"),
-                                ui("TextContent", "cx3", "text", "Third card with technical framing.", "size", "default"))
+                                ui("TextContent", "cx3", "text", "Awaiting a second measurement.", "size", "default"))
                 )),
                 ui("ImageGallery", "ig-1", "images", List.of(
                         Map.of("src", "", "alt", "Schematic Fig. A", "details", "Front elevation · 1:20"),
@@ -229,7 +276,7 @@ class ComponentGallerySnapshotTest {
                 ui("CardHeader", "ch-form", "title", "Instrument Configuration Form", "subtitle", "Custom hairline inputs, select, date picker, slider, checkboxes, radios, switches, chips, option cards"),
                 ui("Form", "form-1", "name", "cfg",
                         "fields", List.of(
-                                ui("FormControl", "fc-oc", "label", "Calibration Profile", "hint", "Equal-width selection frames",
+                                ui("FormControl", "fc-oc", "label", "Calibration Profile", "hint", "Select a profile for this capture.",
                                         "input", ui("OptionCards", "oc-1", "name", "profile", "type", "single", "defaultValue", "precision", "items", List.of(
                                                 ui("OptionCard", "oc-a", "value", "standard", "title", "Standard", "subtitle", "10 Hz · 12-bit · Low power", "topContent", ui("Icon", "oci-1", "name", "activity")),
                                                 ui("OptionCard", "oc-b", "value", "precision", "title", "Precision", "subtitle", "100 Hz · 24-bit · Lab grade", "topContent", ui("Icon", "oci-2", "name", "target")),
@@ -304,7 +351,7 @@ class ComponentGallerySnapshotTest {
         ));
 
         UINode tableCard = ui("Card", "td-tbl", "variant", "card", "children", List.of(
-                ui("InlineHeader", "ih-tbl", "heading", "Core Microservices", "description", "Aligned uppercase mono headers, hairline row rules, bracketed status tags"),
+                ui("InlineHeader", "ih-tbl", "heading", "Core Microservices", "description", "Traffic and response time · Last 60 seconds"),
                 ui("Table", "tbl-1", "columns", List.of(
                         ui("Col", "c1", "label", "Service", "type", "string", "data", List.of("gateway-edge", "checkout-api", "payments-ledger", "search-index")),
                         ui("Col", "c2", "label", "Primary Region", "type", "string", "data", List.of("us-east-1", "eu-west-1", "us-east-1", "us-west-2")),
@@ -393,19 +440,19 @@ class ComponentGallerySnapshotTest {
     // ── Sheet 4: Plotter Charts (All 13 chart types) ─────────────────────────
 
     private Node buildCharts(FakeRenderContext ctx) {
-        UINode s1 = ui("Series", "s1", "category", "Throughput (kRPS)", "values", List.of(34, 41, 46, 52, 49, 54));
-        UINode s2 = ui("Series", "s2", "category", "p99 Latency (ms)", "values", List.of(112, 118, 129, 165, 148, 142));
+        UINode s1 = ui("Series", "s1", "category", "US East", "values", List.of(34, 41, 46, 52, 49, 54));
+        UINode s2 = ui("Series", "s2", "category", "EU West", "values", List.of(112, 118, 129, 165, 148, 142));
         UINode s3 = ui("Series", "s3", "category", "Q4 Actual", "values", List.of(92, 88, 79, 85, 91));
         UINode s4 = ui("Series", "s4", "category", "Q3 Baseline", "values", List.of(78, 84, 72, 76, 82));
 
         UINode row1 = ui("Stack", "ch-r1", "direction", "row", "gap", "m", "children", List.of(
                 ui("Card", "c-line", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-line", "heading", "LineChart", "description", "Plotter 1.5px lines with hollow square markers"),
+                        ui("InlineHeader", "h-line", "heading", "LineChart", "description", "Response time by region"),
                         ui("LineChart", "lc-1", "labels", List.of("09:00", "10:00", "11:00", "12:00", "13:00", "14:00"),
-                                "series", List.of(s1, s2), "xLabel", "UTC Hour", "yLabel", "Load / Latency", "height", 230)
+                                "series", List.of(s1, s2), "xLabel", "UTC Hour", "yLabel", "P99 (ms)", "height", 230)
                 )),
                 ui("Card", "c-area", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-area", "heading", "AreaChart", "description", "Matched ink + vermilion washes, zero Modena orange"),
+                        ui("InlineHeader", "h-area", "heading", "AreaChart", "description", "Recurring revenue · July–December"),
                         ui("AreaChart", "ac-1", "labels", List.of("Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
                                 "series", List.of(
                                         ui("Series", "as1", "category", "New MRR", "values", List.of(310, 350, 390, 420, 480, 530)),
@@ -416,12 +463,12 @@ class ComponentGallerySnapshotTest {
 
         UINode row2 = ui("Stack", "ch-r2", "direction", "row", "gap", "m", "children", List.of(
                 ui("Card", "c-bar", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-bar", "heading", "BarChart (Grouped)", "description", "Square 0px bars on hairline rules"),
+                        ui("InlineHeader", "h-bar", "heading", "BarChart (Grouped)", "description", "Pod readiness by region"),
                         ui("BarChart", "bc-1", "labels", List.of("us-east", "us-west", "eu-west", "ap-south"),
                                 "series", List.of(
                                         ui("Series", "bs1", "category", "Healthy Pods", "values", List.of(48, 32, 26, 18)),
                                         ui("Series", "bs2", "category", "Warming", "values", List.of(4, 3, 9, 2))
-                                ), "variant", "grouped", "xLabel", "Region", "yLabel", "Pods", "height", 220)
+                                ), "variant", "grouped", "xLabel", "Region", "yLabel", "Pods", "height", 266)
                 )),
                 ui("Card", "c-hbar", "variant", "card", "children", List.of(
                         ui("InlineHeader", "h-hbar", "heading", "HorizontalBarChart", "description", "Regional ARR distribution"),
@@ -433,17 +480,17 @@ class ComponentGallerySnapshotTest {
 
         UINode row3 = ui("Stack", "ch-r3", "direction", "row", "gap", "m", "children", List.of(
                 ui("Card", "c-radar", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-radar", "heading", "RadarChart", "description", "Clean vertex clearance"),
+                        ui("InlineHeader", "h-radar", "heading", "RadarChart", "description", "Quarterly scores · Relative to peak"),
                         ui("RadarChart", "rc-1", "labels", List.of("Speed", "Reliability", "DX", "Docs", "Security"),
                                 "series", List.of(s3, s4))
                 )),
                 ui("Card", "c-donut", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-donut", "heading", "PieChart (Donut)", "description", "Hairline-separated arcs + mono total"),
+                        ui("InlineHeader", "h-donut", "heading", "PieChart (Donut)", "description", "Visits by referral source"),
                         ui("PieChart", "pc-1", "labels", List.of("Organic", "Docs", "GitHub", "Referrals"),
                                 "values", List.of(42, 26, 20, 12), "variant", "donut", "appearance", "circular")
                 )),
                 ui("Card", "c-radial", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-radial", "heading", "RadialChart", "description", "Concentric instrument arcs"),
+                        ui("InlineHeader", "h-radial", "heading", "RadialChart", "description", "Score by category"),
                         ui("RadialChart", "rad-1", "labels", List.of("Enterprise", "SDK", "Latency", "NPS"),
                                 "values", List.of(96, 100, 88, 91))
                 ))
@@ -451,12 +498,16 @@ class ComponentGallerySnapshotTest {
 
         UINode row4 = ui("Stack", "ch-r4", "direction", "row", "gap", "m", "children", List.of(
                 ui("Card", "c-ssb", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-ssb", "heading", "SingleStackedBarChart", "description", "Segment allocation strip"),
+                        ui("InlineHeader", "h-ssb", "heading", "SingleStackedBarChart", "description", "Share of accounts"),
                         ui("SingleStackedBarChart", "ssb-1", "labels", List.of("Enterprise", "Mid-Market", "Self-Serve", "Starter"),
-                                "values", List.of(46, 28, 18, 8))
+                                "values", List.of(46, 28, 18, 8)),
+                        ui("Table", "allocation", "columns", List.of(
+                                ui("Col", "segment", "label", "Segment", "data", List.of("Enterprise", "Mid-Market", "Self-Serve", "Starter")),
+                                ui("Col", "accounts", "label", "Accounts", "type", "number", "data", List.of(230, 140, 90, 40))
+                        ))
                 )),
                 ui("Card", "c-scat", "variant", "card", "children", List.of(
-                        ui("InlineHeader", "h-scat", "heading", "ScatterChart", "description", "Cohort correlation"),
+                        ui("InlineHeader", "h-scat", "heading", "ScatterChart", "description", "Expansion by active users"),
                         ui("ScatterChart", "sc-1", "xLabel", "Weekly Active", "yLabel", "Expansion %", "datasets", List.of(
                                 ui("ScatterSeries", "scs1", "name", "Enterprise", "points", List.of(
                                         ui("Point", "p1", "x", 18, "y", 112),
@@ -483,11 +534,11 @@ class ComponentGallerySnapshotTest {
 
         // 1. Interaction states matrix (normal, hover, focused, pressed, disabled)
         VBox statesCard = new VBox(12);
-        statesCard.getStyleClass().addAll("openui-card", "openui-card-card");
+        statesCard.getStyleClass().addAll("openui-card", "openui-card-card", "openui-card-inner");
         statesCard.getChildren().add(ctx.render(ui("InlineHeader", "st-ih", "heading", "Interactive States Matrix",
-                "description", "Simulated :hover, :focused (vermilion rule), :armed/:pressed, and :disabled states")));
+                "description", "Buttons and text fields · Rest, hover, keyboard focus, press and disabled")));
 
-        HBox btnStates = new HBox(10);
+        HBox btnStates = new HBox(8);
         btnStates.getChildren().addAll(
                 styledBtn(ctx, "st-b1", "Primary Rest", "primary", null, false),
                 styledBtn(ctx, "st-b2", "Primary Hover", "primary", "hover", false),
@@ -520,13 +571,15 @@ class ComponentGallerySnapshotTest {
 
         Node streamCard = streamCtx.render(ui("Card", "st-stream", "variant", "card", "children", List.of(
                 ui("InlineHeader", "st-sih", "heading", "Streaming / Pending & Empty States",
-                        "description", "Controls while ctx.isStreaming() == true, plus empty chart & table states"),
+                        "description", "Actions wait for the stream to finish. Text entry stays available."),
                 ui("Buttons", "st-sb", "direction", "row", "buttons", List.of(
                         ui("Button", "st-sb1", "label", "Pending Primary", "variant", "primary", "size", "small"),
                         ui("Button", "st-sb2", "label", "Pending Secondary", "variant", "secondary", "size", "small")
                 )),
+                ui("Input", "st-live", "name", "note", "value", "Notes for the next shift"),
                 ui("Stack", "st-empty-row", "direction", "row", "gap", "m", "children", List.of(
-                        ui("LineChart", "st-elc", "labels", List.of(), "series", List.of(), "xLabel", "Time", "yLabel", "Metric", "height", 170),
+                        ui("LineChart", "st-elc", "labels", List.of("09:00"), "series", List.of(
+                                ui("Series", "st-no-values", "category", "RPS", "values", List.of())), "xLabel", "Time", "yLabel", "Metric", "height", 170),
                         ui("PieChart", "st-epc", "labels", List.of(), "values", List.of(), "variant", "donut"),
                         ui("RadarChart", "st-erc", "labels", List.of("A", "B"), "series", List.of())
                 )),
@@ -539,8 +592,8 @@ class ComponentGallerySnapshotTest {
         // 3. Long text wrapping stress test
         Node wrapCard = ctx.render(ui("Card", "st-wrap", "variant", "card", "children", List.of(
                 ui("InlineHeader", "st-wih",
-                        "heading", "Long Wrapping Heading Stress Test — Verifying Zero Clipping Across Narrow Columns and Extended Technical Specifications",
-                        "description", "This subtitle intentionally spans multiple lines to confirm that headers, callouts, list items, and table cells wrap cleanly without truncation or ellipsis overflow."),
+                        "heading", "Regional failover report — Traffic routing, certificate checks and service latency across the Atlantic",
+                        "description", "Inspect the service identifiers and the longer notes alongside the right-aligned latency readings."),
                 ui("Callout", "st-wcal", "variant", "warning",
                         "title", "Multi-Cluster Failover Advisory Affecting North America and Western Europe Edge Ingress Nodes",
                         "description", "Traffic shifted from `eu-west-1` to `us-east-1` with **zero dropped packets** while auto-remediation verified certificate chains across 42 regional POPs and synchronized distributed state snapshots."),
@@ -550,14 +603,23 @@ class ComponentGallerySnapshotTest {
                                 "realtime-telemetry-ingestion-pipeline-high-throughput-worker"
                         )),
                         ui("Col", "wc2", "label", "Notes", "type", "string", "data", List.of(
-                                "Long descriptive note explaining that multi-line table cells should wrap cleanly without overlapping sibling columns.",
-                                "Secondary note confirming vertical growth of the grid row matches the tallest wrapped cell."
+                                "The coordinator resumed writes after the replacement node replayed the transaction log and confirmed the new leader.",
+                                "Events queued during the handover have now reached the archive."
                         )),
                         ui("Col", "wc3", "label", "P99 (ms)", "type", "number", "data", List.of(142.5, 89.25))
                 ))
         )));
 
-        root.getChildren().addAll(statesCard, streamCard, wrapCard);
+        Node settled = ctx.render(ui("Card", "st-finished", "variant", "card", "children", List.of(
+                ui("InlineHeader", "st-finished-header", "heading", "Stream complete · Empty result"),
+                ui("Stack", "st-results", "direction", "row", "gap", "m", "children", List.of(
+                        ui("AreaChart", "st-final-chart", "labels", List.of(), "series", List.of()),
+                        ui("Table", "st-final-table", "columns", List.of(
+                                ui("Col", "st-final-service", "label", "Service", "data", List.of())
+                        ))
+                ))
+        )));
+        root.getChildren().addAll(statesCard, streamCard, settled, wrapCard);
         return root;
     }
 

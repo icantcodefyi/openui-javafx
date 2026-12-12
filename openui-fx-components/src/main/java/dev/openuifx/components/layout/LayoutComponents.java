@@ -130,6 +130,7 @@ public final class LayoutComponents {
                     if (n.getStyleClass().contains("openui-card")
                             || n.getStyleClass().contains("openui-form-control")
                             || n.getStyleClass().contains("openui-chart-container")
+                            || n.getStyleClass().contains("openui-table-wrapper")
                             || n.getStyleClass().contains("openui-choice-group")) {
                         HBox.setHgrow(n, Priority.ALWAYS);
                         if (n instanceof Region r) r.setMaxWidth(Double.MAX_VALUE);
