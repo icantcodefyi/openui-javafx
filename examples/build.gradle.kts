@@ -33,7 +33,7 @@ tasks.register<JavaExec>("screenshots") {
 tasks.register<JavaExec>("video") {
     description = "Render the Playground demo, README loop and poster with FFmpeg"
     group = "documentation"
-    val suites = listOf(project(":openui-fx"), project(":openui-fx-components"), project)
+    val suites = listOf(project(":openui-fx"), project(":openui-fx-components"), project, project(":examples-hello"))
     dependsOn(suites.map { "${it.path}:test" })
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("dev.openuifx.examples.VideoRenderer")

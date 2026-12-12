@@ -8,15 +8,13 @@
 
 OPENUI/FX turns a stream of [OpenUI Lang](https://github.com/thesysdev/openui) into JavaFX nodes. A label can display a partial string before its closing quote arrives. Each new chunk updates the same label in the scene graph. No WebView is involved.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/app-replay-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/app-replay-light.png">
-  <img alt="Replay of checkout latency, with a JavaFX chart and table beside their OpenUI Lang source" src="docs/app-replay-light.png" width="880">
-</picture>
+<img alt="Sheet 01 streaming: the chart is plotted point by point while the source on the right is parsed" src="docs/media/hero.gif" width="880">
+
+[Watch the narrated demo (65 s)](docs/media/openui-fx-demo-narrated.mp4) · [Download the Playground](https://github.com/icantcodefyi/openui-javafx/releases) · [Getting started](docs/getting-started.md) · [Streaming report](docs/streaming-report.md)
 
 ## Run the Playground
 
-Use a JDK 17 installation and a desktop session. The Gradle wrapper downloads JavaFX 21.0.6 and the parser on the first build. Replay and Gallery run without an API key.
+Prebuilt Playground apps for macOS (Apple silicon), Windows and Linux are attached to each [release](https://github.com/icantcodefyi/openui-javafx/releases). To run from source, use a JDK 17 installation and a desktop session. The Gradle wrapper downloads JavaFX 21.0.6 and the parser on the first build. Replay and Gallery run without an API key.
 
 ```sh
 git clone https://github.com/icantcodefyi/openui-javafx.git
@@ -30,7 +28,7 @@ In **Gallery**, search for `BarChart` to see a component beside its source. Swit
 
 ## Embed a view
 
-In a module in this repository, add `implementation(project(":openui-fx-components"))` and enable the `javafx.controls` module. The components module brings in the core renderer. This example runs in a JavaFX application's `start` method.
+From another project, add `https://jitpack.io` as a repository and depend on `com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.1.0`; [docs/getting-started.md](docs/getting-started.md) has the Gradle and Maven files and a 40-line app (`./gradlew :examples-hello:run`). Inside this repository, add `implementation(project(":openui-fx-components"))` and enable the `javafx.controls` module. The components module brings in the core renderer. This example runs in a JavaFX application's `start` method.
 
 ```java
 import dev.openuifx.OpenUIView;
@@ -87,18 +85,21 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="Local build results — 59/59 Level 1, 12/12 Level 2, 82/82 component samples and 251 passing tests overall" src="docs/svg/coverage.svg" width="880">
+  <img alt="Local build results — 59/59 Level 1, 12/12 Level 2, 82/82 component samples and 282 passing tests overall" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **251 tests** with no failures or skips. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **282 tests** with no failures or skips. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
-| `openui-fx` | 143 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests and 11 runtime tests |
+| `openui-fx` | 173 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 11 runtime tests and a 30-test streaming torture suite (every byte-boundary split of all six demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
 | `openui-fx-components` | 97 | 82 render samples, 2 registry and resource checks, 9 behavior tests and 4 visual and font checks |
 | `examples` | 11 | Playground demos |
+| `examples-hello` | 1 | The 40-line hello app renders without placeholders |
+
+`./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. On an Apple-silicon Mac the six demos stay under 0.4 ms per flush at p95 with 16-character chunks, and a 200-statement program reuses 99.6% of nodes. Full tables are in the [streaming report](docs/streaming-report.md). A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
 
 The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [upstream revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 uses test renderers on a JavaFX stage to check clicks, typing, state, host events and tool calls.
 
@@ -173,6 +174,6 @@ final class StatusComponents {
 
 ## Credits and license
 
-[Thesys](https://github.com/thesysdev/openui) provides the OpenUI Lang specification, parser, standard schema and fixtures. The [brand guide](docs/brand/BRAND.md) describes the drawing conventions. IBM Plex Sans and Mono are bundled under the [SIL Open Font License](openui-fx-components/src/main/resources/dev/openuifx/components/fonts/OFL.txt).
+[Thesys](https://github.com/thesysdev/openui) provides the OpenUI Lang specification, parser, standard schema and fixtures. The [brand guide](docs/brand/BRAND.md) describes the drawing conventions. IBM Plex Sans and Mono are bundled under the [SIL Open Font License](openui-fx-components/src/main/resources/dev/openuifx/components/fonts/OFL.txt). The demo's music is "Still Air" by [Rotordeck](https://rotordeck.com/music/), released under CC0.
 
 OPENUI/FX is licensed under the [MIT License](LICENSE). Built for the Renderer track of Burn The Chat.
