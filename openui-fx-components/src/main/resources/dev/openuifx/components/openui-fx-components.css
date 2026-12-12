@@ -687,7 +687,7 @@
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 12px;
     -fx-text-fill: -oui-code-fg;
-    -fx-padding: 12 14;
+    -fx-padding: 10 14 12 14;
     -fx-alignment: top-left;
 }
 
@@ -1130,6 +1130,13 @@
 }
 .openui-textarea .scroll-pane {
     -fx-background-color: transparent;
+}
+.openui-textarea .scroll-bar:vertical .thumb {
+    -fx-opacity: 0;
+}
+.openui-textarea:hover .scroll-bar:vertical .thumb,
+.openui-textarea:focused .scroll-bar:vertical .thumb {
+    -fx-opacity: 0.7;
 }
 .openui-textarea .scroll-pane .viewport {
     -fx-background-color: transparent;

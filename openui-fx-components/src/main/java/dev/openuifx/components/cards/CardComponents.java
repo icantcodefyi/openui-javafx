@@ -292,34 +292,37 @@ public final class CardComponents {
             String prevValue = withStrikethrough ? ComponentSupport.str(node.props(), "previousValue", "") : "";
             Map<String, Object> trend = ComponentSupport.asMap(node.props().raw("trend"));
 
-            FlowPane topRow = new FlowPane(8, 4);
-            topRow.setAlignment(Pos.CENTER_LEFT);
+            List<Node> kids = new ArrayList<>();
 
             Label valLbl = new Label(value);
             valLbl.getStyleClass().add("openui-metric-value");
             valLbl.setMinWidth(Region.USE_PREF_SIZE);
-            topRow.getChildren().add(valLbl);
 
-            if (!prevValue.isEmpty()) {
-                Text prevText = new Text(prevValue);
-                prevText.getStyleClass().add("openui-metric-prev");
-                prevText.setStrikethrough(true);
-                topRow.getChildren().add(prevText);
+            if (withStrikethrough && (!prevValue.isEmpty() || !trend.isEmpty())) {
+                // Price with strikethrough: crisp stacked two-tier readout so sibling cards align horizontally
+                HBox metaRow = new HBox(6);
+                metaRow.setAlignment(Pos.CENTER_LEFT);
+                if (!prevValue.isEmpty()) {
+                    Text prevText = new Text(prevValue);
+                    prevText.getStyleClass().add("openui-metric-prev");
+                    prevText.setStrikethrough(true);
+                    metaRow.getChildren().add(prevText);
+                }
+                if (!trend.isEmpty()) {
+                    metaRow.getChildren().add(buildTrendBadge(trend));
+                }
+                kids.add(valLbl);
+                kids.add(metaRow);
+            } else {
+                FlowPane topRow = new FlowPane(8, 4);
+                topRow.setAlignment(Pos.CENTER_LEFT);
+                topRow.getChildren().add(valLbl);
+                if (!trend.isEmpty()) {
+                    topRow.getChildren().add(buildTrendBadge(trend));
+                }
+                kids.add(topRow);
             }
 
-            if (!trend.isEmpty()) {
-                String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
-                Double tv = ComponentSupport.toDouble(trend.get("value"));
-                String arrow = "down".equals(dir) ? "\u2193 " : "\u2191 ";
-                String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
-                Label badge = new Label(arrow + formatted);
-                badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
-                badge.setMinWidth(Region.USE_PREF_SIZE);
-                topRow.getChildren().add(badge);
-            }
-
-            List<Node> kids = new ArrayList<>();
-            kids.add(topRow);
             if (!subtext.isEmpty()) {
                 Label subLbl = new Label(subtext);
                 subLbl.getStyleClass().add("openui-metric-subtext");
@@ -328,6 +331,17 @@ public final class CardComponents {
             }
             box.getChildren().setAll(kids);
             return true;
+        }
+
+        private Label buildTrendBadge(Map<String, Object> trend) {
+            String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
+            Double tv = ComponentSupport.toDouble(trend.get("value"));
+            String arrow = "down".equals(dir) ? "\u2193 " : "\u2191 ";
+            String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
+            Label badge = new Label(arrow + formatted);
+            badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
+            badge.setMinWidth(Region.USE_PREF_SIZE);
+            return badge;
         }
     }
 

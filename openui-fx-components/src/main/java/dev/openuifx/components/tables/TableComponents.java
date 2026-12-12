@@ -163,6 +163,7 @@ public final class TableComponents {
                 Label hdr = new Label(cols.get(c).label().toUpperCase(Locale.ROOT));
                 hdr.getStyleClass().add("openui-table-header-cell");
                 hdr.setMaxWidth(Double.MAX_VALUE);
+                if (isNum) hdr.setMinWidth(Region.USE_PREF_SIZE);
                 hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 HBox hdrWrap = new HBox(hdr);
                 hdrWrap.getStyleClass().add("openui-table-header-row");
@@ -208,6 +209,7 @@ public final class TableComponents {
                             l.setMinHeight(Region.USE_PREF_SIZE);
                             if (isNum) {
                                 l.getStyleClass().add("openui-table-cell-number");
+                                l.setMinWidth(Region.USE_PREF_SIZE);
                                 l.setAlignment(Pos.CENTER_RIGHT);
                                 l.setMaxWidth(Double.MAX_VALUE);
                                 HBox.setHgrow(l, Priority.ALWAYS);

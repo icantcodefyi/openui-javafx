@@ -5,7 +5,9 @@ import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ComponentFonts;
 import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.support.PlotterMotion;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
@@ -35,10 +37,12 @@ import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
- * All 13 OpenUI Chart components:
+ * All 13 OpenUI Chart components styled with an Instrument / Plotter-Pen aesthetic:
  * 2D: BarChart, LineChart, AreaChart, RadarChart, HorizontalBarChart, Series
  * 1D: PieChart, RadialChart, SingleStackedBarChart, Slice
  * Scatter: ScatterChart, ScatterSeries, Point
@@ -66,7 +70,31 @@ public final class ChartComponents {
         registry.register("Point", new DataMarkerComponent("Point"));
     }
 
-    // ── Shared helper for XYChart population ─────────────────────────────────
+    // ── Shared helpers ───────────────────────────────────────────────────────
+
+    private static String summarize2D(ChartDataSupport.Chart2D data, String xLabel, String yLabel, String fallback) {
+        if (yLabel != null && !yLabel.isBlank()) {
+            return (xLabel != null && !xLabel.isBlank()) ? (yLabel + " BY " + xLabel) : yLabel;
+        }
+        if (!data.series().isEmpty()) {
+            return data.series().stream()
+                    .map(ChartDataSupport.SeriesData::category)
+                    .filter(s -> s != null && !s.isBlank())
+                    .limit(3)
+                    .collect(Collectors.joining(" / "));
+        }
+        return fallback;
+    }
+
+    private static String summarize1D(List<ChartDataSupport.SliceData> slices, String fallback) {
+        if (slices.isEmpty()) return fallback;
+        String joined = slices.stream()
+                .map(ChartDataSupport.SliceData::category)
+                .filter(s -> s != null && !s.isBlank())
+                .limit(4)
+                .collect(Collectors.joining(" · "));
+        return joined.isEmpty() ? fallback : joined;
+    }
 
     private static void populateCategoryNumberChart(
             XYChart<String, Number> chart,
@@ -74,13 +102,14 @@ public final class ChartComponents {
             String xLabel,
             String yLabel,
             double height,
-            RenderContext ctx,
-            boolean stepMode
+            RenderContext ctx
     ) {
         CategoryAxis xAxis = (CategoryAxis) chart.getXAxis();
         NumberAxis yAxis = (NumberAxis) chart.getYAxis();
-        xAxis.setLabel(xLabel != null && !xLabel.isBlank() ? xLabel : null);
-        yAxis.setLabel(yLabel != null && !yLabel.isBlank() ? yLabel : null);
+        xAxis.setLabel(xLabel != null && !xLabel.isBlank() ? xLabel.toUpperCase(Locale.ROOT) : null);
+        yAxis.setLabel(yLabel != null && !yLabel.isBlank() ? yLabel.toUpperCase(Locale.ROOT) : null);
+        xAxis.setAnimated(false);
+        yAxis.setAnimated(false);
 
         List<String> categories = data.labels();
         if (!Objects.equals(new ArrayList<>(xAxis.getCategories()), categories)) {
@@ -101,8 +130,9 @@ public final class ChartComponents {
         }
 
         chart.setData(fxSeriesList);
-        chart.setPrefHeight(height > 0 ? height : 280);
-        chart.setMinHeight(Math.min(200, height > 0 ? height : 280));
+        double h = height > 0 ? height : 260;
+        chart.setPrefHeight(h);
+        chart.setMinHeight(Math.min(190, h));
         ChartDataSupport.applySeriesColorsToChart(chart, ctx);
     }
 
@@ -115,10 +145,16 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
             String variant = ComponentSupport.str(node.props(), "variant", "grouped");
             XYChart<String, Number> chart = buildBarChart(variant);
-            box.getChildren().add(chart);
-            box.getProperties().put("openui.bar.variant", variant.toLowerCase());
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(chart, empty, caption);
+            box.getProperties().put("openui.bar.variant", variant.toLowerCase(Locale.ROOT));
             box.getProperties().put("openui.bar.chart", chart);
+            box.getProperties().put("openui.bar.empty", empty);
+            box.getProperties().put("openui.bar.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -137,19 +173,24 @@ public final class ChartComponents {
         @SuppressWarnings("unchecked")
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
-            String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase();
+            String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase(Locale.ROOT);
             if (!Objects.equals(box.getProperties().get("openui.bar.variant"), variant)) {
                 return false;
             }
             XYChart<String, Number> chart = (XYChart<String, Number>) box.getProperties().get("openui.bar.chart");
+            StackPane empty = (StackPane) box.getProperties().get("openui.bar.empty");
+            Label caption = (Label) box.getProperties().get("openui.bar.caption");
+
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
-            populateCategoryNumberChart(
-                    chart, data,
-                    ComponentSupport.strOrNull(node.props(), "xLabel"),
-                    ComponentSupport.strOrNull(node.props(), "yLabel"),
-                    ComponentSupport.num(node.props(), "height", 280),
-                    ctx, false
-            );
+            String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
+            String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
+            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+
+            ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
+            if (!isEmpty) {
+                populateCategoryNumberChart(chart, data, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
+            }
+            ChartDataSupport.updateCaption(caption, box, summarize2D(data, xl, yl, "BAR PLOT"));
             return true;
         }
     }
@@ -165,9 +206,15 @@ public final class ChartComponents {
             chart.setAnimated(false);
             chart.setCreateSymbols(true);
             chart.getStyleClass().add("openui-chart");
-            box.getChildren().add(chart);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.line.chart", chart);
+            box.getProperties().put("openui.line.empty", empty);
+            box.getProperties().put("openui.line.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -176,16 +223,20 @@ public final class ChartComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             LineChart<String, Number> chart = (LineChart<String, Number>) box.getProperties().get("openui.line.chart");
+            StackPane empty = (StackPane) box.getProperties().get("openui.line.empty");
+            Label caption = (Label) box.getProperties().get("openui.line.caption");
             if (chart == null) return false;
-            String variant = ComponentSupport.str(node.props(), "variant", "linear");
+
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
-            populateCategoryNumberChart(
-                    chart, data,
-                    ComponentSupport.strOrNull(node.props(), "xLabel"),
-                    ComponentSupport.strOrNull(node.props(), "yLabel"),
-                    ComponentSupport.num(node.props(), "height", 280),
-                    ctx, "step".equalsIgnoreCase(variant)
-            );
+            String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
+            String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
+            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+
+            ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
+            if (!isEmpty) {
+                populateCategoryNumberChart(chart, data, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
+            }
+            ChartDataSupport.updateCaption(caption, box, summarize2D(data, xl, yl, "LINE TRACE"));
             return true;
         }
     }
@@ -201,9 +252,15 @@ public final class ChartComponents {
             chart.setAnimated(false);
             chart.setCreateSymbols(false);
             chart.getStyleClass().add("openui-chart");
-            box.getChildren().add(chart);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.area.chart", chart);
+            box.getProperties().put("openui.area.empty", empty);
+            box.getProperties().put("openui.area.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -212,15 +269,20 @@ public final class ChartComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             AreaChart<String, Number> chart = (AreaChart<String, Number>) box.getProperties().get("openui.area.chart");
+            StackPane empty = (StackPane) box.getProperties().get("openui.area.empty");
+            Label caption = (Label) box.getProperties().get("openui.area.caption");
             if (chart == null) return false;
+
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
-            populateCategoryNumberChart(
-                    chart, data,
-                    ComponentSupport.strOrNull(node.props(), "xLabel"),
-                    ComponentSupport.strOrNull(node.props(), "yLabel"),
-                    ComponentSupport.num(node.props(), "height", 280),
-                    ctx, false
-            );
+            String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
+            String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
+            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
+
+            ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
+            if (!isEmpty) {
+                populateCategoryNumberChart(chart, data, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
+            }
+            ChartDataSupport.updateCaption(caption, box, summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
             return true;
         }
     }
@@ -240,10 +302,16 @@ public final class ChartComponents {
                     : new BarChart<>(xAxis, yAxis);
             chart.setAnimated(false);
             chart.getStyleClass().add("openui-chart");
-            box.getChildren().add(chart);
-            box.getProperties().put("openui.hbar.variant", variant.toLowerCase());
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(chart, empty, caption);
+            box.getProperties().put("openui.hbar.variant", variant.toLowerCase(Locale.ROOT));
             box.getProperties().put("openui.hbar.chart", chart);
+            box.getProperties().put("openui.hbar.empty", empty);
+            box.getProperties().put("openui.hbar.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -251,45 +319,55 @@ public final class ChartComponents {
         @SuppressWarnings("unchecked")
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
-            String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase();
+            String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase(Locale.ROOT);
             if (!Objects.equals(box.getProperties().get("openui.hbar.variant"), variant)) {
                 return false;
             }
             XYChart<Number, String> chart = (XYChart<Number, String>) box.getProperties().get("openui.hbar.chart");
-            ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
+            StackPane empty = (StackPane) box.getProperties().get("openui.hbar.empty");
+            Label caption = (Label) box.getProperties().get("openui.hbar.caption");
 
-            NumberAxis xAxis = (NumberAxis) chart.getXAxis();
-            CategoryAxis yAxis = (CategoryAxis) chart.getYAxis();
+            ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
-            xAxis.setLabel(xl != null && !xl.isBlank() ? xl : null);
-            yAxis.setLabel(yl != null && !yl.isBlank() ? yl : null);
+            boolean isEmpty = data.labels().isEmpty() || data.series().isEmpty();
 
-            List<String> categories = data.labels();
-            if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {
-                yAxis.setCategories(FXCollections.observableArrayList(categories));
-            }
+            ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
+            if (!isEmpty) {
+                NumberAxis xAxis = (NumberAxis) chart.getXAxis();
+                CategoryAxis yAxis = (CategoryAxis) chart.getYAxis();
+                xAxis.setAnimated(false);
+                yAxis.setAnimated(false);
+                xAxis.setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
+                yAxis.setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
 
-            ObservableList<XYChart.Series<Number, String>> fxSeriesList = FXCollections.observableArrayList();
-            for (ChartDataSupport.SeriesData s : data.series()) {
-                XYChart.Series<Number, String> fxSeries = new XYChart.Series<>();
-                fxSeries.setName(s.category());
-                for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
-                    Double v = s.values().get(i);
-                    if (v != null) {
-                        fxSeries.getData().add(new XYChart.Data<>(v, categories.get(i)));
-                    }
+                List<String> categories = data.labels();
+                if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {
+                    yAxis.setCategories(FXCollections.observableArrayList(categories));
                 }
-                fxSeriesList.add(fxSeries);
+
+                ObservableList<XYChart.Series<Number, String>> fxSeriesList = FXCollections.observableArrayList();
+                for (ChartDataSupport.SeriesData s : data.series()) {
+                    XYChart.Series<Number, String> fxSeries = new XYChart.Series<>();
+                    fxSeries.setName(s.category());
+                    for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
+                        Double v = s.values().get(i);
+                        if (v != null) {
+                            fxSeries.getData().add(new XYChart.Data<>(v, categories.get(i)));
+                        }
+                    }
+                    fxSeriesList.add(fxSeries);
+                }
+                chart.setData(fxSeriesList);
+                chart.setPrefHeight(Math.max(220, categories.size() * 38 + 76));
+                ChartDataSupport.applySeriesColorsToChart(chart, ctx);
             }
-            chart.setData(fxSeriesList);
-            chart.setPrefHeight(Math.max(240, categories.size() * 40 + 80));
-            ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+            ChartDataSupport.updateCaption(caption, box, summarize2D(data, yl, xl, "HORIZONTAL BAR"));
             return true;
         }
     }
 
-    // ── 38. RadarChart (Canvas) ──────────────────────────────────────────────
+    // ── 38. RadarChart (Canvas — Plotter web + directional non-overlapping labels) ─
 
     public static final class RadarChartComponent implements FxComponent {
         @Override
@@ -298,16 +376,25 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
             box.setAlignment(Pos.CENTER);
 
-            Canvas canvas = new Canvas(340, 270);
+            Canvas canvas = new Canvas(380, 260);
             StackPane holder = new StackPane(canvas);
-            holder.setMinHeight(250);
-            holder.setPrefHeight(270);
+            holder.setMinHeight(240);
+            holder.setPrefHeight(260);
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
+            VBox body = new VBox(6, holder, legend);
+            body.setAlignment(Pos.CENTER);
 
-            box.getChildren().addAll(holder, legend);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(body, empty, caption);
             box.getProperties().put("openui.radar.canvas", canvas);
             box.getProperties().put("openui.radar.legend", legend);
+            box.getProperties().put("openui.radar.body", body);
+            box.getProperties().put("openui.radar.empty", empty);
+            box.getProperties().put("openui.radar.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -316,12 +403,20 @@ public final class ChartComponents {
             if (!(existing instanceof VBox box)) return false;
             Canvas canvas = (Canvas) box.getProperties().get("openui.radar.canvas");
             FlowPane legend = (FlowPane) box.getProperties().get("openui.radar.legend");
+            VBox body = (VBox) box.getProperties().get("openui.radar.body");
+            StackPane empty = (StackPane) box.getProperties().get("openui.radar.empty");
+            Label caption = (Label) box.getProperties().get("openui.radar.caption");
             if (canvas == null || legend == null) return false;
 
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
-            drawRadar(canvas, data, ctx);
-            List<String> names = data.series().stream().map(ChartDataSupport.SeriesData::category).toList();
-            ChartDataSupport.updateLegend(legend, names, ctx);
+            boolean isEmpty = data.labels().size() < 3 || data.series().isEmpty();
+            ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
+            if (!isEmpty) {
+                drawRadar(canvas, data, ctx);
+                List<String> names = data.series().stream().map(ChartDataSupport.SeriesData::category).toList();
+                ChartDataSupport.updateLegend(legend, names, ctx, true);
+            }
+            ChartDataSupport.updateCaption(caption, box, summarize2D(data, null, null, "RADAR PROFILE"));
             return true;
         }
 
@@ -343,15 +438,16 @@ public final class ChartComponents {
             }
 
             double cx = w / 2.0;
-            double cy = h / 2.0;
-            double radius = Math.min(w, h) * 0.34;
+            double cy = h / 2.0 + 4.0;
+            double radius = Math.min(w * 0.27, h * 0.34);
             Color gridColor = ComponentSupport.themeBorder(ctx);
             Color textColor = ComponentSupport.themeMuted(ctx);
+            Color surfaceColor = ComponentSupport.themeSurface(ctx);
 
-            // Concentric polygon web rings
+            // Concentric polygon web rings (inner dotted, outer solid hairline)
             int rings = 4;
             gc.setStroke(gridColor);
-            gc.setLineWidth(1.0);
+            gc.setLineWidth(0.85);
             for (int r = 1; r <= rings; r++) {
                 double rad = radius * r / rings;
                 double[] xs = new double[n];
@@ -361,24 +457,41 @@ public final class ChartComponents {
                     xs[i] = cx + Math.cos(angle) * rad;
                     ys[i] = cy + Math.sin(angle) * rad;
                 }
+                if (r < rings) gc.setLineDashes(2, 3);
+                else gc.setLineDashes();
                 gc.strokePolygon(xs, ys, n);
             }
 
-            // Spokes & labels
-            gc.setFont(Font.font("System", FontWeight.SEMI_BOLD, 11));
+            // Spokes & directionally-aligned uppercase mono labels (zero vertex overlap)
+            gc.setLineDashes(2, 3);
+            gc.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.MEDIUM, 10.5));
             gc.setFill(textColor);
-            gc.setTextAlign(TextAlignment.CENTER);
             for (int i = 0; i < n; i++) {
                 double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
-                double ex = cx + Math.cos(angle) * radius;
-                double ey = cy + Math.sin(angle) * radius;
+                double cos = Math.cos(angle);
+                double sin = Math.sin(angle);
+                double ex = cx + cos * radius;
+                double ey = cy + sin * radius;
                 gc.strokeLine(cx, cy, ex, ey);
-                double lx = cx + Math.cos(angle) * (radius + 20);
-                double ly = cy + Math.sin(angle) * (radius + 16) + 4;
-                gc.fillText(labels.get(i), lx, ly);
-            }
 
-            // Series polygons
+                double pad = 14.0;
+                double lx = cx + cos * (radius + pad);
+                double ly = cy + sin * (radius + pad);
+                if (cos > 0.22) {
+                    gc.setTextAlign(TextAlignment.LEFT);
+                    ly += 3.5;
+                } else if (cos < -0.22) {
+                    gc.setTextAlign(TextAlignment.RIGHT);
+                    ly += 3.5;
+                } else {
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    ly += (sin < 0 ? -2.0 : 10.0);
+                }
+                gc.fillText(labels.get(i).toUpperCase(Locale.ROOT), lx, ly);
+            }
+            gc.setLineDashes();
+
+            // Series polygons — 1.5px plotter lines + hollow square markers
             for (int si = 0; si < data.series().size(); si++) {
                 ChartDataSupport.SeriesData s = data.series().get(si);
                 Color color = ComponentSupport.paletteColor(ctx, si);
@@ -391,15 +504,20 @@ public final class ChartComponents {
                     xs[i] = cx + Math.cos(angle) * (radius * frac);
                     ys[i] = cy + Math.sin(angle) * (radius * frac);
                 }
-                gc.setFill(color.deriveColor(0, 1, 1, 0.22));
+                gc.setFill(color.deriveColor(0, 1, 1, 0.13));
                 gc.fillPolygon(xs, ys, n);
                 gc.setStroke(color);
-                gc.setLineWidth(2.2);
+                gc.setLineWidth(1.5);
                 gc.strokePolygon(xs, ys, n);
 
-                gc.setFill(color);
+                // Hollow square markers
+                double sq = 6.0;
                 for (int i = 0; i < n; i++) {
-                    gc.fillOval(xs[i] - 3.5, ys[i] - 3.5, 7, 7);
+                    gc.setFill(surfaceColor);
+                    gc.fillRect(xs[i] - sq / 2.0, ys[i] - sq / 2.0, sq, sq);
+                    gc.setStroke(color);
+                    gc.setLineWidth(1.5);
+                    gc.strokeRect(xs[i] - sq / 2.0, ys[i] - sq / 2.0, sq, sq);
                 }
             }
         }
@@ -414,65 +532,84 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
             box.setAlignment(Pos.CENTER);
 
-            String variant = ComponentSupport.str(node.props(), "variant", "pie").toLowerCase();
-            String appearance = ComponentSupport.str(node.props(), "appearance", "circular").toLowerCase();
+            String variant = ComponentSupport.str(node.props(), "variant", "pie").toLowerCase(Locale.ROOT);
+            String appearance = ComponentSupport.str(node.props(), "appearance", "circular").toLowerCase(Locale.ROOT);
             boolean useNativePie = "pie".equals(variant) && "circular".equals(appearance);
 
             box.getProperties().put("openui.pie.native", useNativePie);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
             if (useNativePie) {
                 PieChart chart = new PieChart();
                 chart.setAnimated(false);
                 chart.setLabelsVisible(true);
-                chart.setPrefHeight(260);
+                chart.setPrefHeight(250);
                 chart.getStyleClass().add("openui-chart");
-                box.getChildren().add(chart);
+                box.getChildren().addAll(chart, empty, caption);
                 box.getProperties().put("openui.pie.fxchart", chart);
+                box.getProperties().put("openui.pie.body", chart);
             } else {
-                Canvas canvas = new Canvas(300, "semicircular".equals(appearance) ? 180 : 230);
+                Canvas canvas = new Canvas(300, "semicircular".equals(appearance) ? 175 : 220);
                 FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
-                box.getChildren().addAll(canvas, legend);
+                VBox body = new VBox(8, canvas, legend);
+                body.setAlignment(Pos.CENTER);
+                box.getChildren().addAll(body, empty, caption);
                 box.getProperties().put("openui.pie.canvas", canvas);
                 box.getProperties().put("openui.pie.legend", legend);
+                box.getProperties().put("openui.pie.body", body);
             }
+            box.getProperties().put("openui.pie.empty", empty);
+            box.getProperties().put("openui.pie.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
-            String variant = ComponentSupport.str(node.props(), "variant", "pie").toLowerCase();
-            String appearance = ComponentSupport.str(node.props(), "appearance", "circular").toLowerCase();
+            String variant = ComponentSupport.str(node.props(), "variant", "pie").toLowerCase(Locale.ROOT);
+            String appearance = ComponentSupport.str(node.props(), "appearance", "circular").toLowerCase(Locale.ROOT);
             boolean wantNative = "pie".equals(variant) && "circular".equals(appearance);
             if (!Objects.equals(box.getProperties().get("openui.pie.native"), wantNative)) {
                 return false;
             }
 
+            Node body = (Node) box.getProperties().get("openui.pie.body");
+            StackPane empty = (StackPane) box.getProperties().get("openui.pie.empty");
+            Label caption = (Label) box.getProperties().get("openui.pie.caption");
+
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
-            if (wantNative) {
-                PieChart chart = (PieChart) box.getProperties().get("openui.pie.fxchart");
-                ObservableList<PieChart.Data> fxData = FXCollections.observableArrayList();
-                for (ChartDataSupport.SliceData s : slices) {
-                    fxData.add(new PieChart.Data(s.category(), s.value()));
-                }
-                chart.setData(fxData);
-                ChartDataSupport.applySeriesColorsToChart(chart, ctx);
-                return true;
-            }
-
-            Canvas canvas = (Canvas) box.getProperties().get("openui.pie.canvas");
-            FlowPane legend = (FlowPane) box.getProperties().get("openui.pie.legend");
-            boolean isDonut = "donut".equals(variant);
-            boolean isSemi = "semicircular".equals(appearance);
-            drawPieCanvas(canvas, slices, isDonut, isSemi, ctx);
-
-            List<String> legendNames = new ArrayList<>(slices.size());
             double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
-            for (ChartDataSupport.SliceData s : slices) {
-                String pct = total > 0 ? String.format(" (%.0f%%)", (s.value() / total) * 100.0) : "";
-                legendNames.add(s.category() + pct);
+            boolean isEmpty = slices.isEmpty() || total <= 0;
+
+            ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
+            if (!isEmpty) {
+                if (wantNative) {
+                    PieChart chart = (PieChart) box.getProperties().get("openui.pie.fxchart");
+                    ObservableList<PieChart.Data> fxData = FXCollections.observableArrayList();
+                    for (ChartDataSupport.SliceData s : slices) {
+                        fxData.add(new PieChart.Data(s.category(), s.value()));
+                    }
+                    chart.setData(fxData);
+                    ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+                } else {
+                    Canvas canvas = (Canvas) box.getProperties().get("openui.pie.canvas");
+                    FlowPane legend = (FlowPane) box.getProperties().get("openui.pie.legend");
+                    boolean isDonut = "donut".equals(variant);
+                    boolean isSemi = "semicircular".equals(appearance);
+                    drawPieCanvas(canvas, slices, isDonut, isSemi, ctx);
+
+                    List<String> legendNames = new ArrayList<>(slices.size());
+                    for (ChartDataSupport.SliceData s : slices) {
+                        String pct = String.format(" (%.0f%%)", (s.value() / total) * 100.0);
+                        legendNames.add(s.category() + pct);
+                    }
+                    ChartDataSupport.updateLegend(legend, legendNames, ctx, false);
+                }
             }
-            ChartDataSupport.updateLegend(legend, legendNames, ctx);
+            ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "PROPORTION SHARE"));
             return true;
         }
 
@@ -486,11 +623,15 @@ public final class ChartComponents {
             double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
             if (slices.isEmpty() || total <= 0) return;
 
-            double diameter = semi ? Math.min(w - 24, (h - 20) * 2) : Math.min(w, h) - 24;
+            double diameter = semi ? Math.min(w - 28, (h - 20) * 2) : Math.min(w, h) - 24;
             double x = (w - diameter) / 2.0;
             double y = semi ? (h - diameter / 2.0 - 10) : (h - diameter) / 2.0;
+            double cx = w / 2.0;
+            double cy = y + diameter / 2.0;
+            double r = diameter / 2.0;
             double totalSweep = semi ? 180.0 : 360.0;
             double startAngle = semi ? 180.0 : 90.0;
+            Color surface = ComponentSupport.themeSurface(ctx);
 
             for (int i = 0; i < slices.size(); i++) {
                 double sweep = (slices.get(i).value() / total) * totalSweep;
@@ -499,27 +640,41 @@ public final class ChartComponents {
                 startAngle -= sweep;
             }
 
+            // Crisp surface-colored hairline dividers between slices
+            gc.setStroke(surface);
+            gc.setLineWidth(1.5);
+            double divAngle = semi ? 180.0 : 90.0;
+            for (int i = 0; i < slices.size(); i++) {
+                double rad = Math.toRadians(divAngle);
+                gc.strokeLine(cx, cy, cx + Math.cos(rad) * (r + 1), cy - Math.sin(rad) * (r + 1));
+                divAngle -= (slices.get(i).value() / total) * totalSweep;
+            }
+
             if (donut) {
-                double hole = diameter * 0.56;
+                double hole = diameter * 0.58;
                 double hx = (w - hole) / 2.0;
                 double hy = y + (diameter - hole) / 2.0;
-                gc.setFill(ComponentSupport.themeSurface(ctx));
+                gc.setFill(surface);
                 gc.fillOval(hx, hy, hole, hole);
 
+                gc.setStroke(ComponentSupport.themeBorder(ctx));
+                gc.setLineWidth(0.75);
+                gc.strokeOval(hx, hy, hole, hole);
+
                 gc.setFill(ComponentSupport.themeForeground(ctx));
-                gc.setFont(Font.font("System", FontWeight.BOLD, 18));
+                gc.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.BOLD, 18));
                 gc.setTextAlign(TextAlignment.CENTER);
-                double textY = semi ? (h - 24) : (h / 2.0 + 4);
+                double textY = semi ? (h - 24) : (h / 2.0 + 3);
                 gc.fillText(ComponentSupport.formatNumber(total), w / 2.0, textY);
 
                 gc.setFill(ComponentSupport.themeMuted(ctx));
-                gc.setFont(Font.font("System", FontWeight.NORMAL, 11));
-                gc.fillText("Total", w / 2.0, textY + 15);
+                gc.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.MEDIUM, 10));
+                gc.fillText("TOTAL", w / 2.0, textY + 15);
             }
         }
     }
 
-    // ── 40. RadialChart (Canvas) ─────────────────────────────────────────────
+    // ── 40. RadialChart (Canvas — precision flat-cap arcs + 12-o'clock index) ─
 
     public static final class RadialChartComponent implements FxComponent {
         @Override
@@ -528,12 +683,22 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
             box.setAlignment(Pos.CENTER);
 
-            Canvas canvas = new Canvas(280, 230);
+            Canvas canvas = new Canvas(280, 220);
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
-            box.getChildren().addAll(canvas, legend);
+            VBox body = new VBox(8, canvas, legend);
+            body.setAlignment(Pos.CENTER);
+
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(body, empty, caption);
             box.getProperties().put("openui.radial.canvas", canvas);
             box.getProperties().put("openui.radial.legend", legend);
+            box.getProperties().put("openui.radial.body", body);
+            box.getProperties().put("openui.radial.empty", empty);
+            box.getProperties().put("openui.radial.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -542,14 +707,22 @@ public final class ChartComponents {
             if (!(existing instanceof VBox box)) return false;
             Canvas canvas = (Canvas) box.getProperties().get("openui.radial.canvas");
             FlowPane legend = (FlowPane) box.getProperties().get("openui.radial.legend");
+            VBox body = (VBox) box.getProperties().get("openui.radial.body");
+            StackPane empty = (StackPane) box.getProperties().get("openui.radial.empty");
+            Label caption = (Label) box.getProperties().get("openui.radial.caption");
             if (canvas == null || legend == null) return false;
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
-            drawRadial(canvas, slices, ctx);
-            List<String> names = slices.stream()
-                    .map(s -> s.category() + ": " + ComponentSupport.formatNumber(s.value()))
-                    .toList();
-            ChartDataSupport.updateLegend(legend, names, ctx);
+            boolean isEmpty = slices.isEmpty();
+            ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
+            if (!isEmpty) {
+                drawRadial(canvas, slices, ctx);
+                List<String> names = slices.stream()
+                        .map(s -> s.category() + ": " + ComponentSupport.formatNumber(s.value()))
+                        .toList();
+                ChartDataSupport.updateLegend(legend, names, ctx, false);
+            }
+            ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "RADIAL COMPLETION"));
             return true;
         }
 
@@ -567,17 +740,17 @@ public final class ChartComponents {
             double cy = h / 2.0;
             double maxRadius = Math.min(w, h) * 0.42;
             int count = Math.min(slices.size(), 6);
-            double bandWidth = Math.max(8, (maxRadius * 0.72) / Math.max(1, count));
-            double strokeW = Math.max(6, bandWidth * 0.65);
+            double bandWidth = Math.max(9, (maxRadius * 0.72) / Math.max(1, count));
+            double strokeW = Math.max(5.5, bandWidth * 0.58);
 
-            gc.setLineCap(StrokeLineCap.ROUND);
+            gc.setLineCap(StrokeLineCap.BUTT);
             gc.setLineWidth(strokeW);
 
             Color trackColor = ComponentSupport.themeBorder(ctx);
             for (int i = 0; i < count; i++) {
                 double r = maxRadius - i * bandWidth;
                 if (r < 12) break;
-                // Background ring track
+                // Background gauge track
                 gc.setStroke(trackColor.deriveColor(0, 1, 1, 0.55));
                 gc.strokeArc(cx - r, cy - r, r * 2, r * 2, 90, -270, ArcType.OPEN);
 
@@ -586,10 +759,16 @@ public final class ChartComponents {
                 gc.setStroke(ComponentSupport.paletteColor(ctx, i));
                 gc.strokeArc(cx - r, cy - r, r * 2, r * 2, 90, -sweep, ArcType.OPEN);
             }
+
+            // Precision 0-origin hairline tick at 12 o'clock
+            double innerR = Math.max(10, maxRadius - (count - 1) * bandWidth - strokeW * 0.7);
+            gc.setStroke(ComponentSupport.themeMuted(ctx));
+            gc.setLineWidth(1.0);
+            gc.strokeLine(cx, cy - maxRadius - strokeW * 0.7, cx, cy - innerR);
         }
     }
 
-    // ── 41. SingleStackedBarChart (Canvas) ───────────────────────────────────
+    // ── 41. SingleStackedBarChart (Canvas — sharp 0px segments + contrast ink) ─
 
     public static final class SingleStackedBarChartComponent implements FxComponent {
         @Override
@@ -598,9 +777,9 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
 
             Pane barHost = new Pane();
-            barHost.setPrefHeight(36);
-            barHost.setMinHeight(36);
-            Canvas canvas = new Canvas(420, 36);
+            barHost.setPrefHeight(30);
+            barHost.setMinHeight(30);
+            Canvas canvas = new Canvas(420, 30);
             barHost.getChildren().add(canvas);
             barHost.widthProperty().addListener((obs, o, n) -> {
                 if (n.doubleValue() > 40) {
@@ -616,10 +795,18 @@ public final class ChartComponents {
             });
 
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
-            box.getChildren().addAll(barHost, legend);
+            VBox body = new VBox(8, barHost, legend);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(70);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(body, empty, caption);
             box.getProperties().put("openui.ssb.canvas", canvas);
             box.getProperties().put("openui.ssb.legend", legend);
+            box.getProperties().put("openui.ssb.body", body);
+            box.getProperties().put("openui.ssb.empty", empty);
+            box.getProperties().put("openui.ssb.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -628,20 +815,26 @@ public final class ChartComponents {
             if (!(existing instanceof VBox box)) return false;
             Canvas canvas = (Canvas) box.getProperties().get("openui.ssb.canvas");
             FlowPane legend = (FlowPane) box.getProperties().get("openui.ssb.legend");
+            VBox body = (VBox) box.getProperties().get("openui.ssb.body");
+            StackPane empty = (StackPane) box.getProperties().get("openui.ssb.empty");
+            Label caption = (Label) box.getProperties().get("openui.ssb.caption");
             if (canvas == null || legend == null) return false;
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
+            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            boolean isEmpty = slices.isEmpty() || total <= 0;
+
             box.getProperties().put("openui.ssb.last", slices);
             box.getProperties().put("openui.ssb.ctx", ctx);
-            drawStackedBar(canvas, slices, ctx);
-
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
-            List<String> names = slices.stream()
-                    .map(s -> s.category() + (total > 0
-                            ? String.format(" %.0f%%", (s.value() / total) * 100.0)
-                            : ""))
-                    .toList();
-            ChartDataSupport.updateLegend(legend, names, ctx);
+            ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
+            if (!isEmpty) {
+                drawStackedBar(canvas, slices, ctx);
+                List<String> names = slices.stream()
+                        .map(s -> s.category() + String.format(" %.0f%%", (s.value() / total) * 100.0))
+                        .toList();
+                ChartDataSupport.updateLegend(legend, names, ctx, false);
+            }
+            ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "SEGMENT ALLOCATION"));
             return true;
         }
 
@@ -654,22 +847,23 @@ public final class ChartComponents {
             double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
             if (slices.isEmpty() || total <= 0) return;
 
-            double barH = 26;
+            double barH = 24;
             double y = (h - barH) / 2.0;
             double x = 0;
 
             for (int i = 0; i < slices.size(); i++) {
                 double segW = (slices.get(i).value() / total) * w;
                 if (segW < 1) continue;
-                gc.setFill(ComponentSupport.paletteColor(ctx, i));
-                double radius = (i == 0 || i == slices.size() - 1) ? 8 : 0;
-                gc.fillRoundRect(x, y, Math.max(1, segW - 1.5), barH, radius, radius);
+                Color fill = ComponentSupport.paletteColor(ctx, i);
+                gc.setFill(fill);
+                double drawW = (i == slices.size() - 1) ? Math.max(1, w - x) : Math.max(1, segW - 1.5);
+                gc.fillRect(x, y, drawW, barH);
                 if (segW > 38) {
-                    gc.setFill(Color.WHITE);
-                    gc.setFont(Font.font("System", FontWeight.BOLD, 11));
+                    gc.setFill(ChartDataSupport.contrastInkFor(fill));
+                    gc.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.BOLD, 10.5));
                     gc.setTextAlign(TextAlignment.CENTER);
                     gc.fillText(String.format("%.0f%%", (slices.get(i).value() / total) * 100.0),
-                            x + segW / 2.0, y + 17);
+                            x + drawW / 2.0, y + 16);
                 }
                 x += segW;
             }
@@ -685,11 +879,17 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
             ScatterChart<Number, Number> chart = new ScatterChart<>(new NumberAxis(), new NumberAxis());
             chart.setAnimated(false);
-            chart.setPrefHeight(280);
+            chart.setPrefHeight(260);
             chart.getStyleClass().add("openui-chart");
-            box.getChildren().add(chart);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            Label caption = ChartDataSupport.buildCaption(box);
+
+            box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.scatter.chart", chart);
+            box.getProperties().put("openui.scatter.empty", empty);
+            box.getProperties().put("openui.scatter.caption", caption);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -698,25 +898,37 @@ public final class ChartComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             ScatterChart<Number, Number> chart = (ScatterChart<Number, Number>) box.getProperties().get("openui.scatter.chart");
+            StackPane empty = (StackPane) box.getProperties().get("openui.scatter.empty");
+            Label caption = (Label) box.getProperties().get("openui.scatter.caption");
             if (chart == null) return false;
 
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
-            chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl : null);
-            chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl : null);
-
             List<ChartDataSupport.ScatterSeriesData> datasets = ChartDataSupport.extractScatter(node.props());
-            ObservableList<XYChart.Series<Number, Number>> fxSeriesList = FXCollections.observableArrayList();
-            for (ChartDataSupport.ScatterSeriesData ds : datasets) {
-                XYChart.Series<Number, Number> s = new XYChart.Series<>();
-                s.setName(ds.name());
-                for (ChartDataSupport.ScatterPoint pt : ds.points()) {
-                    s.getData().add(new XYChart.Data<>(pt.x(), pt.y()));
+            boolean isEmpty = datasets.isEmpty() || datasets.stream().allMatch(ds -> ds.points().isEmpty());
+
+            ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
+            if (!isEmpty) {
+                chart.getXAxis().setAnimated(false);
+                chart.getYAxis().setAnimated(false);
+                chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
+                chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
+
+                ObservableList<XYChart.Series<Number, Number>> fxSeriesList = FXCollections.observableArrayList();
+                for (ChartDataSupport.ScatterSeriesData ds : datasets) {
+                    XYChart.Series<Number, Number> s = new XYChart.Series<>();
+                    s.setName(ds.name());
+                    for (ChartDataSupport.ScatterPoint pt : ds.points()) {
+                        s.getData().add(new XYChart.Data<>(pt.x(), pt.y()));
+                    }
+                    fxSeriesList.add(s);
                 }
-                fxSeriesList.add(s);
+                chart.setData(fxSeriesList);
+                ChartDataSupport.applySeriesColorsToChart(chart, ctx);
             }
-            chart.setData(fxSeriesList);
-            ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+            String summary = (xl != null && yl != null) ? (yl + " VS " + xl)
+                    : datasets.stream().map(ChartDataSupport.ScatterSeriesData::name).collect(Collectors.joining(" / "));
+            ChartDataSupport.updateCaption(caption, box, summary.isEmpty() ? "SCATTER CORRELATION" : summary);
             return true;
         }
     }
@@ -735,7 +947,7 @@ public final class ChartComponents {
             Label l = new Label();
             l.setVisible(false);
             l.setManaged(false);
-            l.getStyleClass().add("openui-chart-data-" + kind.toLowerCase());
+            l.getStyleClass().add("openui-chart-data-" + kind.toLowerCase(Locale.ROOT));
             return l;
         }
 

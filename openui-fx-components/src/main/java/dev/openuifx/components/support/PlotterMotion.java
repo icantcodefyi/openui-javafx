@@ -7,10 +7,13 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.ParallelTransition;
 import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Line;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
@@ -27,22 +30,32 @@ public final class PlotterMotion {
 
     private PlotterMotion() {}
 
+    private static boolean isInShowingWindow(Node node) {
+        Scene scene = node.getScene();
+        if (scene == null) return false;
+        Window window = scene.getWindow();
+        return window != null && window.isShowing();
+    }
+
     /**
-     * Plays a subtle 120ms content fade-in on first mount during streaming.
-     * No-op when not streaming or if already animated.
+     * Plays a subtle 120ms content fade-in on first mount during streaming,
+     * only when attached to a live showing Window (never hides off-screen snapshots).
      */
     public static void animateEntrance(Node node, RenderContext ctx) {
         if (node == null || ctx == null || !ctx.isStreaming()) return;
         if (Boolean.TRUE.equals(node.getProperties().get(PROP_ANIMATED))) return;
         node.getProperties().put(PROP_ANIMATED, Boolean.TRUE);
 
-        node.setOpacity(0.0);
-        FadeTransition fade = new FadeTransition(Duration.millis(120), node);
-        fade.setFromValue(0.0);
-        fade.setToValue(1.0);
-        fade.setInterpolator(Interpolator.EASE_OUT);
-        fade.setOnFinished(e -> node.setOpacity(1.0));
-        fade.play();
+        Platform.runLater(() -> {
+            if (!isInShowingWindow(node)) return;
+            node.setOpacity(0.0);
+            FadeTransition fade = new FadeTransition(Duration.millis(120), node);
+            fade.setFromValue(0.0);
+            fade.setToValue(1.0);
+            fade.setInterpolator(Interpolator.EASE_OUT);
+            fade.setOnFinished(e -> node.setOpacity(1.0));
+            fade.play();
+        });
     }
 
     /**
@@ -79,49 +92,54 @@ public final class PlotterMotion {
             return l;
         }
 
-        /** Plays the 180ms left-to-right top rule draw + 120ms content fade-in once during streaming. */
+        /**
+         * Plays the 180ms left-to-right top rule draw + 120ms content fade-in once during streaming,
+         * only when attached to a live showing Window (never hides off-screen snapshots).
+         */
         public void playEntrance(Node content, RenderContext ctx) {
             if (ctx == null || !ctx.isStreaming()) return;
             if (Boolean.TRUE.equals(getProperties().get(PROP_ANIMATED))) return;
             getProperties().put(PROP_ANIMATED, Boolean.TRUE);
 
-            ruleAnimating = true;
-            ruleProgress = 0.0;
-            topRule.setVisible(true);
-            topRule.setOpacity(1.0);
+            Platform.runLater(() -> {
+                if (!isInShowingWindow(this)) return;
+                ruleAnimating = true;
+                ruleProgress = 0.0;
+                topRule.setVisible(true);
+                topRule.setOpacity(1.0);
 
-            // Smooth interpolation via writable double property
-            javafx.beans.property.SimpleDoubleProperty prog = new javafx.beans.property.SimpleDoubleProperty(0.0);
-            prog.addListener((obs, o, n) -> {
-                ruleProgress = n.doubleValue();
-                updateRuleGeometry();
-            });
-            Timeline smoothRule = new Timeline(
-                    new KeyFrame(Duration.ZERO, new KeyValue(prog, 0.0)),
-                    new KeyFrame(Duration.millis(180), new KeyValue(prog, 1.0, Interpolator.EASE_OUT))
-            );
-            smoothRule.setOnFinished(e -> {
-                FadeTransition ruleFade = new FadeTransition(Duration.millis(140), topRule);
-                ruleFade.setFromValue(1.0);
-                ruleFade.setToValue(0.0);
-                ruleFade.setOnFinished(ev -> {
-                    ruleAnimating = false;
-                    topRule.setVisible(false);
+                javafx.beans.property.SimpleDoubleProperty prog = new javafx.beans.property.SimpleDoubleProperty(0.0);
+                prog.addListener((obs, o, n) -> {
+                    ruleProgress = n.doubleValue();
+                    updateRuleGeometry();
                 });
-                ruleFade.play();
-            });
+                Timeline smoothRule = new Timeline(
+                        new KeyFrame(Duration.ZERO, new KeyValue(prog, 0.0)),
+                        new KeyFrame(Duration.millis(180), new KeyValue(prog, 1.0, Interpolator.EASE_OUT))
+                );
+                smoothRule.setOnFinished(e -> {
+                    FadeTransition ruleFade = new FadeTransition(Duration.millis(140), topRule);
+                    ruleFade.setFromValue(1.0);
+                    ruleFade.setToValue(0.0);
+                    ruleFade.setOnFinished(ev -> {
+                        ruleAnimating = false;
+                        topRule.setVisible(false);
+                    });
+                    ruleFade.play();
+                });
 
-            if (content != null) {
-                content.setOpacity(0.0);
-                FadeTransition contentFade = new FadeTransition(Duration.millis(120), content);
-                contentFade.setFromValue(0.0);
-                contentFade.setToValue(1.0);
-                contentFade.setInterpolator(Interpolator.EASE_OUT);
-                contentFade.setOnFinished(e -> content.setOpacity(1.0));
-                new ParallelTransition(smoothRule, contentFade).play();
-            } else {
-                smoothRule.play();
-            }
+                if (content != null) {
+                    content.setOpacity(0.0);
+                    FadeTransition contentFade = new FadeTransition(Duration.millis(120), content);
+                    contentFade.setFromValue(0.0);
+                    contentFade.setToValue(1.0);
+                    contentFade.setInterpolator(Interpolator.EASE_OUT);
+                    contentFade.setOnFinished(e -> content.setOpacity(1.0));
+                    new ParallelTransition(smoothRule, contentFade).play();
+                } else {
+                    smoothRule.play();
+                }
+            });
         }
 
         private void updateRuleGeometry() {

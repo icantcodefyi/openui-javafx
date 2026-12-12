@@ -5,14 +5,17 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -180,9 +183,9 @@ public final class ChartDataSupport {
         return out;
     }
 
-    /** Builds a clean horizontal legend bar using Theme.palette() colors. */
+    /** Builds a clean horizontal legend bar using square plotter swatches. */
     public static FlowPane buildLegend(List<String> names, RenderContext ctx) {
-        FlowPane legend = new FlowPane(12, 6);
+        FlowPane legend = new FlowPane(14, 6);
         legend.getStyleClass().add("openui-chart-legend");
         legend.setAlignment(Pos.CENTER);
         updateLegend(legend, names, ctx);
@@ -190,25 +193,145 @@ public final class ChartDataSupport {
     }
 
     public static void updateLegend(FlowPane legend, List<String> names, RenderContext ctx) {
+        updateLegend(legend, names, ctx, false);
+    }
+
+    public static void updateLegend(FlowPane legend, List<String> names, RenderContext ctx, boolean hollow) {
         List<Node> items = new ArrayList<>(names.size());
+        Color surface = ComponentSupport.themeSurface(ctx);
         for (int i = 0; i < names.size(); i++) {
             Color c = ComponentSupport.paletteColor(ctx, i);
-            Circle dot = new Circle(4.5, c);
+            Rectangle swatch = new Rectangle(7, 7);
+            swatch.setArcWidth(0);
+            swatch.setArcHeight(0);
+            if (hollow) {
+                swatch.setFill(surface);
+                swatch.setStroke(c);
+                swatch.setStrokeWidth(1.5);
+            } else {
+                swatch.setFill(c);
+                swatch.setStroke(Color.TRANSPARENT);
+            }
             Label lbl = new Label(names.get(i));
             lbl.getStyleClass().add("openui-chart-legend-label");
-            HBox item = new HBox(5, dot, lbl);
+            HBox item = new HBox(6, swatch, lbl);
             item.setAlignment(Pos.CENTER_LEFT);
             items.add(item);
         }
         legend.getChildren().setAll(items);
+        boolean hasItems = !items.isEmpty();
+        legend.setVisible(hasItems);
+        legend.setManaged(hasItems);
     }
 
-    /** Builds CSS inline style overrides for javafx.scene.chart series colors from Theme.palette(). */
+    /** Builds a technical figure caption ("FIG. 1 — ..."), auto-numbered structurally within the view. */
+    public static Label buildCaption(Node chartContainer) {
+        Label caption = new Label();
+        caption.getStyleClass().add("openui-chart-caption");
+        caption.setMaxWidth(Double.MAX_VALUE);
+        caption.setWrapText(true);
+        chartContainer.sceneProperty().addListener((obs, o, n) -> {
+            if (n != null) {
+                Object summary = caption.getProperties().get("openui.fig.summary");
+                if (summary instanceof String s) {
+                    applyCaptionText(caption, chartContainer, s);
+                }
+            }
+        });
+        return caption;
+    }
+
+    public static void updateCaption(Label caption, Node chartContainer, String summary) {
+        String safe = summary == null ? "" : summary.trim();
+        caption.getProperties().put("openui.fig.summary", safe);
+        applyCaptionText(caption, chartContainer, safe);
+    }
+
+    private static void applyCaptionText(Label caption, Node chartContainer, String summary) {
+        int figNum = resolveFigureNumber(chartContainer);
+        String text = summary.isEmpty()
+                ? "FIG. " + figNum
+                : "FIG. " + figNum + " \u2014 " + summary.toUpperCase(Locale.ROOT);
+        caption.setText(text);
+    }
+
+    /** Computes deterministic 1-based figure index among all chart containers under the view root. */
+    public static int resolveFigureNumber(Node target) {
+        Parent root = null;
+        Parent p = target.getParent();
+        while (p != null) {
+            root = p;
+            if (p.getStyleClass().contains("openui-root")) break;
+            p = p.getParent();
+        }
+        if (root == null) return 1;
+        int[] counter = {0};
+        int found = findChartIndex(root, target, counter);
+        return found > 0 ? found : 1;
+    }
+
+    private static int findChartIndex(Node node, Node target, int[] counter) {
+        if (node.getStyleClass().contains("openui-chart-container")) {
+            counter[0]++;
+            if (node == target) return counter[0];
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                int idx = findChartIndex(child, target, counter);
+                if (idx > 0) return idx;
+            }
+        }
+        return -1;
+    }
+
+    /** Builds a drafted empty/streaming placeholder box for charts awaiting data. */
+    public static StackPane buildEmptyPlaceholder(double height) {
+        Label lbl = new Label("[ AWAITING DATA ]");
+        lbl.getStyleClass().add("openui-chart-empty-label");
+        StackPane box = new StackPane(lbl);
+        box.getStyleClass().add("openui-chart-empty");
+        box.setMinHeight(Math.max(110, height));
+        box.setPrefHeight(Math.max(120, height));
+        box.setMaxWidth(Double.MAX_VALUE);
+        box.getProperties().put("openui.empty.label", lbl);
+        box.setVisible(false);
+        box.setManaged(false);
+        return box;
+    }
+
+    public static void setEmptyState(StackPane placeholder, Node chartBody, boolean empty, RenderContext ctx) {
+        if (placeholder.getProperties().get("openui.empty.label") instanceof Label lbl) {
+            lbl.setText(ctx != null && ctx.isStreaming() ? "[ AWAITING SERIES DATA ]" : "[ NO DATA ]");
+        }
+        placeholder.setVisible(empty);
+        placeholder.setManaged(empty);
+        if (chartBody != null) {
+            chartBody.setVisible(!empty);
+            chartBody.setManaged(!empty);
+        }
+    }
+
+    /** Picks dark graphite or warm paper ink for WCAG AA+ contrast over a segment fill color. */
+    public static Color contrastInkFor(Color bg) {
+        double lum = 0.2126 * bg.getRed() + 0.7152 * bg.getGreen() + 0.0722 * bg.getBlue();
+        return lum > 0.56 ? Color.web("#141413") : Color.web("#FBF9F4");
+    }
+
+    /** Builds CSS inline style overrides for javafx.scene.chart series & area fill colors from Theme.palette(). */
     public static void applySeriesColorsToChart(javafx.scene.chart.Chart chart, RenderContext ctx) {
         List<String> pal = ComponentSupport.palette(ctx);
+        double fillAlpha = ComponentSupport.isDark(ctx) ? 0.18 : 0.12;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < Math.min(pal.size(), 8); i++) {
-            sb.append("CHART_COLOR_").append(i + 1).append(": ").append(pal.get(i)).append("; ");
+            String hex = pal.get(i);
+            Color c = ComponentSupport.parseColor(hex, Color.web("#1A1A18"));
+            int r = (int) Math.round(c.getRed() * 255);
+            int g = (int) Math.round(c.getGreen() * 255);
+            int b = (int) Math.round(c.getBlue() * 255);
+            sb.append("CHART_COLOR_").append(i + 1).append(": ").append(hex).append("; ");
+            sb.append("CHART_COLOR_").append(i + 1).append("_TRANS_20: rgba(")
+                    .append(r).append(',').append(g).append(',').append(b).append(',')
+                    .append(String.format(Locale.ROOT, "%.2f", fillAlpha)).append("); ");
         }
         chart.setStyle(sb.toString());
     }
