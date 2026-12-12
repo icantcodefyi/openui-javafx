@@ -30,3 +30,11 @@ I inspected the ten component sheets, sixteen demo captures and both versions of
 ## Verification
 
 Run `./gradlew :openui-fx-components:test :examples:screenshots build`. Inspect `openui-fx-components/build/gallery` and `docs/*.png`. Render each SVG with `rsvg-convert -w 1200`. Sum the tests, errors, failures and skipped attributes on the suite roots under `*/build/test-results/test/TEST-*.xml`. The baseline counts above refer to the original revision.
+
+## Results after the fixes
+
+- Round 1 removed the bar gradients and minor tick clutter, added value labels and exposed a sizing problem. At gallery width, horizontal bars were too thin for their labels.
+- Round 2 reduced the horizontal gap. All five regional values fit. The state sheet exposed a numeric column header wrapping at a normal width, which prompted a wider minimum for numeric columns.
+- Round 3 added a finished-empty chart and table next to each other. The chart took nearly the whole row. Giving the table the same growth priority restored the balance in the final render. The short stacked strip now has its underlying counts directly below it.
+- The final build ran 251 tests across nine suites. All passed. Five new tests exercise the README stream, the first usable area sample, table loading states, control geometry and flat bar fills. Both README Java blocks compiled with JDK 17. The light and dark catalog listings match the 82 registry names.
+- Dark ink on the two vermilion segment fills measures 4.51:1 and 5.66:1. On ochre it measures 5.06:1. A value label hides when its measured bounds exceed a bar. Very small bars still require reading the scale. These checks cover the bundled palettes and sampled states on macOS. Custom themes and other platforms need separate visual checks.
