@@ -9,10 +9,13 @@ import dev.openuifx.api.*;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.beans.property.*;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.control.Label;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.stage.Window;
 import javafx.scene.layout.VBox;
 
 import java.util.*;
@@ -29,6 +32,8 @@ public final class OpenUIView extends VBox {
             FXCollections.unmodifiableObservableList(diagnostics));
     private final Map<String, Consumer<Map<String, Object>>> actions = new HashMap<>();
     private final Session session;
+    private final ObservableValue<Boolean> showing = sceneProperty().flatMap(Scene::windowProperty)
+            .flatMap(Window::showingProperty).orElse(false);
     private AssistantListener assistant;
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
@@ -56,11 +61,11 @@ public final class OpenUIView extends VBox {
         var components = getClass().getResource("components/openui-fx-components.css");
         if (components != null) getStylesheets().add(components.toExternalForm());
         else getStyleClass().add("openui-standalone");
-        sceneProperty().addListener((obs, previous, scene) -> {
-            session.polling(scene != null);
-            if (scene != null) invalidateFrame();
+        // Pause timers when the view is detached or its window is hidden.
+        showing.subscribe(visible -> {
+            session.polling(visible);
+            if (visible) invalidateFrame();
         });
-        session.polling(false);
     }
 
     /** Begin or continue a message. A push after finish starts a fresh session. */

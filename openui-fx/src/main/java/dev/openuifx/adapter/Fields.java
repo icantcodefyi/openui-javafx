@@ -40,9 +40,13 @@ final class Fields implements FormScope {
 
     public Object value(String field) { return unwrap(current(field)); }
 
+    void clear(String field) {
+        if (errors.remove(field) != null) session.changed();
+    }
+
     public void setValue(String field, Object value) {
         var registration = registered.get(field);
-        errors.remove(field);
+        clear(field);
         if (registration != null && registration.binding != null) {
             session.write(registration.binding.stateName(), of(value), false);
             return;
@@ -72,6 +76,7 @@ final class Fields implements FormScope {
     }
 
     boolean validate() {
+        if (!errors.isEmpty()) session.changed();
         errors.clear();
         if (name == null) return true;
         registered.forEach((key, field) -> {

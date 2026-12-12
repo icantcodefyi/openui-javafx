@@ -167,6 +167,8 @@ class RuntimeTest {
             assertTrue(app.events.isEmpty());
             app.type("email", "me@example.org");
             app.click("send");
+            app.view.flush();
+            assertNull(((TextField) app.find("email")).getPromptText());
             assertEquals(Map.of("contact", Map.of("email", Map.of("value", "me@example.org",
                     "componentType", "input"))), app.events.get(0).get("formState"));
         });

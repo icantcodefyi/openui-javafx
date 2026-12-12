@@ -71,8 +71,13 @@ final class Tools {
                 if (data.containsKey(id)) refetching.add(id);
             }
         });
-        mutations.forEach((id, m) -> snapshot.put(id, map((OpenUIObject) of(Map.of(
-                "status", m.getStatus().getWire(), "data", m.getData(), "error", m.getError())))));
+        mutations.forEach((id, m) -> {
+            var result = new LinkedHashMap<String, Object>();
+            result.put("status", m.getStatus().getWire());
+            result.put("data", unwrap(m.getData()));
+            result.put("error", unwrap(m.getError()));
+            snapshot.put(id, Collections.unmodifiableMap(result));
+        });
         snapshot.put("__openui_loading", List.copyOf(loading));
         snapshot.put("__openui_refetching", List.copyOf(refetching));
         snapshot.put("__openui_errors", List.copyOf(errors.values()));
@@ -108,7 +113,7 @@ final class Tools {
                 q.stop();
                 q.interval = interval;
             }
-            if (waiting(node)) {
+            if (waiting(node) || cacheKey(node) == null) {
                 q.stop();
                 q.version++;
                 q.pending = false;
@@ -136,6 +141,18 @@ final class Tools {
         errors.keySet().retainAll(active);
     }
 
+    // Kotlin can throw a checked OpenUIException from a property getter without
+    // declaring it in the JVM signature. Oversized arguments must never reach a tool.
+    private String cacheKey(QueryNode node) {
+        try {
+            return node.getCacheKey();
+        } catch (Exception failure) {
+            if (!(failure instanceof OpenUIException invalid)) throw failure;
+            errors.put(node.getStatementId(), invalid.getError());
+            return null;
+        }
+    }
+
     private boolean waiting(QueryNode node) {
         if (node.getWaitFor() == null) return false;
         for (String parent : node.getWaitFor()) {
@@ -146,7 +163,7 @@ final class Tools {
     }
 
     private void schedule(String id, Request q) {
-        if (!polling || q.timer != null || !(q.interval > 0) || !Double.isFinite(q.interval)) return;
+        if (!polling || provider == null || q.timer != null || !(q.interval > 0) || !Double.isFinite(q.interval)) return;
         q.timer = new PauseTransition(Duration.seconds(q.interval));
         q.timer.setOnFinished(event -> {
             q.timer = null;
@@ -180,7 +197,7 @@ final class Tools {
                     .filter(s -> s.getStatementId().equals(id)).findFirst().orElse(null);
             if (statement == null) return;
             var latest = session.result().toQueryNode(statement, session.context());
-            if (!waiting(latest) && latest.getCacheKey().equals(q.key)) {
+            if (!waiting(latest) && q.key != null && q.key.equals(cacheKey(latest))) {
                 if (failure == null) data.put(id, value);
                 else {
                     q.failed = true;

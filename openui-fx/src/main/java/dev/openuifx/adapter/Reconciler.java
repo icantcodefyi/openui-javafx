@@ -95,6 +95,7 @@ final class Reconciler {
         }
         public void write(Binding binding, Object value) {
             if (binding == null) return;
+            fields.clear(current.props().string("name"));
             var assignment = current.props() instanceof Values.Properties p ? p.assignment(binding) : null;
             var next = Values.of(value);
             if (assignment != null) next = session.result().setValue(assignment, next, session.context());
