@@ -1,81 +1,189 @@
 /* ==========================================================================
- * openui-fx-components.css — Native JavaFX Light & Dark Design System
- * Attach to any Scene or Parent containing an OpenUIView (.openui-root).
- * Toggle dark mode by adding the ".openui-dark" class to the root container.
+ * openui-fx-components.css — "INSTRUMENT / TECHNICAL DRAWING" Design System
+ * Light ("paper"): #F3F0E8 / #FBF9F4 / #1A1A18 / vermilion #E0482C
+ * Dark ("graphite"): #141413 / #1C1C1A / #ECE8DE / vermilion #F0603F
+ * Type: IBM Plex Sans + IBM Plex Mono (bundled, SIL OFL 1.1)
  * ========================================================================== */
 
-.openui-root {
-    /* Core palette tokens (Light) */
-    -oui-bg: #F8FAFC;
-    -oui-surface: #FFFFFF;
-    -oui-surface-sunk: #F1F5F9;
-    -oui-surface-hover: #F8FAFC;
-    -oui-border: #E2E8F0;
-    -oui-border-strong: #CBD5E1;
-    -oui-fg: #0F172A;
-    -oui-fg-secondary: #334155;
-    -oui-muted: #64748B;
-    -oui-accent: #2563EB;
-    -oui-accent-hover: #1D4ED8;
-    -oui-accent-soft: #EFF6FF;
-    -oui-accent-fg: #FFFFFF;
+.openui-root, .openui-fx {
+    /* Core palette tokens — Paper (Light) */
+    -oui-bg: #F3F0E8;
+    -oui-surface: #FBF9F4;
+    -oui-surface-sunk: #EAE6DC;
+    -oui-surface-hover: #EFECE3;
+    -oui-border: #CFCABD;
+    -oui-border-subtle: #DFDBD0;
+    -oui-border-strong: #8F8A7E;
+    -oui-fg: #1A1A18;
+    -oui-fg-secondary: #3A3934;
+    -oui-muted: #5C5A54;
+    -oui-accent: #E0482C;
+    -oui-accent-hover: #C23A20;
+    -oui-accent-soft: rgba(224, 72, 44, 0.08);
+    -oui-accent-fg: #FBF9F4;
+    -oui-ink-solid: #1A1A18;
+    -oui-ink-solid-hover: #2E2D29;
+    -oui-on-ink: #FBF9F4;
 
-    /* Semantic colors */
-    -oui-info: #0284C7;
-    -oui-info-bg: #F0F9FF;
-    -oui-info-border: #BAE6FD;
-    -oui-success: #059669;
-    -oui-success-bg: #ECFDF5;
-    -oui-success-border: #A7F3D0;
-    -oui-warning: #D97706;
-    -oui-warning-bg: #FFFBEB;
-    -oui-warning-border: #FDE68A;
-    -oui-danger: #DC2626;
-    -oui-danger-bg: #FEF2F2;
-    -oui-danger-border: #FECACA;
-    -oui-neutral-bg: #F1F5F9;
-    -oui-neutral-border: #E2E8F0;
+    /* Semantic ink colors (muted, technical, WCAG AA) */
+    -oui-info: #345675;
+    -oui-info-bg: rgba(52, 86, 117, 0.06);
+    -oui-info-border: rgba(52, 86, 117, 0.34);
+    -oui-success: #2F7D4F;
+    -oui-success-bg: rgba(47, 125, 79, 0.07);
+    -oui-success-border: rgba(47, 125, 79, 0.36);
+    -oui-warning: #A66B14;
+    -oui-warning-bg: rgba(183, 121, 31, 0.08);
+    -oui-warning-border: rgba(183, 121, 31, 0.40);
+    -oui-danger: #C2362B;
+    -oui-danger-bg: rgba(194, 54, 43, 0.07);
+    -oui-danger-border: rgba(194, 54, 43, 0.40);
+    -oui-neutral-bg: #ECE8DD;
+    -oui-neutral-border: #CFCABD;
 
-    -fx-font-family: "Inter", "SF Pro Text", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    /* Code block (warm ink-on-graphite panel in both modes for technical legibility) */
+    -oui-code-bg: #181816;
+    -oui-code-header: #21211E;
+    -oui-code-border: #3A3934;
+    -oui-code-fg: #ECE8DE;
+    -oui-code-muted: #9E9A8F;
+
+    /* Override Modena defaults completely so no blue/gray leaks */
+    -fx-base: -oui-surface;
+    -fx-background: -oui-bg;
+    -fx-control-inner-background: -oui-surface;
+    -fx-control-inner-background-alt: -oui-surface;
+    -fx-text-background-color: -oui-fg;
+    -fx-text-inner-color: -oui-fg;
+    -fx-focus-color: -oui-accent;
+    -fx-faint-focus-color: transparent;
+    -fx-accent: -oui-accent;
+    -fx-selection-bar: -oui-accent-soft;
+    -fx-selection-bar-non-focused: -oui-surface-sunk;
+    -fx-selection-bar-text: -oui-fg;
+
+    -fx-font-family: "IBM Plex Sans", "Helvetica Neue", sans-serif;
     -fx-font-size: 13.5px;
     -fx-background-color: -oui-bg;
     -fx-text-fill: -oui-fg;
 }
 
-.openui-root.openui-dark {
-    -oui-bg: #0B1120;
-    -oui-surface: #131C31;
-    -oui-surface-sunk: #0F172A;
-    -oui-surface-hover: #1E293B;
-    -oui-border: #25334A;
-    -oui-border-strong: #334155;
-    -oui-fg: #F8FAFC;
-    -oui-fg-secondary: #CBD5E1;
-    -oui-muted: #94A3B8;
-    -oui-accent: #3B82F6;
-    -oui-accent-hover: #60A5FA;
-    -oui-accent-soft: rgba(59, 130, 246, 0.16);
-    -oui-accent-fg: #FFFFFF;
+.openui-root.openui-dark, .openui-fx.dark {
+    /* Core palette tokens — Graphite (Dark) */
+    -oui-bg: #141413;
+    -oui-surface: #1C1C1A;
+    -oui-surface-sunk: #232320;
+    -oui-surface-hover: #282824;
+    -oui-border: #3A3934;
+    -oui-border-subtle: #2C2B27;
+    -oui-border-strong: #636159;
+    -oui-fg: #ECE8DE;
+    -oui-fg-secondary: #CBC6BA;
+    -oui-muted: #9E9A8F;
+    -oui-accent: #F0603F;
+    -oui-accent-hover: #F57A5E;
+    -oui-accent-soft: rgba(240, 96, 63, 0.14);
+    -oui-accent-fg: #141413;
+    -oui-ink-solid: #ECE8DE;
+    -oui-ink-solid-hover: #FBF9F4;
+    -oui-on-ink: #141413;
 
-    -oui-info: #38BDF8;
-    -oui-info-bg: rgba(14, 165, 233, 0.14);
-    -oui-info-border: rgba(56, 189, 248, 0.35);
-    -oui-success: #34D399;
-    -oui-success-bg: rgba(16, 185, 129, 0.14);
-    -oui-success-border: rgba(52, 211, 153, 0.35);
-    -oui-warning: #FBBF24;
-    -oui-warning-bg: rgba(245, 158, 11, 0.14);
-    -oui-warning-border: rgba(251, 191, 36, 0.35);
-    -oui-danger: #F87171;
-    -oui-danger-bg: rgba(239, 68, 68, 0.14);
-    -oui-danger-border: rgba(248, 113, 113, 0.35);
-    -oui-neutral-bg: #1E293B;
-    -oui-neutral-border: #334155;
+    /* Semantic ink colors (AA on #1C1C1A graphite) */
+    -oui-info: #7DA6CB;
+    -oui-info-bg: rgba(125, 166, 203, 0.11);
+    -oui-info-border: rgba(125, 166, 203, 0.36);
+    -oui-success: #52B078;
+    -oui-success-bg: rgba(82, 176, 120, 0.11);
+    -oui-success-border: rgba(82, 176, 120, 0.38);
+    -oui-warning: #DDA243;
+    -oui-warning-bg: rgba(221, 162, 67, 0.11);
+    -oui-warning-border: rgba(221, 162, 67, 0.40);
+    -oui-danger: #E56358;
+    -oui-danger-bg: rgba(229, 99, 88, 0.11);
+    -oui-danger-border: rgba(229, 99, 88, 0.42);
+    -oui-neutral-bg: #262622;
+    -oui-neutral-border: #3A3934;
+
+    -oui-code-bg: #111110;
+    -oui-code-header: #1A1A18;
+    -oui-code-border: #3A3934;
+    -oui-code-fg: #ECE8DE;
+    -oui-code-muted: #9E9A8F;
+
+    -fx-base: -oui-surface;
+    -fx-background: -oui-bg;
+    -fx-control-inner-background: -oui-surface;
+    -fx-control-inner-background-alt: -oui-surface;
+    -fx-text-background-color: -oui-fg;
+    -fx-text-inner-color: -oui-fg;
 }
 
-/* Streaming pending state */
+.openui-root {
+    -fx-padding: 8;
+}
+
+/* Streaming / pending state: subtle dashed outline & reduced opacity */
 .openui-streaming {
-    -fx-opacity: 0.82;
+    -fx-opacity: 0.72;
+}
+.openui-btn.openui-streaming,
+.openui-input.openui-streaming,
+.openui-select.openui-streaming {
+    -fx-border-style: segments(4, 3);
+}
+
+/* Subtle corner registration ticks & plotter top rule */
+.openui-corner-tick {
+    -fx-stroke: -oui-border-strong;
+    -fx-stroke-width: 1;
+}
+.openui-plotter-rule {
+    -fx-stroke: -oui-accent;
+    -fx-stroke-width: 1.5;
+}
+
+/* ==========================================================================
+ * Minimal Scrollbars (replace bulky Modena scrollbars globally)
+ * ========================================================================== */
+
+.openui-root .scroll-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 1;
+}
+.openui-root .scroll-bar:vertical {
+    -fx-pref-width: 8;
+}
+.openui-root .scroll-bar:horizontal {
+    -fx-pref-height: 8;
+}
+.openui-root .scroll-bar .track {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.openui-root .scroll-bar .thumb {
+    -fx-background-color: -oui-border-strong;
+    -fx-background-radius: 1;
+    -fx-background-insets: 1;
+}
+.openui-root .scroll-bar .thumb:hover {
+    -fx-background-color: -oui-muted;
+}
+.openui-root .scroll-bar .increment-button,
+.openui-root .scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-pref-height: 0;
+    -fx-max-width: 0;
+    -fx-max-height: 0;
+}
+.openui-root .scroll-bar .increment-arrow,
+.openui-root .scroll-bar .decrement-arrow {
+    -fx-shape: "";
+    -fx-padding: 0;
+}
+.openui-root .scroll-pane > .corner {
+    -fx-background-color: transparent;
 }
 
 /* ==========================================================================
@@ -87,20 +195,17 @@
 }
 
 .openui-card {
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+}
+.openui-card-inner {
     -fx-padding: 16;
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
 }
 
 .openui-card-card {
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.06), 10, 0.08, 0, 2);
-}
-
-.openui-dark .openui-card-card {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 12, 0.12, 0, 3);
 }
 
 .openui-card-sunk {
@@ -112,37 +217,49 @@
 .openui-card-clear {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
+}
+.openui-card-clear .openui-card-inner {
     -fx-padding: 4;
 }
 
 .openui-card-header {
-    -fx-spacing: 3;
-    -fx-padding: 0 0 6 0;
+    -fx-spacing: 4;
+    -fx-padding: 0 0 8 0;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-card-header-row {
+    -fx-border-width: 0;
+    -fx-padding: 0;
 }
 
 .openui-card-header-title {
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
     -fx-font-size: 16px;
-    -fx-font-weight: 700;
     -fx-text-fill: -oui-fg;
 }
 
 .openui-card-header-subtitle {
-    -fx-font-size: 13px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
     -fx-text-fill: -oui-muted;
 }
 
 .openui-inline-header {
-    -fx-spacing: 2;
-    -fx-padding: 2 0 4 0;
+    -fx-spacing: 3;
+    -fx-padding: 0 0 8 0;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
 }
 
 .openui-inline-header-heading {
-    -fx-font-size: 14.5px;
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
     -fx-text-fill: -oui-fg;
 }
 
 .openui-inline-header-desc {
+    -fx-font-family: "IBM Plex Sans", sans-serif;
     -fx-font-size: 12.5px;
     -fx-text-fill: -oui-muted;
 }
@@ -152,111 +269,131 @@
 }
 .openui-separator .line {
     -fx-border-color: -oui-border;
-    -fx-border-width: 0.75;
+    -fx-border-width: 0.75 0 0 0;
+}
+.openui-separator:vertical .line {
+    -fx-border-width: 0 0 0 0.75;
 }
 
-/* Tabs */
+/* Tabs — architectural drafting tab strip */
 .openui-tabs {
-    -fx-spacing: 12;
+    -fx-spacing: 14;
 }
 
 .openui-tabs-bar {
-    -fx-background-color: -oui-surface-sunk;
-    -fx-background-radius: 10;
-    -fx-padding: 4;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0;
     -fx-spacing: 4;
-    -fx-border-color: -oui-border;
-    -fx-border-radius: 10;
-    -fx-border-width: 1;
 }
 
 .openui-tab-trigger {
     -fx-background-color: transparent;
     -fx-text-fill: -oui-muted;
-    -fx-font-weight: 600;
-    -fx-font-size: 13px;
-    -fx-padding: 6 14;
-    -fx-background-radius: 7;
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
+    -fx-padding: 8 14 7 14;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-color: transparent transparent transparent transparent;
+    -fx-border-width: 0 0 2 0;
     -fx-cursor: hand;
 }
 
 .openui-tab-trigger:hover {
     -fx-text-fill: -oui-fg;
+    -fx-background-color: -oui-surface-hover;
+}
+.openui-tab-trigger:focused {
+    -fx-border-color: -oui-accent;
+    -fx-border-width: 1 1 2 1;
 }
 
 .openui-tab-trigger-active {
-    -fx-background-color: -oui-surface;
+    -fx-background-color: -oui-surface-sunk;
     -fx-text-fill: -oui-fg;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.08), 4, 0, 0, 1);
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-border-color: -oui-border -oui-border -oui-accent -oui-border;
+    -fx-border-width: 1 1 2 1;
 }
 
 .openui-tab-content {
-    -fx-spacing: 10;
+    -fx-spacing: 12;
 }
 
-/* Accordion */
+/* Accordion — ruled technical sections with right-aligned chevron */
 .openui-accordion {
-    -fx-spacing: 8;
+    -fx-spacing: 0;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-background-color: -oui-surface;
 }
 
 .openui-accordion-item {
-    -fx-background-color: -oui-surface;
-    -fx-border-color: -oui-border;
-    -fx-border-width: 1;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-accordion-item-last {
+    -fx-border-width: 0;
 }
 
 .openui-accordion-trigger {
     -fx-background-color: transparent;
-    -fx-padding: 12 14;
+    -fx-padding: 12 16;
     -fx-cursor: hand;
     -fx-alignment: center-left;
 }
 
 .openui-accordion-trigger:hover {
     -fx-background-color: -oui-surface-hover;
-    -fx-background-radius: 10;
+}
+.openui-accordion-trigger-open {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
 }
 
 .openui-accordion-title {
-    -fx-font-weight: 600;
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
     -fx-font-size: 13.5px;
     -fx-text-fill: -oui-fg;
 }
 
 .openui-accordion-body {
-    -fx-padding: 0 14 14 14;
-    -fx-spacing: 10;
+    -fx-padding: 12 16 14 16;
+    -fx-spacing: 8;
 }
 
-/* Steps */
+/* Steps — precision numbered index markers + hairline connector */
 .openui-steps {
     -fx-spacing: 0;
 }
 
 .openui-step-badge {
-    -fx-min-width: 26;
-    -fx-min-height: 26;
-    -fx-max-width: 26;
-    -fx-max-height: 26;
-    -fx-background-color: -oui-accent;
-    -fx-text-fill: -oui-accent-fg;
-    -fx-background-radius: 999;
-    -fx-font-weight: 700;
-    -fx-font-size: 12px;
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-max-width: 24;
+    -fx-max-height: 24;
+    -fx-background-color: -oui-ink-solid;
+    -fx-text-fill: -oui-on-ink;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-alignment: center;
 }
 
 .openui-step-connector {
-    -fx-min-width: 2;
-    -fx-max-width: 2;
+    -fx-min-width: 1;
+    -fx-max-width: 1;
     -fx-background-color: -oui-border-strong;
 }
 
 .openui-step-title {
-    -fx-font-size: 14px;
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
+    -fx-font-size: 13.5px;
     -fx-text-fill: -oui-fg;
 }
 
@@ -266,7 +403,7 @@
 
 /* Carousel */
 .openui-carousel {
-    -fx-spacing: 10;
+    -fx-spacing: 8;
 }
 
 .openui-carousel-scroll {
@@ -280,11 +417,11 @@
 
 .openui-carousel-slide {
     -fx-min-width: 260;
-    -fx-pref-width: 290;
-    -fx-padding: 14;
+    -fx-pref-width: 310;
+    -fx-padding: 16;
     -fx-spacing: 8;
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
 }
 
 .openui-carousel-slide-card {
@@ -301,33 +438,38 @@
 
 .openui-carousel-nav-btn {
     -fx-background-color: -oui-surface;
-    -fx-border-color: -oui-border;
-    -fx-border-radius: 999;
-    -fx-background-radius: 999;
-    -fx-min-width: 30;
-    -fx-min-height: 30;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-border-radius: 2;
+    -fx-background-radius: 2;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-padding: 0;
     -fx-text-fill: -oui-fg;
     -fx-cursor: hand;
 }
 .openui-carousel-nav-btn:hover {
     -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-fg;
+}
+.openui-carousel-nav-btn:focused {
+    -fx-border-color: -oui-accent;
 }
 
-/* Modal */
+/* Modal — ruled sheet, zero shadow */
 .openui-modal-sheet {
     -fx-background-color: -oui-surface;
-    -fx-border-color: -oui-border;
+    -fx-border-color: -oui-fg;
     -fx-border-width: 1;
-    -fx-background-radius: 14;
-    -fx-border-radius: 14;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
     -fx-padding: 20;
     -fx-spacing: 14;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 28, 0.15, 0, 10);
 }
 
 .openui-modal-title {
-    -fx-font-size: 17px;
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
+    -fx-font-size: 16px;
     -fx-text-fill: -oui-fg;
 }
 
@@ -351,13 +493,14 @@
     -fx-text-fill: -oui-fg;
 }
 .openui-text-small-heavy {
-    -fx-font-size: 12px;
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-fg;
 }
 .openui-text-large-heavy {
-    -fx-font-size: 24px;
-    -fx-font-weight: 800;
+    -fx-font-family: "IBM Plex Sans", sans-serif;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
     -fx-text-fill: -oui-fg;
 }
 
@@ -365,93 +508,106 @@
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
-    -fx-padding: 14;
+    -fx-padding: 16;
 }
 
 .openui-markdown-sunk {
     -fx-background-color: -oui-surface-sunk;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
-    -fx-padding: 14;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-padding: 16;
 }
 
 .openui-md-text {
     -fx-fill: -oui-fg;
+    -fx-font-family: "IBM Plex Sans", sans-serif;
+    -fx-font-size: 13.5px;
 }
 .openui-md-bold {
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
+    -fx-font-weight: bold;
 }
 .openui-md-italic {
     -fx-font-style: italic;
 }
-.openui-md-h1 .openui-md-text { -fx-font-size: 20px; -fx-font-weight: 800; }
-.openui-md-h2 .openui-md-text { -fx-font-size: 17px; -fx-font-weight: 700; }
-.openui-md-h3 .openui-md-text { -fx-font-size: 15px; -fx-font-weight: 700; }
-.openui-md-h4 .openui-md-text { -fx-font-size: 13.5px; -fx-font-weight: 700; }
+.openui-md-h1 .openui-md-text { -fx-font-size: 19px; -fx-font-weight: bold; }
+.openui-md-h2 .openui-md-text { -fx-font-size: 16px; -fx-font-weight: bold; }
+.openui-md-h3 .openui-md-text { -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace; -fx-font-size: 12.5px; }
+.openui-md-h4 .openui-md-text { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; -fx-font-size: 12px; }
 .openui-md-bullet {
+    -fx-font-family: "IBM Plex Mono", monospace;
     -fx-text-fill: -oui-accent;
-    -fx-font-weight: 700;
+    -fx-font-size: 12px;
 }
 .openui-md-inline-code {
-    -fx-font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+    -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 12px;
     -fx-background-color: -oui-surface-sunk;
-    -fx-text-fill: -oui-accent;
-    -fx-padding: 1 5;
-    -fx-background-radius: 4;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-text-fill: -oui-fg;
+    -fx-padding: 0 4;
+    -fx-background-radius: 1;
+    -fx-border-radius: 1;
 }
 .openui-md-link {
     -fx-text-fill: -oui-accent;
+    -fx-underline: true;
     -fx-padding: 0;
 }
 .openui-md-blockquote {
     -fx-border-color: transparent transparent transparent -oui-accent;
-    -fx-border-width: 0 0 0 3;
+    -fx-border-width: 0 0 0 2;
     -fx-padding: 4 0 4 12;
-    -fx-background-color: -oui-surface-sunk;
-    -fx-background-radius: 0 6 6 0;
+    -fx-background-color: transparent;
 }
 .openui-md-citation {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-background-color: -oui-accent-soft;
+    -fx-border-color: -oui-accent;
+    -fx-border-width: 1;
     -fx-text-fill: -oui-accent;
-    -fx-font-size: 10.5px;
-    -fx-font-weight: 700;
-    -fx-padding: 0 5;
-    -fx-background-radius: 999;
+    -fx-font-size: 10px;
+    -fx-padding: 0 4;
+    -fx-background-radius: 1;
+    -fx-border-radius: 1;
 }
 
-/* Callout & TextCallout */
+/* Callout & TextCallout — ruled instrument notices with left semantic bar */
 .openui-callout {
-    -fx-padding: 12 14;
-    -fx-background-radius: 10;
-    -fx-border-radius: 10;
-    -fx-border-width: 1;
-    -fx-spacing: 10;
+    -fx-padding: 12 16;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-width: 1 1 1 3;
+    -fx-spacing: 12;
 }
 .openui-callout-info {
     -fx-background-color: -oui-info-bg;
-    -fx-border-color: -oui-info-border;
+    -fx-border-color: -oui-border -oui-border -oui-border -oui-info;
 }
+.openui-callout-info .openui-icon-path { -fx-stroke: -oui-info; }
 .openui-callout-success {
     -fx-background-color: -oui-success-bg;
-    -fx-border-color: -oui-success-border;
+    -fx-border-color: -oui-border -oui-border -oui-border -oui-success;
 }
+.openui-callout-success .openui-icon-path { -fx-stroke: -oui-success; }
 .openui-callout-warning {
     -fx-background-color: -oui-warning-bg;
-    -fx-border-color: -oui-warning-border;
+    -fx-border-color: -oui-border -oui-border -oui-border -oui-warning;
 }
+.openui-callout-warning .openui-icon-path { -fx-stroke: -oui-warning; }
 .openui-callout-error, .openui-callout-danger {
     -fx-background-color: -oui-danger-bg;
-    -fx-border-color: -oui-danger-border;
+    -fx-border-color: -oui-border -oui-border -oui-border -oui-danger;
 }
+.openui-callout-error .openui-icon-path,
+.openui-callout-danger .openui-icon-path { -fx-stroke: -oui-danger; }
 .openui-callout-neutral {
-    -fx-background-color: -oui-neutral-bg;
-    -fx-border-color: -oui-neutral-border;
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-border -oui-border -oui-border -oui-border-strong;
 }
 .openui-callout-title {
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
     -fx-font-size: 13.5px;
     -fx-text-fill: -oui-fg;
 }
@@ -462,94 +618,119 @@
 
 .openui-text-callout {
     -fx-padding: 10 14;
-    -fx-border-width: 0 0 0 3.5;
-    -fx-background-radius: 0 8 8 0;
+    -fx-border-width: 1 1 1 3;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
     -fx-spacing: 3;
 }
-.openui-text-callout-neutral { -fx-border-color: -oui-border-strong; -fx-background-color: -oui-neutral-bg; }
-.openui-text-callout-info    { -fx-border-color: -oui-info;          -fx-background-color: -oui-info-bg; }
-.openui-text-callout-success { -fx-border-color: -oui-success;       -fx-background-color: -oui-success-bg; }
-.openui-text-callout-warning { -fx-border-color: -oui-warning;       -fx-background-color: -oui-warning-bg; }
-.openui-text-callout-danger  { -fx-border-color: -oui-danger;        -fx-background-color: -oui-danger-bg; }
+.openui-text-callout-neutral { -fx-border-color: -oui-border -oui-border -oui-border -oui-border-strong; -fx-background-color: -oui-surface-sunk; }
+.openui-text-callout-info    { -fx-border-color: -oui-border -oui-border -oui-border -oui-info;          -fx-background-color: -oui-info-bg; }
+.openui-text-callout-success { -fx-border-color: -oui-border -oui-border -oui-border -oui-success;       -fx-background-color: -oui-success-bg; }
+.openui-text-callout-warning { -fx-border-color: -oui-border -oui-border -oui-border -oui-warning;       -fx-background-color: -oui-warning-bg; }
+.openui-text-callout-danger  { -fx-border-color: -oui-border -oui-border -oui-border -oui-danger;        -fx-background-color: -oui-danger-bg; }
 
-/* CodeBlock */
+/* CodeBlock — crisp graphite listing with mono strip */
 .openui-codeblock {
-    -fx-background-color: #0F172A;
-    -fx-border-color: #1E293B;
+    -fx-background-color: -oui-code-bg;
+    -fx-border-color: -oui-code-border;
     -fx-border-width: 1;
-    -fx-background-radius: 10;
-    -fx-border-radius: 10;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
     -fx-padding: 0;
 }
 .openui-codeblock-header {
-    -fx-background-color: #1E293B;
-    -fx-background-radius: 9 9 0 0;
-    -fx-padding: 7 12;
+    -fx-background-color: -oui-code-header;
+    -fx-border-color: transparent transparent -oui-code-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 6 12;
     -fx-alignment: center-left;
 }
 .openui-codeblock-lang {
-    -fx-font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
-    -fx-font-size: 11px;
-    -fx-font-weight: 700;
-    -fx-text-fill: #94A3B8;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -oui-code-muted;
 }
 .openui-codeblock-copy {
-    -fx-background-color: rgba(255, 255, 255, 0.08);
-    -fx-text-fill: #E2E8F0;
-    -fx-font-size: 11px;
-    -fx-padding: 3 8;
-    -fx-background-radius: 5;
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-background-color: transparent;
+    -fx-border-color: -oui-code-border;
+    -fx-border-width: 1;
+    -fx-text-fill: -oui-code-fg;
+    -fx-font-size: 10.5px;
+    -fx-padding: 2 8;
+    -fx-background-radius: 2;
+    -fx-border-radius: 2;
     -fx-cursor: hand;
 }
 .openui-codeblock-copy:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.16);
+    -fx-border-color: -oui-accent;
+    -fx-text-fill: -oui-accent;
 }
 .openui-codeblock-text {
-    -fx-font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
-    -fx-font-size: 12.5px;
-    -fx-text-fill: #E2E8F0;
-    -fx-padding: 12;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-code-fg;
+    -fx-padding: 12 14;
 }
 
-/* Images */
+/* Images — drafted plate frames */
 .openui-image-frame {
     -fx-background-color: -oui-surface-sunk;
-    -fx-background-radius: 10;
+    -fx-background-radius: 0;
     -fx-border-color: -oui-border;
-    -fx-border-radius: 10;
+    -fx-border-radius: 0;
     -fx-border-width: 1;
 }
 .openui-image-placeholder {
     -fx-text-fill: -oui-muted;
-    -fx-font-size: 12px;
-    -fx-padding: 18;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-padding: 16;
 }
 .openui-image-caption {
-    -fx-font-size: 12px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-muted;
-    -fx-padding: 4 2 0 2;
+    -fx-padding: 4 0 0 0;
 }
 
 /* ==========================================================================
- * Buttons & Icons
+ * Buttons & Icons — Solid ink primary, hairline secondary, vermilion focus/hover
  * ========================================================================== */
 
 .openui-btn {
-    -fx-font-weight: 600;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-background-radius: 2;
+    -fx-border-radius: 2;
     -fx-cursor: hand;
-    -fx-padding: 8 15;
-    -fx-font-size: 13px;
+    -fx-padding: 8 16;
+    -fx-font-size: 12px;
 }
+.openui-btn:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
 .openui-btn-primary {
-    -fx-background-color: -oui-accent;
-    -fx-text-fill: -oui-accent-fg;
-    -fx-border-color: transparent;
+    -fx-background-color: -oui-ink-solid;
+    -fx-text-fill: -oui-on-ink;
+    -fx-border-color: -oui-ink-solid -oui-ink-solid -oui-ink-solid -oui-ink-solid;
+    -fx-border-width: 1 1 2 1;
 }
 .openui-btn-primary:hover {
-    -fx-background-color: -oui-accent-hover;
+    -fx-background-color: -oui-ink-solid-hover;
+    -fx-border-color: -oui-ink-solid-hover -oui-ink-solid-hover -oui-accent -oui-ink-solid-hover;
 }
+.openui-btn-primary:armed {
+    -fx-background-color: -oui-accent;
+    -fx-text-fill: -oui-accent-fg;
+    -fx-border-color: -oui-accent;
+}
+.openui-btn-primary:focused {
+    -fx-border-color: -oui-accent;
+    -fx-border-width: 1 1 2 1;
+}
+
 .openui-btn-secondary {
     -fx-background-color: -oui-surface;
     -fx-text-fill: -oui-fg;
@@ -557,32 +738,68 @@
     -fx-border-width: 1;
 }
 .openui-btn-secondary:hover {
-    -fx-background-color: -oui-surface-sunk;
+    -fx-background-color: -oui-surface-hover;
+    -fx-border-color: -oui-fg -oui-fg -oui-accent -oui-fg;
+    -fx-border-width: 1 1 2 1;
+    -fx-padding: 8 16 7 16;
 }
+.openui-btn-secondary:armed {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-accent;
+}
+.openui-btn-secondary:focused {
+    -fx-border-color: -oui-accent;
+}
+
 .openui-btn-tertiary {
     -fx-background-color: transparent;
     -fx-text-fill: -oui-fg-secondary;
     -fx-border-color: transparent;
+    -fx-border-width: 1;
 }
 .openui-btn-tertiary:hover {
     -fx-background-color: -oui-surface-sunk;
+    -fx-text-fill: -oui-fg;
 }
+.openui-btn-tertiary:armed {
+    -fx-background-color: -oui-border-subtle;
+}
+.openui-btn-tertiary:focused {
+    -fx-border-color: -oui-accent;
+}
+
 .openui-btn-destructive.openui-btn-primary {
     -fx-background-color: -oui-danger;
-    -fx-text-fill: #FFFFFF;
+    -fx-text-fill: #FBF9F4;
+    -fx-border-color: -oui-danger;
+}
+.openui-btn-destructive.openui-btn-primary:hover {
+    -fx-border-color: -oui-danger -oui-danger -oui-fg -oui-danger;
 }
 .openui-btn-destructive.openui-btn-secondary {
     -fx-text-fill: -oui-danger;
     -fx-border-color: -oui-danger-border;
     -fx-background-color: -oui-danger-bg;
 }
+.openui-btn-destructive.openui-btn-secondary:hover {
+    -fx-border-color: -oui-danger;
+    -fx-background-color: -oui-danger;
+    -fx-text-fill: #FBF9F4;
+    -fx-border-width: 1;
+    -fx-padding: 8 16;
+}
 .openui-btn-destructive.openui-btn-tertiary {
     -fx-text-fill: -oui-danger;
 }
-.openui-btn-extra-small { -fx-padding: 4 9; -fx-font-size: 11.5px; }
-.openui-btn-small       { -fx-padding: 6 12; -fx-font-size: 12.5px; }
-.openui-btn-medium      { -fx-padding: 8 15; -fx-font-size: 13px; }
-.openui-btn-large       { -fx-padding: 10 20; -fx-font-size: 14.5px; }
+
+.openui-btn-extra-small { -fx-padding: 4 10; -fx-font-size: 11px; }
+.openui-btn-small       { -fx-padding: 6 12; -fx-font-size: 11.5px; }
+.openui-btn-medium      { -fx-padding: 8 16; -fx-font-size: 12px; }
+.openui-btn-large       { -fx-padding: 10 20; -fx-font-size: 13px; }
+
+.openui-btn-secondary.openui-btn-extra-small:hover { -fx-padding: 4 10 3 10; }
+.openui-btn-secondary.openui-btn-small:hover       { -fx-padding: 6 12 5 12; }
+.openui-btn-secondary.openui-btn-large:hover       { -fx-padding: 10 20 9 20; }
 
 .openui-icon-btn {
     -fx-padding: 7;
@@ -590,99 +807,151 @@
     -fx-min-height: 32;
 }
 .openui-icon-btn-circle {
-    -fx-background-radius: 999;
-    -fx-border-radius: 999;
+    -fx-background-radius: 2;
+    -fx-border-radius: 2;
 }
 
 .openui-icon-path {
     -fx-stroke: -oui-fg-secondary;
 }
 .openui-btn-primary .openui-icon-path {
-    -fx-stroke: #FFFFFF;
+    -fx-stroke: -oui-on-ink;
 }
 
 /* ==========================================================================
- * Data Display: Tag, TagBlock, EntityList, ListBlock, ListItem
+ * Data Display: Bracketed Mono Tags, EntityList, ListBlock, ListItem
  * ========================================================================== */
 
 .openui-tag {
-    -fx-background-radius: 999;
-    -fx-border-radius: 999;
-    -fx-border-width: 1;
-    -fx-padding: 3 9;
-    -fx-alignment: center;
+    -fx-background-color: -oui-surface;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 2 4;
+    -fx-alignment: center-left;
     -fx-spacing: 5;
 }
-.openui-tag-sm { -fx-padding: 2 7; }
-.openui-tag-md { -fx-padding: 3 10; }
-.openui-tag-lg { -fx-padding: 5 12; }
+.openui-tag-sm { -fx-padding: 1 4; }
+.openui-tag-md { -fx-padding: 2 5; }
+.openui-tag-lg { -fx-padding: 3 6; }
+
 .openui-tag-label {
-    -fx-font-weight: 600;
-    -fx-font-size: 11.5px;
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
 }
-.openui-tag-lg .openui-tag-label { -fx-font-size: 13px; }
+.openui-tag-sm .openui-tag-label { -fx-font-size: 10.5px; }
+.openui-tag-lg .openui-tag-label { -fx-font-size: 12px; }
 
-.openui-tag-neutral { -fx-background-color: -oui-neutral-bg; -fx-border-color: -oui-neutral-border; }
+.openui-tag-bracket {
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-border-strong;
+}
+.openui-tag-dot {
+    -fx-fill: -oui-muted;
+}
+
+.openui-tag-neutral { -fx-background-color: transparent; }
 .openui-tag-neutral .openui-tag-label { -fx-text-fill: -oui-fg-secondary; }
-.openui-tag-info    { -fx-background-color: -oui-info-bg;    -fx-border-color: -oui-info-border; }
-.openui-tag-info .openui-tag-label { -fx-text-fill: -oui-info; }
-.openui-tag-success { -fx-background-color: -oui-success-bg; -fx-border-color: -oui-success-border; }
-.openui-tag-success .openui-tag-label { -fx-text-fill: -oui-success; }
-.openui-tag-warning { -fx-background-color: -oui-warning-bg; -fx-border-color: -oui-warning-border; }
-.openui-tag-warning .openui-tag-label { -fx-text-fill: -oui-warning; }
-.openui-tag-danger  { -fx-background-color: -oui-danger-bg;  -fx-border-color: -oui-danger-border; }
-.openui-tag-danger .openui-tag-label { -fx-text-fill: -oui-danger; }
+.openui-tag-neutral .openui-tag-dot   { -fx-fill: -oui-muted; }
+.openui-tag-neutral .openui-icon-path { -fx-stroke: -oui-muted; }
 
+.openui-tag-info { -fx-background-color: transparent; }
+.openui-tag-info .openui-tag-label { -fx-text-fill: -oui-info; }
+.openui-tag-info .openui-tag-dot   { -fx-fill: -oui-info; }
+.openui-tag-info .openui-icon-path { -fx-stroke: -oui-info; }
+
+.openui-tag-success { -fx-background-color: transparent; }
+.openui-tag-success .openui-tag-label { -fx-text-fill: -oui-success; }
+.openui-tag-success .openui-tag-dot   { -fx-fill: -oui-success; }
+.openui-tag-success .openui-icon-path { -fx-stroke: -oui-success; }
+
+.openui-tag-warning { -fx-background-color: transparent; }
+.openui-tag-warning .openui-tag-label { -fx-text-fill: -oui-warning; }
+.openui-tag-warning .openui-tag-dot   { -fx-fill: -oui-warning; }
+.openui-tag-warning .openui-icon-path { -fx-stroke: -oui-warning; }
+
+.openui-tag-danger { -fx-background-color: transparent; }
+.openui-tag-danger .openui-tag-label { -fx-text-fill: -oui-danger; }
+.openui-tag-danger .openui-tag-dot   { -fx-fill: -oui-danger; }
+.openui-tag-danger .openui-icon-path { -fx-stroke: -oui-danger; }
+
+/* Tag overlaid on media frame gets subtle surface backing so it stays readable */
+.openui-image-frame .openui-tag {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-padding: 2 6;
+}
+
+/* EntityList */
 .openui-entity-list {
     -fx-spacing: 0;
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
     -fx-border-width: 1;
 }
 .openui-entity-row {
-    -fx-padding: 9 12;
-    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-padding: 8 12;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
     -fx-border-width: 0 0 1 0;
+}
+.openui-entity-row-last {
+    -fx-border-width: 0;
 }
 .openui-entity-list-small .openui-entity-row {
     -fx-padding: 6 10;
 }
 .openui-entity-header {
     -fx-background-color: -oui-surface-sunk;
-    -fx-background-radius: 9 9 0 0;
-    -fx-font-weight: 700;
+    -fx-border-color: transparent transparent -oui-border-strong transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-entity-header .openui-entity-left,
+.openui-entity-header .openui-entity-right {
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-muted;
 }
 .openui-entity-footer {
     -fx-background-color: -oui-surface-sunk;
-    -fx-background-radius: 0 0 9 9;
     -fx-border-width: 1 0 0 0;
-    -fx-border-color: -oui-border transparent transparent transparent;
-    -fx-font-weight: 700;
+    -fx-border-color: -oui-border-strong transparent transparent transparent;
+}
+.openui-entity-footer .openui-entity-left,
+.openui-entity-footer .openui-entity-right {
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-text-fill: -oui-fg;
 }
 .openui-entity-left { -fx-text-fill: -oui-muted; -fx-font-size: 13px; }
-.openui-entity-right { -fx-text-fill: -oui-fg; -fx-font-weight: 600; -fx-font-size: 13px; }
-.openui-entity-number { -fx-font-family: "JetBrains Mono", "SF Mono", monospace; }
+.openui-entity-right { -fx-text-fill: -oui-fg; -fx-font-family: "IBM Plex Sans Medm", "IBM Plex Sans", sans-serif; -fx-font-size: 13px; }
+.openui-entity-number { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; -fx-font-size: 12.5px; }
 
+/* ListBlock & ListItem */
 .openui-list-block {
-    -fx-spacing: 6;
-}
-.openui-list-item {
-    -fx-padding: 10 12;
-    -fx-background-color: -oui-surface;
+    -fx-spacing: 0;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
-    -fx-background-radius: 10;
-    -fx-border-radius: 10;
+    -fx-background-color: -oui-surface;
+}
+.openui-list-item {
+    -fx-padding: 10 14;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
     -fx-alignment: center-left;
+}
+.openui-list-item-last {
+    -fx-border-width: 0;
 }
 .openui-list-item-clickable {
     -fx-cursor: hand;
 }
 .openui-list-item-clickable:hover {
     -fx-background-color: -oui-surface-hover;
-    -fx-border-color: -oui-accent;
 }
 .openui-list-item-small {
     -fx-padding: 7 10;
@@ -690,19 +959,26 @@
 .openui-list-badge {
     -fx-min-width: 24;
     -fx-min-height: 24;
-    -fx-background-color: -oui-accent-soft;
-    -fx-text-fill: -oui-accent;
-    -fx-font-weight: 700;
-    -fx-font-size: 12px;
-    -fx-background-radius: 999;
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-text-fill: -oui-fg;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
     -fx-alignment: center;
 }
-.openui-list-title { -fx-font-weight: 600; -fx-text-fill: -oui-fg; -fx-font-size: 13.5px; }
+.openui-list-title { -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif; -fx-text-fill: -oui-fg; -fx-font-size: 13.5px; }
 .openui-list-subtitle { -fx-text-fill: -oui-muted; -fx-font-size: 12px; }
-.openui-list-action-label { -fx-text-fill: -oui-accent; -fx-font-weight: 600; -fx-font-size: 12px; }
+.openui-list-action-label {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-text-fill: -oui-accent;
+    -fx-font-size: 11.5px;
+}
 
 /* ==========================================================================
- * Tables: Table & EditableTable
+ * Tables: Table & EditableTable — Aligned headers, mono numerals, hairline rules
  * ========================================================================== */
 
 .openui-table-wrapper {
@@ -712,149 +988,392 @@
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
 }
 .openui-table-header-row {
     -fx-background-color: -oui-surface-sunk;
-    -fx-background-radius: 9 9 0 0;
-    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent transparent -oui-border-strong transparent;
     -fx-border-width: 0 0 1 0;
+    -fx-padding: 9 12;
 }
 .openui-table-header-cell {
-    -fx-padding: 10 12;
-    -fx-font-size: 12px;
-    -fx-font-weight: 700;
+    -fx-padding: 0;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 10.5px;
     -fx-text-fill: -oui-muted;
 }
 .openui-table-row {
-    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
     -fx-border-width: 0 0 1 0;
+    -fx-padding: 9 12;
+}
+.openui-table-row-last {
+    -fx-border-width: 0;
 }
 .openui-table-row:hover {
     -fx-background-color: -oui-surface-hover;
 }
 .openui-table-cell {
-    -fx-padding: 9 12;
+    -fx-padding: 0;
     -fx-text-fill: -oui-fg;
+    -fx-font-family: "IBM Plex Sans", sans-serif;
     -fx-font-size: 13px;
 }
 .openui-table-cell-number {
-    -fx-font-family: "JetBrains Mono", "SF Mono", monospace;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12.5px;
     -fx-alignment: center-right;
+}
+.openui-table-empty {
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -oui-muted;
+    -fx-padding: 20 12;
 }
 .openui-table-pagination {
     -fx-alignment: center-right;
     -fx-spacing: 8;
 }
 .openui-table-page-label {
-    -fx-font-size: 12px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
     -fx-text-fill: -oui-muted;
 }
 
 /* ==========================================================================
- * Forms: Form, FormControl, Input, TextArea, Select, DatePicker, Slider,
- * CheckBoxGroup, RadioGroup, SwitchGroup, Chips, OptionCards
+ * Forms & Controls — Full Modena Replacement (Paper/Graphite Drafting Forms)
  * ========================================================================== */
 
 .openui-form {
-    -fx-spacing: 14;
+    -fx-spacing: 16;
 }
 .openui-form-control {
     -fx-spacing: 5;
 }
 .openui-label {
-    -fx-font-size: 13px;
-    -fx-font-weight: 600;
-    -fx-text-fill: -oui-fg;
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-muted;
 }
 .openui-form-hint {
-    -fx-font-size: 11.5px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-muted;
 }
 .openui-form-error {
-    -fx-font-size: 12px;
-    -fx-font-weight: 600;
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-danger;
 }
+.openui-form-error-row .openui-icon-path {
+    -fx-stroke: -oui-danger;
+}
 
+/* TextField, PasswordField, TextArea, Select, DatePicker */
 .openui-input, .openui-textarea, .openui-select, .openui-datepicker {
     -fx-background-color: -oui-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2;
+    -fx-border-color: -oui-border -oui-border -oui-border-strong -oui-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 2;
     -fx-text-fill: -oui-fg;
     -fx-prompt-text-fill: -oui-muted;
-    -fx-border-color: -oui-border-strong;
-    -fx-border-width: 1;
-    -fx-border-radius: 8;
-    -fx-background-radius: 8;
+    -fx-highlight-fill: -oui-accent-soft;
+    -fx-highlight-text-fill: -oui-fg;
+    -fx-font-family: "IBM Plex Sans", sans-serif;
+    -fx-font-size: 13.5px;
+}
+.openui-input {
     -fx-padding: 7 10;
 }
-.openui-input:focused, .openui-textarea:focused, .openui-select:focused, .openui-datepicker:focused {
-    -fx-border-color: -oui-accent;
-    -fx-effect: dropshadow(gaussian, rgba(37, 99, 235, 0.2), 6, 0.1, 0, 0);
+.openui-input:hover, .openui-textarea:hover, .openui-select:hover, .openui-datepicker:hover {
+    -fx-border-color: -oui-border-strong;
+}
+.openui-input:focused, .openui-textarea:focused, .openui-select:focused, .openui-datepicker:focused,
+.openui-datepicker:contains-focus {
+    -fx-border-color: -oui-border -oui-border -oui-accent -oui-border;
+    -fx-border-width: 1 1 2 1;
+    -fx-padding: 7 10 6 10;
+}
+.openui-input:disabled, .openui-textarea:disabled, .openui-select:disabled, .openui-datepicker:disabled {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-opacity: 0.65;
+}
+
+.openui-textarea {
+    -fx-padding: 0;
+}
+.openui-textarea:focused {
+    -fx-padding: 0;
+}
+.openui-textarea .scroll-pane {
+    -fx-background-color: transparent;
+}
+.openui-textarea .scroll-pane .viewport {
+    -fx-background-color: transparent;
 }
 .openui-textarea .content {
-    -fx-background-color: -oui-surface;
-    -fx-background-radius: 7;
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-padding: 8 10;
 }
+
+/* Select / ComboBox */
 .openui-select {
-    -fx-padding: 2 6;
+    -fx-padding: 1 4 1 6;
+}
+.openui-select:focused {
+    -fx-padding: 1 4 0 6;
 }
 .openui-select .list-cell {
     -fx-text-fill: -oui-fg;
     -fx-background-color: transparent;
+    -fx-padding: 6 6;
+    -fx-font-family: "IBM Plex Sans", sans-serif;
+    -fx-font-size: 13px;
 }
-.openui-datepicker {
-    -fx-padding: 1;
+.openui-select .openui-select-placeholder {
+    -fx-text-fill: -oui-muted;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12px;
 }
-.openui-datepicker .text-field {
+.openui-select .arrow-button {
     -fx-background-color: transparent;
+    -fx-padding: 0 8 0 4;
+}
+.openui-select .arrow {
+    -fx-background-color: -oui-muted;
+    -fx-shape: "M 0 0 L 4 4 L 8 0 Z";
+    -fx-scale-shape: false;
+}
+.openui-select:hover .arrow {
+    -fx-background-color: -oui-fg;
+}
+.combo-box-popup .list-view {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-effect: null;
+}
+.combo-box-popup .list-view .list-cell {
+    -fx-background-color: -oui-surface;
     -fx-text-fill: -oui-fg;
+    -fx-padding: 7 10;
+}
+.combo-box-popup .list-view .list-cell:hover,
+.combo-box-popup .list-view .list-cell:filled:selected {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-text-fill: -oui-fg;
+}
+.combo-box-popup .list-view .list-cell:filled:selected {
+    -fx-border-color: transparent transparent transparent -oui-accent;
+    -fx-border-width: 0 0 0 2;
+}
+
+/* DatePicker — replace Modena arrow-button & popup */
+.openui-datepicker {
+    -fx-padding: 0;
+}
+.openui-datepicker:focused,
+.openui-datepicker:contains-focus {
+    -fx-padding: 0;
+}
+.openui-datepicker > .text-field {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
     -fx-border-width: 0;
+    -fx-text-fill: -oui-fg;
+    -fx-prompt-text-fill: -oui-muted;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12.5px;
+    -fx-padding: 7 8 7 10;
+}
+.openui-datepicker > .arrow-button {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent transparent transparent -oui-border;
+    -fx-border-width: 0 0 0 1;
+    -fx-padding: 6 10;
+    -fx-cursor: hand;
+}
+.openui-datepicker > .arrow-button:hover {
+    -fx-background-color: -oui-surface-hover;
+}
+.openui-datepicker > .arrow-button > .arrow {
+    -fx-background-color: -oui-fg-secondary;
+    -fx-shape: "M3 4h14v13H3V4zm2 4v7h10V8H5zm1-6h2v2H6V2zm6 0h2v2h-2V2z";
+    -fx-padding: 5.5 5.5 5.5 5.5;
+}
+.date-picker-popup {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-effect: null;
+}
+.date-picker-popup > .month-year-pane {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.date-picker-popup > * > .day-cell {
+    -fx-background-color: -oui-surface;
+    -fx-text-fill: -oui-fg;
+    -fx-border-color: -oui-border-subtle;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
+}
+.date-picker-popup > * > .day-cell:hover {
+    -fx-background-color: -oui-surface-hover;
+}
+.date-picker-popup > * > .selected {
+    -fx-background-color: -oui-accent;
+    -fx-text-fill: -oui-accent-fg;
 }
 
-.openui-input-error {
+/* Validation error state */
+.openui-input-error,
+.openui-input-error:hover,
+.openui-input-error:focused {
     -fx-border-color: -oui-danger;
+    -fx-border-width: 1 1 2 1;
 }
 
-/* CheckBox / Radio / Switch items */
+/* Custom CheckBox — crisp hairline square, zero Modena 3D look */
+.openui-root .check-box {
+    -fx-text-fill: -oui-fg;
+    -fx-cursor: hand;
+}
+.openui-root .check-box > .box {
+    -fx-background-color: -oui-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-border-radius: 1;
+    -fx-padding: 2;
+    -fx-min-width: 16;
+    -fx-min-height: 16;
+    -fx-max-width: 16;
+    -fx-max-height: 16;
+}
+.openui-root .check-box:hover > .box {
+    -fx-border-color: -oui-fg;
+}
+.openui-root .check-box:focused > .box {
+    -fx-border-color: -oui-accent;
+}
+.openui-root .check-box:selected > .box {
+    -fx-background-color: -oui-ink-solid;
+    -fx-border-color: -oui-ink-solid;
+}
+.openui-root .check-box > .box > .mark {
+    -fx-background-color: transparent;
+    -fx-shape: "M 1 5 L 4 8 L 10 1 L 11 2 L 4 10 L 0 6 Z";
+    -fx-padding: 4;
+}
+.openui-root .check-box:selected > .box > .mark {
+    -fx-background-color: -oui-on-ink;
+}
+
+/* Custom RadioButton — crisp hairline ring + precision inner dot */
+.openui-root .radio-button {
+    -fx-text-fill: -oui-fg;
+    -fx-cursor: hand;
+}
+.openui-root .radio-button > .radio {
+    -fx-background-color: -oui-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 999;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-border-radius: 999;
+    -fx-padding: 3;
+    -fx-min-width: 16;
+    -fx-min-height: 16;
+    -fx-max-width: 16;
+    -fx-max-height: 16;
+}
+.openui-root .radio-button:hover > .radio {
+    -fx-border-color: -oui-fg;
+}
+.openui-root .radio-button:focused > .radio {
+    -fx-border-color: -oui-accent;
+}
+.openui-root .radio-button:selected > .radio {
+    -fx-border-color: -oui-accent;
+    -fx-background-color: -oui-surface;
+}
+.openui-root .radio-button > .radio > .dot {
+    -fx-background-color: transparent;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-padding: 3.5;
+}
+.openui-root .radio-button:selected > .radio > .dot {
+    -fx-background-color: -oui-accent;
+}
+
+/* CheckBox / Radio / Switch rows */
 .openui-choice-group {
-    -fx-spacing: 8;
+    -fx-spacing: 6;
 }
 .openui-choice-item {
-    -fx-spacing: 8;
-    -fx-padding: 6 8;
-    -fx-background-radius: 8;
+    -fx-spacing: 10;
+    -fx-padding: 7 10;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent transparent -oui-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-choice-item-last {
+    -fx-border-width: 0;
 }
 .openui-choice-label {
-    -fx-font-weight: 600;
+    -fx-font-family: "IBM Plex Sans Medm", "IBM Plex Sans", sans-serif;
     -fx-text-fill: -oui-fg;
-    -fx-font-size: 13px;
+    -fx-font-size: 13.5px;
 }
 .openui-choice-desc {
     -fx-text-fill: -oui-muted;
     -fx-font-size: 12px;
 }
 
-/* Custom toggle switch */
+/* Custom precision toggle switch — square technical slider */
 .openui-switch-track {
-    -fx-min-width: 40;
-    -fx-max-width: 40;
-    -fx-min-height: 22;
-    -fx-max-height: 22;
-    -fx-background-radius: 999;
-    -fx-background-color: -oui-border-strong;
+    -fx-min-width: 38;
+    -fx-max-width: 38;
+    -fx-min-height: 20;
+    -fx-max-height: 20;
+    -fx-background-radius: 2;
+    -fx-border-radius: 2;
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
     -fx-padding: 2;
     -fx-cursor: hand;
 }
+.openui-switch-track:hover {
+    -fx-border-color: -oui-fg;
+}
 .openui-switch-track-on {
-    -fx-background-color: -oui-accent;
+    -fx-background-color: -oui-ink-solid;
+    -fx-border-color: -oui-ink-solid;
 }
 .openui-switch-thumb {
-    -fx-fill: #FFFFFF;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 3, 0, 0, 1);
+    -fx-fill: -oui-muted;
+    -fx-arc-width: 1;
+    -fx-arc-height: 1;
+}
+.openui-switch-track-on .openui-switch-thumb {
+    -fx-fill: -oui-accent;
 }
 
-/* Chips */
+/* Chips — rectangular hairline toggle plates */
 .openui-chips {
     -fx-hgap: 8;
     -fx-vgap: 8;
@@ -863,181 +1382,351 @@
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border-strong;
     -fx-border-width: 1;
-    -fx-background-radius: 999;
-    -fx-border-radius: 999;
-    -fx-padding: 6 13;
-    -fx-text-fill: -oui-fg;
-    -fx-font-size: 12.5px;
-    -fx-font-weight: 600;
+    -fx-background-radius: 2;
+    -fx-border-radius: 2;
+    -fx-padding: 5 11;
     -fx-cursor: hand;
 }
+.openui-chip .label {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -oui-fg-secondary;
+}
 .openui-chip:hover {
-    -fx-background-color: -oui-surface-sunk;
+    -fx-background-color: -oui-surface-hover;
+    -fx-border-color: -oui-fg;
 }
 .openui-chip-selected {
     -fx-background-color: -oui-accent-soft;
     -fx-border-color: -oui-accent;
-    -fx-text-fill: -oui-accent;
+    -fx-border-width: 1 1 1 3;
+    -fx-padding: 5 11 5 9;
+}
+.openui-chip-selected .label {
+    -fx-text-fill: -oui-fg;
+}
+.openui-chip-selected .openui-icon-path {
+    -fx-stroke: -oui-accent;
 }
 
-/* OptionCards */
-.openui-option-cards {
-    -fx-hgap: 10;
-    -fx-vgap: 10;
-}
+/* OptionCards — ruled equal-width drafting frames */
 .openui-option-card {
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
-    -fx-border-width: 1.5;
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
-    -fx-padding: 14;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 14 16;
     -fx-spacing: 6;
-    -fx-min-width: 150;
     -fx-cursor: hand;
 }
 .openui-option-card:hover {
-    -fx-border-color: -oui-border-strong;
+    -fx-border-color: -oui-fg;
     -fx-background-color: -oui-surface-hover;
 }
 .openui-option-card-selected {
-    -fx-border-color: -oui-accent;
+    -fx-border-color: -oui-accent -oui-border-strong -oui-border-strong -oui-border-strong;
+    -fx-border-width: 2 1 1 1;
+    -fx-padding: 13 16 14 16;
     -fx-background-color: -oui-accent-soft;
 }
+.openui-option-card-selected .openui-icon-path {
+    -fx-stroke: -oui-accent;
+}
 .openui-option-card-title {
-    -fx-font-weight: 700;
-    -fx-font-size: 13.5px;
+    -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
+    -fx-font-size: 14px;
     -fx-text-fill: -oui-fg;
 }
 .openui-option-card-subtitle {
-    -fx-font-size: 12px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11.5px;
     -fx-text-fill: -oui-muted;
 }
 
-/* Slider */
+/* Slider — precision calibrated instrument track & rectangular cursor thumb */
 .openui-slider-box {
-    -fx-spacing: 6;
+    -fx-spacing: 8;
 }
 .openui-slider-value {
-    -fx-font-family: "JetBrains Mono", "SF Mono", monospace;
-    -fx-font-size: 12.5px;
-    -fx-font-weight: 700;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 13px;
     -fx-text-fill: -oui-accent;
+}
+.openui-root .slider .track {
+    -fx-background-color: -oui-border-strong;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-pref-height: 2;
+    -fx-border-width: 0;
+}
+.openui-root .slider .thumb {
+    -fx-background-color: -oui-ink-solid;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1;
+    -fx-border-color: -oui-surface;
+    -fx-border-width: 1;
+    -fx-pref-width: 10;
+    -fx-pref-height: 18;
+    -fx-effect: null;
+    -fx-cursor: hand;
+}
+.openui-root .slider:hover .thumb {
+    -fx-background-color: -oui-accent;
+}
+.openui-root .slider:focused .thumb {
+    -fx-background-color: -oui-accent;
+    -fx-border-color: -oui-fg;
+}
+.openui-root .slider .axis {
+    -fx-tick-label-fill: -oui-muted;
+    -fx-tick-label-font-family: "IBM Plex Mono", monospace;
+    -fx-tick-label-font-size: 10px;
+}
+.openui-root .slider .axis .axis-tick-mark,
+.openui-root .slider .axis .axis-minor-tick-mark {
+    -fx-stroke: -oui-border-strong;
 }
 
 /* ==========================================================================
- * Charts
+ * Charts — Plotter-Pen Aesthetic (1.5px lines, hollow square markers, dotted grid)
  * ========================================================================== */
 
 .openui-chart-container {
-    -fx-spacing: 8;
-    -fx-padding: 6 0;
+    -fx-spacing: 6;
+    -fx-padding: 4 0;
 }
 .openui-chart-legend {
-    -fx-padding: 4 0 0 0;
+    -fx-padding: 4 0 2 0;
 }
 .openui-chart-legend-label {
-    -fx-font-size: 12px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-muted;
 }
+.openui-chart-caption {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -oui-muted;
+    -fx-padding: 6 0 0 0;
+    -fx-border-color: -oui-border-subtle transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.openui-chart-empty {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-border-style: segments(4, 3);
+    -fx-padding: 28 16;
+    -fx-alignment: center;
+}
+.openui-chart-empty-label {
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-muted;
+}
+
 .openui-chart .chart-plot-background {
     -fx-background-color: transparent;
+}
+.openui-chart .chart-alternative-row-fill,
+.openui-chart .chart-alternative-column-fill {
+    -fx-fill: transparent;
+    -fx-stroke: transparent;
 }
 .openui-chart .chart-horizontal-grid-lines,
 .openui-chart .chart-vertical-grid-lines {
     -fx-stroke: -oui-border;
-    -fx-stroke-dash-array: 3 3;
+    -fx-stroke-width: 0.75;
+    -fx-stroke-dash-array: 1.5 3.5;
+}
+.openui-chart .chart-horizontal-zero-line,
+.openui-chart .chart-vertical-zero-line {
+    -fx-stroke: -oui-border-strong;
+    -fx-stroke-width: 1;
 }
 .openui-chart .axis {
     -fx-tick-label-fill: -oui-muted;
+    -fx-tick-label-font-family: "IBM Plex Mono", monospace;
+    -fx-tick-label-font-size: 10.5px;
+    -fx-border-color: -oui-border-strong;
+}
+.openui-chart .axis-tick-mark,
+.openui-chart .axis-minor-tick-mark {
+    -fx-stroke: -oui-border-strong;
 }
 .openui-chart .axis-label {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-text-fill: -oui-muted;
-    -fx-font-size: 12px;
+    -fx-font-size: 10.5px;
 }
 .openui-chart .chart-legend {
     -fx-background-color: transparent;
+    -fx-padding: 6 0 2 0;
 }
 .openui-chart .chart-legend-item {
-    -fx-text-fill: -oui-fg-secondary;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-muted;
+}
+
+/* Plotter lines — thin 1.5px strokes, NO drop shadow / glow */
+.openui-chart .chart-series-line,
+.openui-chart .chart-series-area-line {
+    -fx-stroke-width: 1.5px;
+    -fx-effect: null;
+}
+
+/* Hollow square markers — paper/graphite fill + crisp series stroke */
+.openui-chart .chart-line-symbol,
+.openui-chart .chart-area-symbol {
+    -fx-background-radius: 0;
+    -fx-background-insets: 0, 1.5;
+    -fx-padding: 3.5px;
+    -fx-effect: null;
+}
+.openui-chart .chart-line-symbol.default-color0,
+.openui-chart .chart-area-symbol.default-color0 { -fx-background-color: CHART_COLOR_1, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color1,
+.openui-chart .chart-area-symbol.default-color1 { -fx-background-color: CHART_COLOR_2, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color2,
+.openui-chart .chart-area-symbol.default-color2 { -fx-background-color: CHART_COLOR_3, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color3,
+.openui-chart .chart-area-symbol.default-color3 { -fx-background-color: CHART_COLOR_4, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color4,
+.openui-chart .chart-area-symbol.default-color4 { -fx-background-color: CHART_COLOR_5, -oui-surface; }
+.openui-chart .chart-line-symbol.default-color5,
+.openui-chart .chart-area-symbol.default-color5 { -fx-background-color: CHART_COLOR_6, -oui-surface; }
+
+/* Scatter hollow square symbols */
+.openui-chart .chart-symbol {
+    -fx-background-radius: 0;
+    -fx-shape: "";
+    -fx-padding: 3.5px;
+    -fx-background-insets: 0, 1.5;
+    -fx-effect: null;
+}
+.openui-chart .default-color0.chart-symbol { -fx-background-color: CHART_COLOR_1, -oui-surface; }
+.openui-chart .default-color1.chart-symbol { -fx-background-color: CHART_COLOR_2, -oui-surface; }
+.openui-chart .default-color2.chart-symbol { -fx-background-color: CHART_COLOR_3, -oui-surface; }
+.openui-chart .default-color3.chart-symbol { -fx-background-color: CHART_COLOR_4, -oui-surface; }
+.openui-chart .default-color4.chart-symbol { -fx-background-color: CHART_COLOR_5, -oui-surface; }
+.openui-chart .default-color5.chart-symbol { -fx-background-color: CHART_COLOR_6, -oui-surface; }
+
+/* Square crisp bars — zero radius, zero shadow */
+.openui-chart .chart-bar {
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-effect: null;
+}
+
+/* AreaChart fills — matched to CHART_COLOR_n_TRANS_20 (no Modena orange leak!) */
+.openui-chart .default-color0.chart-series-area-fill { -fx-fill: CHART_COLOR_1_TRANS_20; }
+.openui-chart .default-color1.chart-series-area-fill { -fx-fill: CHART_COLOR_2_TRANS_20; }
+.openui-chart .default-color2.chart-series-area-fill { -fx-fill: CHART_COLOR_3_TRANS_20; }
+.openui-chart .default-color3.chart-series-area-fill { -fx-fill: CHART_COLOR_4_TRANS_20; }
+.openui-chart .default-color4.chart-series-area-fill { -fx-fill: CHART_COLOR_5_TRANS_20; }
+.openui-chart .default-color5.chart-series-area-fill { -fx-fill: CHART_COLOR_6_TRANS_20; }
+
+/* PieChart native labels */
+.openui-chart .chart-pie-label {
+    -fx-fill: -oui-muted;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 10.5px;
+}
+.openui-chart .chart-pie-label-line {
+    -fx-stroke: -oui-border-strong;
 }
 
 /* ==========================================================================
  * Card Building Blocks & Card Blocks (Snippet, Overview, Context, Composite, Visual)
  * ========================================================================== */
 
-.openui-card-block-grid {
-    -fx-hgap: 12;
-    -fx-vgap: 12;
-}
 .openui-card-tile {
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
-    -fx-padding: 14;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 16;
     -fx-spacing: 10;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.05), 8, 0.05, 0, 2);
 }
 .openui-card-tile-clickable {
     -fx-cursor: hand;
 }
 .openui-card-tile-clickable:hover {
-    -fx-border-color: -oui-accent;
+    -fx-border-color: -oui-fg;
+    -fx-background-color: -oui-surface-hover;
 }
 .openui-card-tile-gray {
     -fx-background-color: -oui-surface-sunk;
 }
 
-.openui-inline-text-xs { -fx-font-size: 11px; -fx-text-fill: -oui-fg; }
+.openui-inline-text-xs { -fx-font-family: "IBM Plex Mono", monospace; -fx-font-size: 11px; -fx-text-fill: -oui-fg; }
 .openui-inline-text-sm { -fx-font-size: 13px; -fx-text-fill: -oui-fg; }
 .openui-inline-text-md { -fx-font-size: 15px; -fx-text-fill: -oui-fg; }
 .openui-inline-text-lg { -fx-font-size: 18px; -fx-text-fill: -oui-fg; }
-.openui-inline-bold    { -fx-font-weight: 700; }
-.openui-inline-number  { -fx-font-family: "JetBrains Mono", "SF Mono", monospace; }
-.openui-inline-subtext { -fx-font-size: 12px; -fx-text-fill: -oui-muted; }
+.openui-inline-bold    { -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif; }
+.openui-inline-number  { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; }
+.openui-inline-subtext { -fx-font-family: "IBM Plex Mono", monospace; -fx-font-size: 11px; -fx-text-fill: -oui-muted; }
 
 .openui-icon-badge {
-    -fx-background-radius: 8;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-width: 1;
+    -fx-border-color: -oui-border;
     -fx-padding: 6;
     -fx-alignment: center;
 }
-.openui-icon-badge-neutral  { -fx-background-color: -oui-neutral-bg; }
-.openui-icon-badge-info     { -fx-background-color: -oui-info-bg; }
-.openui-icon-badge-success  { -fx-background-color: -oui-success-bg; }
-.openui-icon-badge-warning  { -fx-background-color: -oui-warning-bg; }
-.openui-icon-badge-danger   { -fx-background-color: -oui-danger-bg; }
-.openui-icon-badge-inverted { -fx-background-color: -oui-fg; }
-.openui-icon-badge-filled   { -fx-background-color: -oui-accent; }
-.openui-icon-badge-soft     { -fx-background-color: -oui-accent-soft; }
+.openui-icon-badge-neutral  { -fx-background-color: -oui-surface-sunk; }
+.openui-icon-badge-info     { -fx-background-color: -oui-info-bg;    -fx-border-color: -oui-info-border; }
+.openui-icon-badge-info .openui-icon-path    { -fx-stroke: -oui-info; }
+.openui-icon-badge-success  { -fx-background-color: -oui-success-bg; -fx-border-color: -oui-success-border; }
+.openui-icon-badge-success .openui-icon-path { -fx-stroke: -oui-success; }
+.openui-icon-badge-warning  { -fx-background-color: -oui-warning-bg; -fx-border-color: -oui-warning-border; }
+.openui-icon-badge-warning .openui-icon-path { -fx-stroke: -oui-warning; }
+.openui-icon-badge-danger   { -fx-background-color: -oui-danger-bg;  -fx-border-color: -oui-danger-border; }
+.openui-icon-badge-danger .openui-icon-path  { -fx-stroke: -oui-danger; }
+.openui-icon-badge-inverted { -fx-background-color: -oui-ink-solid;  -fx-border-color: -oui-ink-solid; }
+.openui-icon-badge-inverted .openui-icon-path { -fx-stroke: -oui-on-ink; }
+.openui-icon-badge-filled   { -fx-background-color: -oui-accent;     -fx-border-color: -oui-accent; }
+.openui-icon-badge-filled .openui-icon-path  { -fx-stroke: -oui-accent-fg; }
+.openui-icon-badge-soft     { -fx-background-color: -oui-surface-sunk; -fx-border-color: -oui-border; }
 
 .openui-metric-value {
-    -fx-font-size: 22px;
-    -fx-font-weight: 800;
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 21px;
     -fx-text-fill: -oui-fg;
 }
 .openui-metric-prev {
-    -fx-font-size: 14px;
-    -fx-text-fill: -oui-muted;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12.5px;
+    -fx-fill: -oui-muted;
 }
 .openui-metric-subtext {
-    -fx-font-size: 12px;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
     -fx-text-fill: -oui-muted;
 }
 .openui-trend-up {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-background-color: -oui-success-bg;
+    -fx-border-color: -oui-success-border;
+    -fx-border-width: 1;
     -fx-text-fill: -oui-success;
-    -fx-font-size: 11.5px;
-    -fx-font-weight: 700;
-    -fx-padding: 2 7;
-    -fx-background-radius: 999;
+    -fx-font-size: 10.5px;
+    -fx-padding: 1 5;
+    -fx-background-radius: 1;
+    -fx-border-radius: 1;
 }
 .openui-trend-down {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-background-color: -oui-danger-bg;
+    -fx-border-color: -oui-danger-border;
+    -fx-border-width: 1;
     -fx-text-fill: -oui-danger;
-    -fx-font-size: 11.5px;
-    -fx-font-weight: 700;
-    -fx-padding: 2 7;
-    -fx-background-radius: 999;
+    -fx-font-size: 10.5px;
+    -fx-padding: 1 5;
+    -fx-background-radius: 1;
+    -fx-border-radius: 1;
 }

@@ -33,6 +33,7 @@ import javafx.stage.Window;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -126,8 +127,12 @@ public final class LayoutComponents {
         if (!spaced || rendered.size() <= 1) {
             if (isRow) {
                 for (Node n : rendered) {
-                    if (n.getStyleClass().contains("openui-card")) {
+                    if (n.getStyleClass().contains("openui-card")
+                            || n.getStyleClass().contains("openui-form-control")
+                            || n.getStyleClass().contains("openui-chart-container")
+                            || n.getStyleClass().contains("openui-choice-group")) {
                         HBox.setHgrow(n, Priority.ALWAYS);
+                        if (n instanceof Region r) r.setMaxWidth(Double.MAX_VALUE);
                     }
                 }
             }
@@ -271,8 +276,9 @@ public final class LayoutComponents {
                 boolean isActive = val.equals(state.activeValue);
                 if (isActive) activeItem = item;
 
-                Button btn = new Button(label);
+                Button btn = new Button(label.toUpperCase(Locale.ROOT));
                 btn.getStyleClass().add("openui-tab-trigger");
+                btn.setMinWidth(Region.USE_PREF_SIZE);
                 if (isActive) btn.getStyleClass().add("openui-tab-trigger-active");
                 btn.setOnAction(e -> {
                     state.userInteracted = true;
@@ -328,7 +334,7 @@ public final class LayoutComponents {
     public static final class AccordionComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox root = new VBox(8);
+            VBox root = new VBox(0);
             root.getStyleClass().add("openui-accordion");
             root.getProperties().put("openui.accordion.state", new AccordionState(root));
             update(root, node, ctx);
@@ -372,20 +378,34 @@ public final class LayoutComponents {
 
                 VBox card = new VBox();
                 card.getStyleClass().add("openui-accordion-item");
+                if (i == state.lastItems.size() - 1) {
+                    card.getStyleClass().add("openui-accordion-item-last");
+                }
 
                 Label titleLbl = new Label(title);
                 titleLbl.getStyleClass().add("openui-accordion-title");
                 titleLbl.setWrapText(true);
+                titleLbl.setMaxWidth(Double.MAX_VALUE);
                 HBox.setHgrow(titleLbl, Priority.ALWAYS);
 
-                Node chevron = IconGlyphs.createIcon(expanded ? "chevron-up" : "chevron-down", null, 16);
-                HBox header = new HBox(8, titleLbl, chevron);
+                Node chevron = IconGlyphs.createIcon(expanded ? "chevron-up" : "chevron-down", null, 15);
+                HBox header = new HBox(12, titleLbl, chevron);
                 header.getStyleClass().add("openui-accordion-trigger");
+                if (expanded) header.getStyleClass().add("openui-accordion-trigger-open");
                 header.setAlignment(Pos.CENTER_LEFT);
+                header.setFocusTraversable(true);
                 header.setOnMouseClicked(e -> {
                     state.userInteracted = true;
                     state.openValue = expanded ? "" : val;
                     renderItems(state);
+                });
+                header.setOnKeyPressed(e -> {
+                    if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE) {
+                        state.userInteracted = true;
+                        state.openValue = expanded ? "" : val;
+                        renderItems(state);
+                        e.consume();
+                    }
                 });
 
                 card.getChildren().add(header);
@@ -439,7 +459,7 @@ public final class LayoutComponents {
                 String title = ComponentSupport.str(item.props(), "title", "Step " + (i + 1));
                 Object rawDetails = item.props().raw("details");
 
-                Label badge = new Label(String.valueOf(i + 1));
+                Label badge = new Label(String.format("%02d", i + 1));
                 badge.getStyleClass().add("openui-step-badge");
 
                 VBox gutter = new VBox(0, badge);

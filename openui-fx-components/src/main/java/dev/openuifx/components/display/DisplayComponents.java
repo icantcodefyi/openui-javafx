@@ -17,9 +17,11 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -69,35 +71,44 @@ public final class DisplayComponents {
     public static final class TagComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            HBox pill = new HBox(5);
-            pill.getStyleClass().add("openui-tag");
-            pill.setAlignment(Pos.CENTER_LEFT);
-            pill.setMaxWidth(Region.USE_PREF_SIZE);
-            update(pill, node, ctx);
-            return pill;
+            HBox tag = new HBox(4);
+            tag.getStyleClass().add("openui-tag");
+            tag.setAlignment(Pos.CENTER_LEFT);
+            tag.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+            update(tag, node, ctx);
+            return tag;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof HBox pill)) return false;
+            if (!(existing instanceof HBox tag)) return false;
             String text = ComponentSupport.str(node.props(), "text", "");
             String size = ComponentSupport.str(node.props(), "size", "md");
-            String variant = ComponentSupport.str(node.props(), "variant", "neutral");
+            String variant = ComponentSupport.str(node.props(), "variant", "neutral").toLowerCase(Locale.ROOT);
 
-            ComponentSupport.setVariantClass(pill, "openui-tag-", size, "sm", "md", "lg");
-            ComponentSupport.setVariantClass(pill, "openui-tag-", variant,
+            ComponentSupport.setVariantClass(tag, "openui-tag-", size, "sm", "md", "lg");
+            ComponentSupport.setVariantClass(tag, "openui-tag-", variant,
                     "neutral", "info", "success", "warning", "danger");
 
-            List<Node> kids = new ArrayList<>(2);
-            UINode icon = ComponentSupport.uiChild(node.props(), "icon");
-            if (icon != null) {
-                Node iconNode = ctx.render(icon);
-                if (iconNode != null) kids.add(iconNode);
-            }
-            Label lbl = new Label(text);
+            List<Node> kids = new ArrayList<>(5);
+            Label open = new Label("[");
+            open.getStyleClass().add("openui-tag-bracket");
+            kids.add(open);
+
+            Circle dot = new Circle(2.75);
+            dot.getStyleClass().add("openui-tag-dot");
+            kids.add(dot);
+
+            Label lbl = new Label(text.toUpperCase(Locale.ROOT));
             lbl.getStyleClass().add("openui-tag-label");
+            lbl.setMinWidth(Region.USE_PREF_SIZE);
             kids.add(lbl);
-            pill.getChildren().setAll(kids);
+
+            Label close = new Label("]");
+            close.getStyleClass().add("openui-tag-bracket");
+            kids.add(close);
+
+            tag.getChildren().setAll(kids);
             return true;
         }
     }
@@ -107,7 +118,7 @@ public final class DisplayComponents {
     public static final class TagBlockComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            FlowPane pane = new FlowPane(6, 6);
+            FlowPane pane = new FlowPane(6, 4);
             pane.getStyleClass().add("openui-tag-block");
             update(pane, node, ctx);
             return pane;
@@ -120,12 +131,21 @@ public final class DisplayComponents {
             List<String> tags = ComponentSupport.stringList(node.props(), "tags");
             List<Node> pills = new ArrayList<>(tags.size());
             for (String tag : tags) {
-                HBox pill = new HBox();
-                pill.getStyleClass().addAll("openui-tag", "openui-tag-neutral", "openui-tag-" + size);
-                Label lbl = new Label(tag);
+                HBox box = new HBox(3);
+                box.getStyleClass().addAll("openui-tag", "openui-tag-neutral", "openui-tag-" + size);
+                box.setAlignment(Pos.CENTER_LEFT);
+                box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+                Label open = new Label("[");
+                open.getStyleClass().add("openui-tag-bracket");
+                Label lbl = new Label(tag.toUpperCase(Locale.ROOT));
                 lbl.getStyleClass().add("openui-tag-label");
-                pill.getChildren().add(lbl);
-                pills.add(pill);
+                lbl.setMinWidth(Region.USE_PREF_SIZE);
+                Label close = new Label("]");
+                close.getStyleClass().add("openui-tag-bracket");
+
+                box.getChildren().addAll(open, lbl, close);
+                pills.add(box);
             }
             pane.getChildren().setAll(pills);
             return true;
@@ -173,25 +193,30 @@ public final class DisplayComponents {
                     rowNodes.add(buildEntityRow(footer, "openui-entity-footer"));
                 }
             }
+            if (!rowNodes.isEmpty()) {
+                rowNodes.get(rowNodes.size() - 1).getStyleClass().add("openui-entity-row-last");
+            }
 
             box.getChildren().setAll(rowNodes);
             return true;
         }
 
         private HBox buildEntityRow(Map<String, Object> m, String extraClass) {
+            boolean isHeader = "openui-entity-header".equals(extraClass);
             String left = ComponentSupport.mapStr(m, "left", "");
             String right = ComponentSupport.mapStr(m, "right", "");
             String rightVariant = ComponentSupport.mapStr(m, "rightVariant", "text");
 
-            Label lLbl = new Label(left);
+            Label lLbl = new Label(isHeader ? left.toUpperCase(Locale.ROOT) : left);
             lLbl.getStyleClass().add("openui-entity-left");
             lLbl.setWrapText(true);
 
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
 
-            Label rLbl = new Label(right);
+            Label rLbl = new Label(isHeader ? right.toUpperCase(Locale.ROOT) : right);
             rLbl.getStyleClass().add("openui-entity-right");
+            rLbl.setMinWidth(Region.USE_PREF_SIZE);
             if ("number".equalsIgnoreCase(rightVariant)) {
                 rLbl.getStyleClass().add("openui-entity-number");
             }
@@ -226,7 +251,9 @@ public final class DisplayComponents {
             List<Node> rows = new ArrayList<>(items.size());
             for (int i = 0; i < items.size(); i++) {
                 UINode item = items.get(i);
-                rows.add(buildListItemRow(item, i + 1, variant, isSmall, ctx));
+                HBox row = buildListItemRow(item, i + 1, variant, isSmall, ctx);
+                if (i == items.size() - 1) row.getStyleClass().add("openui-list-item-last");
+                rows.add(row);
             }
             box.getChildren().setAll(rows);
             ComponentSupport.applyStreamingState(box, ctx);
@@ -257,7 +284,7 @@ public final class DisplayComponents {
                 thumb.setMaxSize(dim, dim);
                 row.getChildren().add(thumb);
             } else {
-                Label badge = new Label(String.valueOf(number));
+                Label badge = new Label(String.format("%02d", number));
                 badge.getStyleClass().add("openui-list-badge");
                 row.getChildren().add(badge);
             }
@@ -279,8 +306,9 @@ public final class DisplayComponents {
             if (action != null) {
                 row.getStyleClass().add("openui-list-item-clickable");
                 if (!actionLabel.isEmpty()) {
-                    Label al = new Label(actionLabel);
+                    Label al = new Label(actionLabel.toUpperCase(Locale.ROOT));
                     al.getStyleClass().add("openui-list-action-label");
+                    al.setMinWidth(Region.USE_PREF_SIZE);
                     row.getChildren().add(al);
                 }
                 row.getChildren().add(IconGlyphs.createIcon("chevron-right", null, 15));

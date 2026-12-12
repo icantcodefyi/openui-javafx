@@ -9,6 +9,8 @@ import dev.openuifx.components.layout.LayoutComponents;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
+import dev.openuifx.components.support.PlotterMotion;
+import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -31,6 +33,7 @@ import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -62,19 +65,54 @@ public final class ContentComponents {
     public static final class CardComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            Pane pane = LayoutComponents.createFlexContainer(node.props(), "column", "m");
-            pane.getStyleClass().add("openui-card");
-            pane.setMaxWidth(Double.MAX_VALUE);
-            update(pane, node, ctx);
-            return pane;
+            StackPane frame = new StackPane();
+            frame.getStyleClass().add("openui-card");
+            frame.setMaxWidth(Double.MAX_VALUE);
+
+            Pane inner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
+            inner.getStyleClass().add("openui-card-inner");
+            inner.setMaxWidth(Double.MAX_VALUE);
+
+            PlotterMotion.DraftingOverlay overlay = new PlotterMotion.DraftingOverlay();
+
+            frame.getChildren().addAll(inner, overlay);
+            frame.getProperties().put("openui.card.inner", inner);
+            frame.getProperties().put("openui.card.overlay", overlay);
+            update(frame, node, ctx);
+            overlay.playEntrance(inner, ctx);
+            return frame;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof Pane pane)) return false;
-            String variant = ComponentSupport.str(node.props(), "variant", "card");
-            ComponentSupport.setVariantClass(pane, "openui-card-", variant, "card", "sunk", "clear");
-            return LayoutComponents.updateFlexContainer(pane, node.props(), ctx, "column", "m");
+            if (!(existing instanceof StackPane frame)) return false;
+            Pane inner = (Pane) frame.getProperties().get("openui.card.inner");
+            PlotterMotion.DraftingOverlay overlay = (PlotterMotion.DraftingOverlay) frame.getProperties().get("openui.card.overlay");
+            if (inner == null || overlay == null) return false;
+
+            String variant = ComponentSupport.str(node.props(), "variant", "card").toLowerCase(Locale.ROOT);
+            ComponentSupport.setVariantClass(frame, "openui-card-", variant, "card", "sunk", "clear");
+            boolean showChrome = "card".equals(variant);
+            overlay.setVisible(showChrome);
+
+            if (!LayoutComponents.updateFlexContainer(inner, node.props(), ctx, "column", "m")) {
+                Pane nextInner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
+                nextInner.getStyleClass().add("openui-card-inner");
+                nextInner.setMaxWidth(Double.MAX_VALUE);
+                LayoutComponents.updateFlexContainer(nextInner, node.props(), ctx, "column", "m");
+                frame.getProperties().put("openui.card.inner", nextInner);
+                frame.getChildren().setAll(nextInner, overlay);
+                inner = nextInner;
+            }
+
+            // In horizontal header cards, suppress the bottom divider on direct CardHeader children
+            boolean isRow = "row".equalsIgnoreCase(ComponentSupport.str(node.props(), "direction", "column"));
+            for (Node child : inner.getChildren()) {
+                if (child.getStyleClass().contains("openui-card-header")) {
+                    ComponentSupport.setStyleFlag(child, "openui-card-header-row", isRow);
+                }
+            }
+            return true;
         }
     }
 
@@ -189,6 +227,7 @@ public final class ContentComponents {
             box.getChildren().addAll(iconSlot, body);
             box.getProperties().put("openui.callout.state", new CalloutState());
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -258,6 +297,7 @@ public final class ContentComponents {
             VBox desc = MarkdownBuilder.create("");
             box.getChildren().addAll(title, desc);
             update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
@@ -325,8 +365,8 @@ public final class ContentComponents {
         if (maxHeight > 0) view.setFitHeight(maxHeight);
 
         Rectangle clip = new Rectangle();
-        clip.setArcWidth(16);
-        clip.setArcHeight(16);
+        clip.setArcWidth(0);
+        clip.setArcHeight(0);
         clip.widthProperty().bind(view.fitWidthProperty());
         clip.heightProperty().bind(view.fitHeightProperty());
         view.setClip(clip);
@@ -404,7 +444,7 @@ public final class ContentComponents {
     public static final class ImageGalleryComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            FlowPane grid = new FlowPane(10, 10);
+            ResponsiveGridPane grid = new ResponsiveGridPane(220, 12, 12);
             grid.getStyleClass().add("openui-image-gallery");
             update(grid, node, ctx);
             return grid;
@@ -412,7 +452,7 @@ public final class ContentComponents {
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof FlowPane grid)) return false;
+            if (!(existing instanceof ResponsiveGridPane grid)) return false;
             List<Object> raw = node.props().list("images");
             List<Node> tiles = new ArrayList<>(raw.size());
             for (Object item : raw) {
@@ -421,9 +461,11 @@ public final class ContentComponents {
                 String alt = ComponentSupport.mapStr(m, "alt", "");
                 String details = ComponentSupport.mapStr(m, "details", "");
 
-                VBox tile = new VBox(4);
-                tile.setPrefWidth(210);
-                tile.getChildren().add(buildImageFrame(src, alt, 210, 140));
+                VBox tile = new VBox(6);
+                tile.setMaxWidth(Double.MAX_VALUE);
+                StackPane frame = buildImageFrame(src, alt, 240, 140);
+                frame.setMaxWidth(Double.MAX_VALUE);
+                tile.getChildren().add(frame);
                 if (!alt.isEmpty()) {
                     Label l = new Label(alt);
                     l.getStyleClass().add("openui-list-title");
@@ -459,6 +501,9 @@ public final class ContentComponents {
             Label codeLbl = new Label();
             codeLbl.getStyleClass().add("openui-codeblock-text");
             codeLbl.setWrapText(true);
+            codeLbl.setAlignment(Pos.TOP_LEFT);
+            codeLbl.setMinHeight(Region.USE_PREF_SIZE);
+            codeLbl.setMaxWidth(Double.MAX_VALUE);
 
             Button copyBtn = new Button("Copy");
             copyBtn.getStyleClass().add("openui-codeblock-copy");
@@ -528,7 +573,7 @@ public final class ContentComponents {
             Label desc = (Label) box.getChildren().get(1);
             String h = ComponentSupport.str(node.props(), "heading", "");
             String d = ComponentSupport.str(node.props(), "description", "");
-            heading.setText(h);
+            heading.setText(h.toUpperCase(Locale.ROOT));
             desc.setText(d);
             desc.setManaged(!d.isEmpty());
             desc.setVisible(!d.isEmpty());
