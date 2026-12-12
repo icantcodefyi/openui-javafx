@@ -516,7 +516,7 @@
 }
 .openui-text-large-heavy {
     -fx-font-family: "IBM Plex Sans", sans-serif;
-    -fx-font-size: 22px;
+    -fx-font-size: 24px;
     -fx-font-weight: bold;
     -fx-text-fill: -oui-fg;
 }
@@ -790,6 +790,12 @@
     -fx-background-color: -oui-danger;
     -fx-text-fill: #FBF9F4;
     -fx-border-color: -oui-danger;
+}
+.openui-dark .openui-btn-destructive.openui-btn-primary,
+.dark .openui-btn-destructive.openui-btn-primary {
+    -fx-background-color: #B5352B;
+    -fx-text-fill: #FBF9F4;
+    -fx-border-color: #B5352B;
 }
 .openui-btn-destructive.openui-btn-primary:hover {
     -fx-border-color: -oui-danger -oui-danger -oui-fg -oui-danger;
@@ -1697,7 +1703,9 @@
     -fx-cursor: hand;
 }
 .openui-card-tile-clickable:hover {
-    -fx-border-color: -oui-fg;
+    -fx-border-color: -oui-accent -oui-fg -oui-fg -oui-fg;
+    -fx-border-width: 2 1 1 1;
+    -fx-padding: 15 16 16 16;
     -fx-background-color: -oui-surface-hover;
 }
 .openui-card-tile-gray {

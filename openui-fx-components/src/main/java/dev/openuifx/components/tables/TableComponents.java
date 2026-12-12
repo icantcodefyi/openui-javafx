@@ -426,7 +426,7 @@ public final class TableComponents {
                     HBox cell = new HBox(editor);
                     cell.getStyleClass().add("openui-table-row");
                     if (isLastRow) cell.getStyleClass().add("openui-table-row-last");
-                    cell.setPadding(new Insets(6, 10, 6, 10));
+                    cell.setPadding(new Insets(6, 12, 6, 12));
                     HBox.setHgrow(editor, Priority.ALWAYS);
                     grid.add(cell, c, rowIdx + 1);
                 }

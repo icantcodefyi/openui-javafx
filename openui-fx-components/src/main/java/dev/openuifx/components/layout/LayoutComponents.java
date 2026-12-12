@@ -544,10 +544,33 @@ public final class LayoutComponents {
             HBox controls = new HBox(6, prev, next);
             controls.setAlignment(Pos.CENTER_RIGHT);
 
+            scroller.viewportBoundsProperty().addListener((obs, o, bounds) ->
+                    fitCarouselSlides(track, bounds.getWidth(), controls));
+
             wrapper.getChildren().addAll(scroller, controls);
             wrapper.getProperties().put("openui.carousel.track", track);
+            wrapper.getProperties().put("openui.carousel.scroller", scroller);
+            wrapper.getProperties().put("openui.carousel.controls", controls);
             update(wrapper, node, ctx);
             return wrapper;
+        }
+
+        private static void fitCarouselSlides(HBox track, double viewportWidth, HBox controls) {
+            int count = track.getChildren().size();
+            if (count == 0 || viewportWidth <= 40) return;
+            double spacing = track.getSpacing();
+            double insets = track.getPadding().getLeft() + track.getPadding().getRight();
+            double avail = viewportWidth - insets;
+            double perSlide = (avail - (count - 1) * spacing) / count;
+            boolean fitsAll = count <= 3 && perSlide >= 220;
+            for (Node n : track.getChildren()) {
+                if (n instanceof Region r) {
+                    r.setPrefWidth(fitsAll ? Math.floor(perSlide) : 300);
+                }
+            }
+            boolean showNav = !fitsAll && count > 1;
+            controls.setVisible(showNav);
+            controls.setManaged(showNav);
         }
 
         @Override
@@ -579,7 +602,10 @@ public final class LayoutComponents {
             }
 
             track.getChildren().setAll(slides);
-            ComponentSupport.applyStreamingState(wrapper, ctx);
+            if (wrapper.getProperties().get("openui.carousel.scroller") instanceof ScrollPane sp
+                    && wrapper.getProperties().get("openui.carousel.controls") instanceof HBox controls) {
+                fitCarouselSlides(track, sp.getViewportBounds().getWidth(), controls);
+            }
             return true;
         }
     }

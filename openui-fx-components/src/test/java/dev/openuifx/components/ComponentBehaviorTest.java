@@ -5,6 +5,7 @@ import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ResponsiveGridPane;
 import dev.openuifx.components.testdouble.FakeRenderContext;
 import dev.openuifx.components.testdouble.FxTestSupport;
 import dev.openuifx.components.testdouble.MapProps;
@@ -12,7 +13,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -164,6 +167,44 @@ class ComponentBehaviorTest {
         assertEquals(2, slices.size());
         assertEquals("Desktop", slices.get(0).category());
         assertEquals(60.0, slices.get(0).value());
+    }
+
+    @Test
+    void responsiveGridFillsFullWidthWithoutRightGap() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            ResponsiveGridPane grid = new ResponsiveGridPane(200, 16, 16);
+            Region c1 = new Region(); c1.setPrefHeight(80);
+            Region c2 = new Region(); c2.setPrefHeight(100);
+            Region c3 = new Region(); c3.setPrefHeight(90);
+            Region c4 = new Region(); c4.setPrefHeight(80);
+            grid.getChildren().addAll(c1, c2, c3, c4);
+
+            double h = grid.prefHeight(1000);
+            assertEquals(100.0, h, 1.0, "Single row of 4 should equalize to tallest child height");
+            grid.resize(1000, h);
+            grid.layout();
+
+            // Rightmost tile's right edge must align flush with 1000px
+            double rightEdge = c4.getLayoutX() + c4.getWidth();
+            assertEquals(1000.0, rightEdge, 1.5, "Grid tiles should fill full available width");
+            assertEquals(100.0, c1.getHeight(), 1.0, "Tiles in same row should share equal height");
+        });
+    }
+
+    @Test
+    void figureNumberingAndContrastInkHelpersAreDeterministic() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            VBox root = new VBox();
+            root.getStyleClass().add("openui-root");
+            VBox ch1 = new VBox(); ch1.getStyleClass().add("openui-chart-container");
+            VBox ch2 = new VBox(); ch2.getStyleClass().add("openui-chart-container");
+            root.getChildren().addAll(ch1, ch2);
+
+            assertEquals(1, ChartDataSupport.resolveFigureNumber(ch1));
+            assertEquals(2, ChartDataSupport.resolveFigureNumber(ch2));
+            assertEquals(Color.web("#141413"), ChartDataSupport.contrastInkFor(Color.web("#ECE8DE")));
+            assertEquals(Color.web("#FBF9F4"), ChartDataSupport.contrastInkFor(Color.web("#1A1A18")));
+        });
     }
 
     private static <T extends Node> T findFirst(Node root, Class<T> cls) {
