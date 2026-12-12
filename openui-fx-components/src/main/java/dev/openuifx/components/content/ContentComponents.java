@@ -1,0 +1,538 @@
+package dev.openuifx.components.content;
+
+import dev.openuifx.api.Binding;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.layout.LayoutComponents;
+import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.support.IconGlyphs;
+import dev.openuifx.components.support.MarkdownBuilder;
+import javafx.animation.PauseTransition;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Content components (11):
+ * Card, CardHeader, TextContent, MarkDownRenderer, Callout, TextCallout,
+ * Image, ImageBlock, ImageGallery, CodeBlock, InlineHeader.
+ */
+public final class ContentComponents {
+
+    private ContentComponents() {}
+
+    public static void register(ComponentRegistry registry) {
+        registry.register("Card", new CardComponent());
+        registry.register("CardHeader", new CardHeaderComponent());
+        registry.register("TextContent", new TextContentComponent());
+        registry.register("MarkDownRenderer", new MarkDownRendererComponent());
+        registry.register("Callout", new CalloutComponent());
+        registry.register("TextCallout", new TextCalloutComponent());
+        registry.register("Image", new ImageComponent());
+        registry.register("ImageBlock", new ImageBlockComponent());
+        registry.register("ImageGallery", new ImageGalleryComponent());
+        registry.register("CodeBlock", new CodeBlockComponent());
+        registry.register("InlineHeader", new InlineHeaderComponent());
+    }
+
+    // ── 11. Card ─────────────────────────────────────────────────────────────
+
+    public static final class CardComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            Pane pane = LayoutComponents.createFlexContainer(node.props(), "column", "m");
+            pane.getStyleClass().add("openui-card");
+            pane.setMaxWidth(Double.MAX_VALUE);
+            update(pane, node, ctx);
+            return pane;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Pane pane)) return false;
+            String variant = ComponentSupport.str(node.props(), "variant", "card");
+            ComponentSupport.setVariantClass(pane, "openui-card-", variant, "card", "sunk", "clear");
+            return LayoutComponents.updateFlexContainer(pane, node.props(), ctx, "column", "m");
+        }
+    }
+
+    // ── 12. CardHeader ───────────────────────────────────────────────────────
+
+    public static final class CardHeaderComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(3);
+            box.getStyleClass().add("openui-card-header");
+            Label title = new Label();
+            title.getStyleClass().add("openui-card-header-title");
+            title.setWrapText(true);
+            Label subtitle = new Label();
+            subtitle.getStyleClass().add("openui-card-header-subtitle");
+            subtitle.setWrapText(true);
+            box.getChildren().addAll(title, subtitle);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
+            Label title = (Label) box.getChildren().get(0);
+            Label subtitle = (Label) box.getChildren().get(1);
+            String t = ComponentSupport.str(node.props(), "title", "");
+            String s = ComponentSupport.str(node.props(), "subtitle", "");
+            title.setText(t);
+            title.setManaged(!t.isEmpty());
+            title.setVisible(!t.isEmpty());
+            subtitle.setText(s);
+            subtitle.setManaged(!s.isEmpty());
+            subtitle.setVisible(!s.isEmpty());
+            return true;
+        }
+    }
+
+    // ── 13. TextContent ──────────────────────────────────────────────────────
+
+    public static final class TextContentComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            Label label = new Label();
+            label.getStyleClass().add("openui-text-content");
+            label.setWrapText(true);
+            update(label, node, ctx);
+            return label;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Label label)) return false;
+            String text = ComponentSupport.str(node.props(), "text", "");
+            if (!Objects.equals(label.getText(), text)) {
+                label.setText(text);
+            }
+            String size = ComponentSupport.str(node.props(), "size", "default");
+            ComponentSupport.setVariantClass(label, "openui-text-", size,
+                    "small", "default", "large", "small-heavy", "large-heavy");
+            return true;
+        }
+    }
+
+    // ── 14. MarkDownRenderer ─────────────────────────────────────────────────
+
+    public static final class MarkDownRendererComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = MarkdownBuilder.create(ComponentSupport.str(node.props(), "textMarkdown", ""));
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box)) return false;
+            MarkdownBuilder.update(box, ComponentSupport.str(node.props(), "textMarkdown", ""));
+            String variant = ComponentSupport.str(node.props(), "variant", "clear");
+            ComponentSupport.setVariantClass(box, "openui-markdown-", variant, "clear", "card", "sunk");
+            return true;
+        }
+    }
+
+    // ── 15. Callout ──────────────────────────────────────────────────────────
+
+    private static final class CalloutState {
+        PauseTransition dismissTimer;
+        boolean wasVisible;
+    }
+
+    public static final class CalloutComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            HBox box = new HBox(10);
+            box.getStyleClass().add("openui-callout");
+            box.setAlignment(Pos.TOP_LEFT);
+
+            StackPane iconSlot = new StackPane();
+            iconSlot.setPadding(new Insets(2, 0, 0, 0));
+
+            Label title = new Label();
+            title.getStyleClass().add("openui-callout-title");
+            title.setWrapText(true);
+
+            VBox desc = MarkdownBuilder.create("");
+            desc.getStyleClass().add("openui-callout-desc");
+
+            VBox body = new VBox(3, title, desc);
+            HBox.setHgrow(body, Priority.ALWAYS);
+
+            box.getChildren().addAll(iconSlot, body);
+            box.getProperties().put("openui.callout.state", new CalloutState());
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof HBox box) || box.getChildren().size() < 2) return false;
+            CalloutState state = (CalloutState) box.getProperties().get("openui.callout.state");
+
+            String variant = ComponentSupport.str(node.props(), "variant", "info").toLowerCase();
+            ComponentSupport.setVariantClass(box, "openui-callout-", variant,
+                    "info", "warning", "error", "success", "neutral");
+
+            String iconName = switch (variant) {
+                case "success" -> "circle-check";
+                case "warning" -> "alert-triangle";
+                case "error" -> "alert-circle";
+                default -> "info";
+            };
+            StackPane iconSlot = (StackPane) box.getChildren().get(0);
+            iconSlot.getChildren().setAll(IconGlyphs.createIcon(iconName, null, 18));
+
+            VBox body = (VBox) box.getChildren().get(1);
+            Label title = (Label) body.getChildren().get(0);
+            VBox desc = (VBox) body.getChildren().get(1);
+
+            String t = ComponentSupport.str(node.props(), "title", "");
+            title.setText(t);
+            title.setManaged(!t.isEmpty());
+            title.setVisible(!t.isEmpty());
+            MarkdownBuilder.update(desc, ComponentSupport.str(node.props(), "description", ""));
+
+            // Reactive visible binding + 3s auto-dismiss
+            Binding visBinding = node.props().binding("visible");
+            boolean visible = true;
+            if (visBinding != null) {
+                visible = ComponentSupport.isTruthy(ctx.read(visBinding));
+                if (visible && !state.wasVisible) {
+                    if (state.dismissTimer != null) state.dismissTimer.stop();
+                    PauseTransition pt = new PauseTransition(Duration.seconds(3));
+                    pt.setOnFinished(e -> ctx.write(visBinding, false));
+                    pt.play();
+                    state.dismissTimer = pt;
+                } else if (!visible && state.dismissTimer != null) {
+                    state.dismissTimer.stop();
+                }
+                state.wasVisible = visible;
+            } else if (node.props().has("visible")) {
+                visible = ComponentSupport.isTruthy(node.props().raw("visible"));
+            }
+
+            box.setVisible(visible);
+            box.setManaged(visible);
+            return true;
+        }
+    }
+
+    // ── 16. TextCallout ──────────────────────────────────────────────────────
+
+    public static final class TextCalloutComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(3);
+            box.getStyleClass().add("openui-text-callout");
+            Label title = new Label();
+            title.getStyleClass().add("openui-callout-title");
+            title.setWrapText(true);
+            VBox desc = MarkdownBuilder.create("");
+            box.getChildren().addAll(title, desc);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
+            String variant = ComponentSupport.str(node.props(), "variant", "neutral").toLowerCase();
+            ComponentSupport.setVariantClass(box, "openui-text-callout-", variant,
+                    "neutral", "info", "warning", "success", "danger");
+            Label title = (Label) box.getChildren().get(0);
+            VBox desc = (VBox) box.getChildren().get(1);
+            String t = ComponentSupport.str(node.props(), "title", "");
+            String d = ComponentSupport.str(node.props(), "description", "");
+            title.setText(t);
+            title.setManaged(!t.isEmpty());
+            title.setVisible(!t.isEmpty());
+            MarkdownBuilder.update(desc, d);
+            desc.setManaged(!d.isEmpty());
+            desc.setVisible(!d.isEmpty());
+            return true;
+        }
+    }
+
+    // ── 17. Image ────────────────────────────────────────────────────────────
+
+    public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight) {
+        StackPane frame = new StackPane();
+        frame.getStyleClass().add("openui-image-frame");
+        frame.setAlignment(Pos.CENTER);
+        updateImageFrame(frame, src, alt, prefWidth, maxHeight);
+        return frame;
+    }
+
+    public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight) {
+        Object prevSrc = frame.getProperties().get("openui.img.src");
+        Object prevAlt = frame.getProperties().get("openui.img.alt");
+        if (Objects.equals(prevSrc, src) && Objects.equals(prevAlt, alt) && !frame.getChildren().isEmpty()) {
+            return;
+        }
+        frame.getProperties().put("openui.img.src", src);
+        frame.getProperties().put("openui.img.alt", alt);
+
+        Image img = ComponentSupport.loadImageAsync(src);
+        VBox placeholder = new VBox(6,
+                IconGlyphs.createIcon("image", null, 24),
+                new Label(alt == null || alt.isBlank() ? "Image" : alt)
+        );
+        placeholder.setAlignment(Pos.CENTER);
+        placeholder.getStyleClass().add("openui-image-placeholder");
+        if (placeholder.getChildren().get(1) instanceof Label l) {
+            l.setWrapText(true);
+            l.getStyleClass().add("openui-image-caption");
+        }
+
+        if (img == null) {
+            frame.setMinHeight(Math.min(120, maxHeight));
+            frame.getChildren().setAll(placeholder);
+            return;
+        }
+
+        ImageView view = new ImageView(img);
+        view.setPreserveRatio(true);
+        view.setSmooth(true);
+        if (prefWidth > 0) view.setFitWidth(prefWidth);
+        if (maxHeight > 0) view.setFitHeight(maxHeight);
+
+        Rectangle clip = new Rectangle();
+        clip.setArcWidth(16);
+        clip.setArcHeight(16);
+        clip.widthProperty().bind(view.fitWidthProperty());
+        clip.heightProperty().bind(view.fitHeightProperty());
+        view.setClip(clip);
+
+        // Hide placeholder once loaded; show placeholder on error
+        Runnable syncVisibility = () -> {
+            boolean ready = !img.isError() && img.getProgress() >= 1.0 && img.getWidth() > 0;
+            view.setVisible(ready);
+            placeholder.setVisible(!ready);
+        };
+        img.progressProperty().addListener((obs, o, n) -> syncVisibility.run());
+        img.errorProperty().addListener((obs, o, n) -> syncVisibility.run());
+        syncVisibility.run();
+
+        frame.getChildren().setAll(placeholder, view);
+    }
+
+    public static final class ImageComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            return buildImageFrame(
+                    ComponentSupport.str(node.props(), "src", ""),
+                    ComponentSupport.str(node.props(), "alt", ""),
+                    320, 220
+            );
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof StackPane frame)) return false;
+            updateImageFrame(frame,
+                    ComponentSupport.str(node.props(), "src", ""),
+                    ComponentSupport.str(node.props(), "alt", ""),
+                    320, 220);
+            return true;
+        }
+    }
+
+    // ── 18. ImageBlock ───────────────────────────────────────────────────────
+
+    public static final class ImageBlockComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(6);
+            StackPane frame = buildImageFrame(
+                    ComponentSupport.str(node.props(), "src", ""),
+                    ComponentSupport.str(node.props(), "alt", ""),
+                    480, 300
+            );
+            Label caption = new Label();
+            caption.getStyleClass().add("openui-image-caption");
+            caption.setWrapText(true);
+            box.getChildren().addAll(frame, caption);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
+            StackPane frame = (StackPane) box.getChildren().get(0);
+            Label caption = (Label) box.getChildren().get(1);
+            String src = ComponentSupport.str(node.props(), "src", "");
+            String alt = ComponentSupport.str(node.props(), "alt", "");
+            updateImageFrame(frame, src, alt, 480, 300);
+            caption.setText(alt);
+            caption.setManaged(!alt.isEmpty());
+            caption.setVisible(!alt.isEmpty());
+            return true;
+        }
+    }
+
+    // ── 19. ImageGallery ─────────────────────────────────────────────────────
+
+    public static final class ImageGalleryComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            FlowPane grid = new FlowPane(10, 10);
+            grid.getStyleClass().add("openui-image-gallery");
+            update(grid, node, ctx);
+            return grid;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof FlowPane grid)) return false;
+            List<Object> raw = node.props().list("images");
+            List<Node> tiles = new ArrayList<>(raw.size());
+            for (Object item : raw) {
+                Map<String, Object> m = ComponentSupport.asMap(item);
+                String src = ComponentSupport.mapStr(m, "src", "");
+                String alt = ComponentSupport.mapStr(m, "alt", "");
+                String details = ComponentSupport.mapStr(m, "details", "");
+
+                VBox tile = new VBox(4);
+                tile.setPrefWidth(210);
+                tile.getChildren().add(buildImageFrame(src, alt, 210, 140));
+                if (!alt.isEmpty()) {
+                    Label l = new Label(alt);
+                    l.getStyleClass().add("openui-list-title");
+                    l.setWrapText(true);
+                    tile.getChildren().add(l);
+                }
+                if (!details.isEmpty()) {
+                    Label d = new Label(details);
+                    d.getStyleClass().add("openui-image-caption");
+                    d.setWrapText(true);
+                    tile.getChildren().add(d);
+                }
+                tiles.add(tile);
+            }
+            grid.getChildren().setAll(tiles);
+            return true;
+        }
+    }
+
+    // ── 20. CodeBlock ────────────────────────────────────────────────────────
+
+    public static final class CodeBlockComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(0);
+            box.getStyleClass().add("openui-codeblock");
+
+            Label langLbl = new Label();
+            langLbl.getStyleClass().add("openui-codeblock-lang");
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+
+            Label codeLbl = new Label();
+            codeLbl.getStyleClass().add("openui-codeblock-text");
+            codeLbl.setWrapText(true);
+
+            Button copyBtn = new Button("Copy");
+            copyBtn.getStyleClass().add("openui-codeblock-copy");
+            copyBtn.setOnAction(e -> {
+                try {
+                    ClipboardContent cc = new ClipboardContent();
+                    cc.putString(codeLbl.getText());
+                    Clipboard.getSystemClipboard().setContent(cc);
+                    copyBtn.setText("Copied!");
+                    PauseTransition pt = new PauseTransition(Duration.seconds(1.5));
+                    pt.setOnFinished(ev -> copyBtn.setText("Copy"));
+                    pt.play();
+                } catch (Exception ignored) {
+                    // headless environment without clipboard
+                }
+            });
+
+            HBox header = new HBox(8, langLbl, spacer, copyBtn);
+            header.getStyleClass().add("openui-codeblock-header");
+            header.setAlignment(Pos.CENTER_LEFT);
+
+            box.getChildren().addAll(header, codeLbl);
+            box.getProperties().put("openui.code.lang", langLbl);
+            box.getProperties().put("openui.code.body", codeLbl);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box)) return false;
+            Label langLbl = (Label) box.getProperties().get("openui.code.lang");
+            Label codeLbl = (Label) box.getProperties().get("openui.code.body");
+            if (langLbl == null || codeLbl == null) return false;
+            String lang = ComponentSupport.str(node.props(), "language", "text");
+            String code = ComponentSupport.str(node.props(), "codeString", "");
+            langLbl.setText(lang.toUpperCase());
+            if (!Objects.equals(codeLbl.getText(), code)) {
+                codeLbl.setText(code);
+            }
+            return true;
+        }
+    }
+
+    // ── 21. InlineHeader ─────────────────────────────────────────────────────
+
+    public static final class InlineHeaderComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(2);
+            box.getStyleClass().add("openui-inline-header");
+            Label heading = new Label();
+            heading.getStyleClass().add("openui-inline-header-heading");
+            heading.setWrapText(true);
+            Label desc = new Label();
+            desc.getStyleClass().add("openui-inline-header-desc");
+            desc.setWrapText(true);
+            box.getChildren().addAll(heading, desc);
+            update(box, node, ctx);
+            return box;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
+            Label heading = (Label) box.getChildren().get(0);
+            Label desc = (Label) box.getChildren().get(1);
+            String h = ComponentSupport.str(node.props(), "heading", "");
+            String d = ComponentSupport.str(node.props(), "description", "");
+            heading.setText(h);
+            desc.setText(d);
+            desc.setManaged(!d.isEmpty());
+            desc.setVisible(!d.isEmpty());
+            return true;
+        }
+    }
+}

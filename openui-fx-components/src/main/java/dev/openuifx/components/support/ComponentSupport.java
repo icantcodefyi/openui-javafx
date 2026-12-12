@@ -1,0 +1,505 @@
+package dev.openuifx.components.support;
+
+import dev.openuifx.api.ActionRef;
+import dev.openuifx.api.Binding;
+import dev.openuifx.api.FormScope;
+import dev.openuifx.api.Props;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.Theme;
+import dev.openuifx.api.UINode;
+import javafx.collections.ObservableList;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.image.Image;
+import javafx.scene.paint.Color;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Shared utility methods for native JavaFX OpenUI components: prop extraction,
+ * in-place node reconciliation, focus-safe text patching, two-way binding,
+ * form integration, async image caching, and theme token access.
+ */
+public final class ComponentSupport {
+
+    private static final List<String> DEFAULT_PALETTE = List.of(
+            "#3B82F6", // blue
+            "#10B981", // emerald
+            "#F59E0B", // amber
+            "#8B5CF6", // violet
+            "#EF4444", // red
+            "#06B6D4", // cyan
+            "#EC4899", // pink
+            "#84CC16"  // lime
+    );
+
+    private static final int IMAGE_CACHE_MAX = 64;
+    private static final Map<String, Image> IMAGE_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(32, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+                    return size() > IMAGE_CACHE_MAX;
+                }
+            }
+    );
+
+    private ComponentSupport() {}
+
+    // ── Prop extraction ──────────────────────────────────────────────────────
+
+    public static String str(Props props, String name, String fallback) {
+        if (props == null) return fallback;
+        String s = props.string(name);
+        if (s != null) return s;
+        Object raw = props.raw(name);
+        if (raw instanceof String rs) return rs;
+        if (raw instanceof Number || raw instanceof Boolean) return String.valueOf(raw);
+        return fallback;
+    }
+
+    public static String str(Props props, String name) {
+        return str(props, name, "");
+    }
+
+    public static String strOrNull(Props props, String name) {
+        if (props == null) return null;
+        String s = props.string(name);
+        if (s != null) return s;
+        Object raw = props.raw(name);
+        if (raw instanceof String rs) return rs;
+        if (raw instanceof Number || raw instanceof Boolean) return String.valueOf(raw);
+        return null;
+    }
+
+    public static double num(Props props, String name, double fallback) {
+        if (props == null) return fallback;
+        Double d = props.number(name);
+        if (d != null && !d.isNaN()) return d;
+        Double parsed = toDouble(props.raw(name));
+        return parsed != null ? parsed : fallback;
+    }
+
+    public static Double numOrNull(Props props, String name) {
+        if (props == null) return null;
+        Double d = props.number(name);
+        if (d != null && !d.isNaN()) return d;
+        return toDouble(props.raw(name));
+    }
+
+    public static boolean bool(Props props, String name, boolean fallback) {
+        if (props == null) return fallback;
+        Boolean b = props.bool(name);
+        if (b != null) return b;
+        Object raw = props.raw(name);
+        if (raw instanceof Boolean rb) return rb;
+        if (raw instanceof String s) {
+            if ("true".equalsIgnoreCase(s)) return true;
+            if ("false".equalsIgnoreCase(s)) return false;
+        }
+        return fallback;
+    }
+
+    public static Double toDouble(Object v) {
+        if (v == null) return null;
+        if (v instanceof Number n) {
+            double d = n.doubleValue();
+            return Double.isFinite(d) ? d : null;
+        }
+        if (v instanceof String s) {
+            String trimmed = s.trim();
+            if (trimmed.isEmpty()) return null;
+            try {
+                double d = Double.parseDouble(trimmed);
+                return Double.isFinite(d) ? d : null;
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    public static boolean isTruthy(Object value) {
+        if (value == null) return false;
+        if (value instanceof Boolean b) return b;
+        if (value instanceof String s) return "true".equalsIgnoreCase(s.trim());
+        if (value instanceof Number n) return n.doubleValue() != 0.0;
+        return false;
+    }
+
+    public static List<Object> asList(Object raw) {
+        if (raw == null) return List.of();
+        if (raw instanceof List<?> list) {
+            return new ArrayList<>(list);
+        }
+        return List.of(raw);
+    }
+
+    public static List<String> stringList(Props props, String name) {
+        if (props == null) return List.of();
+        List<Object> raw = props.list(name);
+        if (raw == null || raw.isEmpty()) {
+            Object r = props.raw(name);
+            if (r instanceof List<?> l) {
+                raw = new ArrayList<>(l);
+            } else {
+                return List.of();
+            }
+        }
+        List<String> out = new ArrayList<>(raw.size());
+        for (Object item : raw) {
+            if (item != null) out.add(String.valueOf(item));
+        }
+        return out;
+    }
+
+    public static List<Double> numberList(Props props, String name) {
+        if (props == null) return List.of();
+        List<Object> raw = props.list(name);
+        if (raw == null || raw.isEmpty()) {
+            Object r = props.raw(name);
+            if (r instanceof List<?> l) {
+                raw = new ArrayList<>(l);
+            } else {
+                return List.of();
+            }
+        }
+        List<Double> out = new ArrayList<>(raw.size());
+        for (Object item : raw) {
+            Double d = toDouble(item);
+            if (d != null) out.add(d);
+        }
+        return out;
+    }
+
+    public static List<UINode> uiChildren(Props props, String name) {
+        if (props == null) return List.of();
+        List<UINode> kids = props.children(name);
+        if (kids != null && !kids.isEmpty()) return kids;
+        List<Object> raw = props.list(name);
+        if (raw == null || raw.isEmpty()) return List.of();
+        List<UINode> result = new ArrayList<>();
+        for (Object o : raw) {
+            if (o instanceof UINode u) result.add(u);
+        }
+        return result;
+    }
+
+    public static UINode uiChild(Props props, String name) {
+        if (props == null) return null;
+        UINode c = props.child(name);
+        if (c != null) return c;
+        Object raw = props.raw(name);
+        return raw instanceof UINode u ? u : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> asMap(Object raw) {
+        if (raw instanceof Map<?, ?> m) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                if (e.getKey() != null) {
+                    out.put(String.valueOf(e.getKey()), e.getValue());
+                }
+            }
+            return out;
+        }
+        return Map.of();
+    }
+
+    public static String mapStr(Map<String, Object> map, String key, String fallback) {
+        Object v = map.get(key);
+        return v == null ? fallback : String.valueOf(v);
+    }
+
+    // ── Spacing & layout tokens ──────────────────────────────────────────────
+
+    public static double gapPx(String token, double fallback) {
+        if (token == null || token.isBlank()) return fallback;
+        return switch (token.trim().toLowerCase()) {
+            case "none", "0" -> 0;
+            case "xs" -> 4;
+            case "s", "sm" -> 8;
+            case "m", "md" -> 12;
+            case "l", "lg" -> 16;
+            case "xl" -> 24;
+            case "2xl" -> 32;
+            default -> {
+                String cleaned = token.trim().replace("px", "");
+                Double d = toDouble(cleaned);
+                yield d != null ? d : fallback;
+            }
+        };
+    }
+
+    public static double gapPx(Object raw, double fallback) {
+        if (raw == null) return fallback;
+        if (raw instanceof Number n) return n.doubleValue();
+        return gapPx(String.valueOf(raw), fallback);
+    }
+
+    public static Pos alignmentPos(String align, String justify, boolean isRow) {
+        String a = align == null ? "start" : align.toLowerCase();
+        String j = justify == null ? "start" : justify.toLowerCase();
+        if (isRow) {
+            // horizontal = justify, vertical = align
+            int h = switch (j) {
+                case "center" -> 1;
+                case "end" -> 2;
+                default -> 0;
+            };
+            int v = switch (a) {
+                case "center" -> 1;
+                case "end" -> 2;
+                case "baseline" -> 3;
+                default -> 0;
+            };
+            if (v == 3) {
+                return h == 1 ? Pos.BASELINE_CENTER : (h == 2 ? Pos.BASELINE_RIGHT : Pos.BASELINE_LEFT);
+            }
+            return switch (v * 3 + h) {
+                case 0 -> Pos.TOP_LEFT;
+                case 1 -> Pos.TOP_CENTER;
+                case 2 -> Pos.TOP_RIGHT;
+                case 3 -> Pos.CENTER_LEFT;
+                case 4 -> Pos.CENTER;
+                case 5 -> Pos.CENTER_RIGHT;
+                case 6 -> Pos.BOTTOM_LEFT;
+                case 7 -> Pos.BOTTOM_CENTER;
+                default -> Pos.BOTTOM_RIGHT;
+            };
+        } else {
+            // column: horizontal = align, vertical = justify
+            int h = switch (a) {
+                case "center" -> 1;
+                case "end" -> 2;
+                default -> 0;
+            };
+            int v = switch (j) {
+                case "center" -> 1;
+                case "end" -> 2;
+                default -> 0;
+            };
+            return switch (v * 3 + h) {
+                case 0 -> Pos.TOP_LEFT;
+                case 1 -> Pos.TOP_CENTER;
+                case 2 -> Pos.TOP_RIGHT;
+                case 3 -> Pos.CENTER_LEFT;
+                case 4 -> Pos.CENTER;
+                case 5 -> Pos.CENTER_RIGHT;
+                case 6 -> Pos.BOTTOM_LEFT;
+                case 7 -> Pos.BOTTOM_CENTER;
+                default -> Pos.BOTTOM_RIGHT;
+            };
+        }
+    }
+
+    // ── In-place DOM/scene-graph reconciliation ──────────────────────────────
+
+    /**
+     * Renders child UINodes via {@code ctx.render} and reconciles {@code target} in place
+     * without disturbing the list if the exact same node instances are already present.
+     */
+    public static void reconcileChildren(ObservableList<Node> target, List<UINode> children, RenderContext ctx) {
+        List<Node> desired = new ArrayList<>(children.size());
+        for (UINode child : children) {
+            if (child == null) continue;
+            Node rendered = ctx.render(child);
+            if (rendered != null) {
+                desired.add(rendered);
+            }
+        }
+        reconcileNodes(target, desired);
+    }
+
+    public static void reconcileNodes(ObservableList<Node> target, List<Node> desired) {
+        if (target.size() == desired.size()) {
+            boolean identical = true;
+            for (int i = 0; i < target.size(); i++) {
+                if (target.get(i) != desired.get(i)) {
+                    identical = false;
+                    break;
+                }
+            }
+            if (identical) return;
+        }
+        target.setAll(desired);
+    }
+
+    /**
+     * Patches a TextField / TextArea without stealing focus or clobbering the user's caret.
+     */
+    public static void patchTextInput(TextInputControl control, String nextValue) {
+        String safe = nextValue == null ? "" : nextValue;
+        if (Objects.equals(control.getText(), safe)) return;
+        if (control.isFocused()) return;
+        int caret = control.getCaretPosition();
+        control.setText(safe);
+        if (caret >= 0 && caret <= safe.length()) {
+            control.positionCaret(caret);
+        }
+    }
+
+    public static void setStyleFlag(Node node, String styleClass, boolean active) {
+        boolean has = node.getStyleClass().contains(styleClass);
+        if (active && !has) {
+            node.getStyleClass().add(styleClass);
+        } else if (!active && has) {
+            node.getStyleClass().remove(styleClass);
+        }
+    }
+
+    public static void setVariantClass(Node node, String prefix, String value, String... allValues) {
+        for (String v : allValues) {
+            node.getStyleClass().remove(prefix + v);
+        }
+        if (value != null && !value.isBlank()) {
+            String cls = prefix + value.trim().toLowerCase();
+            if (!node.getStyleClass().contains(cls)) {
+                node.getStyleClass().add(cls);
+            }
+        }
+    }
+
+    public static void applyStreamingState(Node node, RenderContext ctx) {
+        setStyleFlag(node, "openui-streaming", ctx != null && ctx.isStreaming());
+    }
+
+    // ── Two-way binding & FormScope helpers ──────────────────────────────────
+
+    public static Object readFieldValue(Props props, String fieldName, RenderContext ctx) {
+        if (props != null && ctx != null) {
+            Binding binding = props.binding("value");
+            if (binding != null) {
+                return ctx.read(binding);
+            }
+        }
+        if (ctx != null && ctx.form() != null && fieldName != null && !fieldName.isBlank()) {
+            Object v = ctx.form().value(fieldName);
+            if (v != null) return v;
+        }
+        return props != null ? props.raw("value") : null;
+    }
+
+    public static void writeFieldValue(Props props, String fieldName, Object value, RenderContext ctx) {
+        if (ctx == null) return;
+        Binding binding = props != null ? props.binding("value") : null;
+        if (binding != null) {
+            ctx.write(binding, value);
+        }
+        FormScope form = ctx.form();
+        if (form != null && fieldName != null && !fieldName.isBlank()) {
+            form.setValue(fieldName, value);
+        }
+    }
+
+    public static void registerFormField(Props props, String fieldName, RenderContext ctx) {
+        if (ctx == null || ctx.form() == null || fieldName == null || fieldName.isBlank()) return;
+        Object rules = props != null ? props.raw("rules") : null;
+        ctx.form().registerField(fieldName, rules);
+    }
+
+    public static String fieldError(String fieldName, RenderContext ctx) {
+        if (ctx == null || ctx.form() == null || fieldName == null || fieldName.isBlank()) return null;
+        return ctx.form().error(fieldName);
+    }
+
+    public static void dispatchIfPresent(ActionRef action, RenderContext ctx) {
+        if (action != null && ctx != null && !ctx.isStreaming()) {
+            ctx.dispatch(action);
+        }
+    }
+
+    // ── Theme & color helpers ────────────────────────────────────────────────
+
+    public static List<String> palette(RenderContext ctx) {
+        Theme theme = ctx != null ? ctx.theme() : null;
+        if (theme != null && theme.palette() != null && !theme.palette().isEmpty()) {
+            return theme.palette();
+        }
+        return DEFAULT_PALETTE;
+    }
+
+    public static String paletteHex(RenderContext ctx, int index) {
+        List<String> pal = palette(ctx);
+        return pal.get(Math.floorMod(index, pal.size()));
+    }
+
+    public static Color paletteColor(RenderContext ctx, int index) {
+        return parseColor(paletteHex(ctx, index), Color.web("#3B82F6"));
+    }
+
+    public static Color themeForeground(RenderContext ctx) {
+        Theme t = ctx != null ? ctx.theme() : null;
+        if (t != null && t.foreground() != null) return parseColor(t.foreground(), Color.web("#0F172A"));
+        return isDark(ctx) ? Color.web("#F1F5F9") : Color.web("#0F172A");
+    }
+
+    public static Color themeMuted(RenderContext ctx) {
+        Theme t = ctx != null ? ctx.theme() : null;
+        if (t != null && t.muted() != null) return parseColor(t.muted(), Color.web("#64748B"));
+        return isDark(ctx) ? Color.web("#94A3B8") : Color.web("#64748B");
+    }
+
+    public static Color themeBorder(RenderContext ctx) {
+        Theme t = ctx != null ? ctx.theme() : null;
+        if (t != null && t.border() != null) return parseColor(t.border(), Color.web("#E2E8F0"));
+        return isDark(ctx) ? Color.web("#334155") : Color.web("#E2E8F0");
+    }
+
+    public static Color themeSurface(RenderContext ctx) {
+        Theme t = ctx != null ? ctx.theme() : null;
+        if (t != null && t.surface() != null) return parseColor(t.surface(), Color.web("#FFFFFF"));
+        return isDark(ctx) ? Color.web("#1E293B") : Color.web("#FFFFFF");
+    }
+
+    public static Color themeAccent(RenderContext ctx) {
+        Theme t = ctx != null ? ctx.theme() : null;
+        if (t != null && t.accent() != null) return parseColor(t.accent(), Color.web("#3B82F6"));
+        return Color.web("#3B82F6");
+    }
+
+    public static boolean isDark(RenderContext ctx) {
+        return ctx != null && ctx.theme() != null && ctx.theme().dark();
+    }
+
+    public static Color parseColor(String hex, Color fallback) {
+        if (hex == null || hex.isBlank()) return fallback;
+        try {
+            return Color.web(hex.trim());
+        } catch (IllegalArgumentException ignored) {
+            return fallback;
+        }
+    }
+
+    // ── Async image loader ───────────────────────────────────────────────────
+
+    public static Image loadImageAsync(String src) {
+        if (src == null || src.isBlank()) return null;
+        String trimmed = src.trim();
+        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")
+                && !trimmed.startsWith("file:") && !trimmed.startsWith("data:")) {
+            return null;
+        }
+        return IMAGE_CACHE.computeIfAbsent(trimmed, url -> {
+            try {
+                return new Image(url, 0, 0, true, true, true);
+            } catch (IllegalArgumentException ex) {
+                return null;
+            }
+        });
+    }
+
+    public static String formatNumber(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) return "0";
+        if (value == Math.rint(value) && Math.abs(value) < 1e12) {
+            return String.format("%,d", (long) value);
+        }
+        return String.format("%,.2f", value);
+    }
+}

@@ -1,0 +1,1043 @@
+/* ==========================================================================
+ * openui-fx-components.css — Native JavaFX Light & Dark Design System
+ * Attach to any Scene or Parent containing an OpenUIView (.openui-root).
+ * Toggle dark mode by adding the ".openui-dark" class to the root container.
+ * ========================================================================== */
+
+.openui-root {
+    /* Core palette tokens (Light) */
+    -oui-bg: #F8FAFC;
+    -oui-surface: #FFFFFF;
+    -oui-surface-sunk: #F1F5F9;
+    -oui-surface-hover: #F8FAFC;
+    -oui-border: #E2E8F0;
+    -oui-border-strong: #CBD5E1;
+    -oui-fg: #0F172A;
+    -oui-fg-secondary: #334155;
+    -oui-muted: #64748B;
+    -oui-accent: #2563EB;
+    -oui-accent-hover: #1D4ED8;
+    -oui-accent-soft: #EFF6FF;
+    -oui-accent-fg: #FFFFFF;
+
+    /* Semantic colors */
+    -oui-info: #0284C7;
+    -oui-info-bg: #F0F9FF;
+    -oui-info-border: #BAE6FD;
+    -oui-success: #059669;
+    -oui-success-bg: #ECFDF5;
+    -oui-success-border: #A7F3D0;
+    -oui-warning: #D97706;
+    -oui-warning-bg: #FFFBEB;
+    -oui-warning-border: #FDE68A;
+    -oui-danger: #DC2626;
+    -oui-danger-bg: #FEF2F2;
+    -oui-danger-border: #FECACA;
+    -oui-neutral-bg: #F1F5F9;
+    -oui-neutral-border: #E2E8F0;
+
+    -fx-font-family: "Inter", "SF Pro Text", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    -fx-font-size: 13.5px;
+    -fx-background-color: -oui-bg;
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-root.openui-dark {
+    -oui-bg: #0B1120;
+    -oui-surface: #131C31;
+    -oui-surface-sunk: #0F172A;
+    -oui-surface-hover: #1E293B;
+    -oui-border: #25334A;
+    -oui-border-strong: #334155;
+    -oui-fg: #F8FAFC;
+    -oui-fg-secondary: #CBD5E1;
+    -oui-muted: #94A3B8;
+    -oui-accent: #3B82F6;
+    -oui-accent-hover: #60A5FA;
+    -oui-accent-soft: rgba(59, 130, 246, 0.16);
+    -oui-accent-fg: #FFFFFF;
+
+    -oui-info: #38BDF8;
+    -oui-info-bg: rgba(14, 165, 233, 0.14);
+    -oui-info-border: rgba(56, 189, 248, 0.35);
+    -oui-success: #34D399;
+    -oui-success-bg: rgba(16, 185, 129, 0.14);
+    -oui-success-border: rgba(52, 211, 153, 0.35);
+    -oui-warning: #FBBF24;
+    -oui-warning-bg: rgba(245, 158, 11, 0.14);
+    -oui-warning-border: rgba(251, 191, 36, 0.35);
+    -oui-danger: #F87171;
+    -oui-danger-bg: rgba(239, 68, 68, 0.14);
+    -oui-danger-border: rgba(248, 113, 113, 0.35);
+    -oui-neutral-bg: #1E293B;
+    -oui-neutral-border: #334155;
+}
+
+/* Streaming pending state */
+.openui-streaming {
+    -fx-opacity: 0.82;
+}
+
+/* ==========================================================================
+ * Layout: Stack, Card, Separator, Tabs, Accordion, Steps, Carousel, Modal
+ * ========================================================================== */
+
+.openui-stack {
+    -fx-background-color: transparent;
+}
+
+.openui-card {
+    -fx-padding: 16;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+}
+
+.openui-card-card {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.06), 10, 0.08, 0, 2);
+}
+
+.openui-dark .openui-card-card {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 12, 0.12, 0, 3);
+}
+
+.openui-card-sunk {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+}
+
+.openui-card-clear {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 4;
+}
+
+.openui-card-header {
+    -fx-spacing: 3;
+    -fx-padding: 0 0 6 0;
+}
+
+.openui-card-header-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-card-header-subtitle {
+    -fx-font-size: 13px;
+    -fx-text-fill: -oui-muted;
+}
+
+.openui-inline-header {
+    -fx-spacing: 2;
+    -fx-padding: 2 0 4 0;
+}
+
+.openui-inline-header-heading {
+    -fx-font-size: 14.5px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-inline-header-desc {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -oui-muted;
+}
+
+.openui-separator {
+    -fx-padding: 4 0;
+}
+.openui-separator .line {
+    -fx-border-color: -oui-border;
+    -fx-border-width: 0.75;
+}
+
+/* Tabs */
+.openui-tabs {
+    -fx-spacing: 12;
+}
+
+.openui-tabs-bar {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 10;
+    -fx-padding: 4;
+    -fx-spacing: 4;
+    -fx-border-color: -oui-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+
+.openui-tab-trigger {
+    -fx-background-color: transparent;
+    -fx-text-fill: -oui-muted;
+    -fx-font-weight: 600;
+    -fx-font-size: 13px;
+    -fx-padding: 6 14;
+    -fx-background-radius: 7;
+    -fx-cursor: hand;
+}
+
+.openui-tab-trigger:hover {
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-tab-trigger-active {
+    -fx-background-color: -oui-surface;
+    -fx-text-fill: -oui-fg;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.08), 4, 0, 0, 1);
+}
+
+.openui-tab-content {
+    -fx-spacing: 10;
+}
+
+/* Accordion */
+.openui-accordion {
+    -fx-spacing: 8;
+}
+
+.openui-accordion-item {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+
+.openui-accordion-trigger {
+    -fx-background-color: transparent;
+    -fx-padding: 12 14;
+    -fx-cursor: hand;
+    -fx-alignment: center-left;
+}
+
+.openui-accordion-trigger:hover {
+    -fx-background-color: -oui-surface-hover;
+    -fx-background-radius: 10;
+}
+
+.openui-accordion-title {
+    -fx-font-weight: 600;
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-accordion-body {
+    -fx-padding: 0 14 14 14;
+    -fx-spacing: 10;
+}
+
+/* Steps */
+.openui-steps {
+    -fx-spacing: 0;
+}
+
+.openui-step-badge {
+    -fx-min-width: 26;
+    -fx-min-height: 26;
+    -fx-max-width: 26;
+    -fx-max-height: 26;
+    -fx-background-color: -oui-accent;
+    -fx-text-fill: -oui-accent-fg;
+    -fx-background-radius: 999;
+    -fx-font-weight: 700;
+    -fx-font-size: 12px;
+    -fx-alignment: center;
+}
+
+.openui-step-connector {
+    -fx-min-width: 2;
+    -fx-max-width: 2;
+    -fx-background-color: -oui-border-strong;
+}
+
+.openui-step-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-step-details {
+    -fx-padding: 2 0 16 0;
+}
+
+/* Carousel */
+.openui-carousel {
+    -fx-spacing: 10;
+}
+
+.openui-carousel-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.openui-carousel-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.openui-carousel-slide {
+    -fx-min-width: 260;
+    -fx-pref-width: 290;
+    -fx-padding: 14;
+    -fx-spacing: 8;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+}
+
+.openui-carousel-slide-card {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+}
+
+.openui-carousel-slide-sunk {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+}
+
+.openui-carousel-nav-btn {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-text-fill: -oui-fg;
+    -fx-cursor: hand;
+}
+.openui-carousel-nav-btn:hover {
+    -fx-background-color: -oui-surface-sunk;
+}
+
+/* Modal */
+.openui-modal-sheet {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 20;
+    -fx-spacing: 14;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 28, 0.15, 0, 10);
+}
+
+.openui-modal-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-fg;
+}
+
+/* ==========================================================================
+ * Content: TextContent, Markdown, Callout, TextCallout, CodeBlock, Images
+ * ========================================================================== */
+
+.openui-text-content {
+    -fx-text-fill: -oui-fg;
+}
+.openui-text-small {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-muted;
+}
+.openui-text-default {
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -oui-fg;
+}
+.openui-text-large {
+    -fx-font-size: 17px;
+    -fx-text-fill: -oui-fg;
+}
+.openui-text-small-heavy {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-fg;
+}
+.openui-text-large-heavy {
+    -fx-font-size: 24px;
+    -fx-font-weight: 800;
+    -fx-text-fill: -oui-fg;
+}
+
+.openui-markdown-card {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 14;
+}
+
+.openui-markdown-sunk {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 14;
+}
+
+.openui-md-text {
+    -fx-fill: -oui-fg;
+}
+.openui-md-bold {
+    -fx-font-weight: 700;
+}
+.openui-md-italic {
+    -fx-font-style: italic;
+}
+.openui-md-h1 .openui-md-text { -fx-font-size: 20px; -fx-font-weight: 800; }
+.openui-md-h2 .openui-md-text { -fx-font-size: 17px; -fx-font-weight: 700; }
+.openui-md-h3 .openui-md-text { -fx-font-size: 15px; -fx-font-weight: 700; }
+.openui-md-h4 .openui-md-text { -fx-font-size: 13.5px; -fx-font-weight: 700; }
+.openui-md-bullet {
+    -fx-text-fill: -oui-accent;
+    -fx-font-weight: 700;
+}
+.openui-md-inline-code {
+    -fx-font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+    -fx-font-size: 12px;
+    -fx-background-color: -oui-surface-sunk;
+    -fx-text-fill: -oui-accent;
+    -fx-padding: 1 5;
+    -fx-background-radius: 4;
+}
+.openui-md-link {
+    -fx-text-fill: -oui-accent;
+    -fx-padding: 0;
+}
+.openui-md-blockquote {
+    -fx-border-color: transparent transparent transparent -oui-accent;
+    -fx-border-width: 0 0 0 3;
+    -fx-padding: 4 0 4 12;
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 0 6 6 0;
+}
+.openui-md-citation {
+    -fx-background-color: -oui-accent-soft;
+    -fx-text-fill: -oui-accent;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 0 5;
+    -fx-background-radius: 999;
+}
+
+/* Callout & TextCallout */
+.openui-callout {
+    -fx-padding: 12 14;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-spacing: 10;
+}
+.openui-callout-info {
+    -fx-background-color: -oui-info-bg;
+    -fx-border-color: -oui-info-border;
+}
+.openui-callout-success {
+    -fx-background-color: -oui-success-bg;
+    -fx-border-color: -oui-success-border;
+}
+.openui-callout-warning {
+    -fx-background-color: -oui-warning-bg;
+    -fx-border-color: -oui-warning-border;
+}
+.openui-callout-error, .openui-callout-danger {
+    -fx-background-color: -oui-danger-bg;
+    -fx-border-color: -oui-danger-border;
+}
+.openui-callout-neutral {
+    -fx-background-color: -oui-neutral-bg;
+    -fx-border-color: -oui-neutral-border;
+}
+.openui-callout-title {
+    -fx-font-weight: 700;
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -oui-fg;
+}
+.openui-callout-desc {
+    -fx-font-size: 13px;
+    -fx-text-fill: -oui-fg-secondary;
+}
+
+.openui-text-callout {
+    -fx-padding: 10 14;
+    -fx-border-width: 0 0 0 3.5;
+    -fx-background-radius: 0 8 8 0;
+    -fx-spacing: 3;
+}
+.openui-text-callout-neutral { -fx-border-color: -oui-border-strong; -fx-background-color: -oui-neutral-bg; }
+.openui-text-callout-info    { -fx-border-color: -oui-info;          -fx-background-color: -oui-info-bg; }
+.openui-text-callout-success { -fx-border-color: -oui-success;       -fx-background-color: -oui-success-bg; }
+.openui-text-callout-warning { -fx-border-color: -oui-warning;       -fx-background-color: -oui-warning-bg; }
+.openui-text-callout-danger  { -fx-border-color: -oui-danger;        -fx-background-color: -oui-danger-bg; }
+
+/* CodeBlock */
+.openui-codeblock {
+    -fx-background-color: #0F172A;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 0;
+}
+.openui-codeblock-header {
+    -fx-background-color: #1E293B;
+    -fx-background-radius: 9 9 0 0;
+    -fx-padding: 7 12;
+    -fx-alignment: center-left;
+}
+.openui-codeblock-lang {
+    -fx-font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #94A3B8;
+}
+.openui-codeblock-copy {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-text-fill: #E2E8F0;
+    -fx-font-size: 11px;
+    -fx-padding: 3 8;
+    -fx-background-radius: 5;
+    -fx-cursor: hand;
+}
+.openui-codeblock-copy:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.16);
+}
+.openui-codeblock-text {
+    -fx-font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #E2E8F0;
+    -fx-padding: 12;
+}
+
+/* Images */
+.openui-image-frame {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 10;
+    -fx-border-color: -oui-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+.openui-image-placeholder {
+    -fx-text-fill: -oui-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 18;
+}
+.openui-image-caption {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-muted;
+    -fx-padding: 4 2 0 2;
+}
+
+/* ==========================================================================
+ * Buttons & Icons
+ * ========================================================================== */
+
+.openui-btn {
+    -fx-font-weight: 600;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-cursor: hand;
+    -fx-padding: 8 15;
+    -fx-font-size: 13px;
+}
+.openui-btn-primary {
+    -fx-background-color: -oui-accent;
+    -fx-text-fill: -oui-accent-fg;
+    -fx-border-color: transparent;
+}
+.openui-btn-primary:hover {
+    -fx-background-color: -oui-accent-hover;
+}
+.openui-btn-secondary {
+    -fx-background-color: -oui-surface;
+    -fx-text-fill: -oui-fg;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+}
+.openui-btn-secondary:hover {
+    -fx-background-color: -oui-surface-sunk;
+}
+.openui-btn-tertiary {
+    -fx-background-color: transparent;
+    -fx-text-fill: -oui-fg-secondary;
+    -fx-border-color: transparent;
+}
+.openui-btn-tertiary:hover {
+    -fx-background-color: -oui-surface-sunk;
+}
+.openui-btn-destructive.openui-btn-primary {
+    -fx-background-color: -oui-danger;
+    -fx-text-fill: #FFFFFF;
+}
+.openui-btn-destructive.openui-btn-secondary {
+    -fx-text-fill: -oui-danger;
+    -fx-border-color: -oui-danger-border;
+    -fx-background-color: -oui-danger-bg;
+}
+.openui-btn-destructive.openui-btn-tertiary {
+    -fx-text-fill: -oui-danger;
+}
+.openui-btn-extra-small { -fx-padding: 4 9; -fx-font-size: 11.5px; }
+.openui-btn-small       { -fx-padding: 6 12; -fx-font-size: 12.5px; }
+.openui-btn-medium      { -fx-padding: 8 15; -fx-font-size: 13px; }
+.openui-btn-large       { -fx-padding: 10 20; -fx-font-size: 14.5px; }
+
+.openui-icon-btn {
+    -fx-padding: 7;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+}
+.openui-icon-btn-circle {
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+}
+
+.openui-icon-path {
+    -fx-stroke: -oui-fg-secondary;
+}
+.openui-btn-primary .openui-icon-path {
+    -fx-stroke: #FFFFFF;
+}
+
+/* ==========================================================================
+ * Data Display: Tag, TagBlock, EntityList, ListBlock, ListItem
+ * ========================================================================== */
+
+.openui-tag {
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-padding: 3 9;
+    -fx-alignment: center;
+    -fx-spacing: 5;
+}
+.openui-tag-sm { -fx-padding: 2 7; }
+.openui-tag-md { -fx-padding: 3 10; }
+.openui-tag-lg { -fx-padding: 5 12; }
+.openui-tag-label {
+    -fx-font-weight: 600;
+    -fx-font-size: 11.5px;
+}
+.openui-tag-lg .openui-tag-label { -fx-font-size: 13px; }
+
+.openui-tag-neutral { -fx-background-color: -oui-neutral-bg; -fx-border-color: -oui-neutral-border; }
+.openui-tag-neutral .openui-tag-label { -fx-text-fill: -oui-fg-secondary; }
+.openui-tag-info    { -fx-background-color: -oui-info-bg;    -fx-border-color: -oui-info-border; }
+.openui-tag-info .openui-tag-label { -fx-text-fill: -oui-info; }
+.openui-tag-success { -fx-background-color: -oui-success-bg; -fx-border-color: -oui-success-border; }
+.openui-tag-success .openui-tag-label { -fx-text-fill: -oui-success; }
+.openui-tag-warning { -fx-background-color: -oui-warning-bg; -fx-border-color: -oui-warning-border; }
+.openui-tag-warning .openui-tag-label { -fx-text-fill: -oui-warning; }
+.openui-tag-danger  { -fx-background-color: -oui-danger-bg;  -fx-border-color: -oui-danger-border; }
+.openui-tag-danger .openui-tag-label { -fx-text-fill: -oui-danger; }
+
+.openui-entity-list {
+    -fx-spacing: 0;
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-border-width: 1;
+}
+.openui-entity-row {
+    -fx-padding: 9 12;
+    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-entity-list-small .openui-entity-row {
+    -fx-padding: 6 10;
+}
+.openui-entity-header {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 9 9 0 0;
+    -fx-font-weight: 700;
+}
+.openui-entity-footer {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 0 0 9 9;
+    -fx-border-width: 1 0 0 0;
+    -fx-border-color: -oui-border transparent transparent transparent;
+    -fx-font-weight: 700;
+}
+.openui-entity-left { -fx-text-fill: -oui-muted; -fx-font-size: 13px; }
+.openui-entity-right { -fx-text-fill: -oui-fg; -fx-font-weight: 600; -fx-font-size: 13px; }
+.openui-entity-number { -fx-font-family: "JetBrains Mono", "SF Mono", monospace; }
+
+.openui-list-block {
+    -fx-spacing: 6;
+}
+.openui-list-item {
+    -fx-padding: 10 12;
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-alignment: center-left;
+}
+.openui-list-item-clickable {
+    -fx-cursor: hand;
+}
+.openui-list-item-clickable:hover {
+    -fx-background-color: -oui-surface-hover;
+    -fx-border-color: -oui-accent;
+}
+.openui-list-item-small {
+    -fx-padding: 7 10;
+}
+.openui-list-badge {
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-background-color: -oui-accent-soft;
+    -fx-text-fill: -oui-accent;
+    -fx-font-weight: 700;
+    -fx-font-size: 12px;
+    -fx-background-radius: 999;
+    -fx-alignment: center;
+}
+.openui-list-title { -fx-font-weight: 600; -fx-text-fill: -oui-fg; -fx-font-size: 13.5px; }
+.openui-list-subtitle { -fx-text-fill: -oui-muted; -fx-font-size: 12px; }
+.openui-list-action-label { -fx-text-fill: -oui-accent; -fx-font-weight: 600; -fx-font-size: 12px; }
+
+/* ==========================================================================
+ * Tables: Table & EditableTable
+ * ========================================================================== */
+
+.openui-table-wrapper {
+    -fx-spacing: 8;
+}
+.openui-table-grid {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+.openui-table-header-row {
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 9 9 0 0;
+    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-table-header-cell {
+    -fx-padding: 10 12;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-muted;
+}
+.openui-table-row {
+    -fx-border-color: transparent transparent -oui-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.openui-table-row:hover {
+    -fx-background-color: -oui-surface-hover;
+}
+.openui-table-cell {
+    -fx-padding: 9 12;
+    -fx-text-fill: -oui-fg;
+    -fx-font-size: 13px;
+}
+.openui-table-cell-number {
+    -fx-font-family: "JetBrains Mono", "SF Mono", monospace;
+    -fx-alignment: center-right;
+}
+.openui-table-pagination {
+    -fx-alignment: center-right;
+    -fx-spacing: 8;
+}
+.openui-table-page-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-muted;
+}
+
+/* ==========================================================================
+ * Forms: Form, FormControl, Input, TextArea, Select, DatePicker, Slider,
+ * CheckBoxGroup, RadioGroup, SwitchGroup, Chips, OptionCards
+ * ========================================================================== */
+
+.openui-form {
+    -fx-spacing: 14;
+}
+.openui-form-control {
+    -fx-spacing: 5;
+}
+.openui-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -oui-fg;
+}
+.openui-form-hint {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -oui-muted;
+}
+.openui-form-error {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -oui-danger;
+}
+
+.openui-input, .openui-textarea, .openui-select, .openui-datepicker {
+    -fx-background-color: -oui-surface;
+    -fx-text-fill: -oui-fg;
+    -fx-prompt-text-fill: -oui-muted;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 7 10;
+}
+.openui-input:focused, .openui-textarea:focused, .openui-select:focused, .openui-datepicker:focused {
+    -fx-border-color: -oui-accent;
+    -fx-effect: dropshadow(gaussian, rgba(37, 99, 235, 0.2), 6, 0.1, 0, 0);
+}
+.openui-textarea .content {
+    -fx-background-color: -oui-surface;
+    -fx-background-radius: 7;
+}
+.openui-select {
+    -fx-padding: 2 6;
+}
+.openui-select .list-cell {
+    -fx-text-fill: -oui-fg;
+    -fx-background-color: transparent;
+}
+.openui-datepicker {
+    -fx-padding: 1;
+}
+.openui-datepicker .text-field {
+    -fx-background-color: transparent;
+    -fx-text-fill: -oui-fg;
+    -fx-border-width: 0;
+}
+
+.openui-input-error {
+    -fx-border-color: -oui-danger;
+}
+
+/* CheckBox / Radio / Switch items */
+.openui-choice-group {
+    -fx-spacing: 8;
+}
+.openui-choice-item {
+    -fx-spacing: 8;
+    -fx-padding: 6 8;
+    -fx-background-radius: 8;
+}
+.openui-choice-label {
+    -fx-font-weight: 600;
+    -fx-text-fill: -oui-fg;
+    -fx-font-size: 13px;
+}
+.openui-choice-desc {
+    -fx-text-fill: -oui-muted;
+    -fx-font-size: 12px;
+}
+
+/* Custom toggle switch */
+.openui-switch-track {
+    -fx-min-width: 40;
+    -fx-max-width: 40;
+    -fx-min-height: 22;
+    -fx-max-height: 22;
+    -fx-background-radius: 999;
+    -fx-background-color: -oui-border-strong;
+    -fx-padding: 2;
+    -fx-cursor: hand;
+}
+.openui-switch-track-on {
+    -fx-background-color: -oui-accent;
+}
+.openui-switch-thumb {
+    -fx-fill: #FFFFFF;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 3, 0, 0, 1);
+}
+
+/* Chips */
+.openui-chips {
+    -fx-hgap: 8;
+    -fx-vgap: 8;
+}
+.openui-chip {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border-strong;
+    -fx-border-width: 1;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-padding: 6 13;
+    -fx-text-fill: -oui-fg;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+.openui-chip:hover {
+    -fx-background-color: -oui-surface-sunk;
+}
+.openui-chip-selected {
+    -fx-background-color: -oui-accent-soft;
+    -fx-border-color: -oui-accent;
+    -fx-text-fill: -oui-accent;
+}
+
+/* OptionCards */
+.openui-option-cards {
+    -fx-hgap: 10;
+    -fx-vgap: 10;
+}
+.openui-option-card {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1.5;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 14;
+    -fx-spacing: 6;
+    -fx-min-width: 150;
+    -fx-cursor: hand;
+}
+.openui-option-card:hover {
+    -fx-border-color: -oui-border-strong;
+    -fx-background-color: -oui-surface-hover;
+}
+.openui-option-card-selected {
+    -fx-border-color: -oui-accent;
+    -fx-background-color: -oui-accent-soft;
+}
+.openui-option-card-title {
+    -fx-font-weight: 700;
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -oui-fg;
+}
+.openui-option-card-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-muted;
+}
+
+/* Slider */
+.openui-slider-box {
+    -fx-spacing: 6;
+}
+.openui-slider-value {
+    -fx-font-family: "JetBrains Mono", "SF Mono", monospace;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -oui-accent;
+}
+
+/* ==========================================================================
+ * Charts
+ * ========================================================================== */
+
+.openui-chart-container {
+    -fx-spacing: 8;
+    -fx-padding: 6 0;
+}
+.openui-chart-legend {
+    -fx-padding: 4 0 0 0;
+}
+.openui-chart-legend-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-muted;
+}
+.openui-chart .chart-plot-background {
+    -fx-background-color: transparent;
+}
+.openui-chart .chart-horizontal-grid-lines,
+.openui-chart .chart-vertical-grid-lines {
+    -fx-stroke: -oui-border;
+    -fx-stroke-dash-array: 3 3;
+}
+.openui-chart .axis {
+    -fx-tick-label-fill: -oui-muted;
+}
+.openui-chart .axis-label {
+    -fx-text-fill: -oui-muted;
+    -fx-font-size: 12px;
+}
+.openui-chart .chart-legend {
+    -fx-background-color: transparent;
+}
+.openui-chart .chart-legend-item {
+    -fx-text-fill: -oui-fg-secondary;
+}
+
+/* ==========================================================================
+ * Card Building Blocks & Card Blocks (Snippet, Overview, Context, Composite, Visual)
+ * ========================================================================== */
+
+.openui-card-block-grid {
+    -fx-hgap: 12;
+    -fx-vgap: 12;
+}
+.openui-card-tile {
+    -fx-background-color: -oui-surface;
+    -fx-border-color: -oui-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 14;
+    -fx-spacing: 10;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.05), 8, 0.05, 0, 2);
+}
+.openui-card-tile-clickable {
+    -fx-cursor: hand;
+}
+.openui-card-tile-clickable:hover {
+    -fx-border-color: -oui-accent;
+}
+.openui-card-tile-gray {
+    -fx-background-color: -oui-surface-sunk;
+}
+
+.openui-inline-text-xs { -fx-font-size: 11px; -fx-text-fill: -oui-fg; }
+.openui-inline-text-sm { -fx-font-size: 13px; -fx-text-fill: -oui-fg; }
+.openui-inline-text-md { -fx-font-size: 15px; -fx-text-fill: -oui-fg; }
+.openui-inline-text-lg { -fx-font-size: 18px; -fx-text-fill: -oui-fg; }
+.openui-inline-bold    { -fx-font-weight: 700; }
+.openui-inline-number  { -fx-font-family: "JetBrains Mono", "SF Mono", monospace; }
+.openui-inline-subtext { -fx-font-size: 12px; -fx-text-fill: -oui-muted; }
+
+.openui-icon-badge {
+    -fx-background-radius: 8;
+    -fx-padding: 6;
+    -fx-alignment: center;
+}
+.openui-icon-badge-neutral  { -fx-background-color: -oui-neutral-bg; }
+.openui-icon-badge-info     { -fx-background-color: -oui-info-bg; }
+.openui-icon-badge-success  { -fx-background-color: -oui-success-bg; }
+.openui-icon-badge-warning  { -fx-background-color: -oui-warning-bg; }
+.openui-icon-badge-danger   { -fx-background-color: -oui-danger-bg; }
+.openui-icon-badge-inverted { -fx-background-color: -oui-fg; }
+.openui-icon-badge-filled   { -fx-background-color: -oui-accent; }
+.openui-icon-badge-soft     { -fx-background-color: -oui-accent-soft; }
+
+.openui-metric-value {
+    -fx-font-size: 22px;
+    -fx-font-weight: 800;
+    -fx-text-fill: -oui-fg;
+}
+.openui-metric-prev {
+    -fx-font-size: 14px;
+    -fx-text-fill: -oui-muted;
+}
+.openui-metric-subtext {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-muted;
+}
+.openui-trend-up {
+    -fx-background-color: -oui-success-bg;
+    -fx-text-fill: -oui-success;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 2 7;
+    -fx-background-radius: 999;
+}
+.openui-trend-down {
+    -fx-background-color: -oui-danger-bg;
+    -fx-text-fill: -oui-danger;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 2 7;
+    -fx-background-radius: 999;
+}

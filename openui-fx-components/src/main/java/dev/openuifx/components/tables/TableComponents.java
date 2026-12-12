@@ -1,0 +1,457 @@
+package dev.openuifx.components.tables;
+
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.support.IconGlyphs;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Table components (3): Table, Col, EditableTable.
+ */
+public final class TableComponents {
+
+    private static final int PAGE_SIZE = 10;
+
+    private TableComponents() {}
+
+    public static void register(ComponentRegistry registry) {
+        registry.register("Table", new TableComponent());
+        registry.register("Col", new ColComponent());
+        registry.register("EditableTable", new EditableTableComponent());
+    }
+
+    // ── 31. Table & 32. Col ──────────────────────────────────────────────────
+
+    private record ColDef(String label, List<Object> data, String type) {}
+
+    private static final class TableState {
+        int currentPage = 0;
+        List<ColDef> lastCols = List.of();
+        RenderContext lastCtx;
+        final GridPane grid = new GridPane();
+        final HBox pager = new HBox(8);
+        final Label pageInfo = new Label();
+        final Button prevBtn = new Button();
+        final Button nextBtn = new Button();
+    }
+
+    public static final class TableComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox wrapper = new VBox(8);
+            wrapper.getStyleClass().add("openui-table-wrapper");
+
+            TableState state = new TableState();
+            state.grid.getStyleClass().add("openui-table-grid");
+            state.grid.setMaxWidth(Double.MAX_VALUE);
+
+            ScrollPane scroller = new ScrollPane(state.grid);
+            scroller.getStyleClass().add("openui-carousel-scroll");
+            scroller.setFitToWidth(true);
+            scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+
+            state.prevBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            state.prevBtn.setGraphic(IconGlyphs.createIcon("chevron-left", null, 14));
+            state.prevBtn.setOnAction(e -> {
+                if (state.currentPage > 0) {
+                    state.currentPage--;
+                    renderPage(state);
+                }
+            });
+
+            state.nextBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            state.nextBtn.setGraphic(IconGlyphs.createIcon("chevron-right", null, 14));
+            state.nextBtn.setOnAction(e -> {
+                int totalPages = totalPages(state.lastCols);
+                if (state.currentPage < totalPages - 1) {
+                    state.currentPage++;
+                    renderPage(state);
+                }
+            });
+
+            state.pageInfo.getStyleClass().add("openui-table-page-label");
+            state.pager.getStyleClass().add("openui-table-pagination");
+            state.pager.setAlignment(Pos.CENTER_RIGHT);
+            state.pager.getChildren().addAll(state.prevBtn, state.pageInfo, state.nextBtn);
+
+            wrapper.getChildren().addAll(scroller, state.pager);
+            wrapper.getProperties().put("openui.table.state", state);
+            update(wrapper, node, ctx);
+            return wrapper;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox wrapper)) return false;
+            if (!(wrapper.getProperties().get("openui.table.state") instanceof TableState state)) return false;
+
+            List<UINode> colNodes = ComponentSupport.uiChildren(node.props(), "columns");
+            List<ColDef> cols = new ArrayList<>(colNodes.size());
+            for (UINode col : colNodes) {
+                String label = ComponentSupport.str(col.props(), "label", "");
+                String type = ComponentSupport.str(col.props(), "type", "string");
+                List<Object> data = col.props().list("data");
+                if (data == null || data.isEmpty()) {
+                    Object raw = col.props().raw("data");
+                    data = ComponentSupport.asList(raw);
+                }
+                cols.add(new ColDef(label, data, type));
+            }
+
+            state.lastCols = cols;
+            state.lastCtx = ctx;
+            renderPage(state);
+            ComponentSupport.applyStreamingState(wrapper, ctx);
+            return true;
+        }
+
+        private int rowCount(List<ColDef> cols) {
+            int max = 0;
+            for (ColDef c : cols) {
+                max = Math.max(max, c.data().size());
+            }
+            return max;
+        }
+
+        private int totalPages(List<ColDef> cols) {
+            int rows = rowCount(cols);
+            return Math.max(1, (int) Math.ceil(rows / (double) PAGE_SIZE));
+        }
+
+        private void renderPage(TableState state) {
+            GridPane grid = state.grid;
+            grid.getChildren().clear();
+            grid.getColumnConstraints().clear();
+
+            List<ColDef> cols = state.lastCols;
+            if (cols.isEmpty()) {
+                state.pager.setVisible(false);
+                state.pager.setManaged(false);
+                return;
+            }
+
+            for (int c = 0; c < cols.size(); c++) {
+                ColumnConstraints cc = new ColumnConstraints();
+                cc.setHgrow(Priority.ALWAYS);
+                cc.setMinWidth(80);
+                grid.getColumnConstraints().add(cc);
+
+                Label hdr = new Label(cols.get(c).label());
+                hdr.getStyleClass().add("openui-table-header-cell");
+                hdr.setMaxWidth(Double.MAX_VALUE);
+                if ("number".equalsIgnoreCase(cols.get(c).type())) {
+                    hdr.setAlignment(Pos.CENTER_RIGHT);
+                }
+                HBox hdrWrap = new HBox(hdr);
+                hdrWrap.getStyleClass().add("openui-table-header-row");
+                HBox.setHgrow(hdr, Priority.ALWAYS);
+                grid.add(hdrWrap, c, 0);
+            }
+
+            int totalRows = rowCount(cols);
+            int totalPages = totalPages(cols);
+            state.currentPage = Math.min(state.currentPage, totalPages - 1);
+            int start = state.currentPage * PAGE_SIZE;
+            int end = Math.min(start + PAGE_SIZE, totalRows);
+
+            for (int ri = start; ri < end; ri++) {
+                int gridRow = (ri - start) + 1;
+                for (int ci = 0; ci < cols.size(); ci++) {
+                    ColDef col = cols.get(ci);
+                    Object cell = ri < col.data().size() ? col.data().get(ri) : null;
+
+                    HBox cellWrap = new HBox();
+                    cellWrap.getStyleClass().add("openui-table-row");
+                    cellWrap.setAlignment("number".equalsIgnoreCase(col.type()) ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+                    cellWrap.setPadding(new Insets(8, 12, 8, 12));
+
+                    if (cell instanceof UINode uiCell && state.lastCtx != null) {
+                        Node rendered = state.lastCtx.render(uiCell);
+                        if (rendered != null) cellWrap.getChildren().add(rendered);
+                    } else {
+                        String text = formatCell(cell, col.type());
+                        Label l = new Label(text);
+                        l.getStyleClass().add("openui-table-cell");
+                        l.setPadding(Insets.EMPTY);
+                        if ("number".equalsIgnoreCase(col.type())) {
+                            l.getStyleClass().add("openui-table-cell-number");
+                        }
+                        l.setWrapText(true);
+                        cellWrap.getChildren().add(l);
+                    }
+                    grid.add(cellWrap, ci, gridRow);
+                }
+            }
+
+            boolean showPager = totalPages > 1;
+            state.pager.setVisible(showPager);
+            state.pager.setManaged(showPager);
+            if (showPager) {
+                state.pageInfo.setText((state.currentPage + 1) + " / " + totalPages);
+                state.prevBtn.setDisable(state.currentPage <= 0);
+                state.nextBtn.setDisable(state.currentPage >= totalPages - 1);
+            }
+        }
+
+        private String formatCell(Object cell, String type) {
+            if (cell == null) return "";
+            if ("number".equalsIgnoreCase(type)) {
+                Double d = ComponentSupport.toDouble(cell);
+                if (d != null) return ComponentSupport.formatNumber(d);
+            }
+            return String.valueOf(cell);
+        }
+    }
+
+    public static final class ColComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            Label l = new Label(ComponentSupport.str(node.props(), "label", ""));
+            l.getStyleClass().add("openui-table-header-cell");
+            return l;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Label l)) return false;
+            l.setText(ComponentSupport.str(node.props(), "label", ""));
+            return true;
+        }
+    }
+
+    // ── 33. EditableTable ────────────────────────────────────────────────────
+
+    private record EditCol(String type, String key, String header, Double width, List<SelectOpt> options) {}
+    private record SelectOpt(String value, String label) {}
+
+    private static final class EditableTableState {
+        String name = "";
+        List<EditCol> columns = List.of();
+        final List<Map<String, Object>> rows = new ArrayList<>();
+        boolean userEdited = false;
+        RenderContext lastCtx;
+        final GridPane grid = new GridPane();
+        final Label statusLbl = new Label();
+    }
+
+    public static final class EditableTableComponent implements FxComponent {
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox wrapper = new VBox(10);
+            wrapper.getStyleClass().add("openui-table-wrapper");
+
+            EditableTableState state = new EditableTableState();
+            state.grid.getStyleClass().add("openui-table-grid");
+
+            ScrollPane scroller = new ScrollPane(state.grid);
+            scroller.getStyleClass().add("openui-carousel-scroll");
+            scroller.setFitToWidth(true);
+            scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+
+            Button addRowBtn = new Button("+ Add Row");
+            addRowBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            addRowBtn.setOnAction(e -> {
+                state.userEdited = true;
+                List<Object> emptyVals = new ArrayList<>();
+                for (int i = 0; i < state.columns.size(); i++) emptyVals.add("");
+                Map<String, Object> newRow = new LinkedHashMap<>();
+                newRow.put("id", "row-" + (state.rows.size() + 1));
+                newRow.put("values", emptyVals);
+                state.rows.add(newRow);
+                syncToForm(state);
+                rebuildGrid(state);
+            });
+
+            Button saveBtn = new Button("Save Changes");
+            saveBtn.getStyleClass().addAll("openui-btn", "openui-btn-primary", "openui-btn-small");
+            saveBtn.setOnAction(e -> {
+                syncToForm(state);
+                state.statusLbl.setText("Saved " + state.rows.size() + " rows");
+            });
+
+            state.statusLbl.getStyleClass().add("openui-form-hint");
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+            HBox footer = new HBox(8, addRowBtn, state.statusLbl, spacer, saveBtn);
+            footer.setAlignment(Pos.CENTER_LEFT);
+
+            wrapper.getChildren().addAll(scroller, footer);
+            wrapper.getProperties().put("openui.editable.state", state);
+            update(wrapper, node, ctx);
+            return wrapper;
+        }
+
+        @Override
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof VBox wrapper)) return false;
+            if (!(wrapper.getProperties().get("openui.editable.state") instanceof EditableTableState state)) return false;
+
+            state.lastCtx = ctx;
+            state.name = ComponentSupport.str(node.props(), "name", "editable-table");
+
+            List<EditCol> cols = new ArrayList<>();
+            for (Object colObj : node.props().list("columns")) {
+                Map<String, Object> m = ComponentSupport.asMap(colObj);
+                List<SelectOpt> opts = new ArrayList<>();
+                for (Object optObj : ComponentSupport.asList(m.get("options"))) {
+                    Map<String, Object> om = ComponentSupport.asMap(optObj);
+                    if (!om.isEmpty()) {
+                        opts.add(new SelectOpt(
+                                ComponentSupport.mapStr(om, "value", ""),
+                                ComponentSupport.mapStr(om, "label", ComponentSupport.mapStr(om, "value", ""))
+                        ));
+                    }
+                }
+                cols.add(new EditCol(
+                        ComponentSupport.mapStr(m, "type", "text"),
+                        ComponentSupport.mapStr(m, "key", "col"),
+                        ComponentSupport.mapStr(m, "header", ""),
+                        ComponentSupport.toDouble(m.get("width")),
+                        opts
+                ));
+            }
+
+            boolean columnsChanged = !Objects.equals(state.columns, cols);
+            state.columns = cols;
+
+            if (!state.userEdited) {
+                List<Map<String, Object>> incoming = new ArrayList<>();
+                for (Object rowObj : node.props().list("data")) {
+                    Map<String, Object> m = ComponentSupport.asMap(rowObj);
+                    Map<String, Object> copy = new LinkedHashMap<>();
+                    copy.put("id", ComponentSupport.mapStr(m, "id", "row-" + incoming.size()));
+                    copy.put("values", new ArrayList<>(ComponentSupport.asList(m.get("values"))));
+                    incoming.add(copy);
+                }
+                if (columnsChanged || !Objects.equals(state.rows, incoming)) {
+                    state.rows.clear();
+                    state.rows.addAll(incoming);
+                    rebuildGrid(state);
+                }
+            } else if (columnsChanged) {
+                rebuildGrid(state);
+            }
+
+            ComponentSupport.applyStreamingState(wrapper, ctx);
+            return true;
+        }
+
+        private void syncToForm(EditableTableState state) {
+            if (state.lastCtx != null && state.lastCtx.form() != null && !state.name.isBlank()) {
+                state.lastCtx.form().setValue(state.name, new ArrayList<>(state.rows));
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private void rebuildGrid(EditableTableState state) {
+            GridPane grid = state.grid;
+            grid.getChildren().clear();
+            grid.getColumnConstraints().clear();
+
+            for (int c = 0; c < state.columns.size(); c++) {
+                EditCol col = state.columns.get(c);
+                ColumnConstraints cc = new ColumnConstraints();
+                cc.setHgrow(Priority.ALWAYS);
+                cc.setMinWidth(col.width() != null ? col.width() : 110);
+                grid.getColumnConstraints().add(cc);
+
+                Label hdr = new Label(col.header());
+                hdr.getStyleClass().add("openui-table-header-cell");
+                hdr.setMaxWidth(Double.MAX_VALUE);
+                HBox wrap = new HBox(hdr);
+                wrap.getStyleClass().add("openui-table-header-row");
+                HBox.setHgrow(hdr, Priority.ALWAYS);
+                grid.add(wrap, c, 0);
+            }
+
+            for (int r = 0; r < state.rows.size(); r++) {
+                final int rowIdx = r;
+                Map<String, Object> rowMap = state.rows.get(r);
+                List<Object> vals = (List<Object>) rowMap.computeIfAbsent("values", k -> new ArrayList<>());
+                while (vals.size() < state.columns.size()) vals.add("");
+
+                for (int c = 0; c < state.columns.size(); c++) {
+                    final int colIdx = c;
+                    EditCol col = state.columns.get(c);
+                    String currentVal = vals.get(c) == null ? "" : String.valueOf(vals.get(c));
+
+                    Node editor = buildEditor(col, currentVal, nextVal -> {
+                        state.userEdited = true;
+                        vals.set(colIdx, nextVal);
+                        syncToForm(state);
+                    });
+
+                    HBox cell = new HBox(editor);
+                    cell.getStyleClass().add("openui-table-row");
+                    cell.setPadding(new Insets(5, 8, 5, 8));
+                    HBox.setHgrow(editor, Priority.ALWAYS);
+                    grid.add(cell, c, rowIdx + 1);
+                }
+            }
+        }
+
+        private Node buildEditor(EditCol col, String initial, java.util.function.Consumer<Object> onChange) {
+            return switch (col.type().toLowerCase()) {
+                case "select" -> {
+                    ComboBox<String> cb = new ComboBox<>();
+                    cb.getStyleClass().add("openui-select");
+                    cb.setMaxWidth(Double.MAX_VALUE);
+                    for (SelectOpt opt : col.options()) cb.getItems().add(opt.value());
+                    if (!initial.isEmpty()) cb.setValue(initial);
+                    cb.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n));
+                    yield cb;
+                }
+                case "date-single" -> {
+                    DatePicker dp = new DatePicker();
+                    dp.getStyleClass().add("openui-datepicker");
+                    dp.setMaxWidth(Double.MAX_VALUE);
+                    try {
+                        if (!initial.isBlank()) dp.setValue(LocalDate.parse(initial.trim()));
+                    } catch (Exception ignored) {}
+                    dp.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n.toString()));
+                    yield dp;
+                }
+                case "number" -> {
+                    TextField tf = new TextField(initial);
+                    tf.getStyleClass().add("openui-input");
+                    tf.textProperty().addListener((obs, o, n) -> {
+                        Double d = ComponentSupport.toDouble(n);
+                        onChange.accept(d != null ? d : n);
+                    });
+                    yield tf;
+                }
+                default -> {
+                    TextField tf = new TextField(initial);
+                    tf.getStyleClass().add("openui-input");
+                    tf.textProperty().addListener((obs, o, n) -> onChange.accept(n));
+                    yield tf;
+                }
+            };
+        }
+    }
+}
