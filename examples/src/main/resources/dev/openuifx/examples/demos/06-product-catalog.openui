@@ -1,29 +1,53 @@
-root = Stack([equipment, shortlist, order], "column", "m")
+root = Stack(
+  [equipment, shortlist, order], "column", "m")
 equipment = Card([
-  CardHeader("Studio workstations", "Procurement   /   Desktop towers   /   Prices before tax"),
+  CardHeader(
+    "Studio workstations",
+    "Procurement  /  Towers  /  Before tax"),
   Tabs([bench, specs])
 ])
 bench = TabItem("bench", "Build time", [
-  HorizontalBarChart(["A16", "B32", "C64"], [Series("Seconds", [186, 121, 94])], "grouped", "Seconds"),
-  TextContent("Median of five clean builds of the same project. Lower is faster.", "small")
+  HorizontalBarChart(
+    ["A16", "B32", "C64"],
+    [Series("Seconds", [186, 121, 94])],
+    "grouped", "Seconds"),
+  TextContent(
+    "Median of five clean builds. Lower is faster.",
+    "small")
 ])
 specs = TabItem("specs", "Specifications", [
-  Table([Col("Model", ["A16", "B32", "C64"]),
+  Table([
+    Col("Model", ["A16", "B32", "C64"]),
     Col("Memory", ["16 GB", "32 GB", "64 GB"]),
     Col("SSD", ["512 GB", "1 TB", "2 TB"]),
-    Col("Price", ["$980", "$1,490", "$2,180"])])
+    Col("Price", ["$980", "$1,490", "$2,180"])
+  ])
 ])
 shortlist = ContextCardBlock([
-  ContextCardItem("a", "A16", "Compact tower for writing and code review."),
-  ContextCardItem("b", "B32", "Cuts 65 seconds from the A16 build time."),
-  ContextCardItem("c", "C64", "Extra memory for concurrent builds and virtual machines.")
+  ContextCardItem("a", "A16",
+    "Compact tower for writing and code review."),
+  ContextCardItem("b", "B32",
+    "Cuts 65 seconds from the A16 build time."),
+  ContextCardItem("c", "C64",
+    "Extra memory for concurrent builds and VMs.")
 ], "grid")
+
 $model = "B32"
-last = Query("read", {sheet: "hardware"}, "Reading shortlist…")
-write = Mutation("save", {sheet: "hardware", value: $model})
-order = Card([Form("order", actions, [pick]), TextContent(last, "small")])
-pick = FormControl("Preferred model", Select("model", [
-  SelectItem("A16", "A16 · $980"), SelectItem("B32", "B32 · $1,490"),
-  SelectItem("C64", "C64 · $2,180")
-], "Choose a tower", {required: true}, $model))
-actions = Buttons([Button("Save preference", Action([@Run(write), @Run(last)]))])
+last = Query("read", {sheet: "hardware"},
+  "Reading shortlist…")
+write = Mutation("save",
+  {sheet: "hardware", value: $model})
+order = Card([
+  Form("order", actions, [pick]),
+  TextContent(last, "small")
+])
+pick = FormControl("Preferred model",
+  Select("model", [
+    SelectItem("A16", "A16 · $980"),
+    SelectItem("B32", "B32 · $1,490"),
+    SelectItem("C64", "C64 · $2,180")
+  ], "Choose a tower", {required: true}, $model))
+actions = Buttons([
+  Button("Save preference",
+    Action([@Run(write), @Run(last)]))
+])

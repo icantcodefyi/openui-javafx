@@ -18,7 +18,14 @@ tasks.register<JavaExec>("screenshots") {
     group = "documentation"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("dev.openuifx.examples.Screenshots")
-    jvmArgs = listOf("--module-path", classpath.filter { it.name.startsWith("javafx") }.asPath,
-        "--add-modules", "javafx.controls", "-Djava.awt.headless=true")
+    jvmArgs = buildList {
+        add("--module-path")
+        add(classpath.filter { it.name.startsWith("javafx") }.asPath)
+        add("--add-modules")
+        add("javafx.controls")
+        add("-Djava.awt.headless=true")
+        System.getProperty("sheet.width")?.let { add("-Dsheet.width=$it") }
+        System.getProperty("sheet.height")?.let { add("-Dsheet.height=$it") }
+    }
     args(rootProject.file("docs").absolutePath)
 }

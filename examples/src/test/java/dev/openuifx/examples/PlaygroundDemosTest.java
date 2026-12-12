@@ -187,6 +187,24 @@ class PlaygroundDemosTest {
             assertNull(scene.lookup(".fields"));
             press(scene, KeyCode.DIGIT1);
             assertNotNull(scene.lookup(".position"));
+            // Scrubbing back to 0 resets progress cleanly
+            position = (Slider) scene.lookup(".position");
+            position.setValue(0.5);
+            position.setValue(0);
+            assertEquals(0, app.fraction());
+            // Presentation mode hides sidebar, auto-advances sheets 01 -> 02, and exits on Escape
+            press(scene, KeyCode.P);
+            assertTrue(app.isPresenting());
+            assertNull(scene.lookup(".legend"));
+            assertEquals(0, app.sheetIndex());
+            position = (Slider) scene.lookup(".position");
+            position.setValue(1);
+            app.pulse(1_000_000_000L);
+            app.pulse(4_000_000_000L);
+            assertEquals(1, app.sheetIndex());
+            press(scene, KeyCode.ESCAPE);
+            assertFalse(app.isPresenting());
+            assertNotNull(scene.lookup(".legend"));
             app.stop();
         });
     }

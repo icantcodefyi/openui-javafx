@@ -1,27 +1,49 @@
 root = Stack([growth, mix, review], "column", "m")
 growth = Card([
-  CardHeader("Quarterly subscriptions", "Q4   /   Monthly recurring revenue   /   USD thousands"),
-  AreaChart(months, [team, studio], "linear", "", "USD (k)", 220),
-  TextContent("December closed at $805k across both plans, up $187k since October.")
+  CardHeader(
+    "Quarterly subscriptions",
+    "Q4  /  Monthly recurring revenue  /  USD (k)"),
+  AreaChart(
+    months, [team, studio],
+    "linear", "", "USD (k)", 220),
+  TextContent(
+    "December closed at $805k across both plans, " +
+    "up $187k since October.")
 ])
 months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-team = Series("Team", [310, 345, 390, 420, 475, 530])
-studio = Series("Studio", [120, 140, 165, 198, 230, 275])
+team = Series("Team",
+  [310, 345, 390, 420, 475, 530])
+studio = Series("Studio",
+  [120, 140, 165, 198, 230, 275])
 
 mix = Card([Tabs([channels, ledger])])
 channels = TabItem("mix", "New accounts", [
-  PieChart(["Search", "Referrals", "Direct", "Other"], [420, 260, 200, 120], "donut")
+  PieChart(
+    ["Search", "Referrals", "Direct", "Other"],
+    [420, 260, 200, 120], "donut")
 ])
 ledger = TabItem("mrr", "Revenue by plan", [
-  Table([Col("Plan", ["Team", "Studio", "Total"]),
+  Table([
+    Col("Plan", ["Team", "Studio", "Total"]),
     Col("October", [420, 198, 618], "number"),
     Col("November", [475, 230, 705], "number"),
-    Col("December", [530, 275, 805], "number")])
+    Col("December", [530, 275, 805], "number")
+  ])
 ])
 
-$draft = "Break out new accounts by plan in January."
-last = Query("read", {sheet: "q4"}, "Reading comments…")
-write = Mutation("save", {sheet: "q4", value: $draft})
-review = Card([Form("review", actions, [comment]), TextContent(last, "small")])
-comment = FormControl("Review note", TextArea("comment", "Add a comment", 2, {required: true}, $draft))
-actions = Buttons([Button("Save comment", Action([@Run(write), @Run(last)]))])
+$draft = "Break out new accounts by plan in Jan."
+last = Query("read", {sheet: "q4"},
+  "Reading comments…")
+write = Mutation("save",
+  {sheet: "q4", value: $draft})
+review = Card([
+  Form("review", actions, [comment]),
+  TextContent(last, "small")
+])
+comment = FormControl("Review note",
+  TextArea("comment", "Add a comment", 2,
+    {required: true}, $draft))
+actions = Buttons([
+  Button("Save comment",
+    Action([@Run(write), @Run(last)]))
+])

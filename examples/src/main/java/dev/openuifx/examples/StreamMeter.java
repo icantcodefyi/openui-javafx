@@ -9,13 +9,14 @@ import dev.openuifx.api.*;
 import dev.openuifx.components.StandardComponents;
 import javafx.scene.Node;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
+import java.util.function.BiConsumer;
 
-/** Per-message measurements. The renderer has no public counters, so observe its registry boundary. */
+/** Per-message measurements and live statement-to-node tracking across the registry boundary. */
 final class StreamMeter {
     private final Set<String> mounted = new HashSet<>();
+    private final Map<String, Node> nodesByStatement = new LinkedHashMap<>();
+    private final Set<String> newlyMountedStatements = new HashSet<>();
     private final StreamParser parser = StandardLibrary.load().stream();
     private final ArrayDeque<Sample> history = new ArrayDeque<>();
     private record Sample(long nanos, int tokens) {}
@@ -25,10 +26,15 @@ final class StreamMeter {
     private long start, paused, lastSample;
     private int total, tokens;
     private boolean done;
-    private final Runnable onPanel;
+    private String lastTouchedId;
+    private final BiConsumer<String, Node> onStatementMount;
 
     StreamMeter(Runnable onPanel) {
-        this.onPanel = onPanel;
+        this((id, node) -> { if (onPanel != null) onPanel.run(); });
+    }
+
+    StreamMeter(BiConsumer<String, Node> onStatementMount) {
+        this.onStatementMount = onStatementMount;
     }
 
     OpenUIView view() {
@@ -39,7 +45,7 @@ final class StreamMeter {
                 if (!mounted.add(node.key())) recreated++;
                 created++;
                 if (root(node)) passes++;
-                if (type.equals("Card")) onPanel.run();
+                trackNode(node.key(), result, true);
                 return result;
             }
 
@@ -47,10 +53,76 @@ final class StreamMeter {
                 if (!component.update(existing, node, ctx)) return false;
                 reused++;
                 if (root(node)) passes++;
+                trackNode(node.key(), existing, false);
                 return true;
             }
         }));
         return new OpenUIView(StandardLibrary.load(), registry);
+    }
+
+    private void trackNode(String key, Node fxNode, boolean createdNow) {
+        if (fxNode == null) return;
+        String exactId = exactStatementId(key);
+        if (exactId != null && !exactId.equals("root")) {
+            nodesByStatement.put(exactId, fxNode);
+            lastTouchedId = exactId;
+            if (createdNow && newlyMountedStatements.add(exactId) && onStatementMount != null) {
+                onStatementMount.accept(exactId, fxNode);
+            }
+            return;
+        }
+        String ownerId = nearestStatementId(key);
+        if (ownerId != null && !ownerId.equals("root")) {
+            nodesByStatement.putIfAbsent(ownerId, fxNode);
+            if (createdNow) lastTouchedId = ownerId;
+        }
+    }
+
+    /** Returns the statement id when key directly identifies that statement's root component (ends with #id). */
+    private static String exactStatementId(String key) {
+        int hash = key.lastIndexOf('#');
+        if (hash < 0 || hash + 1 >= key.length()) return null;
+        String tail = key.substring(hash + 1);
+        return (tail.contains(".") || tail.contains("[")) ? null : tail;
+    }
+
+    /** Returns the nearest enclosing statement id along the key path. */
+    private static String nearestStatementId(String key) {
+        int hash = key.lastIndexOf('#');
+        if (hash < 0 || hash + 1 >= key.length()) return null;
+        String tail = key.substring(hash + 1);
+        int cut = tail.length();
+        int dot = tail.indexOf('.');
+        int bracket = tail.indexOf('[');
+        if (dot >= 0) cut = Math.min(cut, dot);
+        if (bracket >= 0) cut = Math.min(cut, bracket);
+        return cut > 0 ? tail.substring(0, cut) : null;
+    }
+
+    /** Resolves the live JavaFX Node to highlight for the active streaming statement. */
+    Node nodeForStatement(String statementId) {
+        if (statementId != null && !statementId.isEmpty()) {
+            Node direct = nodesByStatement.get(statementId);
+            if (isLive(direct)) return direct;
+        }
+        if (lastTouchedId != null) {
+            Node recent = nodesByStatement.get(lastTouchedId);
+            if (isLive(recent)) return recent;
+        }
+        Node fallback = null;
+        for (Node candidate : nodesByStatement.values()) {
+            if (isLive(candidate)) fallback = candidate;
+        }
+        return fallback;
+    }
+
+    String lastTouchedStatement() {
+        return lastTouchedId;
+    }
+
+    private static boolean isLive(Node node) {
+        return node != null && node.getScene() != null && node.isVisible()
+                && node.getLayoutBounds().getWidth() > 0 && node.getLayoutBounds().getHeight() > 0;
     }
 
     // Values.node uses root[#id] for the root and dotted property paths below it.
