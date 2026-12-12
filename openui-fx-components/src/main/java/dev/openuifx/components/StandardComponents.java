@@ -8,6 +8,7 @@ import dev.openuifx.components.content.ContentComponents;
 import dev.openuifx.components.display.DisplayComponents;
 import dev.openuifx.components.forms.FormComponents;
 import dev.openuifx.components.layout.LayoutComponents;
+import dev.openuifx.components.support.ComponentFonts;
 import dev.openuifx.components.tables.TableComponents;
 
 import java.net.URL;
@@ -69,6 +70,7 @@ public final class StandardComponents {
      */
     public static ComponentRegistry registerAll(ComponentRegistry registry) {
         Objects.requireNonNull(registry, "registry must not be null");
+        ComponentFonts.ensureLoaded();
         LayoutComponents.register(registry);
         ContentComponents.register(registry);
         TableComponents.register(registry);
@@ -92,6 +94,7 @@ public final class StandardComponents {
      * {@code scene.getStylesheets().add(StandardComponents.stylesheetUrl())}.
      */
     public static String stylesheetUrl() {
+        ComponentFonts.ensureLoaded();
         URL url = StandardComponents.class.getResource(STYLESHEET_RESOURCE);
         if (url == null) {
             throw new IllegalStateException("Missing stylesheet resource: " + STYLESHEET_RESOURCE);

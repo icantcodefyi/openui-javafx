@@ -10,6 +10,8 @@ import dev.openuifx.components.content.ContentComponents;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
+import dev.openuifx.components.support.PlotterMotion;
+import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -52,15 +54,15 @@ public final class CardComponents {
         registry.register("MetricIndicatorWithStrikethrough", new MetricIndicatorComponent(true));
 
         // Card blocks & items (10)
-        registry.register("SnippetCardBlock", new CardBlockComponent("snippet", 240));
+        registry.register("SnippetCardBlock", new CardBlockComponent("snippet", 220));
         registry.register("SnippetCardItem", new SnippetCardItemComponent());
-        registry.register("OverviewCardBlock", new CardBlockComponent("overview", 220));
+        registry.register("OverviewCardBlock", new CardBlockComponent("overview", 200));
         registry.register("OverviewCardItem", new OverviewCardItemComponent());
-        registry.register("ContextCardBlock", new CardBlockComponent("context", 260));
+        registry.register("ContextCardBlock", new CardBlockComponent("context", 240));
         registry.register("ContextCardItem", new ContextCardItemComponent());
-        registry.register("CompositeCardBlock", new CardBlockComponent("composite", 290));
+        registry.register("CompositeCardBlock", new CardBlockComponent("composite", 280));
         registry.register("CompositeCardItem", new CompositeCardItemComponent());
-        registry.register("VisualCardBlock", new CardBlockComponent("visual", 250));
+        registry.register("VisualCardBlock", new CardBlockComponent("visual", 240));
         registry.register("VisualCardItem", new VisualCardItemComponent());
     }
 
@@ -290,32 +292,37 @@ public final class CardComponents {
             String prevValue = withStrikethrough ? ComponentSupport.str(node.props(), "previousValue", "") : "";
             Map<String, Object> trend = ComponentSupport.asMap(node.props().raw("trend"));
 
-            HBox topRow = new HBox(8);
-            topRow.setAlignment(Pos.BASELINE_LEFT);
+            List<Node> kids = new ArrayList<>();
 
             Label valLbl = new Label(value);
             valLbl.getStyleClass().add("openui-metric-value");
-            topRow.getChildren().add(valLbl);
+            valLbl.setMinWidth(Region.USE_PREF_SIZE);
 
-            if (!prevValue.isEmpty()) {
-                Text prevText = new Text(prevValue);
-                prevText.getStyleClass().add("openui-metric-prev");
-                prevText.setStrikethrough(true);
-                topRow.getChildren().add(prevText);
+            if (withStrikethrough && (!prevValue.isEmpty() || !trend.isEmpty())) {
+                // Price with strikethrough: crisp stacked two-tier readout so sibling cards align horizontally
+                HBox metaRow = new HBox(6);
+                metaRow.setAlignment(Pos.CENTER_LEFT);
+                if (!prevValue.isEmpty()) {
+                    Text prevText = new Text(prevValue);
+                    prevText.getStyleClass().add("openui-metric-prev");
+                    prevText.setStrikethrough(true);
+                    metaRow.getChildren().add(prevText);
+                }
+                if (!trend.isEmpty()) {
+                    metaRow.getChildren().add(buildTrendBadge(trend));
+                }
+                kids.add(valLbl);
+                kids.add(metaRow);
+            } else {
+                FlowPane topRow = new FlowPane(8, 4);
+                topRow.setAlignment(Pos.CENTER_LEFT);
+                topRow.getChildren().add(valLbl);
+                if (!trend.isEmpty()) {
+                    topRow.getChildren().add(buildTrendBadge(trend));
+                }
+                kids.add(topRow);
             }
 
-            if (!trend.isEmpty()) {
-                String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
-                Double tv = ComponentSupport.toDouble(trend.get("value"));
-                String arrow = "down".equals(dir) ? "\u2193 " : "\u2191 ";
-                String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
-                Label badge = new Label(arrow + formatted);
-                badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
-                topRow.getChildren().add(badge);
-            }
-
-            List<Node> kids = new ArrayList<>();
-            kids.add(topRow);
             if (!subtext.isEmpty()) {
                 Label subLbl = new Label(subtext);
                 subLbl.getStyleClass().add("openui-metric-subtext");
@@ -324,6 +331,17 @@ public final class CardComponents {
             }
             box.getChildren().setAll(kids);
             return true;
+        }
+
+        private Label buildTrendBadge(Map<String, Object> trend) {
+            String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
+            Double tv = ComponentSupport.toDouble(trend.get("value"));
+            String arrow = "down".equals(dir) ? "\u2193 " : "\u2191 ";
+            String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
+            Label badge = new Label(arrow + formatted);
+            badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
+            badge.setMinWidth(Region.USE_PREF_SIZE);
+            return badge;
         }
     }
 
@@ -345,7 +363,7 @@ public final class CardComponents {
             wrapper.getProperties().put("openui.cardblock.layout", layout);
 
             if ("carousel".equals(layout)) {
-                HBox track = new HBox(12);
+                HBox track = new HBox(16);
                 track.setPadding(new Insets(2, 2, 6, 2));
                 ScrollPane sp = new ScrollPane(track);
                 sp.getStyleClass().add("openui-carousel-scroll");
@@ -355,7 +373,7 @@ public final class CardComponents {
                 wrapper.getChildren().add(sp);
                 wrapper.getProperties().put("openui.cardblock.container", track);
             } else {
-                FlowPane grid = new FlowPane(12, 12);
+                ResponsiveGridPane grid = new ResponsiveGridPane(tileWidth, 16, 16);
                 grid.getStyleClass().add("openui-card-block-grid");
                 wrapper.getChildren().add(grid);
                 wrapper.getProperties().put("openui.cardblock.container", grid);
@@ -372,10 +390,11 @@ public final class CardComponents {
             Pane container = (Pane) wrapper.getProperties().get("openui.cardblock.container");
             if (container == null) return false;
 
-            double gap = ComponentSupport.gapPx(node.props().raw("gap"), 12);
-            if (container instanceof FlowPane fp) {
-                fp.setHgap(gap);
-                fp.setVgap(gap);
+            double gap = ComponentSupport.gapPx(node.props().raw("gap"), 16);
+            boolean isCarousel = container instanceof HBox;
+            if (container instanceof ResponsiveGridPane rgp) {
+                rgp.setHgap(gap);
+                rgp.setVgap(gap);
             } else if (container instanceof HBox hb) {
                 hb.setSpacing(gap);
             }
@@ -386,8 +405,13 @@ public final class CardComponents {
             for (UINode item : items) {
                 Node card = ctx.render(item);
                 if (card != null) {
-                    if (card instanceof Region r && r.getPrefWidth() <= 0) {
-                        r.setPrefWidth(tileWidth);
+                    if (card instanceof Region r) {
+                        if (isCarousel) {
+                            r.setPrefWidth(tileWidth);
+                        } else {
+                            r.setPrefWidth(Region.USE_COMPUTED_SIZE);
+                            r.setMaxWidth(Double.MAX_VALUE);
+                        }
                     }
                     if (blockAction != null) {
                         ComponentSupport.setStyleFlag(card, "openui-card-tile-clickable", true);
@@ -410,8 +434,9 @@ public final class CardComponents {
             HBox tile = new HBox(12);
             tile.getStyleClass().add("openui-card-tile");
             tile.setAlignment(Pos.CENTER_LEFT);
-            tile.setPrefWidth(250);
+            tile.setMaxWidth(Double.MAX_VALUE);
             update(tile, node, ctx);
+            PlotterMotion.animateEntrance(tile, ctx);
             return tile;
         }
 
@@ -444,8 +469,9 @@ public final class CardComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox tile = new VBox(10);
             tile.getStyleClass().add("openui-card-tile");
-            tile.setPrefWidth(220);
+            tile.setMaxWidth(Double.MAX_VALUE);
             update(tile, node, ctx);
+            PlotterMotion.animateEntrance(tile, ctx);
             return tile;
         }
 
@@ -475,8 +501,9 @@ public final class CardComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox tile = new VBox(8);
             tile.getStyleClass().add("openui-card-tile");
-            tile.setPrefWidth(260);
+            tile.setMaxWidth(Double.MAX_VALUE);
             update(tile, node, ctx);
+            PlotterMotion.animateEntrance(tile, ctx);
             return tile;
         }
 
@@ -523,8 +550,9 @@ public final class CardComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox tile = new VBox(10);
             tile.getStyleClass().add("openui-card-tile");
-            tile.setPrefWidth(290);
+            tile.setMaxWidth(Double.MAX_VALUE);
             update(tile, node, ctx);
+            PlotterMotion.animateEntrance(tile, ctx);
             return tile;
         }
 
@@ -552,20 +580,23 @@ public final class CardComponents {
                 kids.add(new Separator());
 
                 HBox footerRow = new HBox(10);
-                footerRow.setAlignment(Pos.CENTER_LEFT);
+                footerRow.setAlignment(Pos.BOTTOM_LEFT);
                 Object priceObj = footerMap.get("price");
                 if (priceObj instanceof UINode priceNode) {
                     Node p = ctx.render(priceNode);
-                    if (p != null) footerRow.getChildren().add(p);
+                    if (p != null) {
+                        HBox.setHgrow(p, Priority.ALWAYS);
+                        footerRow.getChildren().add(p);
+                    }
                 }
-                Region sp = new Region();
-                HBox.setHgrow(sp, Priority.ALWAYS);
-                footerRow.getChildren().add(sp);
 
                 Object btnObj = footerMap.get("button");
                 if (btnObj instanceof UINode btnNode) {
                     Node b = ctx.render(btnNode);
-                    if (b != null) footerRow.getChildren().add(b);
+                    if (b != null) {
+                        if (b instanceof Region br) br.setMinWidth(Region.USE_PREF_SIZE);
+                        footerRow.getChildren().add(b);
+                    }
                 }
                 kids.add(footerRow);
             }
@@ -582,8 +613,9 @@ public final class CardComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox tile = new VBox(8);
             tile.getStyleClass().add("openui-card-tile");
-            tile.setPrefWidth(250);
+            tile.setMaxWidth(Double.MAX_VALUE);
             update(tile, node, ctx);
+            PlotterMotion.animateEntrance(tile, ctx);
             return tile;
         }
 
@@ -594,12 +626,16 @@ public final class CardComponents {
 
             String bgSrc = ComponentSupport.str(node.props(), "bgImageSrc", "");
             String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
-            StackPane media = ContentComponents.buildImageFrame(bgSrc, bgAlt.isEmpty() ? "Preview" : bgAlt, 222, 140);
+            StackPane media = ContentComponents.buildImageFrame(bgSrc, bgAlt.isEmpty() ? "Preview" : bgAlt, 260, 140);
+            media.setMaxWidth(Double.MAX_VALUE);
 
             UINode tag = ComponentSupport.uiChild(node.props(), "tag");
             if (tag != null) {
                 Node tagNode = ctx.render(tag);
                 if (tagNode != null) {
+                    if (tagNode instanceof Region r) {
+                        r.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+                    }
                     StackPane.setAlignment(tagNode, Pos.TOP_LEFT);
                     StackPane.setMargin(tagNode, new Insets(8));
                     media.getChildren().add(tagNode);

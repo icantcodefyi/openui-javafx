@@ -6,6 +6,7 @@ import dev.openuifx.api.FormScope;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.Theme;
+import dev.openuifx.api.Themes;
 import dev.openuifx.api.UINode;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
@@ -28,15 +29,28 @@ import java.util.Objects;
  */
 public final class ComponentSupport {
 
-    private static final List<String> DEFAULT_PALETTE = List.of(
-            "#3B82F6", // blue
-            "#10B981", // emerald
-            "#F59E0B", // amber
-            "#8B5CF6", // violet
-            "#EF4444", // red
-            "#06B6D4", // cyan
-            "#EC4899", // pink
-            "#84CC16"  // lime
+    // Instrument / Technical Drawing plotter-pen categorical palettes
+    // Order: ink, vermilion signal, muted graphite, ochre, muted forest, slate ink
+    private static final List<String> LIGHT_INSTRUMENT_PALETTE = List.of(
+            "#1A1A18", // ink
+            "#E0482C", // vermilion
+            "#6E6A61", // muted graphite
+            "#B7791F", // ochre
+            "#2F7D4F", // forest ink
+            "#3A5A78", // slate ink
+            "#8A5A44", // sienna
+            "#5C5A54"  // warm gray
+    );
+
+    private static final List<String> DARK_INSTRUMENT_PALETTE = List.of(
+            "#ECE8DE", // paper ink
+            "#F0603F", // vermilion
+            "#969186", // muted graphite
+            "#D89C3C", // ochre
+            "#4DA872", // forest ink
+            "#7BA3C7", // slate ink
+            "#C48A6D", // sienna
+            "#A8A396"  // warm gray
     );
 
     private static final int IMAGE_CACHE_MAX = 64;
@@ -417,12 +431,16 @@ public final class ComponentSupport {
 
     // ── Theme & color helpers ────────────────────────────────────────────────
 
+    private static boolean usesBuiltInTheme(Theme theme) {
+        return theme == null || theme == Themes.LIGHT || theme == Themes.DARK;
+    }
+
     public static List<String> palette(RenderContext ctx) {
         Theme theme = ctx != null ? ctx.theme() : null;
-        if (theme != null && theme.palette() != null && !theme.palette().isEmpty()) {
+        if (!usesBuiltInTheme(theme) && theme.palette() != null && !theme.palette().isEmpty()) {
             return theme.palette();
         }
-        return DEFAULT_PALETTE;
+        return isDark(ctx) ? DARK_INSTRUMENT_PALETTE : LIGHT_INSTRUMENT_PALETTE;
     }
 
     public static String paletteHex(RenderContext ctx, int index) {
@@ -431,37 +449,37 @@ public final class ComponentSupport {
     }
 
     public static Color paletteColor(RenderContext ctx, int index) {
-        return parseColor(paletteHex(ctx, index), Color.web("#3B82F6"));
+        return parseColor(paletteHex(ctx, index), isDark(ctx) ? Color.web("#ECE8DE") : Color.web("#1A1A18"));
     }
 
     public static Color themeForeground(RenderContext ctx) {
         Theme t = ctx != null ? ctx.theme() : null;
-        if (t != null && t.foreground() != null) return parseColor(t.foreground(), Color.web("#0F172A"));
-        return isDark(ctx) ? Color.web("#F1F5F9") : Color.web("#0F172A");
+        if (!usesBuiltInTheme(t) && t.foreground() != null) return parseColor(t.foreground(), Color.web("#1A1A18"));
+        return isDark(ctx) ? Color.web("#ECE8DE") : Color.web("#1A1A18");
     }
 
     public static Color themeMuted(RenderContext ctx) {
         Theme t = ctx != null ? ctx.theme() : null;
-        if (t != null && t.muted() != null) return parseColor(t.muted(), Color.web("#64748B"));
-        return isDark(ctx) ? Color.web("#94A3B8") : Color.web("#64748B");
+        if (!usesBuiltInTheme(t) && t.muted() != null) return parseColor(t.muted(), Color.web("#5C5A54"));
+        return isDark(ctx) ? Color.web("#9E9A8F") : Color.web("#5C5A54");
     }
 
     public static Color themeBorder(RenderContext ctx) {
         Theme t = ctx != null ? ctx.theme() : null;
-        if (t != null && t.border() != null) return parseColor(t.border(), Color.web("#E2E8F0"));
-        return isDark(ctx) ? Color.web("#334155") : Color.web("#E2E8F0");
+        if (!usesBuiltInTheme(t) && t.border() != null) return parseColor(t.border(), Color.web("#CFCABD"));
+        return isDark(ctx) ? Color.web("#3A3934") : Color.web("#CFCABD");
     }
 
     public static Color themeSurface(RenderContext ctx) {
         Theme t = ctx != null ? ctx.theme() : null;
-        if (t != null && t.surface() != null) return parseColor(t.surface(), Color.web("#FFFFFF"));
-        return isDark(ctx) ? Color.web("#1E293B") : Color.web("#FFFFFF");
+        if (!usesBuiltInTheme(t) && t.surface() != null) return parseColor(t.surface(), Color.web("#FBF9F4"));
+        return isDark(ctx) ? Color.web("#1C1C1A") : Color.web("#FBF9F4");
     }
 
     public static Color themeAccent(RenderContext ctx) {
         Theme t = ctx != null ? ctx.theme() : null;
-        if (t != null && t.accent() != null) return parseColor(t.accent(), Color.web("#3B82F6"));
-        return Color.web("#3B82F6");
+        if (!usesBuiltInTheme(t) && t.accent() != null) return parseColor(t.accent(), Color.web("#E0482C"));
+        return isDark(ctx) ? Color.web("#F0603F") : Color.web("#E0482C");
     }
 
     public static boolean isDark(RenderContext ctx) {

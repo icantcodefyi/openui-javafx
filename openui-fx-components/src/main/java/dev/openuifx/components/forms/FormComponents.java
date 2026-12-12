@@ -7,6 +7,7 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
+import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
@@ -19,21 +20,22 @@ import javafx.scene.control.RadioButton;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -134,6 +136,7 @@ public final class FormComponents {
             hint.setWrapText(true);
 
             HBox errorRow = new HBox(5);
+            errorRow.getStyleClass().add("openui-form-error-row");
             errorRow.setAlignment(Pos.CENTER_LEFT);
             Label errorLbl = new Label();
             errorLbl.getStyleClass().add("openui-form-error");
@@ -161,7 +164,7 @@ public final class FormComponents {
             if (label == null || inputSlot == null) return false;
 
             String lblText = ComponentSupport.str(node.props(), "label", "");
-            label.setText(lblText);
+            label.setText(lblText.toUpperCase(Locale.ROOT));
             label.setVisible(!lblText.isEmpty());
             label.setManaged(!lblText.isEmpty());
 
@@ -205,7 +208,7 @@ public final class FormComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Label label)) return false;
-            String text = ComponentSupport.str(node.props(), "text", "");
+            String text = ComponentSupport.str(node.props(), "text", "").toUpperCase(Locale.ROOT);
             if (!Objects.equals(label.getText(), text)) label.setText(text);
             return true;
         }
@@ -366,7 +369,9 @@ public final class FormComponents {
                 @Override
                 protected void updateItem(SelectOption item, boolean empty) {
                     super.updateItem(item, empty);
-                    setText(empty || item == null ? cb.getPromptText() : item.label());
+                    boolean isPlaceholder = empty || item == null;
+                    setText(isPlaceholder ? cb.getPromptText() : item.label());
+                    ComponentSupport.setStyleFlag(this, "openui-select-placeholder", isPlaceholder);
                 }
             });
 
@@ -611,7 +616,7 @@ public final class FormComponents {
             String variant = ComponentSupport.str(node.props(), "variant", "continuous");
             String label = ComponentSupport.str(node.props(), "label", "");
 
-            state.titleLbl.setText(label);
+            state.titleLbl.setText(label.toUpperCase(Locale.ROOT));
             state.titleLbl.setManaged(!label.isEmpty());
             state.titleLbl.setVisible(!label.isEmpty());
 
@@ -686,7 +691,8 @@ public final class FormComponents {
 
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
             List<Node> rows = new ArrayList<>(items.size());
-            for (UINode item : items) {
+            for (int idx = 0; idx < items.size(); idx++) {
+                UINode item = items.get(idx);
                 String itemName = ComponentSupport.str(item.props(), "name", "");
                 String label = ComponentSupport.str(item.props(), "label", itemName);
                 String desc = ComponentSupport.str(item.props(), "description", "");
@@ -723,8 +729,10 @@ public final class FormComponents {
                     d.setWrapText(true);
                     text.getChildren().add(d);
                 }
+                HBox.setHgrow(text, Priority.ALWAYS);
                 HBox row = new HBox(10, cb, text);
                 row.getStyleClass().add("openui-choice-item");
+                if (idx == items.size() - 1) row.getStyleClass().add("openui-choice-item-last");
                 row.setAlignment(Pos.TOP_LEFT);
                 rows.add(row);
             }
@@ -791,7 +799,8 @@ public final class FormComponents {
             ToggleGroup group = new ToggleGroup();
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
             List<Node> rows = new ArrayList<>(items.size());
-            for (UINode item : items) {
+            for (int idx = 0; idx < items.size(); idx++) {
+                UINode item = items.get(idx);
                 String value = ComponentSupport.str(item.props(), "value", "");
                 String label = ComponentSupport.str(item.props(), "label", value);
                 String desc = ComponentSupport.str(item.props(), "description", "");
@@ -813,8 +822,10 @@ public final class FormComponents {
                     d.setWrapText(true);
                     text.getChildren().add(d);
                 }
+                HBox.setHgrow(text, Priority.ALWAYS);
                 HBox row = new HBox(10, rb, text);
                 row.getStyleClass().add("openui-choice-item");
+                if (idx == items.size() - 1) row.getStyleClass().add("openui-choice-item-last");
                 row.setAlignment(Pos.TOP_LEFT);
                 row.setOnMouseClicked(e -> {
                     if (!ctx.isStreaming()) rb.setSelected(true);
@@ -881,7 +892,8 @@ public final class FormComponents {
 
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
             List<Node> rows = new ArrayList<>(items.size());
-            for (UINode item : items) {
+            for (int idx = 0; idx < items.size(); idx++) {
+                UINode item = items.get(idx);
                 String itemName = ComponentSupport.str(item.props(), "name", "");
                 String label = ComponentSupport.str(item.props(), "label", itemName);
                 String desc = ComponentSupport.str(item.props(), "description", "");
@@ -911,29 +923,40 @@ public final class FormComponents {
                 HBox.setHgrow(text, Priority.ALWAYS);
 
                 StackPane toggle = buildToggleSwitch(on);
-                toggle.setOnMouseClicked(e -> {
+                toggle.setFocusTraversable(true);
+                ComponentSupport.applyStreamingState(toggle, ctx);
+                Runnable doToggle = () -> {
                     if (ctx.isStreaming()) return;
                     boolean next = !Boolean.TRUE.equals(state.values.get(itemName));
                     state.values.put(itemName, next);
                     updateToggleVisual(toggle, next);
                     ComponentSupport.writeFieldValue(state.lastProps, state.fieldName,
                             new LinkedHashMap<>(state.values), state.lastCtx);
+                };
+                toggle.setOnMouseClicked(e -> doToggle.run());
+                toggle.setOnKeyPressed(e -> {
+                    if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
+                        doToggle.run();
+                        e.consume();
+                    }
                 });
 
                 HBox row = new HBox(12, text, toggle);
                 row.getStyleClass().add("openui-choice-item");
+                if (idx == items.size() - 1) row.getStyleClass().add("openui-choice-item-last");
                 row.setAlignment(Pos.CENTER_LEFT);
                 rows.add(row);
             }
             box.getChildren().setAll(rows);
-            ComponentSupport.applyStreamingState(box, ctx);
             return true;
         }
 
         private StackPane buildToggleSwitch(boolean on) {
             StackPane track = new StackPane();
             track.getStyleClass().add("openui-switch-track");
-            Circle thumb = new Circle(8.5);
+            Rectangle thumb = new Rectangle(12, 12);
+            thumb.setArcWidth(1);
+            thumb.setArcHeight(1);
             thumb.getStyleClass().add("openui-switch-thumb");
             track.getChildren().add(thumb);
             updateToggleVisual(track, on);
@@ -1066,10 +1089,19 @@ public final class FormComponents {
                 Label lbl = new Label(label);
                 chip.getChildren().add(lbl);
                 chip.setDisable(disabled || ctx.isStreaming());
-                chip.setOnMouseClicked(e -> {
+                chip.setFocusTraversable(true);
+                ComponentSupport.applyStreamingState(chip, ctx);
+                Runnable doToggle = () -> {
                     if (disabled || ctx.isStreaming()) return;
                     toggleSelectionValue(state, value);
                     renderChips(pane, state, items, ctx);
+                };
+                chip.setOnMouseClicked(e -> doToggle.run());
+                chip.setOnKeyPressed(e -> {
+                    if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
+                        doToggle.run();
+                        e.consume();
+                    }
                 });
                 chips.add(chip);
             }
@@ -1098,7 +1130,7 @@ public final class FormComponents {
     public static final class OptionCardsComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            FlowPane pane = new FlowPane(10, 10);
+            ResponsiveGridPane pane = new ResponsiveGridPane(180, 12, 12);
             pane.getStyleClass().add("openui-option-cards");
             pane.getProperties().put("openui.optcards.state", new SelectionState());
             update(pane, node, ctx);
@@ -1107,17 +1139,16 @@ public final class FormComponents {
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof FlowPane pane)) return false;
+            if (!(existing instanceof ResponsiveGridPane pane)) return false;
             SelectionState state = (SelectionState) pane.getProperties().get("openui.optcards.state");
             if (state == null) return false;
 
             syncSelectionState(state, node.props(), ctx, "single");
             renderCards(pane, state, ComponentSupport.uiChildren(node.props(), "items"), ctx);
-            ComponentSupport.applyStreamingState(pane, ctx);
             return true;
         }
 
-        private void renderCards(FlowPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
+        private void renderCards(ResponsiveGridPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
             List<Node> cards = new ArrayList<>(items.size());
             for (UINode item : items) {
                 String value = ComponentSupport.str(item.props(), "value", "");
@@ -1129,7 +1160,7 @@ public final class FormComponents {
                 VBox card = new VBox(6);
                 card.getStyleClass().add("openui-option-card");
                 if (selected) card.getStyleClass().add("openui-option-card-selected");
-                card.setPrefWidth(185);
+                card.setMaxWidth(Double.MAX_VALUE);
 
                 UINode top = ComponentSupport.uiChild(item.props(), "topContent");
                 if (top != null) {
@@ -1150,10 +1181,19 @@ public final class FormComponents {
                 }
 
                 card.setDisable(disabled || ctx.isStreaming());
-                card.setOnMouseClicked(e -> {
+                card.setFocusTraversable(true);
+                ComponentSupport.applyStreamingState(card, ctx);
+                Runnable doToggle = () -> {
                     if (disabled || ctx.isStreaming()) return;
                     toggleSelectionValue(state, value);
                     renderCards(pane, state, items, ctx);
+                };
+                card.setOnMouseClicked(e -> doToggle.run());
+                card.setOnKeyPressed(e -> {
+                    if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
+                        doToggle.run();
+                        e.consume();
+                    }
                 });
                 cards.add(card);
             }
