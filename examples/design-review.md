@@ -15,3 +15,7 @@ A first-time judge should see the plot develop before reading anything. A return
 ## Pass 1 · Sheet hierarchy
 
 The plot now reads first, with the active statement beside it. At 40% there is a complete two-series chart and an explanation of the spike. But the old graph persists under blank Gallery and Live metrics. The tape has no scale. Gallery repeats the search action at the foot of the index. Clear the trace explicitly, graduate the tape, give the readouts stable widths and remove the duplicate action.
+
+## Pass 2 · Integrated themes
+
+The first pass with Plex exposed a clipped “FIRST PAI…” label. Hair spaces in the mono face consume a full character. The virtualized list kept its old colors after the rest of the scene switched to graphite. A theme change during capture also introduced extra renderer updates. Use explicit tracking on static labels, refresh virtual cells and run each theme independently. At compact widths reduce margins before sacrificing the source pane.

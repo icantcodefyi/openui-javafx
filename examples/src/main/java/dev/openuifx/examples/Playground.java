@@ -93,6 +93,9 @@ public final class Playground extends Application {
 
     Scene scene() {
         root.setLeft(legend());
+        // TODO remove the system fallback when the component library always bundles Plex.
+        if (Playground.class.getResource("/dev/openuifx/components/fonts/IBMPlexMono-Regular.ttf") == null)
+            root.getStyleClass().add("system-fonts");
         center.setCenter(plot);
         root.setCenter(center);
         root.setRight(tape);
@@ -100,6 +103,10 @@ public final class Playground extends Application {
         Scene scene = new Scene(root, 1380, 860);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("playground.css")).toExternalForm());
         tape.prefWidthProperty().bind(scene.widthProperty().multiply(.29));
+        scene.widthProperty().addListener((o, old, width) -> {
+            boolean compact = width.doubleValue() < 1180;
+            root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), compact);
+        });
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
         scene.addPostLayoutPulseListener(this::measuredLayout);
         theme.setText("Graphite   " + MOD + "D");
@@ -206,7 +213,8 @@ public final class Playground extends Application {
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("graphite"), dark);
         theme.setText((dark ? "Paper" : "Graphite") + "   " + MOD + "D");
         plot.dark(dark);
-        if (view != null) view.setDark(dark);
+        names.refresh();
+        if (view != null && mode != Mode.LIVE) view.setDark(dark);
         live.theme(dark);
     }
 
@@ -319,7 +327,9 @@ public final class Playground extends Application {
 
     void pulse(long now) {
         if (mode == Mode.REPLAY && !paused && cursor < source.length() && now >= nextTick) {
-            nextTick = now + (long) (50_000_000 / speed);
+            long period = (long) (50_000_000 / speed);
+            nextTick = Math.max(now, nextTick + period);
+            if (nextTick == now) nextTick += period;
             advance(Math.min(source.length(), cursor + 4 + chunks.nextInt(14)));
         }
         strip.refresh(meter, mode != Mode.GALLERY);
@@ -347,6 +357,7 @@ public final class Playground extends Application {
     private void toggle() {
         if (cursor == source.length()) { restart(); return; }
         paused = !paused;
+        nextTick = 0;
         if (paused) meter.pause(); else meter.resume();
         transport();
     }

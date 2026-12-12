@@ -139,3 +139,18 @@
 .position .thumb { -fx-padding: 12 3; }
 .key.primary { -fx-text-fill: #090908; -fx-min-width: 68; }
 .legend .key.theme { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12px; }
+.letter { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12; -fx-fill: -ink; }
+.heavy .letter { -fx-font-weight: bold; }
+.muted .letter, .section .letter { -fx-fill: -secondary; }
+.sheet:compact .cell-meter, .sheet:compact .title-block { -fx-padding: 12 8; }
+.sheet:compact .toolbar { -fx-padding: 0 8; -fx-spacing: 4; }
+.sheet:compact .key { -fx-padding: 6 8; }
+.sheet:compact .key.nav { -fx-padding: 8 16; }
+.sheet:compact .legend { -fx-pref-width: 184; -fx-min-width: 184; }
+.sheet:compact .plot-content { -fx-padding: 24; }
+.sheet:compact .letter { -fx-font-size: 11px; }
+.sheet:compact .readout { -fx-font-size: 16px; }
+.sheet.system-fonts { -fx-font-family: "System"; }
+.system-fonts .letter, .system-fonts .micro, .system-fonts .readout, .system-fonts .shortcut,
+.system-fonts .speed, .system-fonts .source-line Text, .system-fonts .theme,
+.system-fonts .prompt, .system-fonts .log-prompt { -fx-font-family: "Monospaced"; }

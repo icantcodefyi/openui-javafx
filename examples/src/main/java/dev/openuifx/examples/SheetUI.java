@@ -2,6 +2,7 @@ package dev.openuifx.examples;
 
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.text.Text;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.util.Duration;
@@ -18,7 +19,11 @@ final class SheetUI {
         var label = style(style(new Label(text), "sheet-text"), classes);
         if (label.getStyleClass().contains("micro") && text.matches("[A-Z ]+")) {
             label.setAccessibleText(text);
-            label.setText(String.join("\u200a", text.split("")));
+            // JavaFX Text has no tracking property. Space the short, static legends by one pixel.
+            var letters = new HBox(1);
+            for (String c : text.split("")) letters.getChildren().add(style(new Text(c), "letter"));
+            label.setGraphic(letters);
+            label.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         }
         return label;
     }

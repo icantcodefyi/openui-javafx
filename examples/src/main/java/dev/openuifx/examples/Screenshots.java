@@ -13,11 +13,9 @@ import javafx.scene.paint.Color;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.CompletableFuture;
 import javafx.animation.AnimationTimer;
 
@@ -29,70 +27,87 @@ public final class Screenshots {
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args.length > 0 ? args[0] : "docs");
         Files.createDirectories(out);
-        var done = new CompletableFuture<Void>();
-        Platform.startup(() -> {
-            try {
-                Playground app = new Playground();
-                Scene scene = app.scene();
-                app.restart();
-                new AnimationTimer() {
-                    boolean mid;
-
-                    @Override public void handle(long now) {
-                        try {
-                            app.pulse(now);
-                            scene.getRoot().applyCss();
-                            scene.getRoot().layout();
-                            app.measuredLayout();
-                            if (!mid && app.fraction() >= .4) {
-                                mid = true;
-                                capture(app, scene, out, "stream");
-                            }
-                            if (app.fraction() == 1) {
-                                stop();
-                                Platform.runLater(() -> {
-                                    try {
-                                        capture(app, scene, out, "replay");
-                                        app.switchMode(Playground.Mode.GALLERY);
-                                        capture(app, scene, out, "gallery");
-                                        app.switchMode(Playground.Mode.LIVE);
-                                        capture(app, scene, out, "live");
-                                        for (var demo : Playground.DEMOS)
-                                            render(demo, false, out.resolve(demo.file() + ".png"));
-                                        render(Playground.DEMOS.get(0), false, out.resolve("playground-light.png"));
-                                        render(Playground.DEMOS.get(0), true, out.resolve("playground-dark.png"));
-                                        done.complete(null);
-                                    } catch (Throwable error) {
-                                        done.completeExceptionally(error);
-                                    }
-                                });
-                            }
-                        } catch (Throwable error) {
-                            stop();
-                            done.completeExceptionally(error);
-                        }
-                    }
-                }.start();
-            } catch (Throwable error) {
-                done.completeExceptionally(error);
-            }
-        });
+        Platform.startup(() -> {});
         try {
-            done.get();
+            for (String theme : new String[]{"light", "dark"}) {
+                var finished = new CompletableFuture<Void>();
+                Platform.runLater(() -> {
+                    try {
+                        new Capture(out, theme, finished).start();
+                    } catch (Throwable t) {
+                        finished.completeExceptionally(t);
+                    }
+                });
+                finished.get();
+            }
+            FutureTask<Void> demos = new FutureTask<>(() -> {
+                for (var demo : Playground.DEMOS)
+                    render(demo, false, out.resolve(demo.file() + ".png"));
+                render(Playground.DEMOS.get(0), false, out.resolve("playground-light.png"));
+                render(Playground.DEMOS.get(0), true, out.resolve("playground-dark.png"));
+                return null;
+            });
+            Platform.runLater(demos);
+            demos.get();
         } finally {
             Platform.exit();
         }
     }
 
-    private static void capture(Playground app, Scene scene, Path out, String name) throws IOException {
-        for (String theme : new String[]{"light", "dark"}) {
-            Path file = out.resolve("app-" + name + "-" + theme + ".png");
+    /** Drive the real transport at 1×. Keep disk encoding outside the measured replay. */
+    private static final class Capture extends AnimationTimer {
+        private final Playground app = new Playground();
+        private final Scene scene = app.scene();
+        private final Path out;
+        private final String theme;
+        private final CompletableFuture<Void> finished;
+        private WritableImage stream;
+
+        Capture(Path out, String theme, CompletableFuture<Void> finished) {
+            this.out = out;
+            this.theme = theme;
+            this.finished = finished;
+            if (theme.equals("dark")) app.theme();
+            app.restart();
+        }
+
+        @Override public void handle(long now) {
+            try {
+                boolean settled = app.fraction() == 1;
+                app.pulse(now);
+                layout();
+                if (stream == null && app.fraction() >= .4) {
+                    stream = scene.snapshot(null);
+                    System.out.println(theme + " mid " + app.measurements());
+                }
+                if (settled) {
+                    stop();
+                    System.out.println(theme + " end " + app.measurements());
+                    write("stream", stream);
+                    write("replay", scene.snapshot(null));
+                    app.switchMode(Playground.Mode.GALLERY);
+                    layout();
+                    write("gallery", scene.snapshot(null));
+                    app.switchMode(Playground.Mode.LIVE);
+                    layout();
+                    write("live", scene.snapshot(null));
+                    finished.complete(null);
+                }
+            } catch (Throwable t) {
+                stop();
+                finished.completeExceptionally(t);
+            }
+        }
+
+        private void layout() {
             scene.getRoot().applyCss();
             scene.getRoot().layout();
             app.measuredLayout();
-            ImageIO.write(toBuffered(scene.snapshot(null)), "png", file.toFile());
-            System.out.println("wrote " + file);
-            app.theme();
+        }
+
+        private void write(String name, WritableImage image) throws IOException {
+            Path file = out.resolve("app-" + name + "-" + theme + ".png");
+            ImageIO.write(toBuffered(image), "png", file.toFile());
         }
     }
 
