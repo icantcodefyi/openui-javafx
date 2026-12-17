@@ -41,8 +41,8 @@ final class Values {
     static final class Converter {
         static final int BUDGET = 100_000;
         private final Library lib;
-        private final Map<OpenUIValue, Boolean> plain = new IdentityHashMap<>();
-        private final Map<OpenUIValue, Object> shared = new IdentityHashMap<>();
+        private final Map<OpenUIValue, Boolean> plain = new IdentityHashMap<>(2);
+        private final Map<OpenUIValue, Object> shared = new IdentityHashMap<>(2);
         private int work;
 
         Converter(Library lib) { this.lib = lib; }
@@ -74,15 +74,15 @@ final class Values {
         }
 
         private List<Object> array(OpenUIArray value, String path) {
-            var items = new ArrayList<>();
+            var items = new ArrayList<Object>(value.getItems().size());
             var occurrences = new HashMap<String, Integer>();
             for (OpenUIValue item : value.getItems()) {
                 // Unresolved siblings disappear from arrays. Use per-id occurrence numbers
                 // for references, so a later insertion before a field cannot move its key.
-                String index = Integer.toString(items.size());
+                String index;
                 if (item instanceof OpenUIElement child && identity(child) != null) {
                     index = "ref" + occurrences.merge(identity(child), 1, Integer::sum);
-                }
+                } else index = Integer.toString(items.size());
                 items.add(convert(item, path + "[" + index + "]"));
             }
             return Collections.unmodifiableList(items);
@@ -112,7 +112,7 @@ final class Values {
         private final OpenUIElement element;
         private final String path;
         private final Library library;
-        private final Map<String, Object> cache = new HashMap<>();
+        private Map<String, Object> cache;
 
         Properties(OpenUIElement element, String path, Library library) {
             this.element = element;
@@ -122,7 +122,17 @@ final class Values {
 
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
-            return cache.computeIfAbsent(name, k -> new Converter(library).convert(element.getProps().get(k), path + "." + k));
+            // Most component reads are absent optional slots or immutable strings.
+            // Neither needs a path, a conversion graph or a cache entry.
+            var value = element.getProps().get(name);
+            if (value == null || value.isNull()) return null;
+            if (value instanceof OpenUIValue.Str s) return s.getValue();
+            if (cache == null) cache = new HashMap<>(4);
+            Object known = cache.get(name);
+            if (known != null) return known;
+            Object converted = new Converter(library).convert(value, path + "." + name);
+            if (converted != null) cache.put(name, converted);
+            return converted;
         }
         public String string(String name) { return raw(name) instanceof String s ? s : null; }
         public Double number(String name) { return raw(name) instanceof Double n ? n : null; }
