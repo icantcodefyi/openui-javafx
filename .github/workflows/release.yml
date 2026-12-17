@@ -155,4 +155,4 @@ jobs:
           [Embed the renderer](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/getting-started.md)
           EOF
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "OPENUI/FX $GITHUB_REF_NAME" --notes-file notes.md --generate-notes release/*
+            --title "OpenUI/FX $GITHUB_REF_NAME" --notes-file notes.md --generate-notes release/*
