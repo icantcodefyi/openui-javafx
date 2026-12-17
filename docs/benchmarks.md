@@ -79,6 +79,25 @@ All 10 light/dark gallery PNGs from `ComponentGallerySnapshotTest` remain bit-fo
 
 At 2,000 statements, CSS + layout p95 fell from **32.583 ms** to **1.178 ms** (27.7×), snapshot p95 fell from **78.377 ms** to **6.387 ms** (12.3×), total p95 fell from **114.983 ms** to **10.293 ms** (11.2×), and FX-thread allocation fell from **20,869** to **5,087 KiB/push** (4.1×) while component reuse held at 98.91%. All six demos also improved in every phase.
 
+## Markdown streaming
+
+[MarkdownStreamingTest](../openui-fx-components/src/test/java/dev/openuifx/components/MarkdownStreamingTest.java) measures the cost of extending one trailing paragraph after 300 or 600 completed paragraphs. The renderer keeps unchanged blocks attached to their original JavaFX nodes.
+
+| Completed paragraphs | Before median (ms) | Before p95 (ms) | Incremental median (ms) | Incremental p95 (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 300 | 7.108 | 14.486 | 1.229 | 1.608 |
+| 600 | 9.919 | 12.070 | 1.755 | 2.759 |
+
+Run the following command three times for each renderer. For the baseline, use the same test and component Gradle configuration with `MarkdownBuilder.java` from `96229b6`.
+
+```sh
+./gradlew :openui-fx-components:test --rerun -Pmonocle --tests '*MarkdownStreamingTest.reportAppendTimings' --console=plain
+```
+
+Each run starts a fresh test JVM on an Apple M4 Pro with macOS 27.3, OpenJDK 17.0.19, JavaFX 21.0.6 and Monocle 17.0.10 in headless software mode. The test mounts a Markdown `VBox` in an unshown 960 × 720 scene with the component stylesheet. Every completed paragraph contains bold and italic text. After initial CSS and layout, the test appends 16 plain ASCII characters at a time, with 20 warmup and 100 measured appends per size.
+
+The timer covers `MarkdownBuilder.update`, `applyCss` and `layout` on the JavaFX application thread. It excludes string construction, OpenUI Lang processing, painting and snapshots. The table gives the median of the three run medians and the median of the three nearest-rank p95 values. Timing varies between JVM runs, so the test logs these measurements without a pass threshold.
+
 ## Other projects’ published results
 
 Each row reports the project’s own published measurements on its own hardware and workloads. Update schedules and timing boundaries differ. These figures provide context only. They cannot establish a controlled speed ranking. For main-thread comparisons, the closest OPENUI/FX measurement is **Core**, which includes JavaFX node reconciliation. **Total** also pays for a software snapshot on every push.
