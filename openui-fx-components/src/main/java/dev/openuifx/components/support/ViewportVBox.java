@@ -3,6 +3,7 @@ package dev.openuifx.components.support;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.value.ChangeListener;
+import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.HPos;
 import javafx.geometry.Insets;
@@ -10,6 +11,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -32,12 +34,14 @@ import java.util.Set;
  * streamed answers grow to thousands of statements, while preserving focus and typed input. After a width
  * change, detached rows use an estimate until measured at the new width.
  *
- * <p>When not inside a {@link ScrollPane}, when child count is below the virtualization
- * threshold, or when non-start justification / VGrow children are present, this container
- * delegates transparently to standard {@link VBox} behavior.
+ * <p>Large text-only columns without a scroll pane use the scene bounds as their window.
+ * Other columns without a scroll pane, columns below the virtualization
+ * threshold, and columns with non-start justification or VGrow children
+ * delegate transparently to standard {@link VBox} behavior.
  */
 public final class ViewportVBox extends VBox {
 
+    private static final int SCENE_THRESHOLD = 512;
     private static final int VIRTUALIZE_THRESHOLD = 12;
     private static final double OVERSCAN_PX = 160.0;
     private static final double DEFAULT_ESTIMATED_HEIGHT = 80.0;
@@ -68,6 +72,12 @@ public final class ViewportVBox extends VBox {
     private final InvalidationListener boundsListener = obs -> onViewportBoundsChanged();
     private final ChangeListener<Node> focusOwnerListener = (obs, oldFocus, newFocus) -> onFocusOwnerChanged(newFocus);
 
+    private final InvalidationListener sceneBounds = ignored -> sceneWindowChanged();
+
+    private void sceneWindowChanged() {
+        if (scrollPane == null && logicalChildren.size() >= SCENE_THRESHOLD) onViewportChanged();
+    }
+
     private boolean detached;
 
     public ViewportVBox() {
@@ -78,14 +88,20 @@ public final class ViewportVBox extends VBox {
         });
         sceneProperty().addListener((obs, oldS, newS) -> {
             if (observedScene != null) {
+                observedScene.heightProperty().removeListener(sceneBounds);
+                observedScene.widthProperty().removeListener(sceneBounds);
                 observedScene.focusOwnerProperty().removeListener(focusOwnerListener);
             }
             observedScene = newS;
             if (observedScene != null) {
+                observedScene.heightProperty().addListener(sceneBounds);
+                observedScene.widthProperty().addListener(sceneBounds);
                 observedScene.focusOwnerProperty().addListener(focusOwnerListener);
             }
             resolveScrollPane();
+            if (scrollPane == null && logicalChildren.size() >= SCENE_THRESHOLD) syncAttachedChildren(true);
         });
+        localToSceneTransformProperty().addListener((obs, old, current) -> sceneWindowChanged());
     }
 
     public List<Node> getLogicalChildren() {
@@ -193,10 +209,16 @@ public final class ViewportVBox extends VBox {
 
     private boolean shouldVirtualize() {
         if (!allowVirtualize) return false;
-        if (scrollPane == null) return false;
         if (logicalChildren.size() < VIRTUALIZE_THRESHOLD) return false;
-        Bounds vp = scrollPane.getViewportBounds();
-        if (vp == null || vp.getHeight() <= 0) return false;
+        if (scrollPane == null) {
+            if (logicalChildren.size() < SCENE_THRESHOLD || getScene() == null || getScene().getHeight() <= 0)
+                return false;
+            // Without a scroll host, keep controls and their focus traversal in the scene.
+            for (Node child : logicalChildren) if (!(child instanceof Label)) return false;
+        } else {
+            Bounds vp = scrollPane.getViewportBounds();
+            if (vp == null || vp.getHeight() <= 0) return false;
+        }
         for (int i = 0, n = logicalChildren.size(); i < n; i++) {
             Priority p = VBox.getVgrow(logicalChildren.get(i));
             if (p == Priority.ALWAYS || p == Priority.SOMETIMES) return false;
@@ -405,6 +427,14 @@ public final class ViewportVBox extends VBox {
     }
 
     private double[] computeCullWindow() {
+        if (scrollPane == null) {
+            Scene scene = getScene();
+            if (scene != null) {
+                Bounds window = sceneToLocal(new BoundingBox(0, 0, scene.getWidth(), scene.getHeight()));
+                if (window != null) return new double[]{window.getMinY() - OVERSCAN_PX, window.getMaxY() + OVERSCAN_PX};
+            }
+            return new double[]{Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY};
+        }
         Bounds vp = scrollPane.getViewportBounds();
         double vpH = vp.getHeight();
         Node content = scrollPane.getContent();

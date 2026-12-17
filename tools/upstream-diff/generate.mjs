@@ -128,6 +128,18 @@ function generate(name, source, spec) {
         const batch = snapshot(createParser(spec.schema, spec.root).parse(prefix), order, true);
         if (encode(batch) !== encode(expected)) expected.batch = batch;
       }
+      // §2.3. These cuts end inside an identifier in the row template. TypeScript
+      // retains one null for that unresolved direct child in each of the three rows.
+      if (name.startsWith("generated/") && name.endsWith("/1")
+          && /@Each\(rows, "row", Stack\(\[(?:[A-Za-z]+|TextContent\(row.name\), [A-Za-z]+)$/.test(prefix)) {
+        const written = structuredClone(expected);
+        const rows = written.root.props.children.at(-1).props.children;
+        if (rows.length !== 3) throw Error(prefix);
+        for (const row of rows) {
+          if (row.props.children.pop() !== null) throw Error(prefix);
+        }
+        expected.written = written;
+      }
       lines.push(encode(expected));
       counts[kind]++;
     }

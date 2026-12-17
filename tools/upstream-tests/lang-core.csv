@@ -61,7 +61,7 @@ parser/__tests__/materialize.validation.test.ts:275,ported,SchemaTest#elementsIn
 parser/__tests__/materialize.validation.test.ts:291,ported,SchemaTest#componentSlotsRefAnyOfAcceptAnyComponentAMisplacedComponentSOwnArgsStillValidate
 parser/__tests__/materialize.validation.test.ts:301,ported,SchemaTest#dataInAComponentSlotIsATypeMismatchAndIsPrunedAlsoThroughAReference
 parser/__tests__/materialize.validation.test.ts:316,ported,SchemaTest#aRefToANonComponentDefEGARecursiveObjectIsNotAComponentSlot
-parser/__tests__/materialize.validation.test.ts:331,failing-deviation,SchemaTest#skipsDynamicValuesCompositesNullOmittedArgsAndExtraKeys
+parser/__tests__/materialize.validation.test.ts:331,ported,SchemaTest#skipsDynamicValuesCompositesNullOmittedArgsAndExtraKeys
 parser/__tests__/materialize.validation.test.ts:341,ported,SchemaTest#skipsMalformedSchemasAndChecksLeaves
 parser/__tests__/materialize.validation.test.ts:363,ported,SchemaTest#defersRequiredKeyAndEnumChecksWhilePartialThenReportsThemOnCompletion
 parser/__tests__/materialize.validation.test.ts:376,ported,SchemaTest#keepsScalarTypeChecksOnMidStreamOnlyStructureAndEnumsDefer
@@ -156,11 +156,11 @@ parser/__tests__/toolReferences.test.ts:52,ported,ToolTest#collectsStateDependen
 runtime/__tests__/actions.test.ts:25,ported,ActionTest#evaluatesABareStepToAOneStepPlan
 runtime/__tests__/actions.test.ts:29,ported,ActionTest#flattensNestedActionPlansAndDropsInvalidSteps
 runtime/__tests__/actions.test.ts:34,ported,ActionTest#passesAnyToAssistantContextThroughNullMeansNone
-runtime/__tests__/actions.test.ts:41,failing-deviation,ActionTest#keepsDataWithANullInItsStepsArrayAsData
+runtime/__tests__/actions.test.ts:41,ported,ActionTest#keepsDataWithANullInItsStepsArrayAsData
 runtime/__tests__/actions.test.ts:81,ported,ActionTest#makesAStepWithInvalidArgsANoOpLiteralOrDynamic
 runtime/__tests__/actions.test.ts:88,ported,ActionTest#makesAStepANoOpWhenAnOptionalArgIsInvalidEvenWithADefault
 runtime/__tests__/actions.test.ts:113,ported,ActionTest#omitsAnExplicitNullForAnOptionalParam
-runtime/__tests__/actions.test.ts:127,failing-deviation,ActionTest#producesCustomStepsOnlyFromRealCalls
+runtime/__tests__/actions.test.ts:127,ported,ActionTest#producesCustomStepsOnlyFromRealCalls
 runtime/__tests__/actions.test.ts:137,ported,ActionTest#keepsCustomStepsOnComponentsBuiltInlineNeverOnRowData
 runtime/__tests__/actions.test.ts:167,ported,ActionSpecTest#namesACustomActionInARestrictedSlotWithItsRef
 runtime/__tests__/actions.test.ts:181,ported,ActionSpecTest#rejectsANameTakenByABuiltInStepComponentOrFunction

@@ -1,13 +1,13 @@
 # Differential replay against lang-core 1.3.0
 
-The default Gradle build compares **290,871 frames across 311 programs**. Of those frames, **290,541 match** the TypeScript streaming API exactly. All 330 differences occur at end of input in unfinished redefinitions.
+The default Gradle build compares **290,871 frames across 311 programs**. Of those frames, **288,820 match** the TypeScript streaming API exactly. The other 2,051 frames have two checked outcomes each.
 
 | Schedule | Compared | Exact streaming matches | Differences |
 | --- | ---: | ---: | ---: |
-| One UTF-16 unit per push | 203,144 | 203,144 | 0 |
-| Four randomized streams | 26,903 | 26,903 | 0 |
-| Finish at each token end | 60,824 | 60,494 | 330 |
-| Total | 290,871 | 290,541 | 330 |
+| One UTF-16 unit per push | 203,144 | 201,832 | 1,312 |
+| Four randomized streams | 26,903 | 26,658 | 245 |
+| Finish at each token end | 60,824 | 60,330 | 494 |
+| Total | 290,871 | 288,820 | 2,051 |
 
 | Source | Programs | Single unit | Random | Finish |
 | --- | ---: | ---: | ---: | ---: |
@@ -23,7 +23,11 @@ The [generator](../tools/upstream-diff/generate.mjs) reads the standard catalog 
 
 Each randomized replay starts from seed 17, 101, 4099 or 65537. The generator uses the high six bits of a 32-bit linear congruential sequence plus one, clipping the last chunk to the remaining length. Among the generated programs, 59 random boundaries fall after an escape backslash, 837 between digits and one inside a surrogate pair. The API consumes UTF-16 strings, so this measures decoded text streaming. Each finish case starts with an independent truncated source, pushes it once, then signals EOF. Only the resulting finished frame counts.
 
-[UpstreamDiffTest](../openui-fx/src/test/java/dev/openuifx/adapter/UpstreamDiffTest.java) checks source digests and compares the evaluated tree, declared state, ordered structural errors, sorted unresolved names, incomplete and streaming flags, and statement IDs in source order including duplicates. Both sides use their own lexer and statement splitter for order because the public parse results omit the full list. The corpus occupies 2,305,493 bytes as concatenated gzip members.
+[UpstreamDiffTest](../openui-fx/src/test/java/dev/openuifx/adapter/UpstreamDiffTest.java) checks source digests and compares the evaluated tree, declared state, ordered structural errors, sorted unresolved names, incomplete and streaming flags, and statement IDs in source order including duplicates. Both sides use their own lexer and statement splitter for order because the public parse results omit the full list. The corpus occupies 2,325,495 bytes as concatenated gzip members.
+
+## Computed arrays (§2.3) — matches written spec; reference differs
+
+In generated variant 1, three rows exist while the inner `Stack([TextContent(row.name), Stack(...)])` is arriving. A cut within either component name gives an unresolved reference. TypeScript leaves a trailing null in each row. OPENUI/FX omits that entry and retains the unresolved name. The generator stores the original TypeScript record and a separate `written` copy that removes exactly one verified null per row. The test checks both complete snapshots and pins 1,312 single-unit, 245 random and 164 finish differences. No original fixture or demo prefix changed.
 
 ## EOF deviation
 
