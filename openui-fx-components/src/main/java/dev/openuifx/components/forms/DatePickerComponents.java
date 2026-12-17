@@ -3,7 +3,6 @@ package dev.openuifx.components.forms;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
-import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
@@ -32,11 +31,7 @@ public final class DatePickerComponents {
         registry.register("DatePicker", new DatePickerComponent());
     }
 
-    static final class DateState {
-        boolean syncing;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
+    static final class DateState extends FieldState {
         boolean range;
         DatePicker from;
         DatePicker to;
@@ -72,7 +67,7 @@ public final class DatePickerComponents {
                     Map<String, Object> val = new LinkedHashMap<>();
                     val.put("from", state.from.getValue() != null ? state.from.getValue().toString() : null);
                     val.put("to", state.to.getValue() != null ? state.to.getValue().toString() : null);
-                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, val, state.lastCtx);
+                    state.edit(val);
                 };
                 state.from.valueProperty().addListener((obs, o, n) -> {
                     if (state.syncing) return;
@@ -102,9 +97,7 @@ public final class DatePickerComponents {
                 state.from.setPromptText("YYYY-MM-DD");
                 box.getChildren().add(state.from);
                 state.from.valueProperty().addListener((obs, o, n) -> {
-                    if (state.syncing || state.lastCtx == null) return;
-                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName,
-                            n != null ? n.toString() : "", state.lastCtx);
+                    state.edit(n != null ? n.toString() : "");
                 });
             }
 
@@ -121,13 +114,9 @@ public final class DatePickerComponents {
             boolean range = "range".equalsIgnoreCase(ComponentSupport.str(node.props(), "mode", "single"));
             if (state.range != range) return false;
 
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
+            Object val = state.updateField(node.props(), ctx);
 
             Binding binding = node.props().binding("value");
-            Object val = ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx);
             state.syncing = true;
             try {
                 if (range) {

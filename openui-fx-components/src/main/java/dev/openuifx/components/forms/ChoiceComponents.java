@@ -130,12 +130,10 @@ public final class ChoiceComponents {
         /** Latest frame's inputs, read by the handlers installed once per chip. */
         private static final class ChipsModel {
             final List<ChipSlot> slots = new ArrayList<>();
-            RenderContext ctx;
         }
 
         private void renderChips(FlowPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
             ChipsModel model = (ChipsModel) pane.getProperties().computeIfAbsent("openui.chips.model", k -> new ChipsModel());
-            model.ctx = ctx;
             while (model.slots.size() > items.size()) model.slots.remove(model.slots.size() - 1);
             List<Node> chips = new ArrayList<>(items.size());
             for (int i = 0; i < items.size(); i++) {
@@ -161,7 +159,7 @@ public final class ChoiceComponents {
                 if (!label.equals(slot.label.getText())) slot.label.setText(label);
                 kids.add(slot.label);
                 ComponentSupport.reconcileNodes(chip.getChildren(), kids);
-                chip.setDisable(slot.disabled || ctx.isStreaming());
+                chip.setDisable(slot.disabled);
                 ComponentSupport.applyStreamingState(chip, ctx);
                 chips.add(chip);
             }
@@ -178,7 +176,7 @@ public final class ChoiceComponents {
             chip.setSelectedSupplier(() -> state.selected.contains(slot.value));
             chip.setFocusTraversable(true);
             Runnable doToggle = () -> {
-                if (slot.disabled || model.ctx == null || model.ctx.isStreaming()) return;
+                if (slot.disabled) return;
                 toggleSelectionValue(state, slot.value);
                 refreshChips(state, model);
             };
@@ -264,12 +262,10 @@ public final class ChoiceComponents {
         /** Latest frame's inputs, read by the handlers installed once per card. */
         private static final class CardsModel {
             final List<CardSlot> slots = new ArrayList<>();
-            RenderContext ctx;
         }
 
         private void renderCards(ResponsiveGridPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
             CardsModel model = (CardsModel) pane.getProperties().computeIfAbsent("openui.optcards.model", k -> new CardsModel());
-            model.ctx = ctx;
             while (model.slots.size() > items.size()) model.slots.remove(model.slots.size() - 1);
             List<Node> cards = new ArrayList<>(items.size());
             for (int i = 0; i < items.size(); i++) {
@@ -304,7 +300,7 @@ public final class ChoiceComponents {
                 }
                 ComponentSupport.reconcileNodes(card.getChildren(), kids);
 
-                card.setDisable(slot.disabled || ctx.isStreaming());
+                card.setDisable(slot.disabled);
                 ComponentSupport.applyStreamingState(card, ctx);
                 cards.add(card);
             }
@@ -324,7 +320,7 @@ public final class ChoiceComponents {
             slot.subtitle.getStyleClass().add("openui-option-card-subtitle");
             slot.subtitle.setWrapText(true);
             Runnable doToggle = () -> {
-                if (slot.disabled || model.ctx == null || model.ctx.isStreaming()) return;
+                if (slot.disabled) return;
                 toggleSelectionValue(state, slot.value);
                 refreshCards(state, model);
             };

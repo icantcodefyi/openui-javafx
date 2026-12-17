@@ -3,7 +3,6 @@ package dev.openuifx.components.forms;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
-import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
@@ -28,13 +27,6 @@ public final class TextInputComponents {
         registry.register("TextArea", new TextAreaComponent());
     }
 
-    private static final class TextInputState {
-        boolean syncing;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
-    }
-
     public static final class InputComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
@@ -43,14 +35,11 @@ public final class TextInputComponents {
             tf.getStyleClass().add("openui-input");
             tf.setMaxWidth(Double.MAX_VALUE);
 
-            TextInputState state = new TextInputState();
+            FieldState state = new FieldState();
             tf.getProperties().put("openui.input.type", type);
             tf.getProperties().put("openui.input.state", state);
 
-            tf.textProperty().addListener((obs, oldVal, newVal) -> {
-                if (state.syncing || state.lastCtx == null) return;
-                ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, newVal, state.lastCtx);
-            });
+            tf.textProperty().addListener((obs, oldVal, newVal) -> state.edit(newVal));
 
             update(tf, node, ctx);
             return tf;
@@ -64,13 +53,10 @@ public final class TextInputComponents {
             if (prevPw != "password".equals(type)) return false;
             tf.getProperties().put("openui.input.type", type);
 
-            TextInputState state = (TextInputState) tf.getProperties().get("openui.input.state");
+            FieldState state = (FieldState) tf.getProperties().get("openui.input.state");
             if (state == null) return false;
 
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
+            Object val = state.updateField(node.props(), ctx);
 
             ComponentSupport.setStyleFlag(tf, "openui-inline-number", "number".equals(type));
             ComponentSupport.setStyleFlag(tf, "openui-input-url", "url".equals(type));
@@ -81,7 +67,6 @@ public final class TextInputComponents {
             }
 
             Binding binding = node.props().binding("value");
-            Object val = ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx);
             if (val != null || binding != null) {
                 state.syncing = true;
                 try {
@@ -116,13 +101,10 @@ public final class TextInputComponents {
             ta.setWrapText(true);
             ta.setMaxWidth(Double.MAX_VALUE);
 
-            TextInputState state = new TextInputState();
+            FieldState state = new FieldState();
             ta.getProperties().put("openui.ta.state", state);
 
-            ta.textProperty().addListener((obs, oldVal, newVal) -> {
-                if (state.syncing || state.lastCtx == null) return;
-                ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, newVal, state.lastCtx);
-            });
+            ta.textProperty().addListener((obs, oldVal, newVal) -> state.edit(newVal));
 
             update(ta, node, ctx);
             return ta;
@@ -131,13 +113,10 @@ public final class TextInputComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof TextArea ta)) return false;
-            TextInputState state = (TextInputState) ta.getProperties().get("openui.ta.state");
+            FieldState state = (FieldState) ta.getProperties().get("openui.ta.state");
             if (state == null) return false;
 
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
+            Object val = state.updateField(node.props(), ctx);
 
             String placeholder = ComponentSupport.str(node.props(), "placeholder", "");
             if (!Objects.equals(ta.getPromptText(), placeholder)) ta.setPromptText(placeholder);
@@ -146,7 +125,6 @@ public final class TextInputComponents {
             ta.setPrefRowCount(Math.max(2, rows));
 
             Binding binding = node.props().binding("value");
-            Object val = ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx);
             if (val != null || binding != null) {
                 state.syncing = true;
                 try {

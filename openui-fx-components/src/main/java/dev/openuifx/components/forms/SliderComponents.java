@@ -2,7 +2,6 @@ package dev.openuifx.components.forms;
 
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
-import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
@@ -43,16 +42,12 @@ public final class SliderComponents {
         registry.register("Slider", new SliderComponent());
     }
 
-    static final class SliderState {
-        boolean syncing;
+    static final class SliderState extends FieldState {
         boolean rangeMode;
         boolean discrete;
         double min = 0;
         double max = 100;
         double step = 1;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
         Slider slider;
         RangeSliderControl rangeSlider;
         StackPane trackSlot;
@@ -94,16 +89,14 @@ public final class SliderComponents {
                     }
                 }
                 state.valueLbl.setText(ComponentSupport.formatNumber(v));
-                if (state.syncing || state.lastCtx == null || state.rangeMode) return;
-                ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, List.of(v), state.lastCtx);
+                if (!state.rangeMode) state.edit(List.of(v));
             });
 
             state.rangeSlider = new RangeSliderControl();
             state.rangeSlider.setMaxWidth(Double.MAX_VALUE);
             state.rangeSlider.setOnValuesChanged((lo, hi) -> {
                 state.valueLbl.setText(formatRange(lo, hi));
-                if (state.syncing || state.lastCtx == null || !state.rangeMode) return;
-                ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, List.of(lo, hi), state.lastCtx);
+                if (state.rangeMode) state.edit(List.of(lo, hi));
             });
 
             state.trackSlot = new StackPane(state.slider);
@@ -121,10 +114,7 @@ public final class SliderComponents {
             SliderState state = (SliderState) box.getProperties().get("openui.slider.state");
             if (state == null) return false;
 
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
+            Object current = state.updateField(node.props(), ctx);
 
             double min = ComponentSupport.num(node.props(), "min", 0);
             double max = ComponentSupport.num(node.props(), "max", 100);
@@ -144,7 +134,7 @@ public final class SliderComponents {
             state.step = step;
             state.discrete = discrete;
 
-            List<Double> boundVals = extractNumbers(ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx));
+            List<Double> boundVals = extractNumbers(current);
             List<Double> defaultVals = extractNumbers(node.props().raw("defaultValue"));
             boolean wantRange = boundVals.size() >= 2 || (boundVals.isEmpty() && defaultVals.size() >= 2);
             state.rangeMode = wantRange;
