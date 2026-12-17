@@ -112,9 +112,16 @@ public final class DatePickerComponents {
             DateState state = (DateState) box.getProperties().get("openui.date.state");
             if (state == null) return false;
             boolean range = "range".equalsIgnoreCase(ComponentSupport.str(node.props(), "mode", "single"));
-            if (state.range != range) return false;
-
             Object val = state.updateField(node.props(), ctx);
+            if (state.range != range) {
+                if (range && state.from.getValue() != null && state.from.getValue().toString().equals(val)) {
+                    var dates = new LinkedHashMap<String, Object>();
+                    dates.put("from", val);
+                    dates.put("to", null);
+                    state.edit(dates);
+                }
+                return false;
+            }
 
             Binding binding = node.props().binding("value");
             state.syncing = true;

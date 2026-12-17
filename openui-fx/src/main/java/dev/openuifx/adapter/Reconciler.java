@@ -38,10 +38,33 @@ final class Reconciler {
         depth = 0;
         truncated = false;
         Node node = root == null ? null : render(root, page);
-        forms.keySet().retainAll(next.keySet());
+        var hidden = new TreeSet<>(forms.keySet());
+        hidden.removeIf(key -> next.containsKey(key) && next.get(key).type.equals("Form"));
+        if (root != null && !hidden.isEmpty()) retainHiddenForms(root, hidden);
+        forms.keySet().removeAll(hidden);
         mounted = next;
         next = null;
         return node;
+    }
+
+    // Inspect only paths leading to previously mounted forms. Expanding every
+    // inactive sibling could visit exponentially many uses of a shared subtree.
+    private void retainHiddenForms(UINode node, NavigableSet<String> hidden) {
+        if (hidden.contains(node.key()) && node.type().equals("Form")
+                && Objects.equals(forms.get(node.key()).formName(), node.props().string("name"))) {
+            hidden.remove(node.key());
+        }
+        String prefix = node.key() + ".";
+        String candidate = hidden.ceiling(prefix);
+        if (candidate == null || !candidate.startsWith(prefix)) return;
+        for (String name : node.props().names()) {
+            String path = prefix + name;
+            candidate = hidden.ceiling(path);
+            if (candidate == null || !candidate.startsWith(path)) continue;
+            Object child = node.props().raw(name);
+            if (child instanceof UINode ui) retainHiddenForms(ui, hidden);
+            else for (UINode ui : node.props().children(name)) retainHiddenForms(ui, hidden);
+        }
     }
 
     Set<String> formNames() {
