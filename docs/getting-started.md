@@ -220,7 +220,39 @@ registry.register("TextContent", new FxComponent() {
 var view = new OpenUIView(StandardLibrary.load(), registry);
 ```
 
-Return `true` to keep the mounted node. Return `false` only when it needs replacement. For a new component name, also add its signature and props to the [library spec](../openui-fx/src/main/resources/dev/openuifx/standard.json), pass the updated JSON string to `new OpenUIView(librarySpecJson, registry)` and include the signature in the model prompt.
+Return `true` to keep the mounted node. Return `false` only when it needs replacement.
+
+### Generate a prompt for a custom library
+
+The checkout includes `dev.openuifx.LibrarySpec`. Use the same spec for your model and your view so that they agree on argument order. The JavaFX registry supplies renderers. The spec supplies names, types and descriptions.
+
+For example, register a renderer named `Badge` using the label implementation above. Then add its schema to the standard library and allow it inside cards.
+
+```java
+import com.openui.lang.OpenUIObject;
+import com.openui.lang.OpenUIValue;
+import dev.openuifx.LibrarySpec;
+import java.util.Map;
+```
+
+```java
+var badge = (OpenUIObject) OpenUIValue.Companion.fromJson("""
+    {"type":"object","properties":{"text":{"type":"string"}},
+     "required":["text"],"description":"A short status label."}
+    """);
+var spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
+        .add("Badge", badge, "Card.children")
+        .build();
+String systemMessage = spec.prompt(Map.of("bindings", true));
+var view = new OpenUIView(spec.library(), registry);
+view.setText("root = Stack([Card([Badge(\"New\")])])");
+```
+
+Send `systemMessage` as the system message. Use `spec.toSpec().toJson()` to persist the definition. For a new catalog start with `LibrarySpec.builder("RootName")`. Declare properties in positional order. A slot is a union of component references in `anyOf`, optionally under `items`. You can omit the property name when the parent has a single slot. Use `override` to replace a definition or `remove` to take components out of unions and groups. A derived library leaves the original unchanged.
+
+For a stored assistant message, use `OpenUIMessage.parse(raw, false)` to read content, attributes and context. For a response with scripts, use `ResponseBundle.parse(raw, false)` and pass `bundle.program()` to `view.setText` when `bundle.complete()` is true. Pass the entire accumulated string and `true` while streaming. The decoder checks script metadata without executing code. Your tool provider implements the named tools.
+
+`view.setParseResultListener` receives new parse results after the view displays them. Use `view.setEditListener` to save component and action edits without echoing restored state or declared defaults. `OpenUISerializer.serialize(spec.library(), root)` accepts an evaluated `OpenUIElement` or a lang-core JSON element tree. Use the JSON tree when you need to retain expressions and action calls. Evaluation loses the original source.
 
 ### Connect tools and assistant messages
 

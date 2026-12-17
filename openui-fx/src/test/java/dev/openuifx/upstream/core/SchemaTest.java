@@ -327,9 +327,9 @@ class SchemaTest extends CoreProbe {
     // parser/__tests__/library-spec-type.test.ts:119
     @Test @DisplayName("is accepted by generateSystemPrompt and createParser")
     void isAcceptedByGenerateSystemPromptAndCreateParser() throws Exception {
-        library(dev.openuifx.adapter.Program.library("""
-            {"root": "Box", "components": {"Box": {"signature": null}}, "schema": {"properties": {"Box": {"$ref": "#/$defs/Box"}}, "$defs": {"Box": {"type": "object", "properties": {"shape": {"$ref": "#/$defs/Shape"}, "size": {"$ref": "#/$defs/Size"}, "style": {"$ref": "#/$defs/Style"}, "child": {"$ref": "#/$defs/Node"}}, "required": ["shape", "size"], "additionalProperties": false, "id": "Box"}, "Shape": {"oneOf": [{"type": "object", "properties": {"kind": {"type": "string", "const": "circle"}}, "required": ["kind"], "additionalProperties": false}, {"type": "object", "properties": {"kind": {"type": "string", "const": "square"}}, "required": ["kind"], "additionalProperties": false}], "id": "Shape"}, "Size": {"enum": ["auto", 1, 2], "id": "Size"}, "Style": {"allOf": [{"type": "object", "properties": {"color": {"type": "string"}}}, {"type": "object", "properties": {"border": {"type": "boolean"}}}], "id": "Style"}, "Node": {"id": "Node"}}}}
-            """));
+        var spec = new dev.openuifx.LibrarySpec(Vectors.read("keywordSpec"));
+        assertTrue(spec.prompt().contains("Box(shape: Shape"));
+        library(spec.library());
         parse("root = Box({kind: \"circle\"}, \"auto\")");
         assertEquals(Map.of("kind", "circle"), prop("shape"));
         assertEquals("auto", prop("size"));

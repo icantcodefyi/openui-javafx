@@ -1,55 +1,55 @@
 id,status,detail
-__tests__/cloud.test.ts:15,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:19,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:25,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:32,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:39,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:48,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:55,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:64,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:68,not applicable,No Cloud artifactTool configuration or wire payload in FX.
-__tests__/cloud.test.ts:72,not applicable,No Cloud artifactTool configuration or wire payload in FX.
+__tests__/cloud.test.ts:15,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:19,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:25,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:32,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:39,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:48,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:55,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:64,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:68,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
+__tests__/cloud.test.ts:72,not applicable,Cloud artifactTool registration and artifact payloads are separate from the Java renderer and message protocol.
 __tests__/conformance.test.ts:266,covered,ProgramConformanceTest#levelOne
-__tests__/extend.test.ts:24,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:33,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:46,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:55,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:61,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:71,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:90,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:100,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:107,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/extend.test.ts:128,not applicable,FX consumes a finished library spec. It has no Zod library.extend or slot rewriting.
-__tests__/library.test.ts:13,not applicable,Zod schema tagging and discovery happen before JSON import.
+__tests__/extend.test.ts:24,ported,ExtendTest#addsAComponentToTheLibraryOnlyAndLeavesTheBaseUntouched
+__tests__/extend.test.ts:33,ported,ExtendTest#addsIntoASlotByParentPropOrParentAndTheParserAcceptsIt
+__tests__/extend.test.ts:46,ported,ExtendTest#overridesAComponentAndRebindsEveryParent
+__tests__/extend.test.ts:55,ported,ExtendTest#removesFromUnionsAndGroups
+__tests__/extend.test.ts:61,ported,ExtendTest#slotsAComponentThatNestsItsNewParentCardBodyStackIntoStack
+__tests__/extend.test.ts:71,ported,ExtendTest#rebindsASelfRecursiveComponentToItself
+__tests__/extend.test.ts:90,ported,ExtendTest#replacesEveryMemberOfASlotInOneCall
+__tests__/extend.test.ts:100,ported,ExtendTest#addsOnceWhenTwoSlotsNameTheSameProp
+__tests__/extend.test.ts:107,ported,ExtendTest#failsFastOnBadSlotsAndNames
+__tests__/extend.test.ts:128,ported,ExtendTest#addsFunctionsAndActionsADerivedLibraryHasNoId
+__tests__/library.test.ts:13,ported,DefinitionTest#actionSlotsAreActionExpressionOrRestrictedNameRefsRefsInJSON
 __tests__/library.test.ts:39,not applicable,Zod schema tagging and discovery happen before JSON import.
 __tests__/library.test.ts:56,not applicable,Zod schema tagging and discovery happen before JSON import.
 __tests__/library.test.ts:76,not applicable,Zod schema tagging and discovery happen before JSON import.
-__tests__/library.test.ts:97,not applicable,Checks generated prompts from two Zod registries. FX has no prompt generator.
-__tests__/library.test.ts:120,not applicable,FX imports specs and has no library schema or spec exporter.
-__tests__/library.test.ts:152,not applicable,FX imports specs and has no library schema or spec exporter.
-__tests__/library.test.ts:181,not applicable,FX imports specs and has no library schema or spec exporter.
-__tests__/library.test.ts:206,not applicable,FX imports specs and has no library schema or spec exporter.
-__tests__/library.test.ts:224,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
+__tests__/library.test.ts:97,ported,DefinitionTest#twoLibrariesWithSameComponentNameDoNotCollide
+__tests__/library.test.ts:120,ported,DefinitionTest#tojsonschemaProducesDefsWithRefPointers
+__tests__/library.test.ts:152,ported,DefinitionTest#tospecCarriesTheLibraryJSONSchemaAlongsideSignatures
+__tests__/library.test.ts:181,not applicable,Public id export is tested in DefinitionTest. The private TypeScript __libraryId used for telemetry has no FX counterpart.
+__tests__/library.test.ts:206,ported,DefinitionTest#tojsonschemaCarriesDefineComponentDescriptionsOnDefsEntries
+__tests__/library.test.ts:224,ported,DefinitionTest#componentRefResolvesNameEvenWhenNotInThisLibrary
 __tests__/library.test.ts:254,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
 __tests__/library.test.ts:268,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
 __tests__/library.test.ts:285,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
-__tests__/message.test.ts:5,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
-__tests__/message.test.ts:20,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
-__tests__/message.test.ts:25,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
-__tests__/message.test.ts:36,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
-__tests__/message.test.ts:42,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
-__tests__/message.test.ts:52,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
-__tests__/message.test.ts:65,not applicable,The host supplies raw OpenUI source. FX has no message envelope codec.
+__tests__/message.test.ts:5,ported,MessageTest#roundTripsContentContextAttributesAndEnd
+__tests__/message.test.ts:20,ported,MessageTest#keepsPlainTextByteForByte
+__tests__/message.test.ts:25,ported,MessageTest#usesTheLastContentAndKeepsNonJSONContextAsText
+__tests__/message.test.ts:36,ported,MessageTest#holdsBackAMarkerLineCutMidStream
+__tests__/message.test.ts:42,ported,MessageTest#readsAContentLineThatStartsMidLineAfterACutOffAttempt
+__tests__/message.test.ts:52,ported,MessageTest#holdsBackAMidLineContentLineCutMidStream
+__tests__/message.test.ts:65,ported,MessageTest#ignoresAnEndLineBeforeTheWinningContent
 parser/__tests__/entry.test.ts:14,ported,ParserTest#fallsBackToAFirstRootComponentStatementAfterStateWithANoRootWarning
 parser/__tests__/entry.test.ts:20,ported,ParserTest#fallsBackToALaterRootComponentStatementWhenChildrenComeFirst
 parser/__tests__/entry.test.ts:27,ported,ParserTest#rendersNothingAndReportsNoOrphansWhenThereIsNoEntry
 parser/__tests__/entry.test.ts:36,ported,ParserTest#evaluatesATernaryEntryAtRuntime
 parser/__tests__/entry.test.ts:44,ported,ParserTest#reportsAnUnknownNameCallAsUnknownFunctionAndKeepsTheStatement
 parser/__tests__/library-spec-type.test.ts:37,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
-parser/__tests__/library-spec-type.test.ts:43,not applicable,No system prompt or Cloud prompt generation API in FX.
+parser/__tests__/library-spec-type.test.ts:43,ported,SpecTypeTest#isAcceptedByGenerateSystemPrompt
 parser/__tests__/library-spec-type.test.ts:47,ported,SchemaTest#parsesWithItsSchema
 parser/__tests__/library-spec-type.test.ts:108,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
-parser/__tests__/library-spec-type.test.ts:114,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
+parser/__tests__/library-spec-type.test.ts:114,ported,SpecTypeTest#itsDefsAreLibraryJSONSchemaDefs
 parser/__tests__/library-spec-type.test.ts:119,ported,SchemaTest#isAcceptedByGenerateSystemPromptAndCreateParser
 parser/__tests__/materialize.validation.test.ts:156,ported,SchemaTest#acceptsValidValuesAndReportsViolationsWithJSONPointerPathsDistinctCodes
 parser/__tests__/materialize.validation.test.ts:179,ported,SchemaTest#reportsContainerShapeMismatchesAndAccumulatesIndependentErrors
@@ -102,49 +102,49 @@ parser/__tests__/parser.test.ts:326,ported,ParserTest#streamParserLastWinsLineBy
 parser/__tests__/parser.test.ts:346,ported,ParserTest#streamParserLastWinsAcrossATwoChunkSplit
 parser/__tests__/parser.test.ts:361,ported,ParserTest#streamParserLastWinsViaSetMatchingTheRendererPath
 parser/__tests__/parser.test.ts:366,ported,ParserTest#doesNotLetAnIncompletePendingRedefinitionClobberACompletedStatement
-parser/__tests__/prompt.test.ts:59,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:66,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:75,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:80,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:86,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:93,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:101,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:107,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:120,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:132,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:147,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/prompt.test.ts:156,not applicable,No system prompt or Cloud prompt generation API in FX.
-parser/__tests__/serialize.test.ts:112,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:142,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:154,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:168,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:188,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:209,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:220,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:232,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:244,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:255,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:273,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:285,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:297,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:313,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:325,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:337,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:362,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:381,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:399,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:417,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:439,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:457,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:490,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:504,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:521,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:526,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:533,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:542,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:579,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:590,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
-parser/__tests__/serialize.test.ts:601,not applicable,FX has no jsonToOpenUI serializer. The fixture-only projection cannot serialize arbitrary TS element or AST inputs.
+parser/__tests__/prompt.test.ts:59,ported,PromptTest#rendersALocalPromptFromALibrarySpec
+parser/__tests__/prompt.test.ts:66,ported,PromptTest#withoutToolsNamesNoQueryAndNoLibraryComponentOutsideTheSpec
+parser/__tests__/prompt.test.ts:75,ported,PromptTest#startsWithTheByteExactMarker
+parser/__tests__/prompt.test.ts:80,ported,PromptTest#noLibraryJSONWithOnlyLibraryVersion
+parser/__tests__/prompt.test.ts:86,ported,PromptTest#emittedKeysAreASubsetOfCloudConfigKeys
+parser/__tests__/prompt.test.ts:93,ported,PromptTest#appendsExtraProseAfterTheBlock
+parser/__tests__/prompt.test.ts:101,ported,PromptTest#noInstructionsSentinelJSONOnly
+parser/__tests__/prompt.test.ts:107,ported,PromptTest#emitsTheLibraryUnderChatLibraryDroppingComponents
+parser/__tests__/prompt.test.ts:120,ported,PromptTest#systempromptoptionsRidesAsASiblingKey
+parser/__tests__/prompt.test.ts:132,ported,PromptTest#stripsCloudUnsupportedPromptFlagsFromTheWire
+parser/__tests__/prompt.test.ts:147,ported,PromptTest#promptoptionsWithoutALibraryThrows
+parser/__tests__/prompt.test.ts:156,ported,PromptTest#invalidLibraryThrowsWithEveryIssue
+parser/__tests__/serialize.test.ts:112,ported,SerializeTest#writesBeforeLibraryFunctionsAndActions
+parser/__tests__/serialize.test.ts:142,ported,SerializeTest#serializesASimpleComponent
+parser/__tests__/serialize.test.ts:154,ported,SerializeTest#usesStatementIdAsRootName
+parser/__tests__/serialize.test.ts:168,ported,SerializeTest#extractsChildrenWithStatementIdAsSeparateStatements
+parser/__tests__/serialize.test.ts:188,ported,SerializeTest#inlinesComponentsWithoutStatementId
+parser/__tests__/serialize.test.ts:209,ported,SerializeTest#serializesStringsWithEscaping
+parser/__tests__/serialize.test.ts:220,ported,SerializeTest#serializesNumbers
+parser/__tests__/serialize.test.ts:232,ported,SerializeTest#serializesBooleans
+parser/__tests__/serialize.test.ts:244,ported,SerializeTest#serializesNull
+parser/__tests__/serialize.test.ts:255,ported,SerializeTest#serializesPlainObjects
+parser/__tests__/serialize.test.ts:273,ported,SerializeTest#mapsPropsToPositionalArgsViaParamMap
+parser/__tests__/serialize.test.ts:285,ported,SerializeTest#trimsTrailingOptionalArgs
+parser/__tests__/serialize.test.ts:297,ported,SerializeTest#fillsMiddleGapsWithNull
+parser/__tests__/serialize.test.ts:313,ported,SerializeTest#serializesStateRef
+parser/__tests__/serialize.test.ts:325,ported,SerializeTest#serializesRuntimeRef
+parser/__tests__/serialize.test.ts:337,ported,SerializeTest#serializesBinOpWithCorrectPrecedence
+parser/__tests__/serialize.test.ts:362,ported,SerializeTest#serializesTernary
+parser/__tests__/serialize.test.ts:381,ported,SerializeTest#serializesMemberAccess
+parser/__tests__/serialize.test.ts:399,ported,SerializeTest#serializesIndexAccess
+parser/__tests__/serialize.test.ts:417,ported,SerializeTest#serializesUnaryOp
+parser/__tests__/serialize.test.ts:439,ported,SerializeTest#serializesBuiltinsWithPrefix
+parser/__tests__/serialize.test.ts:457,ported,SerializeTest#serializesActionWithoutPrefix
+parser/__tests__/serialize.test.ts:490,ported,SerializeTest#includesNonNullStateDeclarations
+parser/__tests__/serialize.test.ts:504,ported,SerializeTest#omitsNullStateDeclarations
+parser/__tests__/serialize.test.ts:521,ported,SerializeTest#roundTripsASimpleComponent
+parser/__tests__/serialize.test.ts:526,ported,SerializeTest#roundTripsNestedComponents
+parser/__tests__/serialize.test.ts:533,ported,SerializeTest#roundTripsWithOptionalArgs
+parser/__tests__/serialize.test.ts:542,ported,SerializeTest#serializedOutputWorksAsAMergePatch
+parser/__tests__/serialize.test.ts:579,ported,SerializeTest#handlesEmptyChildrenArray
+parser/__tests__/serialize.test.ts:590,ported,SerializeTest#handlesPartialNodes
+parser/__tests__/serialize.test.ts:601,ported,SerializeTest#handlesDuplicateStatementIdsWithoutInfiniteLoop
 parser/__tests__/toolCompatibility.test.ts:15,ported,ToolTest#preservesS
 parser/__tests__/toolCompatibility.test.ts:65,ported,ToolTest#keepsSetResetAndRunAsActionDataWithoutPerformingStateWritesOrTools
 parser/__tests__/toolReferences.test.ts:17,ported,ToolTest#resolvesForwardAndChainedReferencesInToolNamesAndNestedArguments
@@ -162,17 +162,17 @@ runtime/__tests__/actions.test.ts:88,ported,ActionTest#makesAStepANoOpWhenAnOpti
 runtime/__tests__/actions.test.ts:113,ported,ActionTest#omitsAnExplicitNullForAnOptionalParam
 runtime/__tests__/actions.test.ts:127,failing-deviation,ActionTest#producesCustomStepsOnlyFromRealCalls
 runtime/__tests__/actions.test.ts:137,ported,ActionTest#keepsCustomStepsOnComponentsBuiltInlineNeverOnRowData
-runtime/__tests__/actions.test.ts:167,not applicable,Checks generated prompt or exported function/action schema. FX only imports these definitions.
-runtime/__tests__/actions.test.ts:181,not applicable,Name collision checks belong to the TS library builder. FX receives prebuilt JSON.
-runtime/__tests__/actions.test.ts:191,not applicable,No system prompt or Cloud prompt generation API in FX.
-runtime/__tests__/functions.test.ts:58,not applicable,Checks generated prompt or exported function/action schema. FX only imports these definitions.
+runtime/__tests__/actions.test.ts:167,ported,ActionSpecTest#namesACustomActionInARestrictedSlotWithItsRef
+runtime/__tests__/actions.test.ts:181,ported,ActionSpecTest#rejectsANameTakenByABuiltInStepComponentOrFunction
+runtime/__tests__/actions.test.ts:191,ported,ActionSpecTest#leavesThePromptByteIdenticalWithoutActions
+runtime/__tests__/functions.test.ts:58,ported,FunctionSpecTest#areDescribedInToSpecAndToJSONSchema
 runtime/__tests__/functions.test.ts:69,ported,ToolTest#mapArgsByNameValidateLiteralsAtParseTimeApplyDefaults
 runtime/__tests__/functions.test.ts:80,ported,ToolTest#validateLiteralArgsInQueryAndMutationStatementsAtParseTime
 runtime/__tests__/functions.test.ts:90,ported,ToolTest#validateDynamicArgsAtRuntimeWithoutTouchingTheData
 runtime/__tests__/functions.test.ts:101,ported,ToolTest#runOnEveryStreamedChunk
 runtime/__tests__/functions.test.ts:107,not applicable,"The adapter accepts programs, with no standalone parseExpression AST evaluation API."
-runtime/__tests__/functions.test.ts:115,not applicable,Name collision checks belong to the TS library builder. FX receives prebuilt JSON.
-runtime/__tests__/functions.test.ts:122,not applicable,No system prompt or Cloud prompt generation API in FX.
+runtime/__tests__/functions.test.ts:115,ported,FunctionSpecTest#rejectANameTakenByABuiltInOrAComponent
+runtime/__tests__/functions.test.ts:122,ported,FunctionSpecTest#areListedInThePromptWithTheGeneratedBuiltInLines
 runtime/__tests__/queryManager.test.ts:26,ported,ViewTest#firesTheRefreshTimerPeriodicallyOnASteadyMount
 runtime/__tests__/queryManager.test.ts:44,ported,ViewTest#reCreatesTheRefreshTimerAfterDisposeReEvaluateStrictModeReAttach
 runtime/__tests__/queryManager.test.ts:72,ported,ViewTest#clearsTheTimerWhenTheIntervalIsRemoved
@@ -182,33 +182,33 @@ runtime/__tests__/store.test.ts:53,ported,StoreTest#declaresANameThatEndsTheProg
 runtime/__tests__/store.test.ts:65,ported,StoreTest#aValueRestoredWithPristineTrueResetCanStillBeReplaced
 runtime/renderer/__tests__/conformance.interactions.test.ts:206,ported,StoreTest#findsTheInteractionCases
 runtime/renderer/__tests__/conformance.interactions.test.ts:212,covered,InteractionConformanceTest#levelTwo
-runtime/renderer/__tests__/response.test.ts:15,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:32,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:44,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:54,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:65,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:81,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:93,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:103,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:115,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:144,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:159,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:178,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:188,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:196,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:211,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:223,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:245,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/response.test.ts:258,not applicable,No response bundle decoder or script sections in the raw-program FX API.
-runtime/renderer/__tests__/runtime.test.ts:74,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:87,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:101,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:109,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:120,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
+runtime/renderer/__tests__/response.test.ts:15,ported,ResponseTest#preservesAnUnframedResponseJ
+runtime/renderer/__tests__/response.test.ts:32,ported,ResponseTest#separatesTheProgramFromItsEnvelope
+runtime/renderer/__tests__/response.test.ts:44,ported,ResponseTest#acceptsABundleWithoutScripts
+runtime/renderer/__tests__/response.test.ts:54,ported,ResponseTest#handlesWindowsLineEndings
+runtime/renderer/__tests__/response.test.ts:65,ported,ResponseTest#usesTheLatestContentSectionWithoutRetainingOldScripts
+runtime/renderer/__tests__/response.test.ts:81,ported,ResponseTest#extractsScriptNamesWithoutIncludingScriptDefinitionsInTheProgram
+runtime/renderer/__tests__/response.test.ts:93,ported,ResponseTest#acceptsAnExplicitlyEmptyScriptsSection
+runtime/renderer/__tests__/response.test.ts:103,ported,ResponseTest#acceptsALegacyScriptBundleWithEndMarkerJ
+runtime/renderer/__tests__/response.test.ts:115,ported,ResponseTest#rejectsSAfterStreamingFinishes
+runtime/renderer/__tests__/response.test.ts:144,ported,ResponseTest#rejectsMalformedScriptJSONJ
+runtime/renderer/__tests__/response.test.ts:159,ported,ResponseTest#keepsEveryPartialChunkErrorFreeAndExposesTheProgramProgressively
+runtime/renderer/__tests__/response.test.ts:178,ported,ResponseTest#holdsBackAnUnfinishedHeaderWhileStreamingJ
+runtime/renderer/__tests__/response.test.ts:188,ported,ResponseTest#readsAHeaderWithoutABodyAsAnEmptyProgram
+runtime/renderer/__tests__/response.test.ts:196,ported,ResponseTest#rendersAStoredMessageWithoutAnEndLineJ
+runtime/renderer/__tests__/response.test.ts:211,ported,ResponseTest#rejectsAScriptsLineWithoutItsJSON
+runtime/renderer/__tests__/response.test.ts:223,ported,ResponseTest#preservesLiteralMarkersAndCommentsJ
+runtime/renderer/__tests__/response.test.ts:245,ported,ResponseTest#doesNotTreatMarkerTextInsideScriptCodeAsTheEndOfThePayload
+runtime/renderer/__tests__/response.test.ts:258,ported,ResponseTest#readsAContentLineThatStartsMidLineAfterACutOffAttempt
+runtime/renderer/__tests__/runtime.test.ts:74,not applicable,FX flush applies defaults and mutates nodes immediately. There is no pure render snapshot to memoize.
+runtime/renderer/__tests__/runtime.test.ts:87,not applicable,OpenUIView retains one identity across streaming and completion. There is no separate per-mode view object.
+runtime/renderer/__tests__/runtime.test.ts:101,ported,ViewTest#doesNothingOnCommitBeforeMount
+runtime/renderer/__tests__/runtime.test.ts:109,ported,ViewTest#commitIsKeyedARepeatedCommitDeliversTheParseResultOnce
+runtime/renderer/__tests__/runtime.test.ts:120,ported,ViewTest#readsCallbacksLive
 runtime/renderer/__tests__/runtime.test.ts:132,ported,ViewTest#ignoresRenderErrorsWhileStreamingAndReportsThemAfter
 runtime/renderer/__tests__/runtime.test.ts:150,ported,ViewTest#aRemountRegistersMutationsAndQueriesAgain
-runtime/renderer/__tests__/runtime.test.ts:173,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:191,not applicable,FX state listeners explicitly include declared defaults and restored values. There is no silent initialState prop.
+runtime/renderer/__tests__/runtime.test.ts:173,not applicable,FX synchronizes tools before publishing diagnostics. It has no intermediate commit carrying a removed query error.
+runtime/renderer/__tests__/runtime.test.ts:191,ported,ViewTest#appliesStateDefaultsAtMountWithoutFiringOnstateupdate
 runtime/renderer/__tests__/runtime.test.ts:200,ported,ViewTest#runsAnActionThroughTheViewAndReRendersAfterTheStoreChange
 runtime/renderer/__tests__/runtime.test.ts:213,ported,ViewTest#keepsStaticElementsIdenticalAcrossAStoreChange
 runtime/renderer/__tests__/runtime.test.ts:225,not applicable,Replacing a ToolProvider clears the FX query cache. There is no inline provider prop or exposed query-manager identity.
@@ -225,14 +225,14 @@ runtime/renderer/__tests__/runtime.test.ts:443,not applicable,No external setRen
 runtime/renderer/__tests__/runtime.test.ts:458,ported,ViewTest#dropsTheElementSEarlierErrorWhenItFailsWhileStreaming
 runtime/renderer/__tests__/runtime.test.ts:478,ported,ViewTest#isReportedWhenItFailsAfterAStreamThatRegistersNothing
 runtime/renderer/__tests__/runtime.test.ts:494,not applicable,No terminal unmount API. A detached FX view remains reusable.
-runtime/renderer/__tests__/runtime.test.ts:507,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:520,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
+runtime/renderer/__tests__/runtime.test.ts:507,not applicable,FX renders directly into the scene graph. No store subscription is installed between render and mount.
+runtime/renderer/__tests__/runtime.test.ts:520,not applicable,FX renders directly into the scene graph. No store subscription is installed between render and mount.
 runtime/renderer/__tests__/runtime.test.ts:534,ported,ViewTest#theSameProviderObjectKeepsItsResultsAMapUpdatedInPlaceIsReadAtCallTime
 runtime/renderer/__tests__/runtime.test.ts:550,not applicable,Replacing a ToolProvider clears the FX query cache. There is no inline provider prop or exposed query-manager identity.
 runtime/renderer/__tests__/runtime.test.ts:578,ported,ViewTest#aProviderThatBecomesNullAndBackGetsANewQueryManagerAsReactLang12
 runtime/renderer/__tests__/runtime.test.ts:599,ported,ViewTest#readsAValueWithAValueKeyAsStoredS
-runtime/renderer/__tests__/runtime.test.ts:625,not applicable,FX state listeners explicitly include declared defaults and restored values. There is no silent initialState prop.
-runtime/renderer/__tests__/runtime.test.ts:636,not applicable,FX state listeners explicitly include declared defaults and restored values. There is no silent initialState prop.
+runtime/renderer/__tests__/runtime.test.ts:625,ported,ViewTest#restoredFormEntriesAndDeclaredDefaultsFireNoOnstateupdateReactLangSEffectOrder
+runtime/renderer/__tests__/runtime.test.ts:636,ported,ViewTest#aNewInitialstateOnAMountedRendererFiresNoOnstateupdate
 runtime/renderer/__tests__/runtime.test.ts:650,not applicable,No server rendering or reportOnServer in JavaFX.
 runtime/renderer/__tests__/runtime.test.ts:667,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
 runtime/renderer/__tests__/runtime.test.ts:675,not applicable,TypeScript structural typing or Zod schema metadata has no Java runtime counterpart.
@@ -241,18 +241,18 @@ runtime/renderer/__tests__/runtime.test.ts:718,ported,ViewTest#aProviderSwitched
 runtime/renderer/__tests__/runtime.test.ts:737,ported,ViewTest#anInitialStateEchoedBackFromOnStateUpdateKeepsTheViewAndTheTypedState
 runtime/renderer/__tests__/runtime.test.ts:755,ported,ViewTest#anInitialStateWithNewContentIsAppliedAgain
 runtime/renderer/__tests__/runtime.test.ts:763,ported,ViewTest#aNewLibraryStartsANewRuntimeWithAFreshStoreThePortReCreatesIt
-runtime/renderer/__tests__/runtime.test.ts:781,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:805,not applicable,FX flushes directly to the scene graph. No separate render/commit subscription or onParseResult lifecycle.
-runtime/renderer/__tests__/runtime.test.ts:824,not applicable,FX state listeners explicitly include declared defaults and restored values. There is no silent initialState prop.
-runtime/renderer/__tests__/runtime.test.ts:859,not applicable,Cloud script revisions and blocked bundle state are outside the raw-program renderer.
-runtime/renderer/__tests__/runtime.test.ts:874,not applicable,Cloud script revisions and blocked bundle state are outside the raw-program renderer.
-runtime/renderer/__tests__/runtime.test.ts:890,not applicable,Cloud script revisions and blocked bundle state are outside the raw-program renderer.
+runtime/renderer/__tests__/runtime.test.ts:781,ported,ViewTest#aRenderErrorSetBeforeTheCommitNeverMixesWithThePreviousFrameSErrors
+runtime/renderer/__tests__/runtime.test.ts:805,not applicable,FX property listeners use JavaFX exception handling. There is no mount callback that installs a store subscription.
+runtime/renderer/__tests__/runtime.test.ts:824,ported,ViewTest#restoredStateAndDeclaredDefaultsFireNoOnstateupdateS
+runtime/renderer/__tests__/runtime.test.ts:859,not applicable,The decoder exposes a revision. Java tools are host implementations and do not load Cloud script bodies.
+runtime/renderer/__tests__/runtime.test.ts:874,not applicable,Bundle completeness is exposed to the host. OpenUIView has no Cloud query loading flag.
+runtime/renderer/__tests__/runtime.test.ts:890,not applicable,The host controls when to submit a decoded program. There is no Cloud runtime retry or triggerAction while blocked.
 utils/__tests__/validation.test.ts:7,ported,ValidationTest#hasAllExpectedValidators
-utils/__tests__/validation.test.ts:29,not applicable,The Java form API accepts structured rules only. No colon-delimited rule parser.
-utils/__tests__/validation.test.ts:34,not applicable,The Java form API accepts structured rules only. No colon-delimited rule parser.
-utils/__tests__/validation.test.ts:42,not applicable,The Java form API accepts structured rules only. No colon-delimited rule parser.
-utils/__tests__/validation.test.ts:47,not applicable,The Java form API accepts structured rules only. No colon-delimited rule parser.
-utils/__tests__/validation.test.ts:53,not applicable,The Java form API accepts structured rules only. No colon-delimited rule parser.
+utils/__tests__/validation.test.ts:29,ported,RuleStringTest#parsesSimpleRuleStringsIntoParsedRuleObjects
+utils/__tests__/validation.test.ts:34,ported,RuleStringTest#parsesRulesWithNumericArguments
+utils/__tests__/validation.test.ts:42,ported,RuleStringTest#parsesRulesWithStringArguments
+utils/__tests__/validation.test.ts:47,ported,RuleStringTest#returnsAnEmptyArrayForNonArrayInput
+utils/__tests__/validation.test.ts:53,ported,RuleStringTest#filtersOutNonStringEntries
 utils/__tests__/validation.test.ts:62,ported,ValidationTest#returnsErrorStringForRequiredOnEmptyValue
 utils/__tests__/validation.test.ts:68,ported,ValidationTest#returnsUndefinedWhenValidValuePassesRequired
 utils/__tests__/validation.test.ts:73,ported,ValidationTest#validatesEmailFormat

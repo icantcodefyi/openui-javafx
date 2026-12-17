@@ -10,6 +10,11 @@ import static dev.openuifx.adapter.Values.*;
 
 /** One form instance. Values live in the session store, registrations last one render. */
 final class Fields implements FormScope {
+    private static List<ParsedRule> rules(Object input) {
+        return input instanceof List<?> ? dev.openuifx.ValidationRules.parse(input)
+                : RuleValidationKt.parseStructuredRules(of(input));
+    }
+
     private record Field(String type, Binding binding, List<ParsedRule> rules) {}
     private final String name;
     private final Session session;
@@ -88,13 +93,13 @@ final class Fields implements FormScope {
         String field = props.string("name");
         if (field != null && !node.type().equals("Form")) {
             registered.put(field, new Field(node.type().toLowerCase(Locale.ROOT), props.binding("value"),
-                    RuleValidationKt.parseStructuredRules(of(props.raw("rules")))));
+                    rules(props.raw("rules"))));
         }
     }
 
     public void registerField(String field, Object rules) {
         var prior = registered.getOrDefault(field, new Field("input", null, List.of()));
-        registered.put(field, new Field(prior.type, prior.binding, RuleValidationKt.parseStructuredRules(of(rules))));
+        registered.put(field, new Field(prior.type, prior.binding, rules(rules)));
     }
 
     boolean validate() {

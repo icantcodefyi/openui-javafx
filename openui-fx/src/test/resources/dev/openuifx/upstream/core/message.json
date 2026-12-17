@@ -1,0 +1,132 @@
+{
+  "round trips content, context, attributes, and end": [
+    {
+      "raw": "]]>openui:content?library=%40acme%2Fsupport%401.2.0&note=a+b%21\nroot = Card([title])\ntitle = TextContent(\"a ]]>openui:end\")\n]]>openui:context\n[{\"note\":\"rush\"}]\n]]>openui:end",
+      "streaming": false,
+      "content": "root = Card([title])\ntitle = TextContent(\"a ]]>openui:end\")",
+      "context": [
+        {
+          "note": "rush"
+        }
+      ],
+      "attributes": {
+        "library": "@acme/support@1.2.0",
+        "note": "a b!"
+      },
+      "end": true
+    },
+    {
+      "raw": "]]>openui:content?library=%40acme%2Fsupport%401.2.0&note=a+b%21\nroot = Card([title])\ntitle = TextContent(\"a ]]>openui:end\")\n]]>openui:context\n[{\"note\":\"rush\"}]\n]]>openui:end\n",
+      "streaming": false,
+      "content": "root = Card([title])\ntitle = TextContent(\"a ]]>openui:end\")",
+      "context": [
+        {
+          "note": "rush"
+        }
+      ],
+      "attributes": {
+        "library": "@acme/support@1.2.0",
+        "note": "a b!"
+      },
+      "end": true
+    }
+  ],
+  "keeps plain text byte for byte": [
+    {
+      "raw": "Hi\r\n```openui-lang\nroot = A()\n```\n",
+      "streaming": false,
+      "content": "Hi\r\n```openui-lang\nroot = A()\n```\n",
+      "context": null,
+      "attributes": {},
+      "end": false
+    }
+  ],
+  "uses the last content and keeps non-JSON context as text": [
+    {
+      "raw": "]]>openui:content\nold\n]]>openui:context\n{}\n]]>openui:content?v=2\nnew\r\n]]>openui:context\n{\"a\":",
+      "streaming": false,
+      "content": "new",
+      "context": "{\"a\":",
+      "attributes": {
+        "v": "2"
+      },
+      "end": false
+    }
+  ],
+  "holds back a marker line cut mid-stream": [
+    {
+      "raw": "]]>openui:content\nroot = A()\n]]>open",
+      "streaming": true,
+      "content": "root = A()",
+      "context": null,
+      "attributes": {},
+      "end": false
+    },
+    {
+      "raw": "]]>openui:content\nroot = A()\n]]>open",
+      "streaming": false,
+      "content": "root = A()\n]]>open",
+      "context": null,
+      "attributes": {},
+      "end": false
+    }
+  ],
+  "reads a content line that starts mid-line after a cut-off attempt": [
+    {
+      "raw": "]]>openui:content?v=2\nroot = A(\"Broken]]>openui:content?v=2\nroot = B()\n]]>openui:end",
+      "streaming": false,
+      "content": "root = B()",
+      "context": null,
+      "attributes": {
+        "v": "2"
+      },
+      "end": true
+    }
+  ],
+  "holds back a mid-line content line cut mid-stream": [
+    {
+      "raw": "]]>openui:content\nroot = A(\"Broken]]>",
+      "streaming": true,
+      "content": "root = A(\"Broken",
+      "context": null,
+      "attributes": {},
+      "end": false
+    },
+    {
+      "raw": "]]>openui:content\nroot = A(\"Broken]]>openui:cont",
+      "streaming": true,
+      "content": "root = A(\"Broken",
+      "context": null,
+      "attributes": {},
+      "end": false
+    },
+    {
+      "raw": "]]>openui:content\nroot = A(\"Broken]]>openui:content?v=2",
+      "streaming": true,
+      "content": "root = A(\"Broken",
+      "context": null,
+      "attributes": {},
+      "end": false
+    },
+    {
+      "raw": "]]>openui:content\nroot = A(\"Broken]]>openui:content?v=2\nroot = B()",
+      "streaming": true,
+      "content": "root = B()",
+      "context": null,
+      "attributes": {
+        "v": "2"
+      },
+      "end": false
+    }
+  ],
+  "ignores an end line before the winning content": [
+    {
+      "raw": "]]>openui:context\n{\"$x\":1}\n]]>openui:end\n]]>openui:content\nroot = A()",
+      "streaming": false,
+      "content": "root = A()",
+      "context": null,
+      "attributes": {},
+      "end": false
+    }
+  ]
+}

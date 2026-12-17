@@ -1,0 +1,112 @@
+{
+  "root": "Stack",
+  "schema": {
+    "properties": {
+      "Title": {
+        "$ref": "#/$defs/Title"
+      },
+      "Stack": {
+        "$ref": "#/$defs/Stack"
+      },
+      "Card": {
+        "$ref": "#/$defs/Card"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "Btn": {
+        "$ref": "#/$defs/Btn"
+      }
+    },
+    "$defs": {
+      "Title": {
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "Stack": {
+        "properties": {
+          "children": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "Card": {
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "Table": {
+        "properties": {
+          "columns": {
+            "type": "array"
+          },
+          "rows": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ]
+      },
+      "Btn": {
+        "properties": {
+          "label": {},
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      }
+    },
+    "functions": {
+      "Upper": {
+        "description": "",
+        "params": {
+          "properties": {
+            "s": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "s"
+          ]
+        }
+      }
+    },
+    "actions": {
+      "Copy": {
+        "description": "",
+        "params": {
+          "properties": {
+            "t": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "t"
+          ]
+        }
+      }
+    }
+  }
+}
