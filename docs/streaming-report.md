@@ -85,7 +85,7 @@ All fixes are in `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` with reg
 
 ## How to Reproduce
 
-Run the full build and all 458 JUnit tests (209 in `openui-fx`, 197 in `openui-fx-components`, 45 in `examples`, 6 in `openui-fx-monid`, 1 in `examples-hello`):
+Run the full build and all 495 JUnit tests (220 in `openui-fx`, 223 in `openui-fx-components`, 45 in `examples`, 6 in `openui-fx-monid`, 1 in `examples-hello`):
 
 ```sh
 ./gradlew build

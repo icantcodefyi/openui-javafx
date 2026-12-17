@@ -15,7 +15,7 @@ OpenUI/FX turns [OpenUI Lang](https://github.com/thesysdev/openui) into native J
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 462 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 495 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component.
@@ -36,7 +36,7 @@ These headless runs used Monocle and software rendering. Including a 960 × 720 
 
 ## Run the Playground
 
-[Download v0.4.0](https://github.com/icantcodefyi/openui-javafx/releases/tag/v0.4.0) for macOS (Apple silicon), Windows x64 or Linux x64. The [releases page](https://github.com/icantcodefyi/openui-javafx/releases) lists all builds.
+[Download v0.4.1](https://github.com/icantcodefyi/openui-javafx/releases/tag/v0.4.1) for macOS (Apple silicon), Windows x64 or Linux x64. The [releases page](https://github.com/icantcodefyi/openui-javafx/releases) lists all builds.
 
 To run from source, use JDK 17 and a desktop session. Gradle downloads JavaFX 21.0.6 and the parser on the first build.
 
@@ -74,7 +74,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
-val openuiVersion = "v0.4.0"
+val openuiVersion = "v0.4.1"
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
 }
@@ -134,12 +134,12 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local run passed **462 tests** with no failures. Setting `MONID_API_KEY` enables one additional live integration test. The [CI workflow](.github/workflows/ci.yml) reports JUnit results by task. Linux also runs the two geometry tests under Monocle and, as a non-blocking check, under Xvfb with Openbox. The summary counts each execution separately.
+The local run passed **495 tests** with no failures. Setting `MONID_API_KEY` enables one additional live integration test. The [CI workflow](.github/workflows/ci.yml) reports JUnit results by task. Linux also runs the two geometry tests under Monocle and, as a non-blocking check, under Xvfb with Openbox. The summary counts each execution separately.
 
 | Module | Passed | What the tests cover |
 | --- | ---: | --- |
-| `openui-fx` | 209 | Conformance, streaming, TypeScript comparisons, keyboard input, actions, parser deviations, error handling and embedding |
-| `openui-fx-components` | 201 | All 82 component samples, registry coverage, focus, Markdown, forms, dialogs, charts, image policy, layout, accessibility and snapshots |
+| `openui-fx` | 220 | Conformance, streaming, TypeScript comparisons, keyboard input, actions, parser deviations, error handling, embedding, the chat library and correction messages |
+| `openui-fx-components` | 223 | All 82 standard and 4 chat component samples, registry coverage, focus, Markdown, forms, dialogs, charts, image policy, layout, accessibility and snapshots |
 | `openui-fx-monid` | 6 | Requests, authentication, errors, caching, response normalization and the prompt snippet |
 | `examples` | 45 | Playground demos, pasted programs, streaming events, code fences, diagnostics and narrow layouts |
 | `examples-hello` | 1 | The example renders without placeholders |
@@ -192,6 +192,8 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 </picture>
 
 [StandardComponentsCoverageTest](openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`.
+
+The upstream chat library is supported too. `ChatComponents.createRegistry()` adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem` (86 components in all), `ChatLibrary.prompt()` matches the upstream chat prompt, and `view.correctionMessage()` builds the repair message a host sends back to the model when a reply has errors. See [getting started](docs/getting-started.md).
 
 To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:screenshots` to regenerate the Playground captures in `docs/`.
 
