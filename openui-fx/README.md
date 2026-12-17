@@ -79,6 +79,8 @@ Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to
 
 Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catalog` admits an array in the compiled ActionExpression union so a plain action list stays data. Only an action plan is dispatchable. The original JSON stays intact. This adapter reads Kotlin module-internal schema and function accessors, so recheck it when upgrading the pinned dependency.
 
+Section 1.5 of the written spec reads a call without `@` as a reference, but lang-core 1.3.0 demotes only built-ins. A bare `Double(21)` or `Notify("hi")` that names a library function or action still runs. The adapter does the same.
+
 Both 1.3.0 parsers inline a referenced literal before checking custom function arguments. With `x = 5`, `@Upper(x)` reports `type-mismatch` where §3.6 of the written spec asks for `runtime-error`. The adapter inherits this. A `$variable` argument reports `runtime-error` as written.
 
 See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage, the Rule 7 end-of-stream fix and this inherited deviation. The [lang-core test inventory](../docs/upstream-tests/lang-core.md#port-conventions) lists where the ported tests use the Kotlin runtime's equivalent of a TypeScript API.
