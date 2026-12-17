@@ -24,6 +24,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -251,7 +252,7 @@ public final class LayoutComponents {
                 return true;
             }
 
-            if (state.activeValue == null) {
+            if (state.activeValue == null || (!state.userInteracted && !ctx.isStreaming())) {
                 state.activeValue = ComponentSupport.str(items.get(0).props(), "value", "tab-0");
             }
 
@@ -904,6 +905,9 @@ public final class LayoutComponents {
             if (!shouldOpen || state.openBinding != null) state.dismissedLiteral = false;
 
             if (shouldOpen && !state.dismissedLiteral) {
+                if (state.dialogStage != null && state.dialogStage.getModality() != modality(ctx)) {
+                    replaceStage(anchor, state, ctx);
+                }
                 if (!state.showing || (hasWindow(anchor) && (state.dialogStage == null || !state.dialogStage.isShowing()))) {
                     openModal(anchor, state, title, ctx);
                 } else if (state.dialogStage != null) {
@@ -961,6 +965,47 @@ public final class LayoutComponents {
             }
         }
 
+        private static Modality modality(RenderContext ctx) {
+            return ctx.isStreaming() ? Modality.NONE : Modality.WINDOW_MODAL;
+        }
+
+        private Stage createStage(StackPane anchor, ModalState state, Window owner, RenderContext ctx) {
+            Stage stage = new Stage();
+            stage.initOwner(owner);
+            stage.initModality(modality(ctx));
+            stage.setOnCloseRequest(e -> closeModal(anchor, state));
+            return stage;
+        }
+
+        // Modality is immutable after first show. Transfer the whole scene so skins,
+        // listeners and user edits survive both stream completion and later reopens.
+        private void replaceStage(StackPane anchor, ModalState state, RenderContext ctx) {
+            Stage old = state.dialogStage;
+            Scene scene = old.getScene();
+            Node focus = scene.getFocusOwner();
+            TextInputControl input = focus instanceof TextInputControl field ? field : null;
+            int start = input == null ? 0 : input.getAnchor();
+            int end = input == null ? 0 : input.getCaretPosition();
+            double scroll = state.scroller.getVvalue();
+            boolean showing = old.isShowing();
+            Stage next = createStage(anchor, state, old.getOwner(), ctx);
+            next.setTitle(state.lastTitle);
+            next.setX(old.getX());
+            next.setY(old.getY());
+            next.setWidth(old.getWidth());
+            next.setHeight(old.getHeight());
+            old.hide();
+            old.setScene(null);
+            state.dialogStage = next;
+            next.setScene(scene);
+            if (showing) {
+                next.show();
+                if (focus != null) focus.requestFocus();
+                if (input != null) input.selectRange(start, end);
+                state.scroller.setVvalue(scroll);
+            }
+        }
+
         private void openModal(StackPane anchor, ModalState state, String title, RenderContext ctx) {
             state.showing = true;
             state.lastTitle = title;
@@ -989,10 +1034,7 @@ public final class LayoutComponents {
                 disposeDialogStage(state);
             }
             if (state.dialogStage == null) {
-                Stage stage = new Stage();
-                stage.initOwner(ownerWindow);
-                // Modality is immutable once shown. Keep the streamed preview interactive.
-                stage.initModality(ctx.isStreaming() ? Modality.NONE : Modality.WINDOW_MODAL);
+                Stage stage = createStage(anchor, state, ownerWindow, ctx);
                 StackPane wrapper = new StackPane(state.sheet);
                 wrapper.getStyleClass().addAll("openui-fx", "openui-root");
                 wrapper.setPadding(new Insets(16));
@@ -1005,7 +1047,6 @@ public final class LayoutComponents {
                 });
                 stage.setScene(modalScene);
                 BoundedDialog.revealFocus(modalScene, state.scroller);
-                stage.setOnCloseRequest(e -> closeModal(anchor, state));
                 state.dialogStage = stage;
                 state.dialogWrapper = wrapper;
             } else if (state.dialogWrapper != null && !state.dialogWrapper.getChildren().contains(state.sheet)) {

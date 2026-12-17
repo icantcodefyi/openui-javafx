@@ -1,6 +1,10 @@
 package dev.openuifx.adapter;
 
 import com.openui.lang.*;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -56,27 +60,50 @@ public final class Program {
         else set(MergeKt.mergeStatements(text(), patch, "root"));
     }
 
-    /**
-     * Whether {@code value} came from a string literal that the source ended inside, such
-     * as a URL cut off mid-way. The parser closes such a literal and keeps its partial text.
-     */
-    boolean truncated(String value) {
-        if (streaming || result == null || !result.getMeta().getIncomplete()) return false;
-        String source = text().stripTrailing();
-        return endsInside(source, '"', value) || endsInside(source, '\'', value);
+    // Values.Converter hands the exact evaluated String to components. Equal text
+    // in a different property must never inherit the unfinished literal's status.
+    private final Set<String> truncated = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    boolean truncated(String value) { return truncated.contains(value); }
+
+    void trackTruncation(OpenUIElement root, EvaluationContext context) {
+        truncated.clear();
+        if (streaming || root == null || !result.getMeta().getIncomplete()) return;
+
+        // Probe only the source tail. Inside a literal the suffix becomes part of
+        // that expression (even an empty concatenand), otherwise it is an identifier.
+        String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
+        String source = text().stripTrailing() + marker;
+        TokenList tokens = Lexer.INSTANCE.tokenize(source);
+        int last = tokens.getSize() - 1;
+        while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
+        if (last < 0 || tokens.kind(last) != TokenKind.Str || !tokens.valueString(last).endsWith(marker)) return;
+
+        var probe = library.parse(source);
+        var state = new Store();
+        state.initialize(context.getState(), Values.EMPTY);
+        for (String key : probe.getStateDeclarations().getKeys()) {
+            if (java.util.Objects.equals(context.getState().get(key), result.getStateDeclarations().get(key))) {
+                state.set(key, probe.getStateDeclarations().get(key), false);
+            }
+        }
+        var marked = probe.evaluateRoot(new EvaluationContext(state.getSnapshot(), context.getQueryResults(),
+                context.getMutationResults(), ignored -> kotlin.Unit.INSTANCE, context.getRegisteredQueries()));
+        collect(root, marked, marker, Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
-    private boolean endsInside(String source, char quote, String value) {
-        int open = source.lastIndexOf(quote);
-        while (open > 0 && source.charAt(open - 1) == '\\') open = source.lastIndexOf(quote, open - 1);
-        if (open < 0) return false;
-        // Let the parser decode the literal, so escapes read the same as in the program.
-        var literal = library.parse("$tail = " + source.substring(open)).getStateDeclarations().get("$tail");
-        if (!(literal instanceof OpenUIValue.Str string)) return false;
-        String tail = string.getValue().stripTrailing();
-        String whole = value.stripTrailing();
-        if (whole.equals(tail)) return true;
-        // In a concatenation the cut literal is only the end of the value.
-        return !tail.isEmpty() && whole.endsWith(tail) && source.substring(0, open).stripTrailing().endsWith("+");
+    private void collect(OpenUIValue original, OpenUIValue marked, String marker, Set<OpenUIValue> seen) {
+        if (original == null || marked == null || !seen.add(marked)) return;
+        if (original instanceof OpenUIValue.Str a && marked instanceof OpenUIValue.Str b) {
+            if (b.getValue().contains(marker)) truncated.add(a.getValue());
+        } else if (original instanceof OpenUIElement a && marked instanceof OpenUIElement b) {
+            collect(a.getProps(), b.getProps(), marker, seen);
+        } else if (original instanceof OpenUIObject a && marked instanceof OpenUIObject b) {
+            for (String name : a.getKeys()) collect(a.get(name), b.get(name), marker, seen);
+        } else if (original instanceof OpenUIArray a && marked instanceof OpenUIArray b) {
+            for (int i = 0; i < Math.min(a.getItems().size(), b.getItems().size()); i++) {
+                collect(a.getItems().get(i), b.getItems().get(i), marker, seen);
+            }
+        }
     }
 }

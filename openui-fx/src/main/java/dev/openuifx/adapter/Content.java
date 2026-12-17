@@ -17,14 +17,15 @@ final class Content {
     static final int VISIT_BUDGET = 200_000;
 
     private final Library library;
+    private final Store store;
     // In progress values map to false, so a value that reaches itself contributes nothing.
     private final Map<OpenUIValue, Boolean> seen = new IdentityHashMap<>();
     private int visits;
 
-    private Content(Library library) { this.library = library; }
+    private Content(Library library, Store store) { this.library = library; this.store = store; }
 
-    static boolean shows(OpenUIElement root, Library library) {
-        return root != null && new Content(library).value(root);
+    static boolean shows(OpenUIElement root, Library library, Store store) {
+        return root != null && new Content(library, store).value(root);
     }
 
     private boolean value(OpenUIValue value) {
@@ -49,11 +50,20 @@ final class Content {
 
     private boolean element(OpenUIElement element) {
         var props = element.getProps();
+        if ("Modal".equals(element.getTypeName())) {
+            var open = props.get("open");
+            if (open instanceof ReactiveAssign binding) open = store.get(binding.getTarget());
+            if (!Boolean.TRUE.equals(Values.unwrap(open))) return false;
+        }
         boolean any = false;
         for (String key : props.getKeys()) {
             var value = props.get(key);
             if (value == null || value.isNull()) continue;
             any = true;
+            switch (key) {
+                case "direction", "gap", "align", "justify", "wrap", "variant", "size",
+                        "layout", "responsive", "height", "open", "visible", "disabled" -> { continue; }
+            }
             if (value(value)) return true;
         }
         // An element with no values shows itself only when it needs none, e.g. Separator().

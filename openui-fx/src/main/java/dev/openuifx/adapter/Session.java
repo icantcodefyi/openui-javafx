@@ -117,10 +117,12 @@ public final class Session {
         }
         errors.addAll(result.getMeta().getErrors());
         store.initialize(result.getStateDeclarations(), EMPTY);
-        var element = result.evaluateRoot(context());
+        var context = context();
+        var element = result.evaluateRoot(context);
+        program.trackTruncation(element, context);
         references(result.getMeta().getUnresolved());
         errors.addAll(cycleErrors);
-        content = Content.shows(element, library);
+        content = Content.shows(element, library, store);
         if (!streaming()) tools.sync();
         errors.addAll(tools.errors.values());
         errors.addAll(actionErrors);
