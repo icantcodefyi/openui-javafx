@@ -90,12 +90,12 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **302 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **303**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **305 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **306**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
 | `openui-fx` | 176 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 1 prefix equivalence test, 11 runtime tests and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
-| `openui-fx-components` | 106 | 82 render samples, 2 registry and resource checks, 13 behavior tests, 5 accessibility checks and 4 visual and font checks |
+| `openui-fx-components` | 109 | 82 render samples, 2 registry and resource checks, 16 behavior tests, 5 accessibility checks and 4 visual and font checks |
 | `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
 | `examples` | 13 | Playground demos, offline Monid replay with live subreddit switching, Live Monid wiring, gallery, transport and SSE client |
 | `examples-hello` | 1 | The 40-line hello app renders without placeholders |
@@ -104,7 +104,7 @@ Across 58 Level 1 programs and seven demos, the [prefix test](openui-fx/src/test
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples on a laid-out scene graph: **39/39 focusable controls named, 19/19 images and charts described** (`openui-fx-components/build/reports/accessibility.json`).
 
-On an Apple M4 Pro, [p95 per 64-character push](docs/benchmarks.md) for a 200-statement report was **0.56 ms through reconciliation**, **3.41 ms through layout** and **17.02 ms through a 960 × 720 software snapshot**.
+On an Apple M4 Pro, [p95 per streamed push](docs/benchmarks.md) stays nearly flat as answers grow: a 200-statement report is ready to draw (reconciled, styled and laid out) in **1.9 ms**, and a 2,000-statement report in **4.6 ms**, or **10.3 ms** including a 960 × 720 software snapshot. Content scrolled out of view is not laid out or drawn, and focus and typed input are kept.
 
 `./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push. A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
 
