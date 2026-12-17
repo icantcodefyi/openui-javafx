@@ -34,7 +34,7 @@ public final class FrameBenchmark {
         Platform.startup(() -> Platform.setImplicitExit(false));
         try {
             var task = new FutureTask<Void>(() -> {
-                new FrameBenchmark().run();
+                new FrameBenchmark().run(args);
                 return null;
             });
             Platform.runLater(task);
@@ -44,7 +44,7 @@ public final class FrameBenchmark {
         }
     }
 
-    private void run() throws IOException, InterruptedException {
+    private void run(String[] args) throws IOException, InterruptedException {
         if (bean == null || !bean.isThreadAllocatedMemorySupported())
             throw new IllegalStateException("Use a JDK with ThreadMXBean allocation counters");
         bean.setThreadAllocatedMemoryEnabled(true);
@@ -55,7 +55,7 @@ public final class FrameBenchmark {
         if (System.getProperty("os.name").startsWith("Mac"))
             new ProcessBuilder("sysctl", "machdep.cpu.brand_string", "hw.memsize").inheritIO().start().waitFor();
 
-        view.setToolProvider((tool, args) -> CompletableFuture.completedFuture("ok"));
+        view.setToolProvider((tool, params) -> CompletableFuture.completedFuture("ok"));
         root.setFitToWidth(true);
         var stage = new Stage();
         stage.setScene(scene);
@@ -64,6 +64,24 @@ public final class FrameBenchmark {
             System.out.println("Milliseconds per push (p50 / p95 / max), one warmup then " + RUNS + " pooled streams");
             System.out.println("| Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |");
             System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+            if (args.length > 0) {
+                for (String arg : args) {
+                    int n = Integer.parseInt(arg);
+                    int chunk = switch (n) {
+                        case 200 -> 64;
+                        case 500 -> 128;
+                        case 900 -> 256;
+                        case 2000 -> 512;
+                        case 5000 -> 1024;
+                        default -> throw new IllegalArgumentException(arg);
+                    };
+                    measure("fleet-" + n, syntheticProgram(n), chunk, false);
+                }
+                System.gc();
+                System.out.printf(Locale.ROOT, "Live JVM heap after final document: %.2f MiB%n",
+                        ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed() / 1048576.0);
+                return;
+            }
             for (var path : paths.filter(p -> p.toString().endsWith(".openui")).sorted().toList()) {
                 measure(path.getFileName().toString().replace(".openui", ""), Files.readString(path), 16, false);
             }
@@ -89,6 +107,7 @@ public final class FrameBenchmark {
         long[] ready = new long[core.length];
         long[] snapshot = new long[core.length];
         long[] total = new long[core.length];
+        long[] firstContent = new long[RUNS];
         long bytes = 0;
         for (int run = -1; run < RUNS; run++) {
             view.reset();
@@ -96,6 +115,7 @@ public final class FrameBenchmark {
             root.setVvalue(followBottom ? 1.0 : 0.0);
             scene.snapshot(image);
             if (run == 0) counters.reset();
+            long streamStart = System.nanoTime();
             for (int i = 0; i < pushes; i++) {
                 String delta = source.substring(i * chunk, Math.min(source.length(), (i + 1) * chunk));
                 long allocated = bean.getCurrentThreadAllocatedBytes();
@@ -110,6 +130,7 @@ public final class FrameBenchmark {
                 scene.snapshot(image);
                 long end = System.nanoTime();
                 if (run < 0) continue;
+                if (firstContent[run] == 0 && view.hasContent()) firstContent[run] = end - streamStart;
                 bytes += bean.getCurrentThreadAllocatedBytes() - allocated;
                 int index = run * pushes + i;
                 core[index] = flushed - start;
@@ -125,6 +146,8 @@ public final class FrameBenchmark {
         System.out.printf(Locale.ROOT, "| %s | %d | %d | %d | %s | %s | %s | %s | %s | %.1f | %.2f%% |%n",
                 name, source.length(), chunk, core.length, stats(core), stats(layout), stats(ready), stats(snapshot),
                 stats(total), bytes / 1024.0 / core.length, 100.0 * updates / (updates + counters.creates.get()));
+        if (Arrays.stream(firstContent).allMatch(t -> t > 0))
+            System.out.println(name + " first content snapshot (ms): " + stats(firstContent));
         view.finish();
         view.flush();
         if (!view.getErrors().isEmpty()) throw new AssertionError(name + " diagnostics " + view.getErrors());
