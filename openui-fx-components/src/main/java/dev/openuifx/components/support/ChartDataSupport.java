@@ -22,6 +22,9 @@ import java.util.Map;
  */
 public final class ChartDataSupport {
 
+    /** react-ui's tooltip text for a value a series does not have ({@code MISSING_VALUE_LABEL}). */
+    public static final String MISSING_VALUE_LABEL = "No data";
+
     public record SeriesData(String category, List<Double> values) {}
     public record SliceData(String category, double value) {}
     public record ScatterPoint(double x, double y, Double z) {}

@@ -6,12 +6,15 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ChartFormat;
+import dev.openuifx.components.support.ChartHover;
 import dev.openuifx.components.support.ComponentFonts;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.ScaleToWidthPane;
 import dev.openuifx.components.support.PlotterMotion;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -102,6 +105,9 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, true);
                 }
             }
+            if (isEmpty) ChartHover.install(canvas, ctx, null);
+            else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
+                    : CartesianCharts.categoryPayload(data, radarAxisAt(canvas, data.labels().size(), sceneX, sceneY), ctx));
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, null, null, "RADAR PROFILE"));
             String desc = ChartDataSupport.describe2D(
                     "Radar chart", data, null, null, ctx != null && ctx.isStreaming());
@@ -128,9 +134,9 @@ public final class RadialCharts {
                 }
             }
 
-            double cx = w / 2.0;
-            double cy = h / 2.0 + 4.0;
-            double radius = Math.min(w * 0.27, h * 0.34);
+            double cx = radarCenterX(w);
+            double cy = radarCenterY(h);
+            double radius = radarRadius(w, h);
             Color gridColor = ComponentSupport.themeBorder(ctx);
             Color textColor = ComponentSupport.themeMuted(ctx);
             Color surfaceColor = ComponentSupport.themeSurface(ctx);
@@ -234,6 +240,40 @@ public final class RadialCharts {
                 }
             }
         }
+    }
+
+    static double radarCenterX(double w) { return w / 2.0; }
+    static double radarCenterY(double h) { return h / 2.0 + 4.0; }
+    static double radarRadius(double w, double h) { return Math.min(w * 0.27, h * 0.34); }
+
+    /** The axis nearest the pointer's angle, within the web and its labels, or -1. */
+    static int radarAxisAt(Canvas canvas, int n, double sceneX, double sceneY) {
+        if (n < 3) return -1;
+        Point2D p = canvas.sceneToLocal(sceneX, sceneY);
+        if (p == null) return -1;
+        double w = canvas.getWidth(), h = canvas.getHeight();
+        double dx = p.getX() - radarCenterX(w), dy = p.getY() - radarCenterY(h);
+        if (Math.hypot(dx, dy) > radarRadius(w, h) + 14) return -1;
+        double angle = Math.atan2(dy, dx);
+        int nearest = -1;
+        double best = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < n; i++) {
+            double axis = -Math.PI / 2 + (2 * Math.PI * i / n);
+            double diff = Math.abs(Math.IEEEremainder(angle - axis, 2 * Math.PI));
+            if (diff < best) {
+                best = diff;
+                nearest = i;
+            }
+        }
+        return nearest;
+    }
+
+    /** A slice's tooltip: its label, then its value as react-ui's {@code format: "number"} shows it. */
+    static ChartHover.Payload slicePayload(List<ChartDataSupport.SliceData> slices, int index, RenderContext ctx) {
+        if (index < 0 || index >= slices.size()) return null;
+        var slice = slices.get(index);
+        return new ChartHover.Payload(slice.category(), List.of(new ChartHover.Item(slice.category(),
+                ChartFormat.tooltip(slice.value()), ComponentSupport.paletteColor(ctx, index))));
     }
 
     /**
@@ -363,6 +403,13 @@ public final class RadialCharts {
                     }
                 }
             }
+            Node hoverTarget = wantNative ? (Node) box.getProperties().get("openui.pie.fxchart")
+                    : (Node) box.getProperties().get("openui.pie.canvas");
+            boolean donut = "donut".equals(variant), semi = "semicircular".equals(appearance);
+            if (isEmpty) ChartHover.install(hoverTarget, ctx, null);
+            else ChartHover.install(hoverTarget, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
+                    : slicePayload(slices, hoverTarget instanceof PieChart chart ? nativeSliceAt(chart, sceneX, sceneY)
+                            : pieSliceAt((Canvas) hoverTarget, slices, donut, semi, sceneX, sceneY), ctx));
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "PROPORTION SHARE"));
             String chartLabel = "donut".equals(variant) ? "Donut chart" : "Pie chart";
             String desc = ChartDataSupport.describe1D(chartLabel, slices, true, ctx != null && ctx.isStreaming());
@@ -378,6 +425,54 @@ public final class RadialCharts {
             return true;
         }
 
+        static final double DONUT_HOLE = 0.58;
+
+        static double pieDiameter(double w, double h, boolean semi) {
+            return semi ? Math.min(w - 28, (h - 20) * 2) : Math.min(w, h) - 24;
+        }
+
+        static double pieTop(double h, double diameter, boolean semi) {
+            return semi ? (h - diameter / 2.0 - 10) : (h - diameter) / 2.0;
+        }
+
+        /** The slice of a canvas pie or donut under the pointer, or -1. */
+        static int pieSliceAt(Canvas canvas, List<ChartDataSupport.SliceData> slices, boolean donut, boolean semi,
+                              double sceneX, double sceneY) {
+            Point2D p = canvas.sceneToLocal(sceneX, sceneY);
+            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            if (p == null || total <= 0) return -1;
+            double w = canvas.getWidth(), h = canvas.getHeight();
+            double diameter = pieDiameter(w, h, semi);
+            double cx = w / 2.0, cy = pieTop(h, diameter, semi) + diameter / 2.0;
+            double dx = p.getX() - cx, dy = cy - p.getY();
+            double distance = Math.hypot(dx, dy);
+            if (distance > diameter / 2.0 || (donut && distance < diameter * DONUT_HOLE / 2.0)) return -1;
+            double totalSweep = semi ? 180.0 : 360.0;
+            double start = semi ? 180.0 : 90.0;
+            double angle = Math.toDegrees(Math.atan2(dy, dx));
+            // Slices run clockwise from the start angle.
+            double offset = ((start - angle) % 360 + 360) % 360;
+            if (offset > totalSweep) return -1;
+            double at = 0;
+            for (int i = 0; i < slices.size(); i++) {
+                at += slices.get(i).value() / total * totalSweep;
+                if (offset <= at) return i;
+            }
+            return slices.size() - 1;
+        }
+
+        /** The slice of a JavaFX pie under the pointer, or -1. */
+        static int nativeSliceAt(PieChart chart, double sceneX, double sceneY) {
+            var data = chart.getData();
+            for (int i = 0; i < data.size(); i++) {
+                Node slice = data.get(i).getNode();
+                if (slice == null) continue;
+                Point2D p = slice.sceneToLocal(sceneX, sceneY);
+                if (p != null && slice.contains(p)) return i;
+            }
+            return -1;
+        }
+
         private void drawPieCanvas(Canvas canvas, List<ChartDataSupport.SliceData> slices,
                                    boolean donut, boolean semi, RenderContext ctx) {
             GraphicsContext gc = canvas.getGraphicsContext2D();
@@ -388,9 +483,9 @@ public final class RadialCharts {
             double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
             if (slices.isEmpty() || total <= 0) return;
 
-            double diameter = semi ? Math.min(w - 28, (h - 20) * 2) : Math.min(w, h) - 24;
+            double diameter = pieDiameter(w, h, semi);
             double x = (w - diameter) / 2.0;
-            double y = semi ? (h - diameter / 2.0 - 10) : (h - diameter) / 2.0;
+            double y = pieTop(h, diameter, semi);
             double cx = w / 2.0;
             double cy = y + diameter / 2.0;
             double r = diameter / 2.0;
@@ -415,7 +510,7 @@ public final class RadialCharts {
             }
 
             if (donut) {
-                double hole = diameter * 0.58;
+                double hole = diameter * DONUT_HOLE;
                 double hx = (w - hole) / 2.0;
                 double hy = y + (diameter - hole) / 2.0;
                 gc.setFill(surface);
@@ -491,12 +586,36 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, false);
                 }
             }
+            if (isEmpty) ChartHover.install(canvas, ctx, null);
+            else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
+                    : slicePayload(slices, radialBandAt(canvas, slices.size(), sceneX, sceneY), ctx));
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "RADIAL COMPLETION"));
             String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
             AccessibilitySupport.setAccessibleText(box, desc);
             AccessibilitySupport.setAccessibleText(canvas, desc);
             return true;
+        }
+
+        static double radialBand(double maxRadius, int count) {
+            return Math.max(9, (maxRadius * 0.72) / Math.max(1, count));
+        }
+
+        /** The ring under the pointer, or -1. Each ring owns its band, track included. */
+        static int radialBandAt(Canvas canvas, int slices, double sceneX, double sceneY) {
+            Point2D p = canvas.sceneToLocal(sceneX, sceneY);
+            if (p == null) return -1;
+            double w = canvas.getWidth(), h = canvas.getHeight();
+            double maxRadius = Math.min(w, h) * 0.42;
+            int count = Math.min(slices, 6);
+            double band = radialBand(maxRadius, count);
+            double distance = Math.hypot(p.getX() - w / 2.0, p.getY() - h / 2.0);
+            for (int i = 0; i < count; i++) {
+                double r = maxRadius - i * band;
+                if (r < 12) break;
+                if (Math.abs(distance - r) <= band / 2.0) return i;
+            }
+            return -1;
         }
 
         private void drawRadial(Canvas canvas, List<ChartDataSupport.SliceData> slices, RenderContext ctx) {
@@ -513,7 +632,7 @@ public final class RadialCharts {
             double cy = h / 2.0;
             double maxRadius = Math.min(w, h) * 0.42;
             int count = Math.min(slices.size(), 6);
-            double bandWidth = Math.max(9, (maxRadius * 0.72) / Math.max(1, count));
+            double bandWidth = radialBand(maxRadius, count);
             double strokeW = Math.max(5.5, bandWidth * 0.58);
 
             gc.setLineCap(StrokeLineCap.BUTT);
@@ -610,12 +729,40 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, false);
                 }
             }
+            if (isEmpty) ChartHover.install(canvas, ctx, null);
+            else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
+                    : segmentPayload(slices, segmentAt(canvas, slices, sceneX, sceneY), ctx));
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "SEGMENT ALLOCATION"));
             String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
             AccessibilitySupport.setAccessibleText(box, desc);
             AccessibilitySupport.setAccessibleText(canvas, desc);
             return true;
+        }
+
+        /** The segment under the pointer, or -1. */
+        static int segmentAt(Canvas canvas, List<ChartDataSupport.SliceData> slices, double sceneX, double sceneY) {
+            Point2D p = canvas.sceneToLocal(sceneX, sceneY);
+            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            if (p == null || total <= 0 || p.getX() < 0 || p.getY() < 0
+                    || p.getX() > canvas.getWidth() || p.getY() > canvas.getHeight()) return -1;
+            double x = 0;
+            for (int i = 0; i < slices.size(); i++) {
+                x += slices.get(i).value() / total * canvas.getWidth();
+                if (p.getX() <= x) return i;
+            }
+            return slices.size() - 1;
+        }
+
+        /** react-ui's SegmentedBar tooltip: the segment, its value and its share. */
+        static ChartHover.Payload segmentPayload(List<ChartDataSupport.SliceData> slices, int index, RenderContext ctx) {
+            if (index < 0 || index >= slices.size()) return null;
+            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            var slice = slices.get(index);
+            var color = ComponentSupport.paletteColor(ctx, index);
+            return new ChartHover.Payload(slice.category(), List.of(
+                    new ChartHover.Item("Value", ChartFormat.abbreviate(slice.value()), color),
+                    new ChartHover.Item("Percentage", ChartFormat.percent(slice.value(), total), color)));
         }
 
         private void drawStackedBar(Canvas canvas, List<ChartDataSupport.SliceData> slices, RenderContext ctx) {

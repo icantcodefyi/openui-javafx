@@ -6,10 +6,13 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ChartFormat;
+import dev.openuifx.components.support.ChartHover;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.PlotterMotion;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.ScatterChart;
@@ -42,6 +45,8 @@ public final class ScatterCharts {
             NumberAxis y = new NumberAxis();
             x.setForceZeroInRange(false);
             y.setForceZeroInRange(false);
+            ChartFormat.installAxisFormat(x);
+            ChartFormat.installAxisFormat(y);
             ScatterChart<Number, Number> chart = new ScatterChart<>(x, y);
             chart.setAnimated(false);
             chart.setPrefHeight(260);
@@ -135,6 +140,9 @@ public final class ScatterCharts {
                     ChartDataSupport.applySeriesColorsToChart(chart, ctx);
                 }
             }
+            if (isEmpty) ChartHover.install(chart, ctx, null);
+            else ChartHover.install(chart, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
+                    : nearestPoint(chart, datasets, xl, yl, sceneX, sceneY, ctx));
             String summary = (xl != null && yl != null) ? (yl + " VS " + xl)
                     : datasets.stream().map(ChartDataSupport.ScatterSeriesData::name).collect(Collectors.joining(" / "));
             ChartDataSupport.updateCaption(caption, ctx, summary.isEmpty() ? "SCATTER CORRELATION" : summary);
@@ -142,6 +150,41 @@ public final class ScatterCharts {
             AccessibilitySupport.setAccessibleText(box, desc);
             AccessibilitySupport.setAccessibleText(chart, desc);
             return true;
+        }
+
+        /** react-ui snaps to the nearest point within 30 pixels. */
+        static final double SNAP_RADIUS = 30;
+
+        static ChartHover.Payload nearestPoint(ScatterChart<Number, Number> chart,
+                                               List<ChartDataSupport.ScatterSeriesData> datasets,
+                                               String xLabel, String yLabel,
+                                               double sceneX, double sceneY, RenderContext ctx) {
+            Node plot = chart.lookup(".chart-plot-background");
+            if (plot == null) return null;
+            Point2D inPlot = plot.sceneToLocal(sceneX, sceneY);
+            if (inPlot == null || !plot.getLayoutBounds().contains(inPlot)) return null;
+            Point2D onX = chart.getXAxis().sceneToLocal(sceneX, sceneY);
+            Point2D onY = chart.getYAxis().sceneToLocal(sceneX, sceneY);
+            double best = Double.POSITIVE_INFINITY;
+            int bestSeries = -1;
+            ChartDataSupport.ScatterPoint hit = null;
+            for (int si = 0; si < datasets.size(); si++) {
+                for (ChartDataSupport.ScatterPoint pt : datasets.get(si).points()) {
+                    double dx = chart.getXAxis().getDisplayPosition(pt.x()) - onX.getX();
+                    double dy = chart.getYAxis().getDisplayPosition(pt.y()) - onY.getY();
+                    double distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < best) {
+                        best = distance;
+                        bestSeries = si;
+                        hit = pt;
+                    }
+                }
+            }
+            if (hit == null || best > SNAP_RADIUS) return null;
+            var color = ComponentSupport.paletteColor(ctx, bestSeries);
+            return new ChartHover.Payload(datasets.get(bestSeries).name(), List.of(
+                    new ChartHover.Item(xLabel != null ? xLabel : "X", ChartFormat.tooltip(hit.x()), color),
+                    new ChartHover.Item(yLabel != null ? yLabel : "Y", ChartFormat.tooltip(hit.y()), color)));
         }
 
         private static double computeZScale(double z, double minZ, double maxZ) {

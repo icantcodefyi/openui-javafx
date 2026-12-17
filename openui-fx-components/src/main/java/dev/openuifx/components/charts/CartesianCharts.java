@@ -6,11 +6,14 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ChartFormat;
+import dev.openuifx.components.support.ChartHover;
 import dev.openuifx.components.support.ComponentFonts;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.PlotterMotion;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.geometry.Point2D;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.chart.AreaChart;
@@ -42,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Cartesian 2D chart components: BarChart, LineChart, AreaChart, and HorizontalBarChart.
@@ -157,6 +161,7 @@ public final class CartesianCharts {
         if (!Objects.equals(yAxis.getLabel(), nextY)) yAxis.setLabel(nextY);
         xAxis.setAnimated(false);
         yAxis.setAnimated(false);
+        ChartFormat.installAxisFormat(yAxis);
 
         List<String> categories = data.labels();
         if (!Objects.equals(new ArrayList<>(xAxis.getCategories()), categories)) {
@@ -360,6 +365,18 @@ public final class CartesianCharts {
 
     public static final class VariantLineChart extends LineChart<String, Number> {
         private CurveVariant variant = CurveVariant.LINEAR;
+        private String hovered;
+
+        /**
+         * Shows the dots of one category, as react-ui does under the pointer.
+         *
+         * @param category the category, or null for none
+         */
+        public void setHoveredCategory(String category) {
+            if (Objects.equals(hovered, category)) return;
+            hovered = category;
+            applyMarkers(this, hovered);
+        }
 
         public VariantLineChart(CategoryAxis xAxis, NumberAxis yAxis) {
             super(xAxis, yAxis);
@@ -378,6 +395,7 @@ public final class CartesianCharts {
         @Override
         protected void layoutPlotChildren() {
             super.layoutPlotChildren();
+            applyMarkers(this, hovered);
             for (Series<String, Number> series : getData()) {
                 if (!(series.getNode() instanceof Path linePath)) continue;
                 var runs = displayedRuns(series, getXAxis(), getYAxis());
@@ -390,6 +408,18 @@ public final class CartesianCharts {
 
     public static final class VariantAreaChart extends AreaChart<String, Number> {
         private CurveVariant variant = CurveVariant.LINEAR;
+        private String hovered;
+
+        /**
+         * Shows the dots of one category, as react-ui does under the pointer.
+         *
+         * @param category the category, or null for none
+         */
+        public void setHoveredCategory(String category) {
+            if (Objects.equals(hovered, category)) return;
+            hovered = category;
+            applyMarkers(this, hovered);
+        }
 
         public VariantAreaChart(CategoryAxis xAxis, NumberAxis yAxis) {
             super(xAxis, yAxis);
@@ -408,6 +438,7 @@ public final class CartesianCharts {
         @Override
         protected void layoutPlotChildren() {
             super.layoutPlotChildren();
+            applyMarkers(this, hovered);
             double zeroPos = getYAxis().getZeroPosition();
             double axisHeight = getYAxis().getHeight();
             double baseY = Double.isNaN(zeroPos) ? axisHeight : Math.max(0.0, Math.min(axisHeight, zeroPos));
@@ -425,6 +456,88 @@ public final class CartesianCharts {
                 if (variant == CurveVariant.LINEAR && runs.size() <= 1) continue;
                 if (linePath != null) applyRuns(linePath.getElements(), runs, variant, false, baseY);
                 if (fillPath != null) applyRuns(fillPath.getElements(), runs, variant, true, baseY);
+            }
+        }
+    }
+
+    // ── Hover ────────────────────────────────────────────────────────────────
+
+    /**
+     * Installs react-ui's category hover: the pointer anywhere over the plot picks the nearest
+     * category, and the tooltip lists every series at it, with {@code No data} for a missing value.
+     *
+     * @param mark told the hovered category, or null when the pointer leaves
+     */
+    static void hoverCategories(XYChart<?, ?> chart, CategoryAxis axis, boolean horizontal,
+                                ChartDataSupport.Chart2D data, boolean empty, RenderContext ctx,
+                                Consumer<String> mark) {
+        if (empty) {
+            ChartHover.install(chart, ctx, null);
+            return;
+        }
+        ChartHover.install(chart, ctx, (sceneX, sceneY) -> {
+            String category = Double.isNaN(sceneX) ? null : nearestCategory(chart, axis, horizontal, sceneX, sceneY);
+            if (mark != null) mark.accept(category);
+            return category == null ? null : categoryPayload(data, data.labels().indexOf(category), ctx);
+        });
+    }
+
+    static ChartHover.Payload categoryPayload(ChartDataSupport.Chart2D data, int index, RenderContext ctx) {
+        if (index < 0) return null;
+        List<ChartHover.Item> items = new ArrayList<>();
+        for (int s = 0; s < data.series().size(); s++) {
+            var series = data.series().get(s);
+            Double value = index < series.values().size() ? series.values().get(index) : null;
+            items.add(new ChartHover.Item(series.category(),
+                    value == null ? ChartDataSupport.MISSING_VALUE_LABEL : ChartFormat.tooltip(value),
+                    ComponentSupport.paletteColor(ctx, s)));
+        }
+        return new ChartHover.Payload(data.labels().get(index), items);
+    }
+
+    /** The category nearest the pointer along its axis, or null outside the plot area. */
+    static String nearestCategory(XYChart<?, ?> chart, CategoryAxis axis, boolean horizontal,
+                                  double sceneX, double sceneY) {
+        Node plot = chart.lookup(".chart-plot-background");
+        if (plot == null) return null;
+        Point2D inPlot = plot.sceneToLocal(sceneX, sceneY);
+        if (inPlot == null || !plot.getLayoutBounds().contains(inPlot)) return null;
+        Point2D onAxis = axis.sceneToLocal(sceneX, sceneY);
+        if (onAxis == null) return null;
+        double at = horizontal ? onAxis.getY() : onAxis.getX();
+        String nearest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (String category : axis.getCategories()) {
+            double distance = Math.abs(axis.getDisplayPosition(category) - at);
+            if (distance < best) {
+                best = distance;
+                nearest = category;
+            }
+        }
+        return nearest;
+    }
+
+    /**
+     * react-ui draws no dots on a line or area by default. A point with no neighbour, which has no
+     * line of its own, keeps its dot, and the hovered category shows a dot on every series.
+     */
+    static void applyMarkers(XYChart<String, Number> chart, String hovered) {
+        Map<String, Integer> order = new HashMap<>();
+        if (chart.getXAxis() instanceof CategoryAxis categories) {
+            for (String c : categories.getCategories()) order.putIfAbsent(c, order.size());
+        }
+        for (XYChart.Series<String, Number> series : chart.getData()) {
+            java.util.Set<Integer> present = new java.util.HashSet<>();
+            for (XYChart.Data<String, Number> d : series.getData()) {
+                if (d.getYValue() != null && order.containsKey(d.getXValue())) present.add(order.get(d.getXValue()));
+            }
+            for (XYChart.Data<String, Number> d : series.getData()) {
+                Node symbol = d.getNode();
+                if (symbol == null) continue;
+                Integer i = order.get(d.getXValue());
+                boolean lone = i != null && !present.contains(i - 1) && !present.contains(i + 1);
+                boolean show = lone || (hovered != null && hovered.equals(d.getXValue()));
+                if (symbol.isVisible() != show) symbol.setVisible(show);
             }
         }
     }
@@ -497,6 +610,7 @@ public final class CartesianCharts {
             if (!isEmpty) {
                 populateCategoryNumberChart(chart, data, variant, xl, yl, plotHeight, ctx);
             }
+            hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, null);
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "BAR PLOT"));
             String desc = ChartDataSupport.describe2D(
                     "stacked".equals(variant) ? "Stacked bar chart" : "Bar chart",
@@ -670,6 +784,7 @@ public final class CartesianCharts {
             if (!isEmpty) {
                 populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
             }
+            hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, chart::setHoveredCategory);
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "LINE TRACE"));
             String desc = ChartDataSupport.describe2D(
                     "Line chart", data, xl, yl, ctx != null && ctx.isStreaming());
@@ -724,6 +839,7 @@ public final class CartesianCharts {
             if (!isEmpty) {
                 populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
             }
+            hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, chart::setHoveredCategory);
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
             String desc = ChartDataSupport.describe2D(
                     "Area chart", data, xl, yl, ctx != null && ctx.isStreaming());
@@ -745,6 +861,7 @@ public final class CartesianCharts {
     public static final class HorizontalBarChartComponent implements FxComponent {
         private static XYChart<Number, String> buildChart(String variant) {
             NumberAxis xAxis = new NumberAxis();
+            ChartFormat.installAxisFormat(xAxis);
             CategoryAxis yAxis = new CategoryAxis();
             XYChart<Number, String> chart = "stacked".equalsIgnoreCase(variant)
                     ? new StackedBarChart<>(xAxis, yAxis)
@@ -830,6 +947,7 @@ public final class CartesianCharts {
                     chart.getProperties().put(ChartComponents.ChartInputs.class, inputs);
                 }
             }
+            hoverCategories(chart, (CategoryAxis) chart.getYAxis(), true, data, isEmpty, ctx, null);
             ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, yl, xl, "HORIZONTAL BAR"));
             String desc = ChartDataSupport.describe2D(
                     "stacked".equals(variant) ? "Horizontal stacked bar chart" : "Horizontal bar chart",
