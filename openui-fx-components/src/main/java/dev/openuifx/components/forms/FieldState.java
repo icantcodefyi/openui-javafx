@@ -12,6 +12,8 @@ class FieldState {
     String fieldName = "";
     boolean syncing;
     private boolean provisionalName;
+    // The name as last seen complete in this stream, or null.
+    private String completeName;
     private boolean applyingEdit;
 
     final boolean hasPendingEdit() {
@@ -30,7 +32,12 @@ class FieldState {
         lastProps = props;
         lastCtx = ctx;
         fieldName = name;
-        provisionalName = ctx.isStreaming() && (name.isBlank() || ctx.isProvisional(name));
+        boolean streaming = ctx.isStreaming();
+        // A streamed literal that closed stays closed. The same text still open at the end, as in a
+        // second CheckBoxGroup("phone2, belongs to another call and leaves this complete name alone.
+        boolean complete = streaming && name.equals(completeName);
+        provisionalName = streaming && (name.isBlank() || !complete && ctx.isProvisional(name));
+        completeName = streaming && !provisionalName ? name : null;
         ComponentSupport.registerFormField(props, name, ctx);
 
         Binding binding = props.binding("value");

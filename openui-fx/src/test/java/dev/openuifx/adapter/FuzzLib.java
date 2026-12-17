@@ -72,6 +72,7 @@ enum FuzzLib {
             var input = new TextField();
             input.textProperty().addListener((obs, old, text) -> {
                 if (input.getProperties().containsKey("syncing")) return;
+                input.getProperties().put("stored", text);
                 var props = (Props) input.getUserData();
                 var context = (RenderContext) input.getProperties().get("context");
                 var binding = props.binding("value");
@@ -104,14 +105,15 @@ enum FuzzLib {
             }
             String text = Objects.toString(draft != null ? draft.value()
                     : binding == null ? ctx.form().value(name) : ctx.read(binding), "");
-            // Focus alone keeps nothing: only text the user typed since the last sync is a draft.
-            boolean typed = input.isFocused() && !input.getText().equals(input.getProperties().getOrDefault("synced", ""));
-            if (!text.equals(input.getText()) && !typed) {
+            // Like the standard fields (TextState), a focused field skips only the echo of what it last
+            // stored: a newer value, such as a host write after the typing, replaces the text.
+            boolean echo = input.isFocused() && text.equals(input.getProperties().get("stored"));
+            if (!echo && !text.equals(input.getText())) {
                 input.getProperties().put("syncing", true);
                 input.setText(text);
                 input.getProperties().remove("syncing");
             }
-            if (!typed) input.getProperties().put("synced", input.getText());
+            input.getProperties().put("stored", text);
             return true;
         }
     }

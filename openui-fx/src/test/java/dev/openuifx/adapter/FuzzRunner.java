@@ -111,7 +111,7 @@ final class FuzzRunner {
         final Map<String, Object> queuedHost = new LinkedHashMap<>();
         boolean userEditPending, datePending, hiddenEdits, passive = true, finished, compared, firstFlush = true;
         int asyncPending, step, flushes, events;
-        String clickedLabel;
+        String clickedLabel, clickedKey;
         boolean clicking;
         Violation violation;
 
@@ -368,8 +368,9 @@ final class FuzzRunner {
                 if (button == null) return;
                 if (c.focus()) button.requestFocus();
                 clickedLabel = button.getText();
+                clickedKey = componentKey(button);
                 clicking = true;
-                try { button.fire(); } finally { clicking = false; clickedLabel = null; }
+                try { button.fire(); } finally { clicking = false; clickedLabel = null; clickedKey = null; }
                 if (!streaming) {
                     asyncPending = 3;
                     clickResets.add(Map.entry(step, resetTargets(view.getText())));
@@ -416,8 +417,17 @@ final class FuzzRunner {
                 picker.requestFocus();
                 picker.setValue(LocalDate.of(2026, 1, 1).plusDays(Math.floorMod(p.day(), 365)));
             } else throw new IllegalStateException(String.valueOf(s));
+            // A date editor commits when it loses focus, and unparsed text goes then. Focus that comes
+            // back before the next flush does not bring the text back.
+            anchored.removeIf(a -> a.date && !((Object) control(a.key) instanceof TextInputControl editor
+                    && (editor.isFocused() || editor.getParent().isFocused())));
             var after = view.getState();
             var changed = changes(before, after);
+            // A tab or accordion switch can mount a field whose binding still streams, which hides its
+            // draft until the binding completes. The host's value shows meanwhile, and is no user edit.
+            // A click is different: its action may write the very value the host queued, and that is the user's.
+            if (s instanceof FuzzStep.Tab || s instanceof FuzzStep.Expand)
+                changed.removeIf(path -> same(at(after, path), at(hostValues, path)));
             if (!changed.isEmpty()) userEditPending = true;
             // A DatePicker commits its editor text when focus leaves, and the edit is announced then.
             if (typedNode != null && typedNode.getParent() instanceof DatePicker picker && changed.isEmpty()) {
@@ -463,7 +473,8 @@ final class FuzzRunner {
                 boolean typedHere = key != null && value != null && deepContains(value, typed);
                 expects.put(path, new Expect(path, expected, step, guard(text, path), counts,
                         typedHere ? key : null, typedHere ? typed : null, at(queuedHost, path),
-                        target != null ? componentKey(target) : null, new java.lang.ref.WeakReference<>(typedNode)));
+                        target != null ? componentKey(target) : null,
+                        new java.lang.ref.WeakReference<>(typedNode != null ? typedNode : target)));
             }
             if (key != null) anchored.removeIf(a -> a.key.equals(key));
             if (key != null && changed.isEmpty() && typed != null && !typed.isEmpty() && streaming) {
@@ -548,6 +559,25 @@ final class FuzzRunner {
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
+                } else if (droppedColumns(actual, e)) {
+                    // A table whose program lost columns or rows, while streaming or at finish(), shows no cell
+                    // for them. Like a dropped field, the user's cell goes with its column or row, and a kept row
+                    // holds the program's value there. Every cell the table still shows keeps the user's value.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (singleFromRange(actual, e)) {
+                    // A range picker whose own redefinition made it single keeps the start date the user
+                    // picked, or the end date when only that was picked.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (narrowedToSingle(actual, e)) {
+                    // A choice group whose own redefinition turned it from multiple to single keeps the
+                    // user's last chosen item, the one value the new control can hold.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
                 } else if (newerEdit(e, actual)) {
                     // A later edit of a control that shares the binding replaced this one.
                     it.remove();
@@ -591,6 +621,13 @@ final class FuzzRunner {
                     // completing value literal may replace: "v" set by the host becomes an unset "v2".
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if ((Object) renamedItem(actual, e) instanceof Map<?, ?> renamed) {
+                    // A choice toggled while its name literal streamed keeps its state under the completed
+                    // name, which its control now carries. The next item may stream in under the old,
+                    // still incomplete name: "" becomes "v0", and a new item "" follows with its default.
+                    it.remove();
+                    moved.add(new Expect(e.path, renamed, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
                 } else if (itemsRemoved(actual, e.value)) {
                     // A redefinition that drops items drops their entries; the items it kept hold the user's values.
@@ -777,6 +814,79 @@ final class FuzzRunner {
                     && range.get("to") == null;
         }
 
+        /**
+         * The user's table value, less the rows and columns that a rendered table of the same name no
+         * longer has. The program owns its rows, including deletions of rows the user edited.
+         */
+        boolean droppedColumns(Object actual, Expect e) {
+            if (!(inner(actual) instanceof List<?> rows) || !(inner(e.value) instanceof List<?> mine)) return false;
+            String field = e.path.get(e.path.size() - 1);
+            for (var entry : rendered.entrySet()) {
+                var ui = entry.getValue();
+                if (!ui.type().equals("EditableTable") || !field.equals(ui.props().string("name")) || !attached(entry.getKey())) continue;
+                var ids = new HashSet<Object>();
+                for (Object row : ui.props().list("data")) if (row instanceof Map<?, ?> m) ids.add(normal(m.get("id")));
+                if (shrank(rows, mine, ui.props().list("columns").size(), ids)) return true;
+            }
+            return false;
+        }
+
+        static boolean shrank(List<?> rows, List<?> mine, int columns, Set<Object> ids) {
+            var byId = new HashMap<Object, Map<?, ?>>();
+            for (Object row : rows) {
+                if (!(row instanceof Map<?, ?> a)) return false;
+                byId.put(normal(a.get("id")), a);
+            }
+            boolean differs = false;
+            for (Object row : mine) {
+                if (!(row instanceof Map<?, ?> m) || !(m.get("values") instanceof List<?> vm)) return false;
+                var a = byId.remove(normal(m.get("id")));
+                if (a == null) {
+                    // A deleted row: the program no longer has it.
+                    if (ids.contains(normal(m.get("id")))) return false;
+                    differs = true;
+                    continue;
+                }
+                if (!(a.get("values") instanceof List<?> va)) return false;
+                for (int c = 0; c < Math.max(va.size(), vm.size()); c++) {
+                    if (same(c < va.size() ? va.get(c) : null, c < vm.size() ? vm.get(c) : null)) continue;
+                    if (c < columns) return false;
+                    differs = true;
+                }
+            }
+            return differs && byId.isEmpty();
+        }
+
+        /** The user's range narrowed to one date, and the picker the user edited is no longer a range. */
+        boolean singleFromRange(Object actual, Expect e) {
+            if (e.owner == null || !(inner(e.value) instanceof Map<?, ?> range) || !range.containsKey("from")
+                    || !range.containsKey("to")) return false;
+            Object kept = range.get("from") != null ? range.get("from") : range.get("to");
+            if (kept == null || !same(inner(actual), kept)) return false;
+            for (var entry : rendered.entrySet()) {
+                var ui = entry.getValue();
+                if (e.owner.equals(ui.key()) && attached(entry.getKey()) && ui.type().equals("DatePicker")
+                        && !"range".equalsIgnoreCase(ui.props().string("mode"))) return true;
+            }
+            return false;
+        }
+
+        /**
+         * The user's list narrowed to its last item, and the group the user edited now renders as
+         * "single". Another control on the same field that only defaults to single does not count.
+         */
+        boolean narrowedToSingle(Object actual, Expect e) {
+            if (e.owner == null || !(inner(e.value) instanceof List<?> list) || list.isEmpty()
+                    || !same(inner(actual), list.get(list.size() - 1))) return false;
+            String field = e.path.get(e.path.size() - 1);
+            for (var entry : rendered.entrySet()) {
+                var ui = entry.getValue();
+                if ((e.owner.equals(ui.key()) || e.owner.startsWith(ui.key() + "#")) && attached(entry.getKey())
+                        && field.equals(ui.props().string("name")) && "single".equals(ui.props().string("type"))) return true;
+            }
+            return false;
+        }
+
         /** Equal apart from the values of "id" keys, which differ somewhere. */
         static boolean sameButIds(Object actual, Object expected) {
             return !same(actual, expected) && same(withoutIds(actual), withoutIds(expected));
@@ -795,6 +905,32 @@ final class FuzzRunner {
         /** Whether actual holds expected's value for each of the given items. */
         static Object inner(Object value) {
             return value instanceof Map<?, ?> m && m.containsKey("value") ? m.get("value") : value;
+        }
+
+        /**
+         * The user's group value with the toggled item under the name its control carries now, when
+         * that name completes the old one and actual holds the user's value there; otherwise null.
+         */
+        Map<?, ?> renamedItem(Object actual, Expect e) {
+            if (e.typed != null || !((Object) e.typedNode.get() instanceof Node control) || control instanceof TextInputControl
+                    || !attached(control) || !(control.getUserData() instanceof String name)) return null;
+            if (!(inner(e.value) instanceof Map<?, ?> expected) || !(inner(actual) instanceof Map<?, ?> now)
+                    || expected.containsKey(name) || !now.containsKey(name)) return null;
+            var items = new LinkedHashMap<String, Object>();
+            String old = null;
+            for (var entry : expected.entrySet()) {
+                String item = String.valueOf(entry.getKey());
+                if (old == null && name.startsWith(item) && same(now.get(name), entry.getValue())) {
+                    old = item;
+                    items.put(name, entry.getValue());
+                } else items.put(item, entry.getValue());
+            }
+            if (old == null) return null;
+            Map<?, ?> value = e.value instanceof Map<?, ?> m && m.containsKey("value") ? Map.of("value", items) : items;
+            if (!covers(actual, value)) return null;
+            var toggles = userToggled.get(String.join("/", e.path));
+            if (toggles != null && toggles.containsKey(old)) toggles.put(name, toggles.remove(old));
+            return value;
         }
 
         /** Whether actual is expected without some of its items, and keeps the value of every item it still has. */
@@ -1014,6 +1150,20 @@ final class FuzzRunner {
             }
         }
 
+        /**
+         * Whether a component key can belong to the statement holding the given offset. A key names
+         * each statement on its path ("root#root.children[ref1]#f3.buttons..."). A button from data, as
+         * in @Each(..., Button(it.name, ...)), can show the text of a truncated literal elsewhere.
+         */
+        static boolean renderedFrom(String key, String text, int offset) {
+            if (key == null) return true;
+            var statement = FuzzSource.statements(text).stream().filter(s -> s.start() <= offset && offset < s.end()).findFirst();
+            if (statement.isEmpty()) return true;
+            for (String segment : key.split("#"))
+                if (segment.split("[.\\[]", 2)[0].equals(statement.get().name())) return true;
+            return false;
+        }
+
         /** How many calls of a type have the given first string argument, finished or not. */
         static int callsNamed(String text, String type, String label) {
             var m = java.util.regex.Pattern.compile(type + "\\(\\s*(\"(?:[^\"\\\\]|\\\\.)*\"?)").matcher(text);
@@ -1034,7 +1184,8 @@ final class FuzzRunner {
                     // An action followed by another argument is complete: only a later argument such as the variant was cut.
                     boolean actionComplete = call.args().size() > 2 && (call.args().get(1).strip().startsWith("@")
                             || call.args().get(1).strip().startsWith("Action("));
-                    if (call.type().equals("Button") && !actionComplete && clickedLabel.equals(FuzzSource.stringArg(call.args().get(0)))) {
+                    if (call.type().equals("Button") && !actionComplete && clickedLabel.equals(FuzzSource.stringArg(call.args().get(0)))
+                            && renderedFrom(clickedKey, text, call.start())) {
                         fail(ACTION, "button " + FuzzStep.quote(clickedLabel) + " fired " + event.type()
                                 + " although its call is unterminated: " + FuzzStep.quote(text.substring(call.start())));
                         return;
@@ -1102,8 +1253,8 @@ final class FuzzRunner {
                     drain();
                     fresh.flush();
                 }
-                var expected = capture(roots(freshStage, fresh));
-                var actual = capture(roots(stage, view));
+                var expected = stacked(capture(roots(freshStage, fresh)));
+                var actual = stacked(capture(roots(stage, view)));
                 if (!expected.equals(actual)) {
                     fail(TREE, "finished tree differs from a fresh render of the final program with the same state\n"
                             + firstDifference(actual, expected, "") + "\nstate: " + state);
@@ -1156,6 +1307,26 @@ final class FuzzRunner {
                 result.add(capture(root));
             }
             return result;
+        }
+
+        /**
+         * The view, then its open modal windows in a fixed order. Windows stack in the order they
+         * opened, and the fresh view opens them in its own order: modals that the program's
+         * defaults open come first, and those the copied state opens come later. So two open
+         * modals may stack differently from the streamed view, with the same content.
+         */
+        static List<Tree> stacked(List<Tree> roots) {
+            var windows = new ArrayList<>(roots.subList(1, roots.size()));
+            windows.sort(Comparator.comparing(Execution::deep));
+            var result = new ArrayList<Tree>(List.of(roots.get(0)));
+            result.addAll(windows);
+            return result;
+        }
+
+        static String deep(Tree tree) {
+            var out = new StringBuilder(tree.toString()).append('[');
+            for (var child : tree.children()) out.append(deep(child)).append(',');
+            return out.append(']').toString();
         }
 
         static Tree capture(Node node) {

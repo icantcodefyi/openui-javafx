@@ -33,6 +33,8 @@ tasks.test {
     // Long fuzz runs: -Pfuzz.iterations=N, -Pfuzz.minutes=M, -Pfuzz.seed=S (see docs/streaming-report.md).
     for (name in listOf("fuzz.iterations", "fuzz.minutes", "fuzz.seed", "fuzz.stallMs", "fuzz.shrinkBudget", "fuzz.only", "fuzz.trace"))
         providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+    // A long fuzz run outgrows the default test heap.
+    if (providers.gradleProperty("fuzz.minutes").isPresent || providers.gradleProperty("fuzz.iterations").isPresent) maxHeapSize = "2g"
     for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff", "fuzz"))
         outputs.file(reports.map { it.file("$name.json") })
     val prefixReport = reports.map { it.file("prefix-streaming.json") }

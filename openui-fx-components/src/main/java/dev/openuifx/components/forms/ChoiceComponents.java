@@ -45,6 +45,7 @@ public final class ChoiceComponents {
     }
 
     private static void syncSelectionState(SelectionState state, Props props, RenderContext ctx, String defaultMode) {
+        String previous = state.mode;
         String mode = ComponentSupport.str(props, "type", "").toLowerCase(Locale.ROOT);
         if ("single".equals(mode) || "multiple".equals(mode)) state.mode = mode;
         else if (state.mode == null) state.mode = defaultMode;
@@ -64,7 +65,9 @@ public final class ChoiceComponents {
             for (String item : state.selected) last = item;
             state.selected.clear();
             if (last != null) state.selected.add(last);
-            if (!useDefault) state.edit(last);
+            // Only a control whose own type turned from multiple to single narrows the stored list. Another
+            // control on the same field, or one whose type has not streamed in yet, shows the last item.
+            if (!useDefault && "multiple".equals(previous)) state.edit(last);
         }
         // A partial list or string must not become the next frame's stored selection.
         if (useDefault && !ctx.isStreaming() && !state.selected.isEmpty()) {

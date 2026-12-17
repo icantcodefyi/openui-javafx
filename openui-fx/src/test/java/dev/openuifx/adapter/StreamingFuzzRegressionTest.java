@@ -266,4 +266,216 @@ class StreamingFuzzRegressionTest {
                 push("\", \"te"),
                 flush());
     }
+
+    /** A range DatePicker redefined as "single" dropped focus while the user typed into its end date. */
+    @Test void rangeToSingleKeepsFocusInPicker() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"f\", Buttons([]), [FormControl(\"D\", d)])])\nd = DatePicker(\"d\", \"range\")\nd = DatePicker(\"d\""),
+                flush(),
+                type(1, 0, 0, "a"),
+                push(", \"single\")\n"),
+                flush());
+    }
+
+    /**
+     * A checkbox toggled while its name literal streamed keeps its value under the completed name,
+     * while the next item streams in under the old, empty name. This guards the fuzzer's check:
+     * the renderer was right, and the check took the new item for the toggled one.
+     */
+    @Test void toggledItemKeepsValueUnderCompletedName() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"f\", Buttons([]), [FormControl(\"L\", CheckBoxGroup(\"g\", [CheckBoxItem(\"A\", \"\", \""),
+                flush(),
+                toggle(0),
+                push("v0\"), CheckBoxItem(\"B\", \"\", \""),
+                flush());
+    }
+
+    /** A second, still streaming OptionCards on the same field had no type yet and narrowed the user's list to one value. */
+    @Test void streamingCardsOnSameFieldKeepMultipleSelection() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([OptionCards(\"n\", \"multiple\", [OptionCard(\"v0\", \"A\")]), Text"),
+                flush(),
+                toggle(0),
+                push("Content(\"x\"), OptionCards(\"n\", n"),
+                flush());
+    }
+
+    /**
+     * A second group whose name literal was still open with the same text made the first group's
+     * complete name provisional, and getState() showed the host's value instead of the user's toggle.
+     */
+    @Test void sameNameStreamingLaterLeavesCompleteFieldAlone() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"A\", CheckBoxGroup(\"g\", [CheckBoxItem(\"a\", \"\", \"v0\")])), Text"),
+                setState(map("f", map("g", map("value", map("v0", false))))),
+                flush(),
+                toggle(0),
+                push("Content(\"x\"), FormControl(\"B\", CheckBoxGroup(\"g"),
+                flush());
+    }
+
+    /**
+     * OptionCards redefined from "multiple" to "single" keep the user's last chosen card as the
+     * value. This guards the fuzzer's check: the renderer was right to narrow the list.
+     */
+    @Test void cardsRedefinedAsSingleKeepLastChoice() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([c])\nc = OptionCards(\"n\", \"multiple\", [OptionCard(\"v0\", \"A\")])\nc = OptionCards(\"n\", "),
+                flush(),
+                toggle(0),
+                push("\"single\", [OptionCard(\"v0\", \"A\")])\n"),
+                flush());
+    }
+
+    /**
+     * Unparsed text in a DatePicker editor goes when the editor commits on losing focus, and a
+     * host value that waited for the commit shows, even if focus returns before the next flush.
+     * This guards the fuzzer's check, which judged the text by where focus was at the flush.
+     */
+    @Test void dateDraftGoesWhenEditorBlursAndRefocuses() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("s24 = Form(\"s3\", Buttons([Button(\"\u65e5\u672c\", Act($s0), Url(\"htt\"), @t($s), \"t\")\"End\"),"),
+                push("fc33, FormControl(\"s2\", (\"[])\",])\"s1\", }, $d)in27 = DatePicker(\"s26\", \"s\", null, $d1)\n"
+                        + "ro = Card([s1 s24, RadioGroup(\"e\", [RadioItem(\"s0\"\"\u30c8\","),
+                flush(),
+                pick(2, 343),
+                push(" \"v"),
+                type(2, 2, 0, "a"),
+                setState(map("$s", null, "$d1", " ")),
+                flush(),
+                type(4, 0, 0, "a"),
+                toggle(3),
+                focus(5),
+                flush());
+    }
+
+    /**
+     * A tab switch mounted a text area whose binding $s2 was still streaming, which hides its
+     * draft until the binding completes, so the host's older value showed again. That is no user
+     * edit for the listener, and the draft reaches $s2 once the name is complete. This guards the
+     * fuzzer's check.
+     */
+    @Test void tabSwitchHidingDraftIsNoUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$s2 = \"P"),
+                setState(map("$fuzz", "Price $12.50")),
+                push("t\"te: \"@)\"}))])\ntab13 =TabItem(\"\", \"Pr.50\", [Fo), fc21]])\ntab2 = TabItem(\"t1\", \"\", [St])\not = Stack([Tabs([tab2, tab13]),"),
+                flush(),
+                push("])\nfc21 = FormControl(\"\", TextArea(\""),
+                flush(),
+                push("0\","),
+                type(4, 0, 5, "é"),
+                flush(),
+                push(" \"Quote \\\"s0\", 3"),
+                setState(map("$fuzz", "Rocket 🚀 launch", "0", map("value", " "))),
+                push(", "),
+                type(7, 2, 0, "a"),
+                push(", $s2"),
+                tab(4, false),
+                flush(),
+                tab(1, true),
+                flush(),
+                push(")])\n"),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /**
+     * Two modals that open in the same frame stack in tree order, while the fresh render opens
+     * the one its state declaration opens first. This guards the fuzzer's check, which compared
+     * the stacking of the modal windows instead of their content.
+     */
+    @Test void modalsOpenedTogetherMatchFreshRender() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$a = false\n$b = true\nroot = Stack([Modal(\"A\", $a, [TextContent(\"a\")]), Modal(\"B\", $b, [TextContent(\"b\")])])\n"),
+                flush(),
+                setState(map("$b", false)),
+                flush(),
+                setState(map("$a", true, "$b", true)),
+                finish());
+    }
+
+    /** A range DatePicker redefined as single dropped the end date when the user had picked only that. */
+    @Test void rangeToSingleKeepsPickedEndDate() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"f\", Buttons([]), [FormControl(\"D\", d)])])\nd = DatePicker(\"d\", \"range\")\nd = DatePicker(\"d\""),
+                flush(),
+                pick(1, 39),
+                push(")\n"),
+                flush());
+    }
+
+    /**
+     * Closing a modal writes false to its $variable, the same value a host setState queued just
+     * before. The close is still the user's edit, and the listener rightly fires. This guards the
+     * fuzzer's check, which once took the change for the host's.
+     */
+    @Test void closingModalAfterHostCloseIsUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$open = true\nroot = Stack([Modal(\"m\", $open, [TextContent(\"x\")])])\nx = Text"),
+                flush(),
+                setState(map("$open", false)),
+                click(0, false),
+                flush());
+    }
+
+    /**
+     * A table's columns render while streaming, and the finished program has none. The user's cell
+     * goes with its column, as a dropped field does, and the row keeps the program's value there.
+     * This guards the fuzzer's check.
+     */
+    @Test void droppedColumnTakesItsCell() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("ot = Stack([s1, s15], "),
+                patch("bs25 = Buttons([b55, b56, b57])"),
+                push("\"s5\", \"m\")\nin4 = EditableTable(\"s4\", [{type: \"s3\", key: \"k\", header: \"10e\"}, {type: \"s2\", key: \"n\", header: \"N\"}], [{id: \"r1\", values: [\"\", 609]}])\nfc5 = FormControl(\"s1\", in4)\nbs11 = Buttons([Button(\"s8\", @ToAssistant(\"s7\"), \"s6\"), b12, Button(\"s5\", @OpenUrl(\"s4\"))])\ns1 = Form(\"s3\", bs11, [fc5, fc7,Ed"),
+                flush(),
+                type(0, 3, 0, "a"),
+                finish(),
+                flush());
+    }
+
+    /**
+     * A partial row parsed while streaming is gone from the later program, and the user's edit of
+     * it goes with it: the program owns its rows. This guards the fuzzer's check.
+     */
+    @Test void deletedRowTakesItsEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1, s3, s28], \"s6\",(\"s5\", But(\"s4\", AcAssistant(\"ro\"), @Reset($s1)])),\n  b13,\"re\", , \"s3\")])\ns3 = Card([f@ToAssistant(it.name)) = EditableTable(\"s2\", [\"k\"er: \"N\"}], [{id:: [\"{b"),
+                flush(),
+                push("ens)\", -30]}])\nControl(\"\u65e5\u672c6\", , \"s0\"), "),
+                type(5, 0, 0, "a"),
+                flush());
+    }
+
+    /**
+     * A complete button from @Each data showed the same label as a truncated Button literal in an
+     * unreferenced statement, and its action rightly ran. This guards the fuzzer's check, which
+     * judged the click by label alone.
+     */
+    @Test void dataButtonSharingTruncatedLabelMayFire() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1,\n  Accordion([AccordionItem(\"a8\", \"s5\", [Stack(@Each($items9, \"it\", Button(it.name, @ToAssistant(it.name))))])])], \"s4\", \"m\")\n$items9 = [{name: \"s3\"}, {name: \"root = Stack([])\"}]\nf3 = Form(\"s1\", Buttons([b7, Button(\"root = Stack([])\", @ToAssis"),
+                finish(),
+                flush(),
+                click(7, true));
+    }
+
+    /**
+     * The fixture library's input kept its typed text after a newer host value replaced it in the
+     * state. It now skips only the echo of its own edit, as the standard fields do.
+     */
+    @Test void fixtureInputTakesNewerHostValue() throws Exception {
+        FuzzRunner.replay(FuzzLib.FIXTURES,
+                push("root = Stack([a, b, t])\na = Input(\"a\", @Up"),
+                setState(map("$fuzz", "Rocket \ud83d\ude80 launch")),
+                push("($unset))\n"),
+                flush(),
+                type(1, 1, 0, "a"),
+                setState(map("$fuzz", "\"\"", "a", map("value", "\"\""))),
+                finish(),
+                flush());
+    }
 }

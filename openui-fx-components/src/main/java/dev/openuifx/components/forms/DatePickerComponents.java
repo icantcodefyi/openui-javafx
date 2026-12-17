@@ -140,7 +140,12 @@ public final class DatePickerComponents {
             if (state.range != range) {
                 state.range = range;
                 if (range) box.getChildren().addAll(state.dash, state.to);
-                else box.getChildren().removeAll(state.dash, state.to);
+                else {
+                    // The end picker leaves with the range: a user typing there carries on in the start picker.
+                    boolean focused = state.to.isFocused();
+                    box.getChildren().removeAll(state.dash, state.to);
+                    if (focused) state.from.requestFocus();
+                }
                 if (range && state.from.getValue() != null && state.from.getValue().toString().equals(val)) {
                     var dates = new LinkedHashMap<String, Object>();
                     dates.put("from", val);
@@ -148,7 +153,9 @@ public final class DatePickerComponents {
                     state.edit(dates);
                     val = dates;
                 } else if (!range && val instanceof Map<?, ?> dates) {
-                    val = dates.containsKey("from") ? dates.get("from") : dates.get("start");
+                    // A range turned single keeps its start date, or the end date when only that was picked.
+                    Object from = dates.containsKey("from") ? dates.get("from") : dates.get("start");
+                    val = from != null ? from : dates.containsKey("to") ? dates.get("to") : dates.get("end");
                     state.edit(val);
                 }
             }
