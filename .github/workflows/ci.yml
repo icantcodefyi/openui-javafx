@@ -75,5 +75,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth libgtk-3-0t64
-      - run: ./gradlew publishToMavenLocal -PreleaseVersion=consumer-test
-      - run: xvfb-run -a ./gradlew -p consumer-check build run
+      - name: Publish the checkout for non-tag builds
+        if: github.ref_type != 'tag'
+        run: ./gradlew publishToMavenLocal -PreleaseVersion=consumer-test
+      - name: Render from an isolated Gradle consumer
+        shell: bash
+        run: |
+          project="$(mktemp -d)"
+          cp -R consumer-check/{settings.gradle.kts,build.gradle.kts,src} "$project/"
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=("-PjitpackTag=$GITHUB_REF_NAME" "-Dorg.gradle.internal.http.socketTimeout=300000")
+          fi
+          xvfb-run -a ./gradlew -p "$project" "${args[@]}" build run | tee "$project/result.log"
+          grep -Fx 'Consumer check passed' "$project/result.log"
