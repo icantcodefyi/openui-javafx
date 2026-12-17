@@ -46,6 +46,7 @@ public final class OpenUIView extends VBox {
     private Node content;
     private final Map<String, Label> unknown = new LinkedHashMap<>();
     private Theme theme = Themes.LIGHT;
+    private String themeStyle = "";
 
     private final Object lock = new Object();
     private final List<Runnable> commands = new ArrayList<>();
@@ -208,6 +209,10 @@ public final class OpenUIView extends VBox {
     public void setTheme(Theme next) {
         theme = Objects.requireNonNull(next);
         session.theme(theme);
+        String hostStyle = getStyle();
+        if (hostStyle.startsWith(themeStyle)) hostStyle = hostStyle.substring(themeStyle.length());
+        themeStyle = Themes.cssTokens(theme);
+        setStyle(themeStyle + hostStyle);
         getStyleClass().removeAll("dark", "openui-dark");
         if (theme.dark()) getStyleClass().addAll("dark", "openui-dark");
         invalidateFrame();

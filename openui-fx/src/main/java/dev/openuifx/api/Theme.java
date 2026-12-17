@@ -1,6 +1,6 @@
 package dev.openuifx.api;
 
-/** Shared design tokens. Components should style via CSS classes from openui-fx.css; these are for code-drawn parts (charts, canvas). */
+/** Shared design tokens. CSS controls and canvas drawings share these colors. */
 public interface Theme {
     String accent();
     String foreground();

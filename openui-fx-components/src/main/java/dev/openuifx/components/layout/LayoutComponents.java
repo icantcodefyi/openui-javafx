@@ -5,6 +5,7 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.Themes;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.BoundedDialog;
@@ -822,6 +823,7 @@ public final class LayoutComponents {
         RenderContext lastCtx;
         String lastTitle = "";
         boolean showing;
+        boolean dismissedLiteral;
         ChangeListener<Window> windowListener;
     }
 
@@ -899,7 +901,9 @@ public final class LayoutComponents {
             Object openVal = state.openBinding != null ? ctx.read(state.openBinding) : node.props().raw("open");
             boolean shouldOpen = ComponentSupport.isTruthy(openVal);
 
-            if (shouldOpen) {
+            if (!shouldOpen || state.openBinding != null) state.dismissedLiteral = false;
+
+            if (shouldOpen && !state.dismissedLiteral) {
                 if (!state.showing || (hasWindow(anchor) && (state.dialogStage == null || !state.dialogStage.isShowing()))) {
                     openModal(anchor, state, title, ctx);
                 } else if (state.dialogStage != null) {
@@ -943,6 +947,7 @@ public final class LayoutComponents {
 
         private void syncModalThemeAndStyles(StackPane anchor, ModalState state, RenderContext ctx) {
             if (state.dialogWrapper != null) {
+                state.dialogWrapper.setStyle(Themes.cssTokens(ctx.theme()));
                 boolean dark = ComponentSupport.isDark(ctx);
                 ComponentSupport.setStyleFlag(state.dialogWrapper, "openui-dark", dark);
                 ComponentSupport.setStyleFlag(state.dialogWrapper, "dark", dark);
@@ -986,7 +991,8 @@ public final class LayoutComponents {
             if (state.dialogStage == null) {
                 Stage stage = new Stage();
                 stage.initOwner(ownerWindow);
-                stage.initModality(Modality.WINDOW_MODAL);
+                // Modality is immutable once shown. Keep the streamed preview interactive.
+                stage.initModality(ctx.isStreaming() ? Modality.NONE : Modality.WINDOW_MODAL);
                 StackPane wrapper = new StackPane(state.sheet);
                 wrapper.getStyleClass().addAll("openui-fx", "openui-root");
                 wrapper.setPadding(new Insets(16));
@@ -1040,6 +1046,7 @@ public final class LayoutComponents {
         }
 
         private void closeModal(StackPane anchor, ModalState state) {
+            state.dismissedLiteral = state.openBinding == null;
             hideModal(anchor, state);
             if (state.openBinding != null && state.lastCtx != null) {
                 state.lastCtx.write(state.openBinding, false);

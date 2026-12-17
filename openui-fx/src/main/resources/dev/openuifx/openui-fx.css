@@ -1,9 +1,9 @@
 .openui-fx {
-    -oui-ink: #0f172a;
-    -oui-muted: #64748b;
-    -oui-surface: #ffffff;
-    -oui-border: #e2e8f0;
-    -oui-accent: #2563eb;
+    -oui-ink: #1A1A18;
+    -oui-muted: #5C5A54;
+    -oui-surface: #FBF9F4;
+    -oui-border: #CFCABD;
+    -oui-accent: #E0482C;
     -oui-on-accent: white;
     -fx-font-size: 14px;
     -fx-base: -oui-surface;
@@ -15,11 +15,11 @@
     -fx-accent: -oui-accent;
 }
 .openui-fx.dark {
-    -oui-ink: #f8fafc;
-    -oui-muted: #94a3b8;
-    -oui-surface: #131c31;
-    -oui-border: #25334a;
-    -oui-accent: #3b82f6;
+    -oui-ink: #ECE8DE;
+    -oui-muted: #A8A499;
+    -oui-surface: #1C1C1A;
+    -oui-border: #3A3934;
+    -oui-accent: #F0603F;
     -oui-on-accent: white;
 }
 .openui-standalone .button {

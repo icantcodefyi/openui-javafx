@@ -44,28 +44,6 @@ public final class ComponentSupport {
 
     // Instrument / Technical Drawing plotter-pen categorical palettes
     // Order: ink, vermilion signal, muted graphite, ochre, muted forest, slate ink
-    private static final List<String> LIGHT_INSTRUMENT_PALETTE = List.of(
-            "#1A1A18", // ink
-            "#E0482C", // vermilion
-            "#6E6A61", // muted graphite
-            "#B7791F", // ochre
-            "#2F7D4F", // forest ink
-            "#3A5A78", // slate ink
-            "#8A5A44", // sienna
-            "#5C5A54"  // warm gray
-    );
-
-    private static final List<String> DARK_INSTRUMENT_PALETTE = List.of(
-            "#ECE8DE", // paper ink
-            "#F0603F", // vermilion
-            "#969186", // muted graphite
-            "#D89C3C", // ochre
-            "#4DA872", // forest ink
-            "#7BA3C7", // slate ink
-            "#C48A6D", // sienna
-            "#A8A396"  // warm gray
-    );
-
     private static final int IMAGE_CACHE_MAX = 64;
     private static final Map<String, Image> IMAGE_CACHE = Collections.synchronizedMap(
             new LinkedHashMap<>(32, 0.75f, true) {
@@ -527,16 +505,14 @@ public final class ComponentSupport {
 
     // ── Theme & color helpers ────────────────────────────────────────────────
 
-    private static boolean usesBuiltInTheme(Theme theme) {
-        return theme == null || theme == Themes.LIGHT || theme == Themes.DARK;
+    private static Theme theme(RenderContext ctx) {
+        return ctx == null || ctx.theme() == null ? Themes.LIGHT : ctx.theme();
     }
 
     public static List<String> palette(RenderContext ctx) {
-        Theme theme = ctx != null ? ctx.theme() : null;
-        if (!usesBuiltInTheme(theme) && theme.palette() != null && !theme.palette().isEmpty()) {
-            return theme.palette();
-        }
-        return isDark(ctx) ? DARK_INSTRUMENT_PALETTE : LIGHT_INSTRUMENT_PALETTE;
+        Theme theme = theme(ctx);
+        List<String> colors = theme.palette();
+        return colors == null || colors.isEmpty() ? Themes.defaults(theme).palette() : colors;
     }
 
     public static String paletteHex(RenderContext ctx, int index) {
@@ -549,33 +525,28 @@ public final class ComponentSupport {
     }
 
     public static Color themeForeground(RenderContext ctx) {
-        Theme t = ctx != null ? ctx.theme() : null;
-        if (!usesBuiltInTheme(t) && t.foreground() != null) return parseColor(t.foreground(), Color.web("#1A1A18"));
-        return isDark(ctx) ? Color.web("#ECE8DE") : Color.web("#1A1A18");
+        Theme t = theme(ctx);
+        return parseColor(t.foreground(), Color.web(Themes.defaults(t).foreground()));
     }
 
     public static Color themeMuted(RenderContext ctx) {
-        Theme t = ctx != null ? ctx.theme() : null;
-        if (!usesBuiltInTheme(t) && t.muted() != null) return parseColor(t.muted(), Color.web("#5C5A54"));
-        return isDark(ctx) ? Color.web("#A8A499") : Color.web("#5C5A54");
+        Theme t = theme(ctx);
+        return parseColor(t.muted(), Color.web(Themes.defaults(t).muted()));
     }
 
     public static Color themeBorder(RenderContext ctx) {
-        Theme t = ctx != null ? ctx.theme() : null;
-        if (!usesBuiltInTheme(t) && t.border() != null) return parseColor(t.border(), Color.web("#CFCABD"));
-        return isDark(ctx) ? Color.web("#3A3934") : Color.web("#CFCABD");
+        Theme t = theme(ctx);
+        return parseColor(t.border(), Color.web(Themes.defaults(t).border()));
     }
 
     public static Color themeSurface(RenderContext ctx) {
-        Theme t = ctx != null ? ctx.theme() : null;
-        if (!usesBuiltInTheme(t) && t.surface() != null) return parseColor(t.surface(), Color.web("#FBF9F4"));
-        return isDark(ctx) ? Color.web("#1C1C1A") : Color.web("#FBF9F4");
+        Theme t = theme(ctx);
+        return parseColor(t.surface(), Color.web(Themes.defaults(t).surface()));
     }
 
     public static Color themeAccent(RenderContext ctx) {
-        Theme t = ctx != null ? ctx.theme() : null;
-        if (!usesBuiltInTheme(t) && t.accent() != null) return parseColor(t.accent(), Color.web("#E0482C"));
-        return isDark(ctx) ? Color.web("#F0603F") : Color.web("#E0482C");
+        Theme t = theme(ctx);
+        return parseColor(t.accent(), Color.web(Themes.defaults(t).accent()));
     }
 
     public static boolean isDark(RenderContext ctx) {

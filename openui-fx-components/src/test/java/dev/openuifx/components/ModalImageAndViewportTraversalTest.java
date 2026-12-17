@@ -3,6 +3,8 @@ package dev.openuifx.components;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.Theme;
+import dev.openuifx.api.Themes;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.ViewportVBox;
 import dev.openuifx.components.testdouble.FxTestSupport;
@@ -20,7 +22,10 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import javafx.stage.Window;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -53,6 +58,125 @@ class ModalImageAndViewportTraversalTest {
     }
 
     // ── 1. Modal & ImageGallery preview ──────────────────────────────────────
+
+    @Test
+    void streamedLiteralModalIsNonBlockingAndStaysDismissed() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+            Stage host = new Stage();
+            host.setScene(new Scene(view, 640, 480));
+            host.show();
+            Set<Window> before = Set.copyOf(Window.getWindows());
+            try {
+                view.push("""
+                        root = Stack([Modal("Alert", true, [tail])])
+                        """);
+                view.flush();
+                Stage dialog = findNewStage(before, host);
+                assertNotNull(dialog);
+                assertTrue(view.isStreaming());
+                assertEquals(Modality.NONE, dialog.getModality());
+                dialog.fireEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSE_REQUEST));
+                assertFalse(dialog.isShowing());
+                view.push("tail = TextContent(\"More\")\n");
+                view.flush();
+                assertNull(findNewStage(before, host));
+                view.finish();
+                view.flush();
+                assertNull(findNewStage(before, host));
+            } finally {
+                view.reset();
+                view.flush();
+                closeExtraStages(before, host);
+                host.close();
+            }
+        });
+    }
+
+    @Test
+    void customThemeRecolorsMountedControlsAndModalAndCloseWritesBinding() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+            Stage host = new Stage();
+            host.setScene(new Scene(view, 640, 480));
+            host.show();
+            Set<Window> before = Set.copyOf(Window.getWindows());
+            try {
+                view.setText("""
+                        $open = true
+                        root = Stack([Card([Button("Save")]), Modal("Alert", $open, [Card([Button("OK")])])])
+                        """);
+                view.flush();
+                Stage dialog = findNewStage(before, host);
+                assertNotNull(dialog);
+                assertEquals(Modality.WINDOW_MODAL, dialog.getModality());
+                Region card = (Region) view.lookup(".openui-card-card");
+                Region button = (Region) view.lookup(".openui-btn-primary");
+                view.setStyle("-fx-opacity: 0.95;");
+                view.setTheme(new Theme() {
+                    public String accent() { return "#175599"; }
+                    public String foreground() { return "#111111"; }
+                    public String muted() { return "#555555"; }
+                    public String surface() { return "#ffeeaa"; }
+                    public String border() { return "#999999"; }
+                    public List<String> palette() { return List.of(accent()); }
+                    public boolean dark() { return false; }
+                });
+                view.flush();
+                view.applyCss();
+                Parent wrapper = dialog.getScene().getRoot();
+                wrapper.applyCss();
+                assertEquals(Color.web("#175599"), button.getBackground().getFills().get(0).getFill());
+                assertEquals(Color.web("#ffeeaa"), card.getBackground().getFills().get(0).getFill());
+                Region modalCard = (Region) wrapper.lookup(".openui-card-card");
+                assertEquals(Color.web("#ffeeaa"), modalCard.getBackground().getFills().get(0).getFill());
+                view.setDark(false);
+                view.flush();
+                view.applyCss();
+                assertEquals("-fx-opacity: 0.95;", view.getStyle());
+                assertEquals(Color.web(Themes.LIGHT.surface()), card.getBackground().getFills().get(0).getFill());
+                dialog.fireEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSE_REQUEST));
+                view.flush();
+                assertEquals(false, view.getState().get("$open"));
+                assertFalse(dialog.isShowing());
+            } finally {
+                view.reset();
+                view.flush();
+                closeExtraStages(before, host);
+                host.close();
+            }
+        });
+    }
+
+    @Test
+    void wrappingCardsRecoverHeightAfterWidthRoundTrip() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+            ScrollPane pane = new ScrollPane(view);
+            pane.setFitToWidth(true);
+            pane.setManaged(false);
+            new Scene(new StackPane(pane), 960, 400);
+            String card = "Card([TextContent(\"" + "A paragraph of wrapping text. ".repeat(12) + "\")])";
+            view.setText("root = Stack([" + String.join(",", java.util.Collections.nCopies(30, card)) + "])");
+            view.flush();
+            ViewportVBox stack = assertInstanceOf(ViewportVBox.class, view.getChildren().get(0));
+            double wide = layoutCards(pane, stack, 960);
+            double narrow = layoutCards(pane, stack, 360);
+            assertTrue(narrow > wide * 1.25, wide + " -> " + narrow);
+            assertEquals(wide, layoutCards(pane, stack, 960), 2);
+        });
+    }
+
+    private static double layoutCards(ScrollPane pane, ViewportVBox stack, double width) {
+        pane.resize(width, 400);
+        for (double scroll : List.of(0.0, 0.5, 0.0)) {
+            pane.setVvalue(scroll);
+            pane.applyCss();
+            pane.layout();
+        }
+        assertTrue(stack.getChildren().size() < 15);
+        return stack.getHeight();
+    }
 
     @Test
     void modalOpensOnInitialTrueCopiesViewStylesheetsSyncsDarkModeAndClosesOnReset() {

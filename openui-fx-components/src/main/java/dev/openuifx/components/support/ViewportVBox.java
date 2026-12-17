@@ -28,8 +28,8 @@ import java.util.Set;
  * whenever their subtree requests layout), have their exact CSS-styled height cached,
  * and are detached from the live scene graph until scrolled back into view. This keeps
  * {@code applyCss()}, {@code layout()}, and software rendering cost O(viewport) as
- * streamed answers grow to thousands of statements, while preserving exact scrollbar
- * geometry, scroll position, focus, typed input, and visual output.
+ * streamed answers grow to thousands of statements, while preserving focus and typed input. After a width
+ * change, detached rows use an estimate until measured at the new width.
  *
  * <p>When not inside a {@link ScrollPane}, when child count is below the virtualization
  * threshold, or when non-start justification / VGrow children are present, this container
@@ -259,8 +259,7 @@ public final class ViewportVBox extends VBox {
             if (!c.isManaged()) continue;
             if (managedIdx > 0) y += spacing;
             managedIdx++;
-            Double cached = cachedHeights.get(c);
-            double h = cached != null ? cached : estimatedHeight;
+            double h = estimatedHeightOf(c);
             if (c == logicalChild) {
                 childTop = y;
                 childH = h;
@@ -306,6 +305,15 @@ public final class ViewportVBox extends VBox {
             double newVvalue = vMin + (desiredScrollY / maxScroll) * vRange;
             scrollPane.setVvalue(Math.max(vMin, Math.min(vMax, newVvalue)));
         }
+    }
+
+    private static boolean fixedHeight(Node child) {
+        return child instanceof Region region && region.getPrefHeight() >= 0;
+    }
+
+    private double estimatedHeightOf(Node child) {
+        Double cached = cachedHeights.get(child);
+        return cached != null && (fixedHeight(child) || isHeightFresh(child)) ? cached : estimatedHeight;
     }
 
     private boolean isHeightFresh(Node child) {
@@ -429,8 +437,7 @@ public final class ViewportVBox extends VBox {
         for (int i = 0, n = logicalChildren.size(); i < n; i++) {
             Node c = logicalChildren.get(i);
             if (!c.isManaged()) continue;
-            Double cached = cachedHeights.get(c);
-            y += cached != null ? cached : estimatedHeight;
+            y += estimatedHeightOf(c);
             managed++;
         }
         if (managed > 1) y += (managed - 1) * spacing;
@@ -501,11 +508,12 @@ public final class ViewportVBox extends VBox {
                 if (managedIdx > 0) y += spacing;
                 managedIdx++;
 
-                Double cached = cachedHeights.get(c);
-                double h = cached != null ? cached : estimatedHeight;
+                double h = estimatedHeightOf(c);
                 boolean inWindow = (y + h >= cullTop) && (y <= cullBottom);
                 boolean keepVisible = inWindow || focusKeepAlive.contains(c);
-                boolean dirty = (cached == null) || (c instanceof Parent p && p.isNeedsLayout());
+                // Stale rows use the current width's estimate until they enter the window.
+                // Only new or independently dirtied rows need a hidden measurement pass.
+                boolean dirty = !cachedHeights.containsKey(c) || (c instanceof Parent p && p.isNeedsLayout());
 
                 if (keepVisible) {
                     restoreIfHidden(c);
@@ -632,6 +640,7 @@ public final class ViewportVBox extends VBox {
         int managed = 0;
         double sumMeasured = 0;
         int countMeasured = 0;
+        int unmeasured = 0;
 
         for (int i = 0, n = logicalChildren.size(); i < n; i++) {
             Node c = logicalChildren.get(i);
@@ -646,20 +655,26 @@ public final class ViewportVBox extends VBox {
                     if (matchesMeasured) {
                         cachedHeights.put(c, h);
                         heightGenerations.put(c, widthGeneration);
-                        sumMeasured += h;
-                        countMeasured++;
                     }
                 }
+                if (!fixedHeight(c)) {
+                    sumMeasured += h;
+                    countMeasured++;
+                }
+            } else if (fixedHeight(c) || (matchesMeasured && isHeightFresh(c))) {
+                h = estimatedHeightOf(c);
             } else {
-                Double cached = cachedHeights.get(c);
-                h = cached != null ? cached : estimatedHeight;
+                unmeasured++;
+                h = 0;
             }
             total += h;
             managed++;
         }
-        if (countMeasured > 0) {
-            estimatedHeight = sumMeasured / countMeasured;
-        }
+        // ScrollPane probes several widths before committing a resize. Estimate from
+        // the attached sample at the requested width without caching speculative sizes.
+        double sample = countMeasured > 0 ? sumMeasured / countMeasured : estimatedHeight;
+        if (matchesMeasured) estimatedHeight = sample;
+        total += unmeasured * sample;
         if (managed > 1) total += (managed - 1) * spacing;
         return total;
     }
@@ -678,9 +693,19 @@ public final class ViewportVBox extends VBox {
             double top = ins.getTop();
             double availW = snapSizeX(Math.max(0, getWidth() - left - ins.getRight()));
             if (availW > 0 && measuredWidth > 0 && Math.abs(availW - measuredWidth) > 0.5) {
-                // Width changed: invalidate freshness so visible/re-entering children re-measure,
-                // while keeping cachedHeights as per-child estimates to prevent scrollbar jumps.
                 widthGeneration++;
+                double sum = 0;
+                int count = 0;
+                for (Node child : attachedSet) {
+                    if (child.isManaged() && !fixedHeight(child)) {
+                        double height = measureChildHeight(child, availW);
+                        cachedHeights.put(child, height);
+                        heightGenerations.put(child, widthGeneration);
+                        sum += height;
+                        count++;
+                    }
+                }
+                if (count > 0) estimatedHeight = sum / count;
             }
             if (availW > 0) {
                 measuredWidth = availW;
@@ -745,8 +770,7 @@ public final class ViewportVBox extends VBox {
                     c.resizeRelocate(snapPositionX(x), snapPositionY(y + mTop), childW, childH);
                     y += totalH;
                 } else {
-                    Double cached = cachedHeights.get(c);
-                    y += cached != null ? cached : estimatedHeight;
+                    y += estimatedHeightOf(c);
                 }
             }
         } finally {
