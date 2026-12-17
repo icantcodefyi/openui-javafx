@@ -12,6 +12,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextInputControl;
@@ -557,6 +558,130 @@ class StreamingFormTest {
             assertEquals(day.toString(), range.get("from"));
             assertTrue(range.containsKey("to"));
             assertNull(range.get("to"));
+        });
+    }
+
+    @Test void streamedVariantsOnlyRetainKnownClasses() {
+        runOnFxAndWait(() -> {
+            view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            String source = """
+                    root = Stack([Button("Save", null, "primary", "normal", "large"), Tag("OK", null, "md", "success")])""";
+            for (char c : source.toCharArray()) {
+                view.push(String.valueOf(c));
+                view.flush();
+            }
+            view.finish();
+            view.flush();
+            for (String selector : List.of(".openui-btn", ".openui-tag")) {
+                var expected = batch(source).lookup(selector).getStyleClass();
+                assertEquals(expected, view.lookup(selector).getStyleClass());
+            }
+        });
+    }
+
+    @Test void streamedRadioDefaultCompletes() {
+        show("""
+                root = Form("f", Buttons([]), [RadioGroup("cabin", [RadioItem("Eco", "", "eco"), RadioItem("Biz", "", "business")], "busi""",
+                ".radio-button");
+        runOnFxAndWait(() -> {
+            finish("ness\")])");
+            var radios = view.lookupAll(selector).stream().map(RadioButton.class::cast).toList();
+            assertFalse(radios.get(0).isSelected());
+            assertTrue(radios.get(1).isSelected());
+        });
+    }
+
+    @Test void liveFormSnapshotReplacesEditsAndRestoresTableDefaults() {
+        show("""
+                $bound = "initial"
+                root = Form("f", Buttons([]), [Input("bound", "Bound", "text", null, $bound),
+                  Input("plain", "Plain"), RadioGroup("cabin", [RadioItem("Eco", "", "eco")]),
+                  EditableTable("tbl", [{type: "text", key: "item", header: "Item"}], [{id: "r1", values: ["Widget"]}])])
+                """, ".openui-input");
+        runOnFxAndWait(() -> {
+            finish("");
+            var fields = view.lookupAll(selector).stream().map(TextInputControl.class::cast).toList();
+            assertEquals(3, fields.size());
+            fields.forEach(field -> field.setText("edited"));
+            var radio = (RadioButton) view.lookup(".radio-button");
+            radio.fire();
+            assertTrue(radio.isSelected());
+            fields.get(2).requestFocus();
+            fields.get(2).selectRange(1, 4);
+            view.flush();
+            assertEquals("dit", fields.get(2).getSelectedText());
+            view.setState(Map.of("f", Map.of(), "$bound", "liveUpdated"));
+            view.flush();
+            assertEquals("liveUpdated", fields.get(0).getText());
+            assertEquals("", fields.get(1).getText());
+            assertFalse(radio.isSelected());
+            assertEquals("Widget", fields.get(2).getText());
+            view.setState(Map.of("f", Map.of("tbl", List.of(Map.of("id", "r1", "values", List.of("fromLiveSetState"))))));
+            view.flush();
+            assertEquals("fromLiveSetState", fields.get(2).getText());
+        });
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void lateBindingRemovesProvisionalFormEntry(boolean withSibling) {
+        show("$city = \"NYC\"\nroot = Form(\"f\", Buttons([]), [FormControl(\"City\", Input(\"city\", \"City\"", ".openui-input");
+        runOnFxAndWait(() -> {
+            if (withSibling) {
+                view.setState(Map.of("f", Map.of("country", "UK")));
+                view.flush();
+                type("Lon");
+                view.push(", \"text\", null, $ci");
+                view.flush();
+                type("don");
+                finish("ty))])");
+            } else {
+                type("London");
+                finish(", \"text\", null, $city))])");
+            }
+            assertEquals("London", view.getState().get("$city"));
+            assertEquals(withSibling ? Map.of("country", "UK") : Map.of(), view.getState().getOrDefault("f", Map.of()));
+        });
+    }
+
+    @Test void rangeDateKeepsFocusedStartPicker() {
+        show("root = Form(\"f\", Buttons([]), [DatePicker(\"trip\", \"r", ".openui-datepicker");
+        runOnFxAndWait(() -> {
+            LocalDate day = LocalDate.of(2026, 6, 15);
+            ((DatePicker) control).setValue(day);
+            finish("ange\")])");
+            assertEquals(2, view.lookupAll(selector).size());
+            assertEquals(day, ((DatePicker) control).getValue());
+        });
+    }
+
+    @Test void rangeSliderTransfersFocusToLowThumb() {
+        show("root = Form(\"f\", Buttons([]), [Slider(\"price\", \"discrete\", 0, 100, 10, [20", ".slider");
+        runOnFxAndWait(() -> {
+            assertFocus();
+            view.push(", 80])])");
+            view.finish();
+            view.flush();
+            Node thumb = view.lookup(".openui-range-thumb-low");
+            assertNotNull(thumb);
+            assertSame(thumb, stage.getScene().getFocusOwner());
+            assertEquals(20.0, thumb.queryAccessibleAttribute(AccessibleAttribute.VALUE));
+        });
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"OptionCards", "Chips"})
+    void streamedSingleModeKeepsLastChoice(String kind) {
+        String item = kind.equals("Chips") ? "ChipItem" : "OptionCard";
+        show("root = Form(\"f\", Buttons([]), [" + kind + "(\"plan\", t, [" + item + "(\"a\",\"A\"), "
+                + item + "(\"b\",\"B\")])])\nt = \"s", kind.equals("Chips") ? ".openui-chip" : ".openui-option-card");
+        runOnFxAndWait(() -> {
+            var choices = view.lookupAll(selector);
+            assertEquals(2, choices.size());
+            for (Node choice : choices) choice.executeAccessibleAction(AccessibleAction.FIRE);
+            view.push("ingle\"");
+            view.finish();
+            view.flush();
+            var form = (Map<?, ?>) view.getState().get("f");
+            assertEquals("b", ((Map<?, ?>) form.get("plan")).get("value"));
         });
     }
 }

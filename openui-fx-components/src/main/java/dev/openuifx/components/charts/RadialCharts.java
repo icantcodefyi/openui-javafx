@@ -93,11 +93,10 @@ public final class RadialCharts {
             boolean isEmpty = data.labels().size() < 3 || !data.hasSamples();
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
-                var inputs = new ChartComponents.ChartInputs(data, "radar", null, null, 0,
-                        List.copyOf(ComponentSupport.palette(ctx)),
-                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
-                if (!inputs.equals(canvas.getProperties().get(ChartComponents.ChartInputs.class))) {
-                    canvas.getProperties().put(ChartComponents.ChartInputs.class, inputs);
+                var inputs = new ChartComponents.RadarInputs(data,
+                        ChartComponents.CanvasTheme.capture(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                if (!inputs.equals(canvas.getProperties().get(ChartComponents.RadarInputs.class))) {
+                    canvas.getProperties().put(ChartComponents.RadarInputs.class, inputs);
                     drawRadar(canvas, data, ctx);
                     List<String> names = data.series().stream().map(ChartDataSupport.SeriesData::category).toList();
                     ChartDataSupport.updateLegend(legend, names, ctx, true);
@@ -280,8 +279,7 @@ public final class RadialCharts {
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
                 var inputs = new ChartComponents.SliceInputs(slices, variant, appearance,
-                        List.copyOf(ComponentSupport.palette(ctx)),
-                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                        ChartComponents.CanvasTheme.capture(ctx), Locale.getDefault(Locale.Category.FORMAT));
                 if (!inputs.equals(body.getProperties().get(ChartComponents.SliceInputs.class))) {
                     body.getProperties().put(ChartComponents.SliceInputs.class, inputs);
                     if (wantNative) {
@@ -428,8 +426,7 @@ public final class RadialCharts {
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
                 var inputs = new ChartComponents.SliceInputs(slices, "radial", "",
-                        List.copyOf(ComponentSupport.palette(ctx)),
-                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                        ChartComponents.CanvasTheme.capture(ctx), Locale.getDefault(Locale.Category.FORMAT));
                 if (!inputs.equals(canvas.getProperties().get(ChartComponents.SliceInputs.class))) {
                     canvas.getProperties().put(ChartComponents.SliceInputs.class, inputs);
                     drawRadial(canvas, slices, ctx);
@@ -547,7 +544,7 @@ public final class RadialCharts {
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
                 var inputs = new ChartComponents.SliceInputs(slices, "ssb", Double.toString(canvas.getWidth()),
-                        List.copyOf(ComponentSupport.palette(ctx)), ComponentSupport.isDark(ctx),
+                        ChartComponents.CanvasTheme.capture(ctx),
                         Locale.getDefault(Locale.Category.FORMAT));
                 if (!inputs.equals(canvas.getProperties().get(ChartComponents.SliceInputs.class))) {
                     canvas.getProperties().put(ChartComponents.SliceInputs.class, inputs);

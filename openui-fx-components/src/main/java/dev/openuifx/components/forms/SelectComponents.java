@@ -1,6 +1,5 @@
 package dev.openuifx.components.forms;
 
-import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
@@ -96,7 +95,6 @@ public final class SelectComponents {
                 options.add(new SelectOption(v, l));
             }
 
-            Binding binding = node.props().binding("value");
             state.syncing = true;
             try {
                 if (!Objects.equals(state.lastOptions, options)) {
@@ -113,9 +111,9 @@ public final class SelectComponents {
                     options.stream().filter(o -> o.value().equals(target))
                             .findFirst().ifPresentOrElse(
                                     opt -> { if (!Objects.equals(cb.getValue(), opt)) cb.setValue(opt); },
-                                    () -> { if (binding != null && cb.getValue() != null) cb.setValue(null); }
+                                    () -> { if (cb.getValue() != null) cb.setValue(null); }
                             );
-                } else if (binding != null && cb.getValue() != null) {
+                } else if (cb.getValue() != null) {
                     cb.setValue(null);
                 }
             } finally {

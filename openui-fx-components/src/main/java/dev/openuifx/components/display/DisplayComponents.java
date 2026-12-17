@@ -195,12 +195,7 @@ public final class DisplayComponents {
                 String tag = tags.get(i);
                 if (i == pool.size()) pool.add(new TagPill());
                 TagPill pill = pool.get(i);
-                String sizeClass = "openui-tag-" + size;
-                if (!sizeClass.equals(pill.sizeClass)) {
-                    if (pill.sizeClass != null) pill.box.getStyleClass().remove(pill.sizeClass);
-                    pill.box.getStyleClass().add(sizeClass);
-                    pill.sizeClass = sizeClass;
-                }
+                ComponentSupport.setVariantClass(pill.box, "openui-tag-", size, "sm", "md", "lg");
                 String text = tag.toUpperCase(Locale.ROOT);
                 if (!text.equals(pill.label.getText())) pill.label.setText(text);
                 AccessibilitySupport.setAccessibleText(pill.label, tag);
@@ -214,7 +209,6 @@ public final class DisplayComponents {
         private static final class TagPill {
             final HBox box = new HBox(3);
             final Label label = new Label();
-            String sizeClass;
 
             TagPill() {
                 box.getStyleClass().addAll("openui-tag", "openui-tag-neutral");

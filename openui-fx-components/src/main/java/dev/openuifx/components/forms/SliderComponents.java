@@ -141,7 +141,11 @@ public final class SliderComponents {
 
             Node desiredControl = wantRange ? state.rangeSlider : state.slider;
             if (state.trackSlot.getChildren().size() != 1 || state.trackSlot.getChildren().get(0) != desiredControl) {
+                Node focus = box.getScene() == null ? null : box.getScene().getFocusOwner();
+                boolean transfer = focus == state.slider || focus == state.rangeSlider.getLowThumb()
+                        || focus == state.rangeSlider.getHighThumb();
                 state.trackSlot.getChildren().setAll(desiredControl);
+                if (transfer) (wantRange ? state.rangeSlider.getLowThumb() : state.slider).requestFocus();
             }
 
             state.titleLbl.setText(label.toUpperCase(Locale.ROOT));
@@ -192,9 +196,9 @@ public final class SliderComponents {
                     state.slider.setSnapToTicks(discrete);
                     state.slider.setShowTickMarks(discrete);
 
-                    Double target = !boundVals.isEmpty() ? boundVals.get(0)
-                            : (!defaultVals.isEmpty() ? defaultVals.get(0) : null);
-                    if (target != null && !state.slider.isValueChanging()) {
+                    double target = !boundVals.isEmpty() ? boundVals.get(0)
+                            : (!defaultVals.isEmpty() ? defaultVals.get(0) : 50.0);
+                    if (!state.slider.isValueChanging()) {
                         double clamped = clamp(target, min, max);
                         if (discrete) clamped = snapValue(clamped, min, max, step);
                         state.slider.setValue(clamped);

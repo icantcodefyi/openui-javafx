@@ -432,25 +432,10 @@ public final class ComponentSupport {
 
     public static void setVariantClass(Node node, String prefix, String value, String... allValues) {
         String active = value == null || value.isBlank() ? null : value.trim().toLowerCase(Locale.ROOT);
-        var classes = node.getStyleClass();
-        String activeCls = active != null ? variantClassName(prefix, active) : null;
-        if (activeCls != null) {
-            boolean hasActive = false;
-            int prefixCount = 0;
-            for (int i = 0, n = classes.size(); i < n; i++) {
-                String c = classes.get(i);
-                if (c.equals(activeCls)) hasActive = true;
-                if (c.startsWith(prefix)) prefixCount++;
-            }
-            if (hasActive && prefixCount == 1) return;
-        }
+        // Size and variant may share a prefix. Only touch this property's allowed classes.
         for (String v : allValues) {
-            if (!v.equals(active)) {
-                String cls = variantClassName(prefix, v);
-                if (classes.contains(cls)) classes.remove(cls);
-            }
+            setStyleFlag(node, variantClassName(prefix, v), v.equals(active));
         }
-        if (activeCls != null && !classes.contains(activeCls)) classes.add(activeCls);
     }
 
     public static void applyStreamingState(Node node, RenderContext ctx) {
