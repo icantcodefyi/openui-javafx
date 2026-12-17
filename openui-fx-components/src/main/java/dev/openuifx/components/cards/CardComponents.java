@@ -194,9 +194,8 @@ public final class CardComponents {
     public static final class IconTextComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
-            Pane pane = "vertical".equals(layout) ? new VBox(8) : new HBox(10);
-            pane.getProperties().put("openui.icontext.layout", layout);
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal");
+            Pane pane = "vertical".equalsIgnoreCase(layout) ? new VBox(8) : new HBox(10);
             if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
             update(pane, node, ctx);
             return pane;
@@ -205,8 +204,8 @@ public final class CardComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Pane pane)) return false;
-            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
-            if (!layout.equals(pane.getProperties().get("openui.icontext.layout"))) return false;
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal");
+            if ((pane instanceof VBox) != "vertical".equalsIgnoreCase(layout)) return false;
 
             String iconVariant = ComponentSupport.str(node.props(), "iconVariant", "neutral");
             String iconSize = ComponentSupport.str(node.props(), "iconSize", "m");
@@ -312,9 +311,8 @@ public final class CardComponents {
     public static final class ImageTextComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
-            Pane pane = "vertical".equals(layout) ? new VBox(8) : new HBox(10);
-            pane.getProperties().put("openui.imgtext.layout", layout);
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal");
+            Pane pane = "vertical".equalsIgnoreCase(layout) ? new VBox(8) : new HBox(10);
             if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
             update(pane, node, ctx);
             return pane;
@@ -323,8 +321,8 @@ public final class CardComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Pane pane)) return false;
-            String layout = ComponentSupport.str(node.props(), "layout", "horizontal").toLowerCase();
-            if (!layout.equals(pane.getProperties().get("openui.imgtext.layout"))) return false;
+            String layout = ComponentSupport.str(node.props(), "layout", "horizontal");
+            if ((pane instanceof VBox) != "vertical".equalsIgnoreCase(layout)) return false;
 
             String src = ComponentSupport.str(node.props(), "src", "");
             String alt = ComponentSupport.str(node.props(), "alt", "");

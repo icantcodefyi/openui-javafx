@@ -5,7 +5,6 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
-import dev.openuifx.api.Themes;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.BoundedDialog;
@@ -951,10 +950,7 @@ public final class LayoutComponents {
 
         private void syncModalThemeAndStyles(StackPane anchor, ModalState state, RenderContext ctx) {
             if (state.dialogWrapper != null) {
-                state.dialogWrapper.setStyle(Themes.cssTokens(ctx.theme()));
-                boolean dark = ComponentSupport.isDark(ctx);
-                ComponentSupport.setStyleFlag(state.dialogWrapper, "openui-dark", dark);
-                ComponentSupport.setStyleFlag(state.dialogWrapper, "dark", dark);
+                BoundedDialog.applyTheme(state.dialogWrapper, ctx);
             }
             if (state.dialogStage != null && state.dialogStage.getScene() != null && anchor.getScene() != null) {
                 List<String> sheets = ComponentSupport.collectStylesheets(anchor);

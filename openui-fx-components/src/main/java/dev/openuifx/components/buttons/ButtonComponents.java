@@ -12,7 +12,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 
@@ -80,10 +80,9 @@ public final class ButtonComponents {
         @Override
         public Node create(UINode node, RenderContext ctx) {
             String dir = ComponentSupport.str(node.props(), "direction", "row");
-            Pane pane = "column".equalsIgnoreCase(dir) ? new VBox(8) : new HBox(8);
+            Pane pane = "column".equalsIgnoreCase(dir) ? new VBox(8) : new FlowPane(8, 8);
             pane.getStyleClass().add("openui-buttons");
-            pane.getProperties().put("openui.buttons.dir", dir.toLowerCase());
-            if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
+            if (pane instanceof FlowPane flow) flow.setAlignment(Pos.CENTER_LEFT);
             update(pane, node, ctx);
             return pane;
         }
@@ -91,8 +90,8 @@ public final class ButtonComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Pane pane)) return false;
-            String dir = ComponentSupport.str(node.props(), "direction", "row").toLowerCase();
-            if (!Objects.equals(pane.getProperties().get("openui.buttons.dir"), dir)) {
+            String dir = ComponentSupport.str(node.props(), "direction", "row");
+            if ((pane instanceof VBox) != "column".equalsIgnoreCase(dir)) {
                 return false;
             }
             ComponentSupport.reconcileChildren(

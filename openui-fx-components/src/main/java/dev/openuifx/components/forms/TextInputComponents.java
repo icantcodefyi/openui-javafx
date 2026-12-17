@@ -57,7 +57,7 @@ public final class TextInputComponents {
     public static final class InputComponent implements FxComponent {
         private static boolean password(String type, RenderContext ctx) {
             // No other Input type starts with "p". Mask from the first streamed prefix.
-            return "password".equals(type) || (ctx.isStreaming() && "password".startsWith(type));
+            return "password".equals(type) || (ctx.isStreaming() && !type.isEmpty() && "password".startsWith(type));
         }
 
         @Override

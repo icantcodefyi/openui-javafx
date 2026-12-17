@@ -1,5 +1,7 @@
 package dev.openuifx.components.support;
 
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.Themes;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -23,6 +25,13 @@ public final class BoundedDialog {
     public static final double SCREEN_MARGIN = 32;
 
     private BoundedDialog() {}
+
+    public static void applyTheme(Parent wrapper, RenderContext ctx) {
+        wrapper.setStyle(Themes.cssTokens(ctx.theme()));
+        boolean dark = ComponentSupport.isDark(ctx);
+        ComponentSupport.setStyleFlag(wrapper, "openui-dark", dark);
+        ComponentSupport.setStyleFlag(wrapper, "dark", dark);
+    }
 
     /**
      * A fit-to-width scroll region for a dialog body. It prefers the height of its content,
