@@ -158,3 +158,21 @@ Each row reports the project’s own published measurements on its own hardware 
 | [openui-gtk](https://github.com/yigitcankzl/openui-gtk) | [Frame cost](https://github.com/yigitcankzl/openui-gtk/blob/main/docs/BENCH.md#frame-cost-020) through GTK calls around 900 statements, 64-byte chunks, coalesced updates on shared Linux under Xvfb | Flat, nested, form and table workloads at 11–29 ms median and 64–75 ms p95. Chart workload at 81 ms median and 115 ms p95 |
 | [openUI.WPF](https://github.com/Nandan-D14/openUI.WPF) | [501 native controls](https://github.com/Nandan-D14/openUI.WPF#verified-benchmarks--test-suite), reactive changes and a separate 200-character streaming test | Under 11 ms incremental update, 96.9% control reuse in streaming |
 | [openui-qt](https://github.com/0xNoramiya/openui-qt) | [Core benchmarks](https://github.com/0xNoramiya/openui-qt/blob/main/docs/STREAMING.md#benchmarks) on a Ryzen 5 6600H, four-character chunks, excluding Qt rendering | Parser means of 25.1 µs for a dashboard and 1.238 ms for about 500 statements. Including evaluation and state, 37.2 µs and 1.439 ms respectively |
+
+## First keyboard interaction and vertical displacement
+
+Run `./gradlew -q :benchmarks:firstInteraction` for one paced pass in filename order. This sample used macOS arm64, OpenJDK 17.0.19, JavaFX 21.0.6 and Monocle software rendering. A fresh shown 960 × 1800 scene per demo fits on a 1280 × 2048 virtual screen. The offline tool provider returns `"ok"`. The driver schedules four UTF-16 code units every 25 ms (40 approximate tokens/s, no model tokenizer), starting immediately. It waits off the FX thread so input and pulses can run between pushes.
+
+| Demo | First key received (ms) | First control | Vertical displacement (px) |
+| --- | ---: | --- | ---: |
+| 01 Ops dashboard | 4,335.2 | Tab button | 1,169 |
+| 02 Flight booking | 1,410.8 | Tab button | 2,294 |
+| 03 Trip itinerary | 1,362.6 | Tab button | 118 |
+| 04 Analytics report | 3,705.9 | Tab button | 1,301 |
+| 05 Settings panel | 1,483.7 | Tab button | 798 |
+| 06 Product catalog | 1,465.9 | Tab button | 1,602 |
+| 07 Monid live data | 5,502.0 | Combo box | 66 |
+
+The clock starts immediately before the first push. After each flush, CSS and layout, the probe requests focus on a visible, enabled, focus-traversable control. It stops the clock when the focused control receives a JavaFX Robot Shift press. This measures keyboard delivery including stream pacing, without activating a button or changing the form. Window creation is excluded.
+
+For each push and the final finish, the benchmark walks JavaFX controls including labels and skin controls. It excludes invisible or fully transparent subtrees and requires layout bounds to intersect the scene. It sums the absolute change in scene-space top Y for each control object present in consecutive samples. A group moving together contributes once per control. New, replaced and removed controls contribute no movement on that transition. These single-run measurements can vary with pulse timing and machine load.

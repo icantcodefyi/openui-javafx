@@ -58,3 +58,12 @@ tasks.register<JavaExec>("tokenToFrame") {
         jvmArgs("-XX:StartFlightRecording=filename=build/frames.jfr,settings=profile")
     }
 }
+
+tasks.register<JavaExec>("firstInteraction") {
+    systemProperty("headless.geometry", "1280x2048")
+    group = "benchmark"
+    description = "Replay paced demos and measure keyboard readiness and vertical movement"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.openuifx.benchmarks.InteractionBenchmark")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+}
