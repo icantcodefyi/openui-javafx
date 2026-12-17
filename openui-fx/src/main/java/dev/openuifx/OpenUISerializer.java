@@ -4,10 +4,29 @@ import com.openui.lang.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/** Writes evaluated elements or lang-core JSON element trees (including expression nodes). */
+/**
+ * Writes evaluated elements or lang-core JSON element trees (including expression nodes) as OpenUI Lang.
+ *
+ * <p>For an evaluated tree, parsing the output and evaluating it again gives an equal tree. The output
+ * keeps what evaluation keeps:
+ * <ul>
+ *   <li>A two-way binding ({@code ReactiveAssign}) is written as its state variable, such as {@code $email}.</li>
+ *   <li>An evaluated action plan is written as {@code Action([...])} with one call per step:
+ *       {@code @ToAssistant}, {@code @OpenUrl}, {@code @Set}, {@code @Reset}, {@code @Run} and the library's
+ *       custom actions. A step evaluation could not classify ({@code ActionStep.Unknown}) has no source form
+ *       and throws {@link IllegalArgumentException}.</li>
+ *   <li>Two different elements that share a statement id are both kept: the later one is written under a
+ *       free name such as {@code item_2}. Elements that serialize identically share one statement.</li>
+ * </ul>
+ * Evaluated values do not keep the original expressions: {@code @Count(rows)} is written as the number it
+ * gave. Serialize the lang-core JSON tree when the expressions matter.
+ */
 public final class OpenUISerializer {
     private final Library library;
+    /** Statement text by name, children before the elements that use them. */
     private final Map<String, String> statements = new LinkedHashMap<>();
+    /** Names in use, including the root's, which is written separately. */
+    private final Set<String> names = new HashSet<>();
     static final Set<String> BUILTINS = Set.of("Count", "First", "Last", "Sum", "Avg",
             "Min", "Max", "Sort", "Filter", "Round", "Abs", "Floor", "Ceil", "Each", "Run",
             "ToAssistant", "OpenUrl", "Set", "Reset");
@@ -55,7 +74,7 @@ public final class OpenUISerializer {
             props = p;
         } else throw new IllegalArgumentException("Expected an OpenUI element");
         if (id == null || id.isEmpty()) id = root ? "root" : null;
-        if (id != null && statements.containsKey(id)) return id;
+        if (root) names.add(id);
         var args = new ArrayList<String>();
         var params = library.componentParams(type);
         if (params == null || !library.getComponentNames().contains(type)) {
@@ -67,29 +86,74 @@ public final class OpenUISerializer {
         }
         String expr = type + "(" + String.join(", ", args) + ")";
         if (id == null) return expr;
-        if (root) {
-            statements.remove(id);
-            return id + " = " + expr;
+        if (root) return id + " = " + expr;
+        // The same statement written twice shares its name. A different element under a taken name gets
+        // a free one, so neither is lost.
+        for (int n = 1; ; n++) {
+            String name = n == 1 ? id : id + "_" + n;
+            String statement = name + " = " + expr;
+            if (statement.equals(statements.get(name))) return name;
+            if (names.add(name)) {
+                statements.put(name, statement);
+                return name;
+            }
         }
-        statements.putIfAbsent(id, id + " = " + expr);
-        return id;
     }
 
     private String join(OpenUIArray a) {
         return a.getItems().stream().map(this::value).collect(Collectors.joining(", "));
     }
 
+    private String join(List<String> args) {
+        return String.join(", ", args);
+    }
+
     private String value(OpenUIValue v) { return operand(v, 0); }
+
+    private String plan(OpenUIActionPlanValue plan) {
+        var steps = new ArrayList<String>();
+        for (ActionStep step : plan.getSteps()) steps.add(step(step));
+        return "Action([" + join(steps) + "])";
+    }
+
+    private String step(ActionStep step) {
+        if (step instanceof ActionStep.ContinueConversation c) {
+            String message = value(OpenUIValue.Companion.of(c.getMessage()));
+            return c.getContext() == null || c.getContext().isNull() ? "@ToAssistant(" + message + ")"
+                    : "@ToAssistant(" + message + ", " + value(c.getContext()) + ")";
+        }
+        if (step instanceof ActionStep.OpenUrl o) return "@OpenUrl(" + value(OpenUIValue.Companion.of(o.getUrl())) + ")";
+        if (step instanceof ActionStep.SetState s)
+            return "@Set(" + s.getTarget() + ", " + value(AstData.INSTANCE.toData(s.getValueAst())) + ")";
+        if (step instanceof ActionStep.Reset r) return "@Reset(" + join(r.getTargets()) + ")";
+        if (step instanceof ActionStep.Run r) return "@Run(" + r.getStatementId() + ")";
+        if (step instanceof ActionStep.Custom c) return "@" + c.getName() + "(" + customArgs(c) + ")";
+        throw new IllegalArgumentException("An action step without a source form cannot be serialized: " + step);
+    }
+
+    /** Custom action arguments in the order of the action's declared params, trailing nulls trimmed. */
+    private String customArgs(ActionStep.Custom step) {
+        var order = new ArrayList<String>();
+        var schemas = library.getActionSchemas$com_openui_openui_lang();
+        if (schemas != null && schemas.get(step.getName()) instanceof OpenUIObject schema
+                && schema.get("params") instanceof OpenUIObject params
+                && params.get("properties") instanceof OpenUIObject properties) order.addAll(properties.getKeys());
+        for (String key : step.getParams().getKeys()) if (!order.contains(key)) order.add(key);
+        var args = new ArrayList<String>();
+        for (String key : order) args.add(value(step.getParams().get(key)));
+        while (!args.isEmpty() && args.get(args.size() - 1).equals("null")) args.remove(args.size() - 1);
+        return join(args);
+    }
 
     private String operand(OpenUIValue v, int min) {
         if (v == null || v.isNull()) return "null";
         if (v instanceof OpenUIElement) return element(v, false);
         if (v instanceof OpenUIArray a) return "[" + join(a) + "]";
-        if (!(v instanceof OpenUIObject o)) {
-            if (v instanceof OpenUIActionPlanValue) throw new IllegalArgumentException("Use the unevaluated action expression");
-            return v.toJson();
-        }
+        if (v instanceof ReactiveAssign r) return r.getTarget();
+        if (v instanceof OpenUIActionPlanValue p) return plan(p);
+        if (!(v instanceof OpenUIObject o)) return v.toJson();
         if ("element".equals(text(o, "type")) && o.get("props") instanceof OpenUIObject) return element(o, false);
+        if ("assign".equals(text(o, "__reactive")) && text(o, "target") != null) return text(o, "target");
         String kind = Objects.toString(text(o, "k"), "");
         String op = text(o, "op");
         int prec = switch (kind) {
@@ -135,7 +199,8 @@ public final class OpenUISerializer {
         return prec < min ? "(" + expr + ")" : expr;
     }
 
+    /** A bare key must not start with {@code $}, which the parser reads as a state reference. */
     private static String key(String name) {
-        return name.matches("[A-Za-z_$][A-Za-z0-9_$]*") ? name : OpenUIValue.Companion.of(name).toJson();
+        return name.matches("[A-Za-z_][A-Za-z0-9_]*") ? name : OpenUIValue.Companion.of(name).toJson();
     }
 }
