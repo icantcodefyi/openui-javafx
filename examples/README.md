@@ -20,7 +20,7 @@ Diagnostics appear under the source with line numbers. Click one to select its l
 
 ## Presentation mode (60-second demo reel)
 
-Hides sidebar and toolbar chrome, locks speed to `1×`, and automatically plays demo sheets `01 → 06` with a brief hold between sheets for clean screen recording:
+Hides sidebar and toolbar chrome, locks speed to `1×`, and plays all seven demos in order with a brief pause between them for clean screen recording:
 
 ```bash
 # Paper (light) theme
@@ -40,7 +40,7 @@ You can also toggle presentation mode at any time inside the app with **`⌘P`**
 | `.` | Step one chunk |
 | `⌘R` / `Ctrl+R` | Restart active sheet or pasted stream |
 | `⌘[` / `⌘]` | Previous / next sheet or component |
-| `⌘P` / `Ctrl+P` | Toggle presentation mode (`01 → 06`) |
+| `⌘P` / `Ctrl+P` | Toggle presentation mode (all seven demos) |
 | `⌘1` / `⌘2` / `⌘3` / `⌘4` | Switch Replay / Gallery / Live / Paste & stream |
 | `⌘Enter` / `Ctrl+Enter` | Render pasted source |
 | `⇧⌘Enter` / `Ctrl+Shift+Enter` | Stream or stop pasted source |

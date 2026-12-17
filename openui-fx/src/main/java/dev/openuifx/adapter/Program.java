@@ -42,7 +42,7 @@ public final class Program {
         // redefinition. The batch parser correctly promotes it on the end signal.
         if (!streaming) return;
         String source = text();
-        for (String patch : pendingPatches) source = MergeKt.mergeStatements(source, patch, "root");
+        for (String patch : pendingPatches) source = merge(source, patch);
         set(source);
     }
 
@@ -57,17 +57,39 @@ public final class Program {
 
     void patch(String patch) {
         if (streaming) pendingPatches.add(patch);
-        else set(MergeKt.mergeStatements(text(), patch, "root"));
+        else set(merge(text(), patch));
+    }
+
+    private String merge(String source, String patch) {
+        // §7 and editing/006 keep orphans on ordinary edits without "root".
+        // Extend pruning only when replacing the §2.2 fallback entry itself.
+        var current = streaming ? library.parse(source) : result;
+        String entryId = "root";
+        if (current != null && current.getHasRoot() && current.getMeta().getErrors().stream()
+                .anyMatch(error -> error.getCode() == OpenUIErrorCode.NoRoot)) {
+            var entry = current.evaluateRoot(new EvaluationContext());
+            if (entry != null && entry.getStatementId() != null) {
+                // An empty base normalizes fences and skips incomplete patch statements.
+                var edits = Definitions.of(MergeKt.mergeStatements("", patch, "root"));
+                if (!edits.defines("root") && edits.defines(entry.getStatementId()))
+                    entryId = entry.getStatementId();
+            }
+        }
+        return MergeKt.mergeStatements(source, patch, entryId);
     }
 
     // Values.Converter hands the exact evaluated String to components. Equal text
     // in a different property must never inherit the unfinished literal's status.
     private final Set<String> truncated = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private final Set<OpenUIActionPlanValue> unsafePlans = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    boolean truncated(OpenUIActionPlanValue plan) { return unsafePlans.contains(plan); }
     boolean truncated(String value) { return truncated.contains(value); }
 
     void trackTruncation(OpenUIElement root, EvaluationContext context) {
         truncated.clear();
+        unsafePlans.clear();
         if (streaming || root == null || !result.getMeta().getIncomplete()) return;
 
         // Probe only the source tail. Inside a literal the suffix becomes part of
@@ -96,6 +118,19 @@ public final class Program {
         if (original == null || marked == null || !seen.add(marked)) return;
         if (original instanceof OpenUIValue.Str a && marked instanceof OpenUIValue.Str b) {
             if (b.getValue().contains(marker)) truncated.add(a.getValue());
+        } else if (original instanceof OpenUIActionPlanValue a && marked instanceof OpenUIActionPlanValue b) {
+            // Check the entire plan before any step can have side effects. @Set
+            // keeps an unevaluated expression whose identity changes on every parse.
+            if (a.getSteps().size() != b.getSteps().size()) unsafePlans.add(a);
+            for (int i = 0; i < b.getSteps().size() && !unsafePlans.contains(a); i++) {
+                var step = b.getSteps().get(i);
+                if (step instanceof ActionStep.SetState set) {
+                    Ast.INSTANCE.walk(set.getValueAst(), node -> {
+                        if (node instanceof AstNode.Str str && str.getValue().contains(marker)) unsafePlans.add(a);
+                        return kotlin.Unit.INSTANCE;
+                    });
+                } else if (!step.equals(a.getSteps().get(i))) unsafePlans.add(a);
+            }
         } else if (original instanceof OpenUIElement a && marked instanceof OpenUIElement b) {
             collect(a.getProps(), b.getProps(), marker, seen);
         } else if (original instanceof OpenUIObject a && marked instanceof OpenUIObject b) {

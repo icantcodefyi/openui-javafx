@@ -137,13 +137,13 @@ For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system m
 
 ### Theme
 
-The view loads its CSS automatically. On the FX thread, call `view.setTheme(theme)` with a `dev.openuifx.api.Theme` to update mounted controls, open modal dialogs and canvas drawings. The theme supplies accent, foreground, muted, surface and border colors. Primary buttons use the custom accent, and chart series use `palette()`.
+The view loads its CSS automatically. On the FX thread, `view.setTheme(theme)` installs the CSS colors from `dev.openuifx.api.Theme` and schedules a render. Standard primary buttons use the accent color, and cards use the surface color, including cards in an open modal. Chart series use `palette()`. Custom renderers can read `ctx.theme()` during updates.
 
 Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to Graphite.
 
 ### Restore state and observe edits
 
-Before the first push, pass a saved `getState()` snapshot or supply individual keys. For a new message on a reused view, call `reset()` first.
+Read `getState()` on the FX thread after pending edits have rendered. To restore the same program on a reused view, call `reset()`, pass the snapshot to `setState(snapshot)`, then push the program. Keep `$` prefixes and nested form entries intact. The snapshot stores data values and excludes transient UI details such as focus, caret position and scrolling. You can also supply individual keys before the first push.
 
 ```java
 view.setState(java.util.Map.of("$city", "Paris"));

@@ -199,6 +199,13 @@ public final class Session {
             return;
         }
         if (!(action instanceof Plan plan)) return;
+        if (program.truncated(plan.value())) {
+            actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
+                    "Action skipped because an argument contains an unterminated string",
+                    null, null, null, null, null, null));
+            changed();
+            return;
+        }
         var steps = plan.value().getSteps();
         boolean submits = steps.stream().anyMatch(step -> step instanceof ActionStep.ContinueConversation
                 || step instanceof ActionStep.Custom
