@@ -10,7 +10,7 @@ OPENUI/FX turns a stream of [OpenUI Lang](https://github.com/thesysdev/openui) i
 
 <img alt="Sheet 01 streaming: the chart is plotted point by point while the source on the right is parsed" src="docs/media/hero.gif" width="880">
 
-[Watch the narrated demo (65 s)](docs/media/openui-fx-demo-narrated.mp4) · [Download the Playground](https://github.com/icantcodefyi/openui-javafx/releases) · [Getting started](docs/getting-started.md) · [Streaming report](docs/streaming-report.md)
+[Watch the demo (78 s)](https://youtu.be/FmYyGC1DYoM) · [Download the Playground](https://github.com/icantcodefyi/openui-javafx/releases) · [Getting started](docs/getting-started.md) · [Streaming report](docs/streaming-report.md)
 
 ## Run the Playground
 
@@ -50,7 +50,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
-val openuiVersion = "v0.2.0"
+val openuiVersion = "v0.3.0"
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
 }
@@ -131,14 +131,14 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **341 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **342**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **405 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **406**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
-| `openui-fx` | 179 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 2 prefix equivalence tests, 1 TypeScript comparison, 1 Monocle keyboard test, 11 runtime tests and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
-| `openui-fx-components` | 130 | 82 render samples, 2 registry and resource checks, 16 core behavior tests, 21 per-family behavior tests (range slider endpoints, chart curve geometries, markdown link activation/tables/nesting, changed-prop updates, binding round-trips, streaming and malformed inputs), 5 accessibility checks and 4 visual and font checks |
+| `openui-fx` | 196 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 2 prefix equivalence tests, 1 TypeScript comparison, 1 Monocle keyboard test, 11 runtime tests, 5 render-limit and error-boundary tests, 5 action-sequence tests, 3 content diagnostics, 4 pinned parser deviations and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
+| `openui-fx-components` | 160 | 82 render samples, 2 registry and resource checks, 22 core behavior tests, 21 per-family behavior tests, 12 node-identity and focus tests, 5 incremental Markdown tests, 7 modal, image-policy and Tab traversal tests (range slider endpoints, chart curve geometries, markdown link activation/tables/nesting, changed-prop updates, binding round-trips, streaming and malformed inputs), 5 accessibility checks and 4 visual and font checks |
 | `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
-| `examples` | 13 | Playground demos, offline Monid replay with live subreddit switching, Live Monid wiring, gallery, transport and SSE client |
+| `examples` | 42 | Playground demos, Paste & stream, fence and SSE delta parsing, diagnostics, offline Monid replay with live subreddit switching, Live Monid wiring, gallery and transport |
 | `examples-hello` | 1 | The 40-line hello app renders without placeholders |
 
 ### Streaming verification
@@ -153,7 +153,7 @@ The widget test uses the production registry with each program’s own schema. T
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples on a laid-out scene graph: **40/40 focusable controls named, 19/19 images and charts described** (`openui-fx-components/build/reports/accessibility.json`).
 
-On an Apple M4 Pro, [p95 per streamed push](docs/benchmarks.md) stays nearly flat as answers grow: a 200-statement report is ready to draw (reconciled, styled and laid out) in **1.9 ms**, and a 2,000-statement report in **4.6 ms**, or **10.3 ms** including a 960 × 720 software snapshot. Content scrolled out of view is not laid out or drawn, and focus and typed input are kept.
+On an Apple M4 Pro, [p95 per streamed push](docs/benchmarks.md) stays nearly flat as answers grow: a 200-statement report is ready to draw (reconciled, styled and laid out) in **1.9 ms**, and a 2,000-statement report in **4.6 ms**, or **10.3 ms** including a 960 × 720 software snapshot. These are headless Monocle runs with synthetic chunks that grow from 64 to 512 characters with the report; [the benchmark notes](docs/benchmarks.md) give the method and the Markdown streaming numbers. Content scrolled out of view is not laid out or drawn, and focus and typed input are kept.
 
 `./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push. A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
 

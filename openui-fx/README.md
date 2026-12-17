@@ -79,7 +79,8 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 | Streaming, including every split of all 58 programs | 61 | 0 | 0 |
 | Runtime and host integration, including action sequences across patches and content diagnostics | 19 | 0 | 0 |
 | Known deviations of the pinned parser | 4 | 0 | 0 |
-| **Total** | **155** | **0** | **0** |
+| Streaming torture suite, prefix equivalence, TypeScript comparison, keyboard, render limits and error boundaries | 41 | 0 | 0 |
+| **Total** | **196** | **0** | **0** |
 
 Streaming tests evaluate intermediate frames at every two-chunk boundary, one character at a time and with four seeded random chunk patterns. Editing cases use the merged program. Additional mounted checks cover end-of-stream redefinition, background coalescing, focus, caret, selection, scroll and edits across patches.
 
