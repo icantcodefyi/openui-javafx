@@ -586,7 +586,10 @@ public final class OpenUIView extends VBox {
      *
      * @param policy returns {@code true} for allowed URLs
      */
-    public void setUrlPolicy(Predicate<String> policy) { session.urlPolicy(policy); }
+    public void setUrlPolicy(Predicate<String> policy) {
+        session.urlPolicy(policy);
+        invalidateFrame();
+    }
 
     /**
      * Sets the main listener for every action event. Listeners added with
