@@ -1,8 +1,57 @@
 # Token to frame on JavaFX
 
+## Focused fleet comparison
+
+At 2,000 statements the median run's p95 time through layout fell from **6.126 to 4.297 ms** and FX-thread allocation fell **57%**. At 200 statements the difference through layout was small and total p95 increased slightly. The snapshot still dominates elapsed time.
+
+| Statements | Renderer | Core p50 | Core p95 | CSS + layout p95 | Ready p95 | Snapshot p95 | Total p95 | KiB/push | First content p50 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 200 | Before | 0.410 | 0.937 | 1.491 | 2.449 | 7.948 | 9.828 | 1531.8 | 22.443 |
+| 200 | After | 0.416 | 0.812 | 1.573 | 2.377 | 8.080 | 9.990 | 1050.7 | 22.911 |
+| 2,000 | Before | 1.738 | 4.656 | 1.432 | 6.126 | 7.153 | 12.011 | 9926.9 | 30.633 |
+| 2,000 | After | 1.421 | 2.943 | 1.433 | 4.297 | 6.539 | 10.069 | 4260.2 | 30.697 |
+| 5,000 | After, one JVM | 3.524 | 6.280 | 2.146 | 8.378 | 6.606 | 14.241 | 9746.0 | 54.367 |
+
+Times are milliseconds on the M4 Pro described below. Run the first command three times per version, with profiling off. Use renderer baseline `6296d2e` and optimized `e355080` with the same benchmark source (the timing loop from `84a9c10`). The current harness also includes the isolated heap command. The 5,000-statement extension uses 1,024-character chunks and 735 measured pushes in a separate JVM.
+
+```sh
+./gradlew -q :benchmarks:tokenToFrame --args="200 2000"
+./gradlew -q :benchmarks:tokenToFrame --args=5000
+./gradlew -q :benchmarks:tokenToFrame --args=--heap
+```
+
+Each cell is the median of the corresponding statistic from three fresh JVMs per renderer, baseline runs first. Each JVM warms up once and pools three streams per size. This order skips the demos and intermediate sizes in the older full run, changing JIT warmup. Compare within this table. The three 2,000-statement ready p95s were 6.307, 4.163 and 6.126 ms before and 4.297, 4.259 and 4.427 ms after. Reuse held at 98.55% and 98.91% for 200 and 2,000 respectively.
+
+First content measures elapsed time from the start of each warmed stream through the first snapshot with `view.hasContent()` true. It includes earlier empty frames and chunk creation. It is a proxy for visible content, excluding JVM startup, blank stage creation and display presentation. There was no clear improvement here.
+
+### Profile and changes
+
+On the unmodified renderer the default full run with `-Pprofile` yielded 471 JFR execution samples with the timed FrameBenchmark.measure call sites on stack (JDK 17 `jfr print --events jdk.ExecutionSample --stack-depth 64`). Of these, 180 covered flush, 105 CSS, 128 layout and 58 snapshot. The synchronous snapshot waits on another thread, so these counts understate painting and cannot estimate wall-time shares. Across all workloads including warmup, the 180 core stacks broke down as follows.
+
+| Core work | Samples |
+| --- | ---: |
+| Values conversion and property reads | 77 |
+| Reconciler and component updates excluding separately counted work | 45 |
+| ViewportVBox | 33 |
+| StreamParser.build, triggered lazily by getMeta | 23 |
+| Separate evaluateRoot call | 1 |
+| Other | 1 |
+
+Content and Markdown had no separate core execution samples at this resolution. Some resolution happens within the parser build. The parser already stores completed statements incrementally. Caching by statement text alone would miss changes to dependencies. Component updates still run each frame to preserve custom renderer callbacks, state and form registration.
+
+JFR allocation samples pointed to the two identity maps created for each prop read. Returning absent slots and strings directly, delaying the property cache and sizing conversion collections for small inputs reduced 2,000-statement allocation to 4476.5 KiB/push in one intermediate run (3.275 ms core p95). Reusing checked immutable child lists, skipping paths in element-free arrays and keeping row caches on identity-prefix appends brought it to 4260.2 KiB/push. These latter changes were measured together. No speedup is attributed to an individual change in that group.
+
+### Live heap
+
+The heap command streams one 2,000-statement document in a fresh JVM, finalizes it and takes a snapshot with the stage still shown. It reads used Java heap after requesting GC at the blank and loaded stages. Median of three alternating runs per renderer with the same heap harness gave **25.79 → 89.08 MiB** before and **25.75 → 88.71 MiB** after (median paired increases 63.28 and 62.96 MiB). Treat retained heap as essentially unchanged. This includes JavaFX caches, queued work and other live JVM objects, excludes native memory and does not isolate the view's object graph. Measuring after all timing streams instead kept prior queued work alive and overstated single-document memory.
+
+## Historical full run
+
+The following measurements predate the focused comparison. The current default command also includes a seventh demo.
+
 For the 200-statement fleet report, a 64-character push took **0.580 ms p95 through reconciliation**, **1.887 ms p95 through layout** (**1.236 ms p95** for CSS + layout alone) and **9.375 ms p95 through the software snapshot**. At 2,000 statements (662 service cards), CSS + layout stayed flat at **1.178 ms p95** (down from 32.583 ms) and total frame time through the software snapshot fell from **114.983 ms** to **10.293 ms p95** (**9.999 ms p95** when following the streaming tail at the bottom of the scroll pane).
 
-## Reproduce
+### Reproduce
 
 Use a full JDK 17 with the HotSpot allocation counters. From the repository root run
 
@@ -34,7 +83,7 @@ One complete warmup stream precedes three measured streams per workload. Each st
 
 Each timing cell gives **p50 / p95 / max in milliseconds** over all measured pushes using nearest ranks. Ready and total use elapsed times for each push, so their percentiles need not equal sums of phase percentiles. KiB/push is mean Java heap allocation on the FX thread via `ThreadMXBean`, excluding native memory and other threads. Reuse counts successful component updates divided by creates plus successful updates. Internal controls such as table cells and chart points do not enter that ratio.
 
-## After
+## Historical after
 
 | Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -104,7 +153,7 @@ Each row reports the project’s own published measurements on its own hardware 
 
 | Project | Workload and measurement | Published result |
 | --- | --- | --- |
-| [OPENUI/FX](#after) | Fleet, all pushes, core through JavaFX reconciliation (layout & snapshot) | 200 statements at 0.291 ms p50 and 0.580 ms p95 core (1.887 ms ready, 9.375 ms total); 2,000 at 1.446 ms p50 core (4.615 ms p95 ready, 10.293 ms p95 total) |
+| [OPENUI/FX](#focused-fleet-comparison) | Fleet, all pushes, core through JavaFX reconciliation | 200 statements at 0.416 ms p50 and 0.812 ms p95 core (2.377 ms ready p95, 9.990 ms total p95), 2,000 at 1.421 ms p50 and 2.943 ms p95 core (4.297 ms ready p95, 10.069 ms total p95) |
 | [openui-godot](https://github.com/yigitcankzl/openui-godot) | [40 sampled 12-character updates](https://github.com/yigitcankzl/openui-godot/blob/master/docs/BENCH.md#streaming-frame-work), including parse, evaluation, reconciliation and placeholders on a Ryzen 9 7940HS | 200 statements at 4.14 ms p50 and 5.03 ms p95, 2,000 at 47.36 ms p50 |
 | [openui-gtk](https://github.com/yigitcankzl/openui-gtk) | [Frame cost](https://github.com/yigitcankzl/openui-gtk/blob/main/docs/BENCH.md#frame-cost-020) through GTK calls around 900 statements, 64-byte chunks, coalesced updates on shared Linux under Xvfb | Flat, nested, form and table workloads at 11–29 ms median and 64–75 ms p95. Chart workload at 81 ms median and 115 ms p95 |
 | [openUI.WPF](https://github.com/Nandan-D14/openUI.WPF) | [501 native controls](https://github.com/Nandan-D14/openUI.WPF#verified-benchmarks--test-suite), reactive changes and a separate 200-character streaming test | Under 11 ms incremental update, 96.9% control reuse in streaming |
