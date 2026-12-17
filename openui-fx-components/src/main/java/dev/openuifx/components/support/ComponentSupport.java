@@ -17,11 +17,13 @@ import javafx.scene.paint.Color;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -333,17 +335,81 @@ public final class ComponentSupport {
         reconcileNodes(target, desired);
     }
 
+    /**
+     * Makes {@code target} hold exactly {@code desired}, in order, with the fewest list edits.
+     * A node present before and after stays attached: JavaFX drops focus (and caret, scroll and
+     * pressed state) from any node that leaves its parent, even briefly. New nodes are inserted
+     * around the stable ones; only nodes outside the longest already-ordered run are moved.
+     */
     public static void reconcileNodes(ObservableList<Node> target, List<Node> desired) {
-        // A streamed append must not detach the existing subtree from its Scene.
-        int common = Math.min(target.size(), desired.size());
-        for (int i = 0; i < common; i++) {
-            if (target.get(i) != desired.get(i)) {
-                target.setAll(desired);
+        int n = desired.size();
+        if (target.size() == n) {
+            int i = 0;
+            while (i < n && target.get(i) == desired.get(i)) i++;
+            if (i == n) return;
+        }
+        // Position of each wanted node in desired; a node listed twice keeps its first slot.
+        Map<Node, Integer> wanted = new IdentityHashMap<>(n * 2);
+        List<Node> order = new ArrayList<>(n);
+        for (Node node : desired) {
+            if (node != null && wanted.putIfAbsent(node, order.size()) == null) order.add(node);
+        }
+        for (int i = target.size() - 1; i >= 0; i--) {
+            if (!wanted.containsKey(target.get(i))) target.remove(i);
+        }
+        // Keep the longest run of survivors that is already in desired order; move the rest.
+        int size = target.size();
+        int[] positions = new int[size];
+        for (int i = 0; i < size; i++) positions[i] = wanted.get(target.get(i));
+        Set<Node> stable = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i : longestIncreasingRun(positions)) stable.add(target.get(i));
+        for (int i = size - 1; i >= 0; i--) {
+            if (!stable.contains(target.get(i))) target.remove(i);
+        }
+        for (int i = 0; i < order.size(); i++) {
+            if (i == target.size()) {
+                target.addAll(order.subList(i, order.size()));
                 return;
             }
+            Node node = order.get(i);
+            if (target.get(i) != node) target.add(i, node);
         }
-        if (target.size() > common) target.remove(common, target.size());
-        if (desired.size() > common) target.addAll(desired.subList(common, desired.size()));
+    }
+
+    /**
+     * A child node (or other helper) owned by {@code owner}, made once and reused on every later
+     * frame, so an update can patch it instead of replacing it.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T part(Node owner, String key, java.util.function.Supplier<T> factory) {
+        return (T) owner.getProperties().computeIfAbsent(key, k -> factory.get());
+    }
+
+    /** Sets a Label's text only when it changed, so an unchanged frame does not relayout. */
+    public static void setText(javafx.scene.control.Labeled label, String text) {
+        String safe = text == null ? "" : text;
+        if (!safe.equals(label.getText())) label.setText(safe);
+    }
+
+    /** Indices into {@code values} of one longest strictly increasing subsequence. */
+    private static int[] longestIncreasingRun(int[] values) {
+        int n = values.length;
+        int[] tails = new int[n];
+        int[] previous = new int[n];
+        int length = 0;
+        for (int i = 0; i < n; i++) {
+            int lo = 0, hi = length;
+            while (lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                if (values[tails[mid]] < values[i]) lo = mid + 1; else hi = mid;
+            }
+            previous[i] = lo > 0 ? tails[lo - 1] : -1;
+            tails[lo] = i;
+            if (lo == length) length++;
+        }
+        int[] run = new int[length];
+        for (int i = length - 1, k = length > 0 ? tails[length - 1] : -1; i >= 0; i--, k = previous[k]) run[i] = k;
+        return run;
     }
 
     /**

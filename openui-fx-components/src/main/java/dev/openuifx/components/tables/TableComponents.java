@@ -70,6 +70,50 @@ public final class TableComponents {
         final Label pageInfo = new Label();
         final Button prevBtn = new Button();
         final Button nextBtn = new Button();
+        // Grid children are pooled by position so a frame patches them instead of rebuilding.
+        final List<HeaderSlot> headers = new ArrayList<>();
+        final List<List<CellSlot>> cells = new ArrayList<>();
+        HBox emptyRow;
+        Label emptyLabel;
+    }
+
+    private static final class HeaderSlot {
+        final Label label = new Label();
+        final HBox wrap = new HBox(label);
+        final ColumnConstraints constraints = new ColumnConstraints();
+
+        HeaderSlot() {
+            label.getStyleClass().add("openui-table-header-cell");
+            label.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
+            label.setMaxWidth(Double.MAX_VALUE);
+            label.setWrapText(true);
+            label.setMinHeight(Region.USE_PREF_SIZE);
+            wrap.getStyleClass().add("openui-table-header-row");
+            HBox.setHgrow(label, Priority.ALWAYS);
+            constraints.setHgrow(Priority.ALWAYS);
+            constraints.setFillWidth(true);
+        }
+    }
+
+    private static final class CellSlot {
+        final HBox wrap = new HBox(6);
+        Label label;
+
+        CellSlot() {
+            wrap.getStyleClass().add("openui-table-row");
+        }
+
+        Label label() {
+            if (label == null) {
+                label = new Label();
+                label.getStyleClass().add("openui-table-cell");
+                label.setAccessibleRole(AccessibleRole.TABLE_CELL);
+                label.setMinHeight(Region.USE_PREF_SIZE);
+                label.setMaxWidth(Double.MAX_VALUE);
+                HBox.setHgrow(label, Priority.ALWAYS);
+            }
+            return label;
+        }
     }
 
     public static final class TableComponent implements FxComponent {
@@ -193,74 +237,83 @@ public final class TableComponents {
             state.rendered = null;
 
             GridPane grid = state.grid;
-            grid.getChildren().clear();
-            grid.getColumnConstraints().clear();
+            List<Node> children = new ArrayList<>();
             if (cols.isEmpty()) {
                 AccessibilitySupport.setAccessibleText(grid, streaming ? "Table awaiting columns" : "Empty table");
-                grid.add(emptyRow(streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]"), 0, 0);
+                grid.getColumnConstraints().clear();
+                HBox empty = emptyRow(state, streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]");
+                GridPane.setConstraints(empty, 0, 0, 1, 1);
+                children.add(empty);
+                ComponentSupport.reconcileNodes(grid.getChildren(), children);
                 state.pager.setVisible(false);
                 state.pager.setManaged(false);
                 state.rendered = page;
                 return;
             }
 
+            while (state.headers.size() < cols.size()) state.headers.add(new HeaderSlot());
+            while (state.headers.size() > cols.size()) state.headers.remove(state.headers.size() - 1);
+            List<ColumnConstraints> constraints = new ArrayList<>(cols.size());
             List<String> colNames = new ArrayList<>(cols.size());
             for (int c = 0; c < cols.size(); c++) {
-                ColumnConstraints cc = new ColumnConstraints();
-                cc.setHgrow(Priority.ALWAYS);
-                cc.setMinWidth("number".equalsIgnoreCase(cols.get(c).type()) ? 88 : 72);
-                cc.setFillWidth(true);
-                grid.getColumnConstraints().add(cc);
-
+                HeaderSlot header = state.headers.get(c);
                 boolean isNum = "number".equalsIgnoreCase(cols.get(c).type());
+                header.constraints.setMinWidth(isNum ? 88 : 72);
+                constraints.add(header.constraints);
+
                 String colLabel = cols.get(c).label();
                 if (!colLabel.isBlank()) colNames.add(colLabel);
-                Label hdr = new Label(colLabel.toUpperCase(Locale.ROOT));
-                hdr.getStyleClass().add("openui-table-header-cell");
-                hdr.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
+                Label hdr = header.label;
+                String text = colLabel.toUpperCase(Locale.ROOT);
+                if (!text.equals(hdr.getText())) hdr.setText(text);
                 AccessibilitySupport.setAccessibleText(hdr, colLabel);
-                hdr.setMaxWidth(Double.MAX_VALUE);
-                hdr.setWrapText(true);
-                hdr.setMinHeight(Region.USE_PREF_SIZE);
                 hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
-                if (isNum) hdr.setTextAlignment(javafx.scene.text.TextAlignment.RIGHT);
-                HBox hdrWrap = new HBox(hdr);
-                hdrWrap.getStyleClass().add("openui-table-header-row");
-                hdrWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
-                HBox.setHgrow(hdr, Priority.ALWAYS);
-                grid.add(hdrWrap, c, 0);
+                hdr.setTextAlignment(isNum ? javafx.scene.text.TextAlignment.RIGHT : javafx.scene.text.TextAlignment.LEFT);
+                header.wrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+                GridPane.setConstraints(header.wrap, c, 0);
+                children.add(header.wrap);
             }
+            if (!grid.getColumnConstraints().equals(constraints)) grid.getColumnConstraints().setAll(constraints);
 
             String colsSummary = colNames.isEmpty() ? "" : ": " + String.join(", ", colNames);
             AccessibilitySupport.setAccessibleText(grid,
                     "Table with " + cols.size() + " columns and " + totalRows + " rows" + colsSummary);
 
+            int pageRows = Math.max(0, end - start);
+            while (state.cells.size() > pageRows) state.cells.remove(state.cells.size() - 1);
             if (totalRows == 0) {
-                grid.add(emptyRow(streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]"), 0, 1, cols.size(), 1);
+                HBox empty = emptyRow(state, streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]");
+                GridPane.setConstraints(empty, 0, 1, cols.size(), 1);
+                children.add(empty);
             } else {
                 for (int ri = start; ri < end; ri++) {
                     int gridRow = (ri - start) + 1;
                     boolean isLastRow = (ri == end - 1);
+                    if (state.cells.size() < gridRow) state.cells.add(new ArrayList<>());
+                    List<CellSlot> rowSlots = state.cells.get(gridRow - 1);
+                    while (rowSlots.size() < cols.size()) rowSlots.add(new CellSlot());
+                    while (rowSlots.size() > cols.size()) rowSlots.remove(rowSlots.size() - 1);
                     for (int ci = 0; ci < cols.size(); ci++) {
                         ColDef col = cols.get(ci);
                         Object cell = ri < col.data().size() ? col.data().get(ri) : null;
                         boolean isNum = "number".equalsIgnoreCase(col.type());
                         boolean isAction = "action".equalsIgnoreCase(col.type());
 
-                        HBox cellWrap = new HBox(6);
-                        cellWrap.getStyleClass().add("openui-table-row");
-                        if (isAction) cellWrap.getStyleClass().add("openui-table-cell-action");
-                        if (isLastRow) cellWrap.getStyleClass().add("openui-table-row-last");
+                        CellSlot slot = rowSlots.get(ci);
+                        HBox cellWrap = slot.wrap;
+                        ComponentSupport.setStyleFlag(cellWrap, "openui-table-cell-action", isAction);
+                        ComponentSupport.setStyleFlag(cellWrap, "openui-table-row-last", isLastRow);
                         cellWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
 
                         // Components need reconciliation each frame. Other objects may be mutable.
                         if (cell != null && !(cell instanceof String || cell instanceof Double || cell instanceof Boolean))
                             page = null;
+                        List<Node> content = new ArrayList<>(1);
                         if (cell instanceof UINode uiCell && state.lastCtx != null) {
                             Node rendered = state.lastCtx.render(uiCell);
                             if (rendered != null) {
                                 if (isAction && rendered instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
-                                cellWrap.getChildren().add(rendered);
+                                content.add(rendered);
                             }
                         } else if (cell instanceof List<?> cellList && state.lastCtx != null
                                 && cellList.stream().anyMatch(UINode.class::isInstance)) {
@@ -269,35 +322,29 @@ public final class TableComponents {
                                     Node rendered = state.lastCtx.render(uiCell);
                                     if (rendered != null) {
                                         if (rendered instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
-                                        cellWrap.getChildren().add(rendered);
+                                        content.add(rendered);
                                     }
                                 }
                             }
                         } else {
                             String text = formatCell(cell, col.type());
-                            Label l = new Label(text);
-                            l.getStyleClass().add("openui-table-cell");
-                            l.setAccessibleRole(AccessibleRole.TABLE_CELL);
+                            Label l = slot.label();
+                            if (!text.equals(l.getText())) l.setText(text);
                             AccessibilitySupport.setAccessibleText(l,
                                     col.label().isBlank() ? text : col.label() + ": " + text);
-                            l.setMinHeight(Region.USE_PREF_SIZE);
-                            if (isNum) {
-                                l.getStyleClass().add("openui-table-cell-number");
-                                l.setMinWidth(Region.USE_PREF_SIZE);
-                                l.setAlignment(Pos.CENTER_RIGHT);
-                                l.setMaxWidth(Double.MAX_VALUE);
-                                HBox.setHgrow(l, Priority.ALWAYS);
-                            } else {
-                                l.setWrapText(true);
-                                l.setMaxWidth(Double.MAX_VALUE);
-                                HBox.setHgrow(l, Priority.ALWAYS);
-                            }
-                            cellWrap.getChildren().add(l);
+                            ComponentSupport.setStyleFlag(l, "openui-table-cell-number", isNum);
+                            l.setMinWidth(isNum ? Region.USE_PREF_SIZE : Region.USE_COMPUTED_SIZE);
+                            l.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+                            l.setWrapText(!isNum);
+                            content.add(l);
                         }
-                        grid.add(cellWrap, ci, gridRow);
+                        ComponentSupport.reconcileNodes(cellWrap.getChildren(), content);
+                        GridPane.setConstraints(cellWrap, ci, gridRow);
+                        children.add(cellWrap);
                     }
                 }
             }
+            ComponentSupport.reconcileNodes(grid.getChildren(), children);
 
             updatePager(state, totalPages, totalRows, cols);
             state.rendered = page;
@@ -330,13 +377,16 @@ public final class TableComponents {
             }
         }
 
-        private HBox emptyRow(String message) {
-            Label label = new Label(message);
-            label.getStyleClass().add("openui-table-empty");
-            HBox row = new HBox(label);
-            row.setAlignment(Pos.CENTER);
-            GridPane.setHgrow(row, Priority.ALWAYS);
-            return row;
+        private HBox emptyRow(TableState state, String message) {
+            if (state.emptyRow == null) {
+                state.emptyLabel = new Label();
+                state.emptyLabel.getStyleClass().add("openui-table-empty");
+                state.emptyRow = new HBox(state.emptyLabel);
+                state.emptyRow.setAlignment(Pos.CENTER);
+                GridPane.setHgrow(state.emptyRow, Priority.ALWAYS);
+            }
+            if (!message.equals(state.emptyLabel.getText())) state.emptyLabel.setText(message);
+            return state.emptyRow;
         }
 
         private String formatCell(Object cell, String type) {

@@ -517,6 +517,10 @@ public final class ContentComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof ResponsiveGridPane grid)) return false;
             List<Object> raw = node.props().list("images");
+            @SuppressWarnings("unchecked")
+            List<GalleryTile> pool = (List<GalleryTile>) grid.getProperties()
+                    .computeIfAbsent("openui.gallery.tiles", k -> new ArrayList<GalleryTile>());
+            while (pool.size() > raw.size()) pool.remove(pool.size() - 1);
             List<Node> tiles = new ArrayList<>(raw.size());
             for (int idx = 0; idx < raw.size(); idx++) {
                 Object item = raw.get(idx);
@@ -526,34 +530,60 @@ public final class ContentComponents {
                 String details = ComponentSupport.mapStr(m, "details", "");
                 String effectiveAlt = AccessibilitySupport.firstNonBlank(alt, details, "Gallery image " + (idx + 1));
 
-                AccessibilitySupport.AccessibleVBox tile = new AccessibilitySupport.AccessibleVBox(6);
+                if (idx == pool.size()) pool.add(new GalleryTile(ctx));
+                GalleryTile slot = pool.get(idx);
+                slot.ctx = ctx;
+                slot.src = src;
+                slot.title = effectiveAlt;
+                slot.details = details;
+                AccessibilitySupport.AccessibleVBox tile = slot.tile;
+                AccessibilitySupport.setAccessibleText(tile, effectiveAlt);
+                AccessibilitySupport.setAccessibleHelp(tile, details.isEmpty() ? "Open image preview" : details);
+                updateImageFrame(slot.frame, src, effectiveAlt, 240, 140);
+                List<Node> kids = new ArrayList<>(3);
+                kids.add(slot.frame);
+                if (!alt.isEmpty()) {
+                    if (!alt.equals(slot.altLabel.getText())) slot.altLabel.setText(alt);
+                    kids.add(slot.altLabel);
+                }
+                if (!details.isEmpty()) {
+                    if (!details.equals(slot.detailsLabel.getText())) slot.detailsLabel.setText(details);
+                    kids.add(slot.detailsLabel);
+                }
+                ComponentSupport.reconcileNodes(tile.getChildren(), kids);
+                tiles.add(tile);
+            }
+            ComponentSupport.reconcileNodes(grid.getChildren(), tiles);
+            return true;
+        }
+
+        /** One gallery tile, kept across frames; its handlers read the latest image. */
+        private static final class GalleryTile {
+            final AccessibilitySupport.AccessibleVBox tile = new AccessibilitySupport.AccessibleVBox(6);
+            final StackPane frame = new StackPane();
+            final Label altLabel = new Label();
+            final Label detailsLabel = new Label();
+            RenderContext ctx;
+            String src = "";
+            String title = "";
+            String details = "";
+
+            GalleryTile(RenderContext ctx) {
+                this.ctx = ctx;
                 tile.setMaxWidth(Double.MAX_VALUE);
                 tile.setFocusTraversable(true);
                 tile.setAccessibleRole(AccessibleRole.BUTTON);
-                AccessibilitySupport.setAccessibleText(tile, effectiveAlt);
-                AccessibilitySupport.setAccessibleHelp(tile, details.isEmpty() ? "Open image preview" : details);
-                StackPane frame = buildImageFrame(src, effectiveAlt, 240, 140);
+                frame.getStyleClass().add("openui-image-frame");
+                frame.setAlignment(Pos.CENTER);
                 frame.setMaxWidth(Double.MAX_VALUE);
-                tile.getChildren().add(frame);
-                if (!alt.isEmpty()) {
-                    Label l = new Label(alt);
-                    l.getStyleClass().add("openui-list-title");
-                    l.setWrapText(true);
-                    tile.getChildren().add(l);
-                }
-                if (!details.isEmpty()) {
-                    Label d = new Label(details);
-                    d.getStyleClass().add("openui-image-caption");
-                    d.setWrapText(true);
-                    tile.getChildren().add(d);
-                }
-                Runnable openPreview = () -> openGalleryPreview(tile, src, effectiveAlt, details, ctx);
+                altLabel.getStyleClass().add("openui-list-title");
+                altLabel.setWrapText(true);
+                detailsLabel.getStyleClass().add("openui-image-caption");
+                detailsLabel.setWrapText(true);
+                Runnable openPreview = () -> openGalleryPreview(tile, src, title, details, this.ctx);
                 tile.setOnMouseClicked(e -> openPreview.run());
                 tile.setOnFire(openPreview);
-                tiles.add(tile);
             }
-            grid.getChildren().setAll(tiles);
-            return true;
         }
 
         private static void openGalleryPreview(Node owner, String src, String title, String details, RenderContext ctx) {
