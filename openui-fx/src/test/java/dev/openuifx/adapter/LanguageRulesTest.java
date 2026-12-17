@@ -18,6 +18,16 @@ class LanguageRulesTest {
 
     private static Object props(Object element) { return Fixtures.dict(element).get("props"); }
 
+    @Test void referencedLiteralArgumentIsCheckedWhenParsing() {
+        // Inherited from lang-core 1.3.0, Kotlin and TypeScript alike. §3.6 checks only literal arguments when
+        // parsing and reports runtime-error for the rest, but the parser inlines x first and reports type-mismatch.
+        // A change here after an upgrade means docs/spec-compatibility.md needs updating.
+        var referenced = new Canonical(Fixtures.LIBRARY.parse("x = 5\nroot = Stack([Text(@Upper(x))])"));
+        assertEquals(List.of("type-mismatch"), referenced.errors.stream().map(e -> e.get("code")).toList());
+        var runtime = new Canonical(Fixtures.LIBRARY.parse("$n = 5\nroot = Stack([Text(@Upper($n))])"));
+        assertEquals(List.of("runtime-error"), runtime.errors.stream().map(e -> e.get("code")).toList());
+    }
+
     @Test void bareBuiltinLosesArguments() {
         // §1.5 and §2.3: Count([1, 2]) is the unresolved reference Count, so only 9 should remain.
         var table = props(root("root = Table([Col(\"p\", [Count([1, 2]), 9])])"));

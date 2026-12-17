@@ -53,3 +53,9 @@ The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/S
 | Nested `@Each` loops binding `"x"` with inner source `x.kids` and template `TextContent(x)` | §3.5 gives `a`, `b`, `c`. The inner source and following sibling use the parent binding. | The first parent object twice and the second once |
 
 The adapter discards balanced argument tokens, removes unresolved direct array references while preserving diagnostic metadata, and renames colliding loop bindings within their templates. The [differential replay](differential-report.md) retains both results for every affected prefix.
+
+### Inherited from lang-core 1.3.0 (written spec differs)
+
+§3.6 checks literal arguments of a custom function when parsing and reports `runtime-error` for arguments known only when the call runs. A reference is not a literal in the grammar, but both the Kotlin and TypeScript 1.3.0 parsers inline a referenced literal statement first. With `x = 5`, `Text(@Upper(x))` therefore reports `type-mismatch` from the parser instead of `runtime-error`. The call evaluates to null either way. OPENUI/FX inherits this, and [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins the observed code. A `$variable` argument reports `runtime-error` as written.
+
+Where the Kotlin runtime's public API differs from the TypeScript one, such as mutation results, the ported upstream tests use the Java equivalent. The [lang-core test inventory](upstream-tests/lang-core.md#port-conventions) lists those conventions.

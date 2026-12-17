@@ -10,7 +10,7 @@ A card appears with the heading **First stream**. Every 300 ms the app adds a ch
 
 ## Install in your own project
 
-Choose a [release tag](https://github.com/icantcodefyi/openui-javafx/releases) and keep the leading `v`. The examples target the next tag, `v0.4.4`. [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds each tag on the first request. The components module brings in the core renderer and parser. Your app supplies JavaFX Controls.
+Choose a [release tag](https://github.com/icantcodefyi/openui-javafx/releases) and keep the leading `v`. The examples use `v0.4.4`. [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds each tag on the first request. The components module brings in the core renderer and parser. Your app supplies JavaFX Controls.
 
 ### Gradle
 

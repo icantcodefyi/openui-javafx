@@ -4,7 +4,7 @@
 
 ## Quick start
 
-Use the same published tag for both modules. This example targets the next tag, `v0.4.4`.
+Use the same published tag for both modules. The example uses `v0.4.4`.
 
 ```kotlin
 dependencies {

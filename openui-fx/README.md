@@ -7,7 +7,6 @@
 Construct the view on the JavaFX application thread. With the components module on the classpath, register the controls once and share the immutable catalog between views.
 
 ```java
-import dev.openuifx.LibrarySpec;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
@@ -17,9 +16,8 @@ import java.util.concurrent.CompletableFuture;
 
 var registry = new ComponentRegistry();
 StandardComponents.registerAll(registry);
-var spec = LibrarySpec.fromJson(StandardLibrary.spec());
-String systemPrompt = spec.prompt();
-var view = new OpenUIView(spec.library(), registry);
+String systemPrompt = StandardLibrary.prompt();
+var view = new OpenUIView(StandardLibrary.load(), registry);
 view.setState(Map.of("$city", "Paris"));
 view.addStateListener(snapshot -> System.out.println(snapshot.get("$city")));
 view.addActionListener(event -> System.out.println(event.type()));
@@ -36,7 +34,7 @@ view.push("lo\")");
 view.finish();
 ```
 
-Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../README.md#embed-a-view). For the bundled prompt, use `StandardLibrary.prompt()`.
+Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../README.md#embed-a-view). For a custom library, build the prompt and the parser from the same `LibrarySpec`.
 
 ### Host APIs
 
@@ -81,7 +79,9 @@ Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to
 
 Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catalog` admits an array in the compiled ActionExpression union so a plain action list stays data. Only an action plan is dispatchable. The original JSON stays intact. This adapter reads Kotlin module-internal schema and function accessors, so recheck it when upgrading the pinned dependency.
 
-See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage and the Rule 7 end-of-stream fix.
+Both 1.3.0 parsers inline a referenced literal before checking custom function arguments. With `x = 5`, `@Upper(x)` reports `type-mismatch` where §3.6 of the written spec asks for `runtime-error`. The adapter inherits this. A `$variable` argument reports `runtime-error` as written.
+
+See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage, the Rule 7 end-of-stream fix and this inherited deviation. The [lang-core test inventory](../docs/upstream-tests/lang-core.md#port-conventions) lists where the ported tests use the Kotlin runtime's equivalent of a TypeScript API.
 
 ### Language rules enforced by the adapter
 
@@ -98,14 +98,15 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 | Level 1, including 58 programs and one 19-vector validation case | 59 | 0 | 0 |
 | Level 2, nine action and three state interactions | 12 | 0 | 0 |
 | Streaming, including every split of all 58 programs | 61 | 0 | 0 |
-| Actions, chat, diagnostics, embedding, program tails and runtime | 55 | 0 | 0 |
-| Language rules and inline streaming | 8 | 0 | 0 |
+| Actions, chat, diagnostics, embedding, program tails and runtime | 56 | 0 | 0 |
+| Language rules and inline streaming | 9 | 0 | 0 |
+| Serializer round trips over the demos and conformance inputs | 69 | 3 | 0 |
 | Streaming torture tests | 32 | 0 | 0 |
 | Layout and render boundaries | 18 | 0 | 0 |
 | Generic and production prefixes, typing and differential replay | 4 | 0 | 0 |
 | [lang-core ports](../docs/upstream-tests/lang-core.md) | 222 | 0 | 0 |
 | [Renderer ports](../docs/upstream-tests/renderers.md) | 67 | 0 | 0 |
-| **Total** | **538** | **0** | **0** |
+| **Total** | **609** | **3** | **0** |
 
 The table counts JUnit executions. The linked inventories count upstream declarations. One Java test can cover several declarations and one declaration can generate several tests.
 
