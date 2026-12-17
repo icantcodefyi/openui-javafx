@@ -422,6 +422,9 @@ final class FuzzRunner {
                     && (editor.isFocused() || editor.getParent().isFocused())));
             var after = view.getState();
             var changed = changes(before, after);
+            // A tab or accordion switch can mount a field whose binding still streams, which hides its
+            // draft until the binding completes. The host's value shows meanwhile, and is no user edit.
+            if (target == null && typedNode == null) changed.removeIf(path -> same(at(after, path), at(hostValues, path)));
             if (!changed.isEmpty()) userEditPending = true;
             // A DatePicker commits its editor text when focus leaves, and the edit is announced then.
             if (typedNode != null && typedNode.getParent() instanceof DatePicker picker && changed.isEmpty()) {

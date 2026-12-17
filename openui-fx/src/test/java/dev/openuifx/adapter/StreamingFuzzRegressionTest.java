@@ -349,4 +349,36 @@ class StreamingFuzzRegressionTest {
                 focus(5),
                 flush());
     }
+
+    /**
+     * A tab switch mounted a text area whose binding $s2 was still streaming, which hides its
+     * draft until the binding completes, so the host's older value showed again. That is no user
+     * edit for the listener, and the draft reaches $s2 once the name is complete. This guards the
+     * fuzzer's check.
+     */
+    @Test void tabSwitchHidingDraftIsNoUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$s2 = \"P"),
+                setState(map("$fuzz", "Price $12.50")),
+                push("t\"te: \"@)\"}))])\ntab13 =TabItem(\"\", \"Pr.50\", [Fo), fc21]])\ntab2 = TabItem(\"t1\", \"\", [St])\not = Stack([Tabs([tab2, tab13]),"),
+                flush(),
+                push("])\nfc21 = FormControl(\"\", TextArea(\""),
+                flush(),
+                push("0\","),
+                type(4, 0, 5, "é"),
+                flush(),
+                push(" \"Quote \\\"s0\", 3"),
+                setState(map("$fuzz", "Rocket 🚀 launch", "0", map("value", " "))),
+                push(", "),
+                type(7, 2, 0, "a"),
+                push(", $s2"),
+                tab(4, false),
+                flush(),
+                tab(1, true),
+                flush(),
+                push(")])\n"),
+                flush(),
+                finish(),
+                flush());
+    }
 }
