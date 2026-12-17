@@ -408,7 +408,13 @@ class AccessibilityTest {
                                     "image", Map.of("src", "", "alt", "Kyoto map"), "actionLabel", "View", "action", act))),
                     ui("Image", "v-img-blank-alt", "src", "", "alt", ""),
                     ui("MarkDownRenderer", "v-md-links", "textMarkdown",
-                            "# Title\nVisit [OpenUI](https://openui.dev) and check `status`.\n> Quote\n---")
+                            "# Title\nVisit [OpenUI](https://openui.dev) and check `status`.\n> Quote\n---\n| K | V |\n| --- | ---: |\n| A | 1 |"),
+                    ui("FormControl", "v-sl-range", "label", "Budget Range", "hint", "USD",
+                            "input", ui("Slider", "sl-r", "name", "budget", "variant", "discrete", "min", 0, "max", 100, "step", 10, "defaultValue", List.of(20, 80))),
+                    ui("LineChart", "v-lc-step", "labels", List.of("A", "B", "C"), "variant", "step",
+                            "series", List.of(ui("Series", "vlc1", "category", "Step", "values", List.of(10, 25, 15)))),
+                    ui("AreaChart", "v-ac-nat", "labels", List.of("A", "B", "C"), "variant", "natural",
+                            "series", List.of(ui("Series", "vac1", "category", "Smooth", "values", List.of(5, 20, 12))))
             );
 
             List<String> failures = new ArrayList<>();

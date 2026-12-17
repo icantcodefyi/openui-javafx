@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /** Minimal RenderContext + FormScope + Theme test double with keyed node reuse. */
 public final class FakeRenderContext implements RenderContext {
@@ -53,6 +54,8 @@ public final class FakeRenderContext implements RenderContext {
     private final Map<String, Node> mounted = new LinkedHashMap<>();
     public final Map<String, Object> state = new LinkedHashMap<>();
     public final List<ActionRef> dispatched = new ArrayList<>();
+    public final List<String> openedUrls = new ArrayList<>();
+    public Predicate<String> urlPolicy;
     public boolean streaming;
     public FakeFormScope formScope;
     public Theme theme = new FakeTheme(false);
@@ -80,6 +83,13 @@ public final class FakeRenderContext implements RenderContext {
 
     @Override public boolean isStreaming() { return streaming; }
     @Override public void dispatch(ActionRef action) { dispatched.add(action); }
+    @Override public void openUrl(String url) {
+        if (!streaming && allowsUrl(url)) openedUrls.add(url.trim());
+    }
+    @Override public boolean allowsUrl(String url) {
+        if (url == null || url.isBlank()) return false;
+        return urlPolicy != null ? urlPolicy.test(url.trim()) : RenderContext.super.allowsUrl(url);
+    }
     @Override public Object read(Binding binding) { return state.get(binding.stateName()); }
     @Override public void write(Binding binding, Object value) { state.put(binding.stateName(), value); }
     @Override public FormScope form() { return formScope; }
