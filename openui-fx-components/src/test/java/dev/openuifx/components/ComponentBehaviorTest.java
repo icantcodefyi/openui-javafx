@@ -12,19 +12,25 @@ import dev.openuifx.components.support.ViewportVBox;
 import dev.openuifx.components.testdouble.FakeRenderContext;
 import dev.openuifx.components.testdouble.FxTestSupport;
 import dev.openuifx.components.testdouble.MapProps;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -376,6 +382,157 @@ class ComponentBehaviorTest {
             view.flush();
             assertSame(city, findFirst(view, TextField.class));
             assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+        });
+    }
+
+    @Test
+    void streamingEditableTableKeepsEditsAndAddsIncomingRowsToForm() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            view.push("root = EditableTable(\"t\", [{type: \"text\", header: \"Name\"}], [{id: \"r1\", values: [\"Ana\"]}");
+            view.flush();
+            assertTrue(view.isStreaming());
+            var table = view.lookup(".openui-table-wrapper");
+            var editor = assertInstanceOf(TextField.class, table.lookup(".openui-input"));
+            assertEquals("Ana", editor.getText());
+            editor.setText("Ada");
+
+            view.push(", {id: \"r2\", values: [\"Ben\"]}])");
+            view.finish();
+            view.flush();
+
+            assertSame(table, view.lookup(".openui-table-wrapper"));
+            var inputs = table.lookupAll(".openui-input").stream().map(TextField.class::cast)
+                    .sorted(Comparator.comparing(input -> GridPane.getRowIndex(input.getParent()))).toList();
+            assertEquals(List.of("Ada", "Ben"), inputs.stream().map(TextField::getText).toList());
+            assertSame(editor, inputs.get(0));
+            var field = assertInstanceOf(Map.class, view.getState().get("t"));
+            assertEquals(List.of(Map.of("id", "r1", "values", List.of("Ada")),
+                    Map.of("id", "r2", "values", List.of("Ben"))), field.get("value"));
+        });
+    }
+
+    @Test
+    void editableTableMergesByKeyAcrossReorderAndDropsDeletedRows() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var ctx = new FakeRenderContext(registry);
+            ctx.formScope = new FakeRenderContext.FakeFormScope("form");
+            var name = Map.of("key", "name", "header", "Name");
+            var city = Map.of("key", "city", "header", "City");
+            var props = MapProps.of("name", "t", "columns", List.of(name, city),
+                    "data", List.of(Map.of("id", "r1", "values", List.of("Ana", "Paris"))));
+            var node = new UINode("EditableTable", "table", props);
+            Node table = ctx.render(node);
+            var first = findFirst(table, TextField.class);
+            first.setText("Ada");
+            var second = table.lookupAll(".openui-input").stream().map(TextField.class::cast)
+                    .filter(field -> field != first).findFirst().orElseThrow();
+
+            var ben = Map.of("id", "r2", "values", List.of("Lima", "Ben"));
+            props.put("columns", List.of(city, name));
+            props.put("data", List.of(ben, Map.of("id", "r1", "values", List.of("Rome", "Ann"))));
+            ctx.render(node);
+            assertEquals("Name, row 2", first.getAccessibleText());
+            assertEquals(1, GridPane.getColumnIndex(first.getParent()));
+            assertEquals(2, GridPane.getRowIndex(first.getParent()));
+            assertEquals("Ada", first.getText());
+            assertEquals("Rome", second.getText());
+            assertEquals(List.of(ben, Map.of("id", "r1", "values", List.of("Rome", "Ada"))), ctx.formScope.value("t"));
+
+            props.put("data", List.of(ben, Map.of("id", "r1", "values", List.of("Oslo", "Ann"))));
+            ctx.render(node);
+            assertEquals("Oslo", second.getText(), "Programmatic changes must not mark the cell dirty");
+            first.setText("Eva");
+            assertEquals(List.of(ben, Map.of("id", "r1", "values", List.of("Oslo", "Eva"))), ctx.formScope.value("t"));
+
+            props.put("data", List.of(ben));
+            ctx.render(node);
+            assertFalse(table.lookupAll(".openui-input").contains(first));
+            assertEquals(List.of(ben), ctx.formScope.value("t"));
+            props.put("data", List.of(Map.of("id", "r1", "values", List.of("York", "Jo"))));
+            ctx.render(node);
+            assertEquals("York", findFirst(table, TextField.class).getText());
+            assertEquals(props.list("data"), ctx.formScope.value("t"));
+        });
+    }
+
+    @Test
+    void choiceGroupsReconcileByValueWithoutWritingBackProgrammaticChanges() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            for (String type : List.of("CheckBox", "Radio", "Switch")) {
+                var ctx = new FakeRenderContext(registry);
+                ctx.formScope = new FakeRenderContext.FakeFormScope("form");
+                boolean radio = type.equals("Radio");
+                String key = radio ? "value" : "name";
+                var a = new UINode(type + "Item", "a", MapProps.of(key, "a", "label", "Alpha"));
+                var b = new UINode(type + "Item", "b", MapProps.of(key, "b", "label", "Beta"));
+                var props = MapProps.of("name", "choices", "value", new Binding("choices"), "items", List.of(a, b));
+                var group = new UINode(type + "Group", "group", props);
+                ctx.state.put("choices", radio ? "a" : Map.of("a", true));
+                var box = assertInstanceOf(VBox.class, ctx.render(group));
+                var beta = findLabelWithText(box, "Beta");
+                Node control = beta.getLabelFor();
+                assertEquals(false, control.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+
+                var renamed = new UINode(type + "Item", "new", MapProps.of(key, "b", "label", "Bravo", "description", "Help"));
+                props.put("items", List.of(renamed, a));
+                ctx.state.put("choices", radio ? "b" : Map.of("b", true));
+                ctx.render(group);
+                assertSame(beta, findLabelWithText(box.getChildren().get(0), "Bravo"));
+                assertSame(control, beta.getLabelFor());
+                assertEquals("Help", control.getAccessibleHelp());
+                assertEquals(true, control.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+                assertTrue(ctx.formScope.values.isEmpty(), type + " wrote back during rendering");
+                if (control instanceof RadioButton button) {
+                    assertSame(button, button.getToggleGroup().getToggles().get(0));
+                }
+            }
+        });
+    }
+
+    @Test
+    void checkBoxKeepsFocusAfterSpace() {
+        assertSpaceKeepsFocus("CheckBoxGroup(\"choices\", [CheckBoxItem(\"Hello\", \"Desc\", \"h\")], null, $choices)",
+                ".check-box", "{}", Map.of("h", true));
+    }
+
+    @Test
+    void radioKeepsFocusAfterSpace() {
+        assertSpaceKeepsFocus("RadioGroup(\"choices\", [RadioItem(\"Hello\", \"Desc\", \"h\")], null, null, $choices)",
+                ".radio-button", "\"\"", "h");
+    }
+
+    @Test
+    void switchKeepsFocusAfterSpace() {
+        assertSpaceKeepsFocus("SwitchGroup(\"choices\", [SwitchItem(\"Hello\", \"Desc\", \"h\")], null, $choices)",
+                ".openui-switch-track", "{}", Map.of("h", true));
+    }
+
+    private void assertSpaceKeepsFocus(String group, String selector, String initial, Object expected) {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            view.setText("root = Stack([Input(\"before\"), " + group + ", Input(\"after\")])\n$choices = " + initial);
+            view.flush();
+            var stage = new javafx.stage.Stage();
+            var scene = new Scene(view, 480, 320);
+            stage.setScene(scene);
+            stage.show();
+            try {
+                Node control = view.lookup(selector);
+                assertNotNull(control);
+                control.requestFocus();
+                assertSame(control, scene.getFocusOwner());
+                for (var type : List.of(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
+                    control.fireEvent(new KeyEvent(type, "", "", KeyCode.SPACE, false, false, false, false));
+                }
+                view.flush();
+                assertEquals(expected, view.getState().get("$choices"));
+                assertSame(control, view.lookup(selector));
+                assertSame(scene, control.getScene());
+                assertSame(control, scene.getFocusOwner());
+            } finally {
+                stage.close();
+            }
         });
     }
 
