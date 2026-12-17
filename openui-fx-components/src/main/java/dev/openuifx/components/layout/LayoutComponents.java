@@ -211,7 +211,7 @@ public final class LayoutComponents {
         String activeValue;
         boolean userInteracted;
         Map<String, Integer> prevSizes;
-        final HBox bar = new HBox(4);
+        final FlowPane bar = new FlowPane(4, 4);
         final VBox body = new VBox(10);
         List<UINode> lastItems = List.of();
         RenderContext lastCtx;

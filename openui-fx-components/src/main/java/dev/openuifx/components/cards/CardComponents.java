@@ -296,14 +296,14 @@ public final class CardComponents {
         return sLbl;
     }
 
-    private static StackPane imageFrame(Node owner, String src, String alt, double width, double height) {
+    private static StackPane imageFrame(RenderContext ctx, Node owner, String src, String alt, double width, double height) {
         StackPane frame = ComponentSupport.part(owner, "openui.inline.image", () -> {
             StackPane f = new StackPane();
             f.getStyleClass().add("openui-image-frame");
             f.setAlignment(Pos.CENTER);
             return f;
         });
-        ContentComponents.updateImageFrame(frame, src, alt, width, height);
+        ContentComponents.updateImageFrame(frame, src, alt, width, height, ctx);
         return frame;
     }
 
@@ -333,7 +333,7 @@ public final class CardComponents {
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
             double imgSize = ComponentSupport.num(node.props(), "imageSize", 40);
 
-            StackPane img = imageFrame(pane, src,
+            StackPane img = imageFrame(ctx, pane, src,
                     AccessibilitySupport.firstNonBlank(alt, title, "Image"), imgSize, imgSize);
             img.setMinSize(imgSize, imgSize);
             img.setPrefSize(imgSize, imgSize);
@@ -366,7 +366,7 @@ public final class CardComponents {
             String subtitle = ComponentSupport.str(node.props(), "subtitle", "");
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
 
-            StackPane img = imageFrame(box, src,
+            StackPane img = imageFrame(ctx, box, src,
                     AccessibilitySupport.firstNonBlank(alt, title, "Image"), 260, 150);
             Label tLbl = ComponentSupport.part(box, "openui.inline.title", () -> {
                 Label l = new Label();
@@ -699,10 +699,10 @@ public final class CardComponents {
                 String effectiveAlt = AccessibilitySupport.firstNonBlank(bgAlt, titleStr, extractSummary(titleNode), "Card image");
                 StackPane imgFrame = (StackPane) tile.getProperties().get("openui.ctx.img");
                 if (imgFrame == null) {
-                    imgFrame = ContentComponents.buildImageFrame(bgSrc, effectiveAlt, 232, 110);
+                    imgFrame = ContentComponents.buildImageFrame(bgSrc, effectiveAlt, 232, 110, ctx);
                     tile.getProperties().put("openui.ctx.img", imgFrame);
                 } else {
-                    ContentComponents.updateImageFrame(imgFrame, bgSrc, effectiveAlt, 232, 110);
+                    ContentComponents.updateImageFrame(imgFrame, bgSrc, effectiveAlt, 232, 110, ctx);
                 }
                 kids.add(imgFrame);
             }
@@ -840,7 +840,7 @@ public final class CardComponents {
             String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
             UINode body = ComponentSupport.uiChild(node.props(), "body");
             String effectiveAlt = AccessibilitySupport.firstNonBlank(bgAlt, extractSummary(body), "Preview");
-            StackPane media = imageFrame(tile, bgSrc, effectiveAlt, 260, 140);
+            StackPane media = imageFrame(ctx, tile, bgSrc, effectiveAlt, 260, 140);
             media.setMaxWidth(Double.MAX_VALUE);
 
             // The tag overlays the image frame; updateImageFrame only replaces its own layers.

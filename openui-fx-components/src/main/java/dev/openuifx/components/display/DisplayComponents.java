@@ -401,7 +401,7 @@ public final class DisplayComponents {
                 ContentComponents.updateImageFrame(thumb,
                         ComponentSupport.mapStr(imgMap, "src", ""),
                         AccessibilitySupport.firstNonBlank(ComponentSupport.mapStr(imgMap, "alt", ""), title, "Item image"),
-                        dim, dim
+                        dim, dim, ctx
                 );
                 thumb.setMinSize(dim, dim);
                 thumb.setPrefSize(dim, dim);

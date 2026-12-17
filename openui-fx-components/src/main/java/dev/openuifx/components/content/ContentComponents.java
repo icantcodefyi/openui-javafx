@@ -15,6 +15,7 @@ import dev.openuifx.components.support.PlotterMotion;
 import dev.openuifx.components.support.ResponsiveGridPane;
 import dev.openuifx.components.support.ViewportVBox;
 import javafx.animation.PauseTransition;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -372,10 +373,6 @@ public final class ContentComponents {
 
     // ── 17. Image ────────────────────────────────────────────────────────────
 
-    public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight) {
-        return buildImageFrame(src, alt, prefWidth, maxHeight, null);
-    }
-
     public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
         StackPane frame = new StackPane();
         frame.getStyleClass().add("openui-image-frame");
@@ -384,17 +381,13 @@ public final class ContentComponents {
         return frame;
     }
 
-    public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight) {
-        updateImageFrame(frame, src, alt, prefWidth, maxHeight, null);
-    }
-
     public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
         String accessibleAlt = AccessibilitySupport.firstNonBlank(alt, "Image");
         frame.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         AccessibilitySupport.setAccessibleText(frame, accessibleAlt);
 
-        boolean streaming = ctx != null && ctx.isStreaming();
-        boolean truncated = ctx != null && ctx.isTruncated(src);
+        boolean streaming = ctx.isStreaming();
+        boolean truncated = ctx.isTruncated(src);
         Object prevSrc = frame.getProperties().get("openui.img.src");
         Object prevAlt = frame.getProperties().get("openui.img.alt");
         Object prevStreaming = frame.getProperties().get("openui.img.streaming");
@@ -438,7 +431,11 @@ public final class ContentComponents {
         view.setSmooth(true);
         view.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         AccessibilitySupport.setAccessibleText(view, accessibleAlt);
-        if (prefWidth > 0) view.setFitWidth(prefWidth);
+        if (prefWidth > 0) {
+            frame.setMinWidth(0);
+            frame.setPrefWidth(prefWidth);
+            view.fitWidthProperty().bind(Bindings.min(prefWidth, frame.widthProperty()));
+        }
         if (maxHeight > 0) view.setFitHeight(maxHeight);
 
         Rectangle clip = new Rectangle();
