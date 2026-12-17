@@ -125,6 +125,7 @@ final class Values {
             this.library = library;
         }
 
+        OpenUIElement element() { return element; }
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
             // Most component reads are absent optional slots or immutable strings.

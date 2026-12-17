@@ -218,9 +218,14 @@ public final class OpenUIView extends VBox {
         for (String name : getUnresolvedReferences()) {
             lines.add("[parser] Unresolved reference: " + name);
         }
-        if (isIncomplete()) lines.add("[parser] Incomplete output.");
+        if (lines.length() == 0 && session.missingEntry()) {
+            lines.add("[parser] No entry statement.\nHint: Return OpenUI Lang with a root = Component(...) statement.");
+        } else if (isIncomplete()) lines.add("[parser] Incomplete output.");
         return lines.toString();
     }
+
+    /** FX thread only. Snapshot of provisional diagnostics, empty outside a stream. */
+    public List<OpenUIError> getStreamingErrors() { return session.streamingErrors(); }
 
     public ObservableList<OpenUIError> getErrors() { return errors.get(); }
     public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }

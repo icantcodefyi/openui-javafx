@@ -176,7 +176,7 @@ view.addStateListener(save);
 
 ### Detect an unusable reply
 
-A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing name or an absent entry is not an error, so `getErrors()` stays empty for those. Read four more properties on the FX thread once `streamingProperty()` turns false.
+A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing reference alone leaves `getErrors()` empty. At stream end, valid statements without a `root`, such as `$a = 1` or `a = TextContent("hey")`, produce `no-root`. If the parser finds no statement at all (empty text, `garbage` or `root =`), `getErrors()` stays empty and `correctionMessage()` asks for a root statement. Read four more properties on the FX thread once `streamingProperty()` turns false.
 
 | Property | Meaning |
 | --- | --- |
@@ -185,7 +185,7 @@ A model can return text that parses but shows nothing. `root = Stack([missing])`
 | `cyclicReferencesProperty()` / `getCyclicReferences()` | Sorted names that are defined but cannot resolve because they reach themselves, such as `[root]` for `root = Stack([root])`, or `[a, b]` for `a = Stack([b])` and `b = Stack([a])`. Each cycle also adds a `RuntimeError` to `getErrors()` that lists its path, such as `Reference cycle: a → b → a`. Empty while streaming. |
 | `incompleteProperty()` / `isIncomplete()` | True when the reply ended mid-statement, such as an unclosed call or string. What did arrive still renders. |
 
-No content together with unresolved references usually means the model forgot statements, so ask it again. Cyclic references mean it wrote statements that contain each other. No content and neither kind of reference means the reply was empty, or was not OpenUI at all.
+No content together with unresolved references usually means the model forgot statements, so ask it again. Cyclic references mean it wrote statements that contain each other. If neither kind of reference is present, check `correctionMessage()` to distinguish missing or malformed output from a valid empty layout.
 
 Up to v0.3.0, a name in a cycle was listed as unresolved, as if it were never defined, and the cycle produced no error.
 

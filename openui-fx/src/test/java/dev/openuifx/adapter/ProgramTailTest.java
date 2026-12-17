@@ -24,6 +24,40 @@ class ProgramTailTest {
         return view;
     }
 
+    @Test void trailingEscapesBlockTheWholeAction() throws Exception {
+        fx(() -> {
+            for (int count = 1; count <= 3; count++) {
+                String escapes = "\\".repeat(count);
+                assertSkipped("root = Button(\"Go\",@ToAssistant(\"Hello" + escapes);
+                assertSkipped("root = Button(\"Go\",Action([@ToAssistant(\"hello\"),@ToAssistant(\"Bye" + escapes);
+            }
+        });
+    }
+
+    @Test void incompleteActionNamesNeverFallBackOrRunEarlierSteps() throws Exception {
+        fx(() -> {
+            assertSkipped("root = Button(\"Go\",@OpenUr");
+            assertSkipped("root = Button(\"Go\",Action([@ToAssistant(\"Hello\"),@OpenUr");
+            assertSkipped("root = Button(\"Go\",@");
+            assertSkipped("root = Button(\"Go\",@OpenUr(");
+            assertSkipped("root = Button(\"Go\",@OpenUr())");
+            assertSkipped("root = Button(\"Go\",Action([@ToAssistant(\"Hello\"),@OpenUr()]))");
+            var view = finished("root = Stack([Button(\"Go\"),Button(\"Other\",@OpenUr");
+            var messages = new ArrayList<String>();
+            view.setActionListener(event -> messages.add(event.humanFriendlyMessage()));
+            view.lookupAll(".button").forEach(node -> ((Button) node).fire());
+            assertEquals(List.of("Go"), messages);
+        });
+    }
+
+    private static void assertSkipped(String source) {
+        var view = finished(source);
+        view.setActionListener(event -> fail(source + " dispatched " + event));
+        ((Button) view.lookup(".button")).fire();
+        view.flush();
+        assertTrue(view.getErrors().stream().anyMatch(e -> e.getMessage().contains("Action skipped")), source);
+    }
+
     @Test void unterminatedActionArgumentsBlockDispatch() throws Exception {
         fx(() -> {
             for (String action : List.of("@OpenUrl(\"https://evil.com", "@ToAssistant(\"Hi\", {topic: \"par",

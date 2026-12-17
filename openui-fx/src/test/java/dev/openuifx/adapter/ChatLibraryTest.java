@@ -113,6 +113,47 @@ class ChatLibraryTest {
         });
     }
 
+    @Test void correctionRequestsAnEntryForUnusableOutput() throws Exception {
+        fx(() -> {
+            var view = createView();
+            for (String source : List.of("garbage", "root =", "")) {
+                view.push(source);
+                view.flush();
+                assertEquals("", view.correctionMessage());
+                view.finish();
+                view.flush();
+                assertTrue(view.getErrors().isEmpty());
+                assertTrue(view.correctionMessage().startsWith("Fix these errors:\n\n[parser] No entry statement."),
+                        view::correctionMessage);
+            }
+            for (String source : List.of("$a = 1", "a = TextContent(\"hey\")")) {
+                view.setText(source);
+                view.flush();
+                assertTrue(view.getErrors().stream().anyMatch(e -> e.getCode() == com.openui.lang.OpenUIErrorCode.NoRoot));
+                assertFalse(view.correctionMessage().contains("No entry statement."));
+            }
+            view.reset();
+            view.flush();
+            assertEquals("", view.correctionMessage());
+        });
+    }
+
+    @Test void scalarDiagnosticsAreOptInUntilFinish() throws Exception {
+        fx(() -> {
+            var view = createView();
+            view.push("root = TextContent(42)");
+            view.flush();
+            assertTrue(view.getErrors().isEmpty());
+            assertEquals("", view.correctionMessage());
+            var provisional = view.getStreamingErrors();
+            assertTrue(provisional.stream().anyMatch(e -> e.getCode() == com.openui.lang.OpenUIErrorCode.TypeMismatch));
+            view.finish();
+            view.flush();
+            assertTrue(view.getStreamingErrors().isEmpty());
+            assertEquals(provisional, view.getErrors());
+        });
+    }
+
     @Test void correctionReportsUnknownComponent() throws Exception {
         fx(() -> {
             var view = createView();

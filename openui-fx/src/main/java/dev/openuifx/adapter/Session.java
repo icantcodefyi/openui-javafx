@@ -81,6 +81,8 @@ public final class Session {
     }
 
     public Map<String, Object> status() { return tools.status(); }
+    public boolean missingEntry() { return result() != null && !result().getHasRoot(); }
+    public List<OpenUIError> streamingErrors() { return streaming() ? List.copyOf(errors) : List.of(); }
     public List<OpenUIError> errors() { return streaming() ? List.of() : List.copyOf(errors); }
     /** Sorted names the program references without defining, as of the last render. */
     public List<String> unresolved() { return unresolved; }
@@ -191,21 +193,22 @@ public final class Session {
         return Collections.unmodifiableMap(values);
     }
 
-    void dispatch(ActionRef action, String label, Fields fields) {
+    void dispatch(ActionRef action, String label, Fields fields, Props props) {
         if (streaming() || result() == null) return;
+        boolean missing = action == null && props instanceof Values.Properties p && program.missingAction(p.element());
+        if (missing || action instanceof Plan candidate && program.truncated(candidate.value())) {
+            actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
+                    "Action skipped because of an incomplete action or unterminated string",
+                    null, null, null, null, null, null));
+            changed();
+            return;
+        }
         if (action == null) {
             if (!fields.validate()) changed();
             else if (label != null) emit("continue_conversation", label, Map.of(), fields);
             return;
         }
         if (!(action instanceof Plan plan)) return;
-        if (program.truncated(plan.value())) {
-            actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
-                    "Action skipped because an argument contains an unterminated string",
-                    null, null, null, null, null, null));
-            changed();
-            return;
-        }
         var steps = plan.value().getSteps();
         boolean submits = steps.stream().anyMatch(step -> step instanceof ActionStep.ContinueConversation
                 || step instanceof ActionStep.Custom

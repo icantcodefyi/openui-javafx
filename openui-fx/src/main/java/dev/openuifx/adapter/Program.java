@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Single-owner incremental parser. Only the live tail uses pending-statement semantics. */
 public final class Program {
@@ -84,22 +85,45 @@ public final class Program {
 
     private final Set<OpenUIActionPlanValue> unsafePlans = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private final Set<OpenUIElement> missingActions = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    boolean missingAction(OpenUIElement element) { return missingActions.contains(element); }
     boolean truncated(OpenUIActionPlanValue plan) { return unsafePlans.contains(plan); }
     boolean truncated(String value) { return truncated.contains(value); }
+
+    private static final Pattern ACTION_TAIL = Pattern.compile("@[A-Za-z0-9_]*+(?:\\s*+\\(\\s*+)?([)\\]\\s]*)$");
 
     void trackTruncation(OpenUIElement root, EvaluationContext context) {
         truncated.clear();
         unsafePlans.clear();
-        if (streaming || root == null || !result.getMeta().getIncomplete()) return;
+        missingActions.clear();
+        if (streaming || root == null) return;
+        boolean unknownCall = result.getMeta().getErrors().stream()
+                .anyMatch(error -> error.getCode() == OpenUIErrorCode.UnknownFunction);
+        if (!result.getMeta().getIncomplete() && !unknownCall) return;
 
         // Probe only the source tail. Inside a literal the suffix becomes part of
         // that expression (even an empty concatenand), otherwise it is an identifier.
         String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
-        String source = text().stripTrailing() + marker;
+        String tail = text().stripTrailing();
+        // A pending escape (including a partial Unicode escape) must not eat the marker.
+        String source = tail + "0000" + marker;
         TokenList tokens = Lexer.INSTANCE.tokenize(source);
         int last = tokens.getSize() - 1;
         while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
-        if (last < 0 || tokens.kind(last) != TokenKind.Str || !tokens.valueString(last).endsWith(marker)) return;
+        if (last < 0) return;
+        if (tokens.kind(last) != TokenKind.Str || !tokens.valueString(last).endsWith(marker)) {
+            // A dangling @name evaluates to null or disappears from Action([...]).
+            // Substitute a real step to locate just the affected slot or sequence.
+            var call = ACTION_TAIL.matcher(tail);
+            if (!call.find()) return;
+            String closing = call.group(1);
+            if (!closing.isBlank()) {
+                if (!unknownCall) return;
+                closing = closing.stripLeading().substring(1);
+            }
+            source = tail.substring(0, call.start()) + "@ToAssistant(\"" + marker + "\")" + closing;
+        }
 
         var probe = library.parse(source);
         var state = new Store();
@@ -132,6 +156,8 @@ public final class Program {
                 } else if (!step.equals(a.getSteps().get(i))) unsafePlans.add(a);
             }
         } else if (original instanceof OpenUIElement a && marked instanceof OpenUIElement b) {
+            if (!(a.getProps().get("action") instanceof OpenUIActionPlanValue)
+                    && b.getProps().get("action") instanceof OpenUIActionPlanValue) missingActions.add(a);
             collect(a.getProps(), b.getProps(), marker, seen);
         } else if (original instanceof OpenUIObject a && marked instanceof OpenUIObject b) {
             for (String name : a.getKeys()) collect(a.get(name), b.get(name), marker, seen);

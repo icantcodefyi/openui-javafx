@@ -13,7 +13,7 @@ OPENUI/FX passes both levels of the [upstream fixtures](https://github.com/thesy
 
 [UpstreamDiffTest](../openui-fx/src/test/java/dev/openuifx/adapter/UpstreamDiffTest.java) matched **17,286/17,286** states from TypeScript `@openuidev/lang-core` 1.3.0. The [offline corpus](../tools/upstream-diff/) covers 58 fixture programs and seven demos, one UTF-16 code unit per push. It compares the evaluated root, declared state, structural errors, unresolved names and incomplete and streaming flags. **Every prefix precedes the end signal**, including the last character. This comparison excludes editing patches and the validation-only case.
 
-[ProductionPrefixTest](../openui-fx/src/test/java/dev/openuifx/adapter/ProductionPrefixTest.java) separately compares streaming JavaFX controls with fresh JavaFX renders. It made **89,640 identity checks** on surviving nodes, including finished renders. Of 17,286 prefixes, 9,895 matched directly and another 5,884 matched after aligning the visible tab or accordion section. The remaining differences were 1,476 waiting messages, 30 deferred notices and one pending redefinition. All 65 finished views matched with sections aligned.
+[ProductionPrefixTest](../openui-fx/src/test/java/dev/openuifx/adapter/ProductionPrefixTest.java) separately compares streaming JavaFX controls with fresh JavaFX renders. It made **89,634 identity checks** on surviving nodes, including finished renders. Of 17,286 prefixes, 9,895 matched directly and another 5,884 matched after aligning the visible tab or accordion section. The remaining differences were 1,476 waiting messages, 30 deferred notices and one pending redefinition. All 65 finished views matched with sections aligned.
 
 ## Written specification
 
@@ -28,9 +28,15 @@ The table describes tested behavior against the [pinned language specification](
 | §5 State and forms | State, binding, validation and interaction cases pass. |
 | §6 Data and actions | Interaction cases pass. The [catalog adapter](../openui-fx/src/main/java/dev/openuifx/adapter/Catalog.java) preserves plain action arrays as data under §6.3. |
 | §7 Incremental editing | Edit fixtures pass, including merged statement order. |
-| §8 Errors and recovery | Error fixtures pass. Comparisons cover specified structural fields and exclude diagnostic wording. |
+| §8 Errors and recovery | Error fixtures pass. Comparisons cover specified structural fields and exclude diagnostic wording. The view defers publication of diagnostics (§8.2). |
 | §9 Program tree and serialization | Canonical tree checks and the fixture round trip pass. Arbitrary source fidelity is outside that check. |
 | §10 Client checklist | Partially verified by the suites above and renderer failure tests. The grammar and evaluation exceptions below remain. |
+
+### Streaming diagnostics (§8.2)
+
+Section 8.2 defers `no-root` and enum checks until stream end and runs scalar type checks during streaming. The JavaFX view deliberately defers **all** structured diagnostics in `getErrors()` and `errorsProperty()` to avoid reporting transient errors from partial prefixes. A streaming flush clears the published list. The flush after `finish()` publishes the final diagnostics. A complete replacement via `setText()` also publishes on flush.
+
+On the FX thread, `getStreamingErrors()` returns an immutable snapshot of the provisional diagnostics available after the latest streaming flush. For example, `root = TextContent(42)` already reports a type mismatch there. Outside a stream this accessor returns an empty list. Unresolved references and the incomplete flag remain observable during streaming. Cycle classification waits for stream end, and `correctionMessage()` stays empty until then.
 
 ### Rule 7 at stream end
 
