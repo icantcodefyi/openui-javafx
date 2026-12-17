@@ -297,7 +297,7 @@ class ModalImageAndViewportTraversalTest {
     }
 
     @Test
-    void imageGalleryPreviewCopiesViewStylesheetsAndClosesOnReset() {
+    void imageGalleryPreviewTracksThemeCopiesStylesheetsAndClosesOnReset() {
         FxTestSupport.runOnFxAndWait(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
             Scene hostScene = new Scene(view, 800, 600);
@@ -307,9 +307,19 @@ class ModalImageAndViewportTraversalTest {
             hostStage.show();
 
             Set<Window> beforeWindows = Set.copyOf(Window.getWindows());
+            ComponentSupport.setImageLoader(url -> new WritableImage(10, 10));
             try {
+                view.setTheme(new Theme() {
+                    public String accent() { return "#FF00AA"; }
+                    public String foreground() { return Themes.DARK.foreground(); }
+                    public String muted() { return Themes.DARK.muted(); }
+                    public String surface() { return Themes.DARK.surface(); }
+                    public String border() { return Themes.DARK.border(); }
+                    public List<String> palette() { return List.of(accent()); }
+                    public boolean dark() { return true; }
+                });
                 view.setText("""
-                        root = ImageGallery([{src: "", alt: "Sample Photo", details: "Detail caption"}])
+                        root = ImageGallery([{src: "https://example.com/a.png", alt: "Sample"}])
                         """);
                 view.flush();
                 hostScene.getRoot().applyCss();
@@ -329,11 +339,23 @@ class ModalImageAndViewportTraversalTest {
                 assertTrue(previewSheets.stream().anyMatch(s -> s.contains("openui-fx-components.css")),
                         "Gallery preview must copy openui-fx-components.css from OpenUIView");
 
+                Parent wrapper = preview.getScene().getRoot();
+                assertTrue(wrapper.getStyle().contains("-oui-accent: #FF00AA"));
+                assertTrue(wrapper.getStyleClass().contains("openui-dark"));
+                view.setDark(false);
+                view.flush();
+                assertTrue(preview.isShowing());
+                assertTrue(wrapper.getStyle().isEmpty());
+                assertFalse(wrapper.getStyleClass().contains("openui-dark"));
+                assertFalse(wrapper.getStyleClass().contains("dark"));
+
                 // Unmounting gallery closes preview Stage cleanly
                 view.reset();
                 view.flush();
                 assertFalse(preview.isShowing(), "Gallery preview Stage should close when owner leaves scene");
             } finally {
+                ComponentSupport.setImageLoader(null);
+                ComponentSupport.clearImageCache();
                 view.reset();
                 view.flush();
                 closeExtraStages(beforeWindows, hostStage);

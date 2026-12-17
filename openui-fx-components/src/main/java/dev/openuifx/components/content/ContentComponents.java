@@ -221,7 +221,13 @@ public final class ContentComponents {
 
     private static final class CalloutState {
         PauseTransition dismissTimer;
-        boolean wasVisible;
+        Binding binding;
+
+        void stop() {
+            if (dismissTimer != null) dismissTimer.stop();
+            dismissTimer = null;
+            binding = null;
+        }
     }
 
     public static final class CalloutComponent implements FxComponent {
@@ -246,7 +252,13 @@ public final class ContentComponents {
             HBox.setHgrow(body, Priority.ALWAYS);
 
             box.getChildren().addAll(iconSlot, body);
-            box.getProperties().put("openui.callout.state", new CalloutState());
+            CalloutState state = new CalloutState();
+            box.getProperties().put("openui.callout.state", state);
+            box.sceneProperty().addListener((obs, oldScene, scene) -> {
+                if (state.dismissTimer == null) return;
+                if (scene == null) state.dismissTimer.stop();
+                else state.dismissTimer.playFromStart();
+            });
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -297,18 +309,18 @@ public final class ContentComponents {
             boolean visible = true;
             if (visBinding != null) {
                 visible = ComponentSupport.isTruthy(ctx.read(visBinding));
-                if (visible && !state.wasVisible) {
-                    if (state.dismissTimer != null) state.dismissTimer.stop();
-                    PauseTransition pt = new PauseTransition(Duration.seconds(3));
-                    pt.setOnFinished(e -> ctx.write(visBinding, false));
-                    pt.play();
-                    state.dismissTimer = pt;
-                } else if (!visible && state.dismissTimer != null) {
-                    state.dismissTimer.stop();
-                }
-                state.wasVisible = visible;
             } else if (node.props().has("visible")) {
                 visible = ComponentSupport.isTruthy(node.props().raw("visible"));
+            }
+
+            if (!visible || ctx.isStreaming() || visBinding == null) {
+                state.stop();
+            } else if (!visBinding.equals(state.binding)) {
+                state.stop();
+                state.binding = visBinding;
+                state.dismissTimer = new PauseTransition(Duration.seconds(3));
+                state.dismissTimer.setOnFinished(e -> ctx.write(visBinding, false));
+                if (box.getScene() != null) state.dismissTimer.play();
             }
 
             box.setVisible(visible);
@@ -548,6 +560,7 @@ public final class ContentComponents {
                 if (idx == pool.size()) pool.add(new GalleryTile(ctx));
                 GalleryTile slot = pool.get(idx);
                 slot.ctx = ctx;
+                if (slot.preview != null) BoundedDialog.applyTheme(slot.preview, ctx);
                 slot.src = src;
                 slot.title = effectiveAlt;
                 slot.details = details;
@@ -582,6 +595,7 @@ public final class ContentComponents {
             String src = "";
             String title = "";
             String details = "";
+            StackPane preview;
 
             GalleryTile(RenderContext ctx) {
                 this.ctx = ctx;
@@ -595,13 +609,19 @@ public final class ContentComponents {
                 altLabel.setWrapText(true);
                 detailsLabel.getStyleClass().add("openui-image-caption");
                 detailsLabel.setWrapText(true);
-                Runnable openPreview = () -> openGalleryPreview(tile, src, title, details, this.ctx);
+                Runnable openPreview = () -> openGalleryPreview(this);
                 tile.setOnMouseClicked(e -> openPreview.run());
                 tile.setOnFire(openPreview);
             }
         }
 
-        private static void openGalleryPreview(Node owner, String src, String title, String details, RenderContext ctx) {
+        private static void openGalleryPreview(GalleryTile slot) {
+            if (slot.preview != null) return;
+            Node owner = slot.tile;
+            String src = slot.src;
+            String title = slot.title;
+            String details = slot.details;
+            RenderContext ctx = slot.ctx;
             javafx.scene.Scene ownerScene = owner.getScene();
             if (ownerScene == null || ownerScene.getWindow() == null) return;
             javafx.stage.Stage stage = new javafx.stage.Stage();
@@ -636,9 +656,8 @@ public final class ContentComponents {
             sheet.getChildren().addAll(header, BoundedDialog.scroller(body));
             StackPane wrapper = new StackPane(sheet);
             wrapper.getStyleClass().addAll("openui-fx", "openui-root");
-            if (ComponentSupport.isDark(ctx)) {
-                wrapper.getStyleClass().addAll("dark", "openui-dark");
-            }
+            BoundedDialog.applyTheme(wrapper, ctx);
+            slot.preview = wrapper;
             wrapper.setPadding(new Insets(16));
             javafx.scene.Scene modalScene = new javafx.scene.Scene(wrapper);
             modalScene.getStylesheets().addAll(ComponentSupport.collectStylesheets(owner));
@@ -649,7 +668,10 @@ public final class ContentComponents {
                 if (newS == null && stage.isShowing()) stage.close();
             };
             owner.sceneProperty().addListener(detachListener);
-            stage.setOnHidden(e -> owner.sceneProperty().removeListener(detachListener));
+            stage.setOnHidden(e -> {
+                owner.sceneProperty().removeListener(detachListener);
+                slot.preview = null;
+            });
             stage.setScene(modalScene);
             stage.show();
             BoundedDialog.fit(stage, true);

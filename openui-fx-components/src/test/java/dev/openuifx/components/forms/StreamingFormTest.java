@@ -157,6 +157,21 @@ class StreamingFormTest {
         });
     }
 
+    @Test void emptyTypeToEmailPreservesTypingAndFocus() {
+        show("root = Input(\"email\", \"you@x.com\", \"", ".openui-input");
+        runOnFxAndWait(() -> {
+            assertFalse(control instanceof PasswordField);
+            type("alice@");
+            view.push("email\")");
+            view.flush();
+            assertFocus();
+            finish("");
+            var field = (TextInputControl) control;
+            assertEquals("alice@", field.getText());
+            assertEquals(6, field.getCaretPosition());
+        });
+    }
+
     @Test void passwordPrefixMasksTypingAndPreservesSelection() {
         String prefix = "root = Stack([Input(\"pw\",\"Enter\",\"pass";
         String suffix = "word\")])";
