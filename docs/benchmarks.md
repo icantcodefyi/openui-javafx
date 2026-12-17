@@ -1,5 +1,18 @@
 # Token to frame on JavaFX
 
+## Skipping unchanged components
+
+On the 2,000-statement fleet, median ready p95 fell **10.6%** and FX-thread allocation per push fell **11.7%**. Reuse includes both successful in-place updates and unchanged nodes retained without an update.
+
+| Renderer | Core p95 (ms) | Ready p95 (ms) | KiB/push | Reuse |
+| --- | ---: | ---: | ---: | ---: |
+| Before (`afd2b09`) | 2.872 | 4.449 | 4280.0 | 98.91% |
+| With skipping | 2.355 | 3.978 | 3779.3 | 98.91% |
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` in three fresh JVMs per version on the M4 Pro described below, alternating versions with the baseline first. Each run warms up once and measures 585 pushes of up to 512 characters across three streams. The table reports the median of each statistic. Individual ready p95s were 4.358, 4.449 and 5.667 ms before and 3.912, 5.050 and 3.978 ms after. The ranges overlap.
+
+For the 200-row typing case, changing the bound input from empty to `hello` reduced text renderer updates from **200 to 0**. The root stack updates once and none of the 200 row stacks update. The test measures calls, not elapsed time. Run `./gradlew :openui-fx:test --tests '*RendererTest.typingSkipsUnchangedRows'` to reproduce the current count.
+
 ## Focused fleet comparison
 
 At 2,000 statements the median run's p95 time through layout fell from **6.126 to 4.297 ms** and FX-thread allocation fell **57%**. At 200 statements the difference through layout was small and total p95 increased slightly. The snapshot still dominates elapsed time.
@@ -37,7 +50,7 @@ On the unmodified renderer the default full run with `-Pprofile` yielded 471 JFR
 | Separate evaluateRoot call | 1 |
 | Other | 1 |
 
-Content and Markdown had no separate core execution samples at this resolution. Some resolution happens within the parser build. The parser already stores completed statements incrementally. Caching by statement text alone would miss changes to dependencies. Component updates still run each frame to preserve custom renderer callbacks, state and form registration.
+Content and Markdown had no separate core execution samples at this resolution. Some resolution happens within the parser build. The parser already stores completed statements incrementally. Caching by statement text alone would miss changes to dependencies. At the time of this comparison, component updates still ran each frame to preserve custom renderer callbacks, state and form registration.
 
 JFR allocation samples pointed to the two identity maps created for each prop read. Returning absent slots and strings directly, delaying the property cache and sizing conversion collections for small inputs reduced 2,000-statement allocation to 4476.5 KiB/push in one intermediate run (3.275 ms core p95). Reusing checked immutable child lists, skipping paths in element-free arrays and keeping row caches on identity-prefix appends brought it to 4260.2 KiB/push. These latter changes were measured together. No speedup is attributed to an individual change in that group.
 

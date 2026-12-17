@@ -61,10 +61,13 @@ class RendererTest {
     // Upstream: R001, R002, R045, R097, R099, R160, R250, R251, R252, R262, R291, R367, R384, R388, R389
     @Test void declarationCompletesAndEditsSurviveReplacement() throws Exception {
         fx(() -> {
+            var defaults = new ArrayList<Map<String,Object>>();
+            view.addStateListener(defaults::add);
             push(PROGRAM.substring(0, PROGRAM.indexOf("Ada") + 2));
             assertEquals("Ad", view.getState().get("$name"));
             push("a\"\n");
             finish();
+            assertTrue(defaults.isEmpty());
             assertEquals("ADA", label("greeting"));
             var events = new ArrayList<Map<String, Object>>();
             view.addStateListener(events::add);
@@ -128,7 +131,7 @@ class RendererTest {
             assertEquals("abc", input().getText());
             state(Map.of("$name", "direct"));
             assertEquals("direct", field.getText());
-            assertEquals(4, events.size());
+            assertEquals(3, events.size());
         });
     }
 
@@ -148,13 +151,13 @@ class RendererTest {
             view.addStateListener(events::add);
             field.setText("after");
             view.flush();
-            var stored = Map.of("email", Map.of("value", "after", "componentType", "input"));
+            var stored = Map.of("email", Map.of("value", "after"));
             assertEquals(List.of(page ? stored : Map.of("profile", stored)), events);
             state(page ? email : Map.of("profile", email));
             assertEquals("before", field.getText());
             assertSame(field, input());
             assertSame(field, app.stage.getScene().getFocusOwner());
-            assertEquals(2, events.size());
+            assertEquals(1, events.size());
         });
     }
 
@@ -174,7 +177,7 @@ class RendererTest {
             assertEquals("profile", event.get("formName"));
             assertEquals(Map.of("profile", Map.of("email", Map.of("value", "Ada", "componentType", "input"))),
                     event.get("formState"));
-            assertEquals(event.get("formState"), view.getState());
+            assertEquals(Map.of("profile", Map.of("email", Map.of("value", "Ada"))), view.getState());
         });
     }
 
@@ -198,7 +201,9 @@ class RendererTest {
             assertEquals("This field is required", ((TextField) app.find("b")).getPromptText());
             app.type("b","two");
             app.click("send");
-            assertEquals(view.getState(), app.events.get(0).get("formState"));
+            assertEquals(Map.of("f", Map.of("a", Map.of("value","one"), "b", Map.of("value","two"))), view.getState());
+            assertEquals(Map.of("f", Map.of("a", Map.of("value","one","componentType","input"),
+                    "b", Map.of("value","two","componentType","input"))), app.events.get(0).get("formState"));
         });
     }
 
@@ -209,6 +214,8 @@ class RendererTest {
         fx(() -> {
             var surface = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             var seen = new ArrayList<Map<String, Object>>();
+            var edits = new ArrayList<Map<String, Object>>();
+            surface.addStateListener(edits::add);
             surface.streamingProperty().addListener((o, old, streaming) -> {
                 if (!streaming) seen.add(surface.getState());
             });
@@ -220,7 +227,8 @@ class RendererTest {
             assertTrue(surface.getState().isEmpty());
             surface.finish();
             surface.flush();
-            assertEquals(List.of(Map.of("prefs", Map.of("value", List.of("java"), "componentType", "chips"))), seen);
+            assertEquals(List.of(Map.of("prefs", Map.of("value", List.of("java")))), seen);
+            assertTrue(edits.isEmpty());
             var edited = Map.of("value", List.of("other"));
             surface.setState(Map.of("prefs", edited));
             surface.flush();
@@ -638,7 +646,14 @@ class RendererTest {
     // Upstream: R086, R115, R284, R376, R392
     @Test void unchangedSiblingAndStateReaderKeepTheirNativeNodes() throws Exception {
         fx(() -> {
-            var probe = new Probe();
+            var visits = new ArrayList<String>();
+            var probe = new Probe() {
+                public boolean update(Node node, UINode ui, RenderContext ctx) {
+                    visits.add(ui.props().string("text"));
+                    ((Label) node).setText("Text/" + ui.props().string("text"));
+                    return true;
+                }
+            };
             app.registry.register("Text",probe);
             push("$name = \"one\"\nroot = Stack([a,b,field])\na = Text($name)\nfield = Input(\"n\", null, $name)\nb = Text(\"t");
             var children = ((VBox)app.find("root")).getChildren();
@@ -649,10 +664,13 @@ class RendererTest {
             finish();
             assertEquals("Text/two three four",((Label)children.get(1)).getText());
             assertEquals(0,changes.get());
+            assertEquals(1, Collections.frequency(visits, "one"));
+            visits.clear();
             input().setText("new");
             view.flush();
             assertEquals(1,changes.get());
             assertEquals("Text/new",a.getText());
+            assertEquals(List.of("new"), visits);
             assertSame(a,children.get(0));
             assertEquals(2,probe.creates);
         });
@@ -710,6 +728,7 @@ class RendererTest {
             assertEquals("Text/ok",good.getText());
             app.load(source.replace("ok","fixed"));
             assertTrue(view.getErrors().isEmpty());
+            assertNotSame(good,children.get(0));
             assertEquals("Text/fixed",((Label)children.get(0)).getText());
         });
     }
@@ -854,23 +873,24 @@ class RendererTest {
             assertEquals(List.of(OpenUIErrorCode.UnknownComponent),errors);
             assertEquals("Go",actions.get(0).humanFriendlyMessage());
             assertTrue(app.events.isEmpty());
-            assertEquals(List.of(Map.of("q",Map.of("value","x","componentType","input"))),states);
+            assertEquals(List.of(Map.of("q",Map.of("value","x"))),states);
         });
     }
 
     // Upstream: R001, R252, R262, R389
-    @Test void snapshotsIncludeDeclarationsAndHydration() throws Exception {
+    @Test void defaultsAndHydrationAreSilent() throws Exception {
         fx(() -> {
             var frames = new ArrayList<Map<String,Object>>();
             view.addStateListener(frames::add);
             app.load(PROGRAM);
             state(Map.of("$name","restored"));
-            assertEquals(List.of(Map.of("$name","Ada"),Map.of("$name","restored")),frames);
+            assertTrue(frames.isEmpty());
+            assertEquals("restored",input().getText());
         });
     }
 
     // Upstream: R391
-    @Test void formEditsSurviveDeclarationChangesUntilExplicitRestore() throws Exception {
+    @Test void restoredFieldsReapplyOnlyOnDeclarationChanges() throws Exception {
         fx(() -> {
             var saved = Map.of("free",Map.of("value","restored"));
             view.setState(saved);
@@ -881,7 +901,7 @@ class RendererTest {
             app.load(source + "\n");
             assertEquals("edited",input().getText());
             app.load(source.replace("\"a\"","\"b\""));
-            assertEquals("edited",input().getText());
+            assertEquals("restored",input().getText());
             state(saved);
             assertEquals("restored",input().getText());
         });
@@ -904,8 +924,8 @@ class RendererTest {
             view.flush();
             app.click("send");
             assertEquals(2,states.size());
-            assertEquals(Map.of("f",Map.of("n",Map.of("value","ab","componentType","input"))),states.get(1));
-            assertEquals(states.get(1),app.events.get(0).get("formState"));
+            assertEquals(Map.of("f",Map.of("n",Map.of("value","ab"))),states.get(1));
+            assertEquals(Map.of("f",Map.of("n",Map.of("value","ab","componentType","input"))),app.events.get(0).get("formState"));
         });
     }
 
@@ -1044,10 +1064,19 @@ class RendererTest {
     }
 
     // Upstream: R114, R297, R393
-    @Test void longReplyUpdatesEveryRendererButPreservesNativeRows() throws Exception {
+    @Test void typingSkipsUnchangedRows() throws Exception {
         fx(() -> {
             var probe = new Probe();
             app.registry.register("Text",probe);
+            var stacks = new AtomicInteger();
+            var stack = app.registry.get("Stack").orElseThrow();
+            app.registry.register("Stack", new FxComponent() {
+                public Node create(UINode ui, RenderContext ctx) { return stack.create(ui, ctx); }
+                public boolean update(Node node, UINode ui, RenderContext ctx) {
+                    stacks.incrementAndGet();
+                    return stack.update(node, ui, ctx);
+                }
+            });
             var rows = new StringJoiner(",");
             for (int i = 0; i < 200; i++) rows.add("Stack([Text(\"r" + i + "\")])");
             app.load("$q = \"\"\nroot = Stack([Input(\"q\",null,$q)," + rows + "])");
@@ -1056,7 +1085,8 @@ class RendererTest {
             input().setText("hello");
             view.flush();
             assertEquals(Map.of("$q","hello"),view.getState());
-            assertEquals(200,probe.streaming.size());
+            assertEquals(0,probe.streaming.size());
+            assertEquals(1, stacks.get());
             assertEquals(200,probe.creates);
         });
     }
@@ -1092,7 +1122,7 @@ class RendererTest {
                 assertEquals(old,children.subList(1,children.size()));
                 assertEquals(1,additions.get());
                 assertEquals(0,removals.get());
-                assertEquals(count+1,probe.streaming.size());
+                assertEquals(1,probe.streaming.size());
             }
         });
     }
@@ -1125,9 +1155,9 @@ class RendererTest {
             var optional = dev.openuifx.adapter.Program.library(spec.replace("\"root\": \"Stack\",",""));
             assertNull(optional.getRootName());
             assertTrue(optional.getComponentNames().contains("Stack"));
-            var invalid = dev.openuifx.adapter.Program.library(spec.replace("\"root\": \"Stack\"","\"root\": \"Missing\""));
-            assertEquals("Missing",invalid.getRootName());
-            assertFalse(invalid.getComponentNames().contains("Missing"));
+            var error = assertThrows(IllegalArgumentException.class, () ->
+                    dev.openuifx.adapter.Program.library(spec.replace("\"root\": \"Stack\"","\"root\": \"Missing\"")));
+            assertEquals("Root component \"Missing\" was not found in components", error.getMessage());
         });
     }
 
@@ -1139,9 +1169,11 @@ class RendererTest {
                 view.setState(snapshot);
             });
             push(PROGRAM);
+            input().setText("Grace");
+            view.flush();
             view.flush();
             assertFalse(view.isStreaming());
-            assertEquals(Map.of("$name","Ada"),view.getState());
+            assertEquals(Map.of("$name","Grace"),view.getState());
         });
     }
 
@@ -1229,5 +1261,207 @@ class RendererTest {
             });
         }
         assertEquals(1,failures.get());
+    }
+
+    // Upstream: R115, R392
+    @Test void readersTrackOnlyTheirBindingOrFormField() throws Exception {
+        fx(() -> {
+            var reads = new ArrayList<String>();
+            app.registry.register("Text", new Probe() {
+                public boolean update(Node node, UINode ui, RenderContext ctx) {
+                    String key = ui.props().string("text");
+                    reads.add(key);
+                    var value = key.startsWith("$") ? ctx.read(new Binding(key)) : ctx.form().value(key);
+                    ((Label)node).setText(String.valueOf(value));
+                    return true;
+                }
+            });
+            push("$q = \"\"\nroot = Stack([Input(\"x\"),Stack([Text(\"x\"),Text(\"x\"),Text(\"$q\")]),b])\nb = Button(\"t");
+            assertEquals(List.of("x","x","$q"), reads);
+            reads.clear();
+            for (char c : "wo three\")".toCharArray()) push(String.valueOf(c));
+            finish();
+            assertTrue(reads.isEmpty());
+            input().setText("typed");
+            view.flush();
+            assertEquals(List.of("x","x"), reads);
+            var row = (VBox)((VBox)app.find("root")).getChildren().get(1);
+            for (int i = 0; i < 2; i++) assertEquals("typed", ((Label)row.getChildren().get(i)).getText());
+            reads.clear();
+            state(Map.of("$q","Ann"));
+            assertEquals(List.of("$q"), reads);
+            assertEquals("Ann", ((Label)row.getChildren().get(2)).getText());
+            reads.clear();
+            view.setDark(true);
+            view.flush();
+            assertEquals(List.of("x","x","$q"), reads);
+        });
+    }
+
+    // Upstream: R012, R070, R319, R320
+    @Test void failedInstanceRemountsOnUnrelatedEdit() throws Exception {
+        fx(() -> {
+            var probe = new Probe() {
+                public boolean update(Node node, UINode ui, RenderContext ctx) {
+                    if (node.getUserData() != null) throw failure;
+                    return super.update(node, ui, ctx);
+                }
+            };
+            app.registry.register("Text", probe);
+            String source = "root = Stack([Text(\"ok\"),Input(\"q\")])";
+            app.load(source);
+            var children = ((VBox)app.find("root")).getChildren();
+            var original = children.get(0);
+            view.setDark(true);
+            view.flush();
+            renderFailure();
+            assertSame(original,children.get(0));
+            input().setText("a");
+            view.flush();
+            assertTrue(view.getErrors().isEmpty());
+            assertNotSame(original,children.get(0));
+            assertEquals("Text/ok", ((Label)children.get(0)).getText());
+            assertEquals(2,probe.creates);
+        });
+    }
+
+    // Upstream: R161, R162, R163, R164, R165
+    @Test void unframedProgramsPreserveSource() throws Exception {
+        fx(() -> {
+            for (String source : Arrays.asList(null, "", "  \n", "root = Text(\"Hello\")",
+                    "```openui-lang\nroot = Text(\"Hello\")\n```\n")) {
+                view.reset();
+                if (source != null) view.setText(source);
+                view.flush();
+                assertEquals(Objects.requireNonNullElse(source,""), view.getText());
+                view.reset();
+                push(Objects.requireNonNullElse(source,""));
+                assertEquals(Objects.requireNonNullElse(source,""), view.getText());
+                finish();
+                assertEquals(Objects.requireNonNullElse(source,""), view.getText());
+            }
+        });
+    }
+
+    // Upstream: R122
+    @Test void storedMessageShowsContent() throws Exception {
+        fx(() -> {
+            app.load("]]>openui:content\nroot = Text(\"hi\")\n]]>openui:context\n[{}]\n]]>openui:end");
+            assertEquals("hi", label("root"));
+        });
+    }
+
+    // Upstream: R197, R198, R199, R200, R201, R202
+    @Test void markersRemainLiteral() throws Exception {
+        fx(() -> {
+            var programs = Map.of(
+                    "root = Text(\"]]>openui:scripts\")\n", "]]>openui:scripts",
+                    "root = Text(']]>openui:end')\n", "]]>openui:end",
+                    "root = Text(\"An escaped quote: \\\" and marker: ]]>openui:end\")\n", "An escaped quote: \" and marker: ]]>openui:end",
+                    "root = Text(\"A trailing backslash: \\\\\")\n", "A trailing backslash: \\",
+                    "// Ignore \"]]>openui:scripts\nroot = Text(\"Hello\")\n", "Hello",
+                    "# Ignore ' ]]>openui:end\nroot = Text(\"Hello\")\n", "Hello");
+            programs.forEach((source, expected) -> {
+                app.load(source);
+                assertEquals(source, view.getText());
+                assertEquals(expected, label("root"));
+                assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
+                app.load("]]>openui:content\n" + source + "]]>openui:end");
+                assertEquals(source.stripTrailing(),view.getText());
+                assertEquals(expected, label("root"));
+                assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
+            });
+        });
+    }
+
+    // Upstream: R167, R171, R193, R194, R195
+    @Test void framedProgramShowsContentWithOrWithoutEnd() throws Exception {
+        fx(() -> {
+            String source = "]]>openui:content\n```openui-lang\nroot = Text(\"Hello\")\n```\n";
+            String scripts = "]]>openui:scripts {\"count\":1}\n"
+                    + "[{\"name\":\"sales_total\",\"code\":\"async ({ tools }) => tools.get_sales({})\"}]\n";
+            for (String tail : List.of("]]>openui:end", "", scripts, "]]>openui:unknown",
+                    "]]>openui:scripts {\"count\":0}\n[]\n]]>openui:end")) {
+                view.reset();
+                push(source + tail);
+                assertTrue(view.isStreaming());
+                finish();
+                assertFalse(view.isStreaming());
+                assertEquals("```openui-lang\nroot = Text(\"Hello\")\n```" + (tail.isEmpty() ? "\n" : ""), view.getText());
+                assertEquals("Hello", label("root"));
+                assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
+            }
+        });
+    }
+
+    // Upstream: R190, R191, R192
+    @Test void unfinishedHeadersAreNotContent() throws Exception {
+        fx(() -> {
+            for (String header : List.of("]]", "]]>openui:content?name=Sales")) {
+                view.reset();
+                push(header);
+                assertEquals("",view.getText());
+                assertFalse(view.hasContent());
+                assertTrue(view.getStreamingErrors().isEmpty(), view.getStreamingErrors().toString());
+            }
+            finish();
+            assertFalse(view.hasContent());
+            assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
+        });
+    }
+
+    // Upstream: R168, R169, R189, R204
+    @Test void framedProgramsUseLatestContentAcrossLineEndings() throws Exception {
+        fx(() -> {
+            String header = "]]>openui:content?name=Sales\n";
+            String source = header + "```openui-lang\nroot = Text(\"Hello\")\n```\n"
+                    + "]]>openui:scripts {\"count\":1}\n"
+                    + "[{\"name\":\"sales_total\",\"code\":\"async ({ tools }) => tools.get_sales({})\"}]\n]]>openui:end";
+            int start = source.indexOf("```");
+            int end = source.indexOf("]]>openui:scripts");
+            for (int i = 1; i <= source.length(); i++) {
+                push(source.substring(i - 1, i));
+                assertTrue(view.isStreaming());
+                assertTrue(view.getErrors().isEmpty());
+                assertEquals(source.substring(start, Math.max(start, Math.min(i, end))).stripTrailing(),
+                        view.getText().stripTrailing(), "prefix " + i);
+            }
+            finish();
+            assertTrue(view.getErrors().isEmpty());
+            assertEquals("Hello", label("root"));
+            app.load(header + "root = Text(\"Broken" + source);
+            assertEquals("Hello", label("root"));
+            assertEquals(source.substring(start,end).stripTrailing(),view.getText());
+            app.load(source.replace("\n","\r\n") + "\r\n");
+            assertEquals("Hello", label("root"));
+            assertTrue(view.getErrors().isEmpty());
+            app.load(source + "\n]]>openui:content\nroot = Text(\"Updated\")\n]]>openui:end");
+            assertEquals("Updated", label("root"));
+            assertEquals("root = Text(\"Updated\")", view.getText());
+            assertTrue(view.getErrors().isEmpty());
+        });
+    }
+
+    // Upstream: R392
+    @Test void registeredFieldsSkipUnrelatedChanges() throws Exception {
+        fx(() -> {
+            var delegate = app.registry.get("Input").orElseThrow();
+            var updates = new ArrayList<String>();
+            app.registry.register("Input", new FxComponent() {
+                public Node create(UINode ui, RenderContext ctx) { return delegate.create(ui, ctx); }
+                public boolean update(Node node, UINode ui, RenderContext ctx) {
+                    updates.add(ui.props().string("name"));
+                    return delegate.update(node, ui, ctx);
+                }
+            });
+            push("root = Stack([a,b,c])\na = Input(\"x\")\nb = Input(\"y\")\nc = Text(\"s");
+            for (char c : "treaming text\")".toCharArray()) push(String.valueOf(c));
+            finish();
+            assertTrue(updates.isEmpty());
+            app.type("a","typed");
+            view.flush();
+            assertEquals(List.of("x"), updates);
+            assertEquals("typed", ((TextField)app.find("a")).getText());
+        });
     }
 }

@@ -199,7 +199,7 @@ class RenderBoundaryTest {
             assertNotNull(inner);
 
             fail.set(true);
-            view.setText(good.replace("sibling", "sibling 2"));
+            view.setText(good.replace("sibling", "sibling 2").replace("inside", "changed"));
             view.flush();
             assertSame(card, find(view, n -> n.getStyleClass().contains("flaky")), "last good node kept");
             assertSame(card, inner.getParent(), "its subtree stays attached");
@@ -212,7 +212,7 @@ class RenderBoundaryTest {
             fail.set(false);
             view.setText(good);
             view.flush();
-            assertSame(card, find(view, n -> n.getStyleClass().contains("flaky")));
+            assertNotSame(card, find(view, n -> n.getStyleClass().contains("flaky")));
             assertSame(inner, find(view, n -> n instanceof Label l && "inside".equals(l.getText())));
             assertTrue(view.getErrors().stream().noneMatch(e -> e.getCode() == OpenUIErrorCode.RenderError));
         });

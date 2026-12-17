@@ -36,7 +36,7 @@ final class Fields implements FormScope {
         return session.store.get(name) instanceof OpenUIObject o ? o : EMPTY;
     }
 
-    private OpenUIValue current(String field) {
+    OpenUIValue current(String field) {
         var registration = registered.get(field);
         if (registration != null && registration.binding != null)
             return session.store.get(registration.binding.stateName());
@@ -53,9 +53,8 @@ final class Fields implements FormScope {
 
     public void previewValue(String field, Object value) {
         if (name != null) return;
-        var registration = registered.get(field);
-        var entry = of(Map.of("componentType", registration == null ? "input" : registration.type,
-                "value", of(value)));
+        session.markEdit();
+        var entry = of(Map.of("value", of(value)));
         StreamingEdits.forSession(session).preview(field, unwrap(entry));
         session.changed();
     }
@@ -76,8 +75,7 @@ final class Fields implements FormScope {
             session.write(registration.binding.stateName(), of(value), false);
             return;
         }
-        var wrapped = of(Map.of("componentType", registration == null ? "input" : registration.type,
-                "value", of(value)));
+        var wrapped = of(Map.of("value", of(value)));
         if (name == null) session.write(field, wrapped, false);
         else {
             var fields = new LinkedHashMap<String, Object>(map(values()));
@@ -114,16 +112,21 @@ final class Fields implements FormScope {
     }
 
     Map<String, Object> payload() {
-        if (name == null) return session.pageState();
-        var data = new LinkedHashMap<>(map(values()));
+        // Submission metadata belongs to the field registration, not the saved value.
+        var data = new LinkedHashMap<>(name == null ? session.pageState() : map(values()));
         registered.forEach((field, registration) -> {
-            if (registration.binding != null) {
+            if (registration.binding == null && data.get(field) instanceof Map<?, ?> entry
+                    && entry.containsKey("value") && !entry.containsKey("componentType")) {
+                var item = new LinkedHashMap<Object, Object>(entry);
+                item.put("componentType", registration.type);
+                data.put(field, Collections.unmodifiableMap(item));
+            } else if (name != null && registration.binding != null) {
                 var item = new LinkedHashMap<String, Object>();
                 item.put("value", value(field));
                 item.put("componentType", registration.type);
                 data.put(field, Collections.unmodifiableMap(item));
             }
         });
-        return Map.of(name, Collections.unmodifiableMap(data));
+        return name == null ? Collections.unmodifiableMap(data) : Map.of(name, Collections.unmodifiableMap(data));
     }
 }

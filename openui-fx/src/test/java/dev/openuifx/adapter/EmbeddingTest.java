@@ -43,7 +43,7 @@ class EmbeddingTest {
                 view.flush();
                 view.setState(Map.of("$name", "Guest"));
                 view.flush();
-                assertEquals(List.of("Ada", "Jill", "Sam", "Guest"),
+                assertEquals(List.of("Jill", "Sam", "Guest"),
                         frames.stream().map(frame -> frame.get("$name")).toList());
                 assertThrows(UnsupportedOperationException.class, frames.get(0)::clear);
                 view.removeStateListener(save);
@@ -54,7 +54,7 @@ class EmbeddingTest {
                 view.push("root = Text(\"fresh\")");
                 view.flush();
                 assertTrue(view.getState().isEmpty());
-                assertEquals(4, frames.size());
+                assertEquals(3, frames.size());
             }
         });
     }

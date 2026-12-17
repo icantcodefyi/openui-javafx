@@ -15,6 +15,7 @@ public final class Program {
     private final StringBuilder text = new StringBuilder();
     private final List<String> pendingPatches = new ArrayList<>();
     private StreamParser parser;
+    private StringBuilder envelope;
     private boolean streaming;
     private ParseResult result;
     private final String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
@@ -24,17 +25,36 @@ public final class Program {
         this.library = library;
     }
 
-    public static Library library(String spec) { return Catalog.forRenderer(Library.Companion.fromJson(spec, Map.of())); }
+    public static Library library(String spec) {
+        var library = Library.Companion.fromJson(spec, Map.of());
+        String root = library.getRootName();
+        if (root != null && !library.getComponentNames().contains(root))
+            throw new IllegalArgumentException("Root component \"" + root + "\" was not found in components");
+        return Catalog.forRenderer(library);
+    }
     public String text() { return text.toString(); }
     boolean streaming() { return streaming; }
     ParseResult result() { return result; }
 
     void push(String delta) {
         if (!streaming) {
+            envelope = new StringBuilder();
             parser = library.stream();
             actionProbe = null;
             text.setLength(0);
             streaming = true;
+        }
+        if (envelope != null) {
+            String raw = envelope.append(delta).toString();
+            String content = ResponseContent.program(raw, true);
+            if (!ResponseContent.possibleHeader(raw)) envelope = null;
+            // A replacement section or a held-back marker can shorten the
+            // visible program. Only restart when it is no longer an append.
+            if (!content.startsWith(text.toString())) {
+                parser = library.stream();
+                text.setLength(0);
+            }
+            delta = content.substring(text.length());
         }
         text.append(delta);
         result = parser.push(delta, false);
@@ -44,12 +64,14 @@ public final class Program {
         // §4 rule 7. Kotlin 1.3 StreamParser.finish still rejects an implicitly closed
         // redefinition. The batch parser correctly promotes it on the end signal.
         if (!streaming) return;
-        String source = text();
+        String source = envelope == null ? text() : ResponseContent.program(envelope.toString(), false);
         for (String patch : pendingPatches) source = merge(source, patch);
         set(source);
     }
 
     void set(String source) {
+        envelope = null;
+        source = ResponseContent.program(source, false);
         pendingPatches.clear();
         parser = null;
         streaming = false;

@@ -34,6 +34,10 @@ public final class Session {
     private Program program;
     private Reconciler reconciler;
     private Predicate<String> urlPolicy;
+    private final Map<String, OpenUIValue> restoredForms = new LinkedHashMap<>();
+    private OpenUIObject declarations;
+    private boolean edited;
+    private boolean rendering;
     Store store;
     Theme theme = Themes.LIGHT;
 
@@ -49,6 +53,9 @@ public final class Session {
         tools.clear();
         errors.clear();
         endPrograms();
+        restoredForms.clear();
+        declarations = null;
+        edited = false;
         store = new Store();
         program = new Program(library);
         reconciler = new Reconciler(this, registry);
@@ -72,15 +79,25 @@ public final class Session {
     public void urlPolicy(Predicate<String> policy) { this.urlPolicy = policy; }
     public void provider(ToolProvider value) { tools.provider(value); }
     public void polling(boolean value) { tools.polling(value); }
-    public Map<String, Object> state() { return map(store.getSnapshot()); }
+    public Map<String, Object> state() {
+        if (rendering) reconciler.watchHostSnapshot();
+        return map(store.getSnapshot());
+    }
+
     /** Freeze input on submission, then update whichever store is current at execution. */
     public Runnable stateUpdate(Map<String, ?> values) {
         var edits = new LinkedHashMap<String, OpenUIValue>();
         values.forEach((key, value) -> edits.put(Objects.requireNonNull(key), of(value)));
-        return () -> edits.forEach((key, value) -> store.set(key, value, false));
+        return () -> edits.forEach((key, value) -> {
+            if (!key.startsWith("$")) restoredForms.put(key, value);
+            store.set(key, value, false);
+        });
     }
 
-    public Map<String, Object> status() { return tools.status(); }
+    public Map<String, Object> status() {
+        if (rendering) reconciler.watchHostSnapshot();
+        return tools.status();
+    }
     public boolean missingEntry() { return result() != null && !result().getHasRoot(); }
     public List<OpenUIError> streamingErrors() { return streaming() ? List.copyOf(errors) : List.of(); }
     public List<OpenUIError> errors() { return streaming() ? List.of() : List.copyOf(errors); }
@@ -119,7 +136,12 @@ public final class Session {
             return null;
         }
         errors.addAll(result.getMeta().getErrors());
-        store.initialize(result.getStateDeclarations(), EMPTY);
+        var defaults = result.getStateDeclarations();
+        store.initialize(defaults, EMPTY);
+        if (!restoredForms.isEmpty() && !defaults.equals(declarations)) {
+            restoredForms.forEach((key, value) -> store.set(key, value, false));
+        }
+        declarations = defaults;
         var context = context();
         var element = result.evaluateRoot(context);
         program.trackTruncation(element, context);
@@ -129,7 +151,12 @@ public final class Session {
         if (!streaming()) tools.sync();
         errors.addAll(tools.errors.values());
         errors.addAll(actionErrors);
-        return reconciler.reconcile(element == null ? null : Values.node(element, "root", library, program.openInput()));
+        rendering = true;
+        try {
+            return reconciler.reconcile(element == null ? null : Values.node(element, "root", library, program.openInput()));
+        } finally {
+            rendering = false;
+        }
     }
 
     /**
@@ -192,8 +219,20 @@ public final class Session {
     void write(String name, OpenUIValue value, boolean pristine) {
         if (store.set(name, value, pristine)) {
             editRevision++;
+            markEdit();
             changed();
         }
+    }
+
+    void markEdit() {
+        // Components also populate absent field defaults during reconciliation.
+        if (!rendering) edited = true;
+    }
+
+    public boolean takeEdit() {
+        boolean pending = edited;
+        edited = false;
+        return pending;
     }
 
     Map<String, Object> pageState() {
