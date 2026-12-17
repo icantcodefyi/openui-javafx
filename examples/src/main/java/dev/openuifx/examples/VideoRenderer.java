@@ -80,20 +80,16 @@ public final class VideoRenderer {
         // Stage the encodes so a failed assertion never replaces the committed media.
         var output = Files.createTempDirectory(media, "render-");
         Path video = output.resolve("openui-fx-demo.mp4");
-        Path poster = output.resolve("poster.png"), hero = output.resolve("hero.gif");
+        Path poster = output.resolve("poster.png");
         try {
             render(video, results);
             check(ffmpeg("-i", video.toString(), "-frames:v", "1", "-update", "1", poster.toString()));
-            check(ffmpeg("-ss", Integer.toString(INTRO / FPS), "-t", "9.5", "-i", video.toString(), "-filter_complex",
-                    "fps=12,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none",
-                    "-loop", "0", hero.toString()));
-            require(Files.size(hero) <= 6_000_000, "README loop exceeds 6 MB");
             require(Files.size(video) <= 25_000_000, "Demo exceeds 25 MB");
-            for (var file : List.of(video, poster, hero)) {
+            for (var file : List.of(video, poster)) {
                 Files.move(file, media.resolve(file.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
-            for (var file : List.of(video, poster, hero, output)) Files.deleteIfExists(file);
+            for (var file : List.of(video, poster, output)) Files.deleteIfExists(file);
         }
     }
 
@@ -123,17 +119,17 @@ public final class VideoRenderer {
         }
     }
 
-    private static Process ffmpeg(String... args) throws IOException {
+    static Process ffmpeg(String... args) throws IOException {
         var builder = new ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error", "-y");
         builder.command().addAll(List.of(args));
         return builder.redirectError(ProcessBuilder.Redirect.INHERIT).start();
     }
 
-    private static void check(Process process) throws InterruptedException, IOException {
+    static void check(Process process) throws InterruptedException, IOException {
         if (process.waitFor() != 0) throw new IOException("FFmpeg exited with " + process.exitValue());
     }
 
-    private static <T> T fx(Callable<T> action) throws Exception {
+    static <T> T fx(Callable<T> action) throws Exception {
         var task = new FutureTask<>(action);
         Platform.runLater(task);
         return task.get();
@@ -349,7 +345,7 @@ public final class VideoRenderer {
                 .filter(b -> title.equals(b.getText())).findFirst().orElseThrow(() -> new IllegalStateException(title));
     }
 
-    private static void require(boolean condition, String message) {
+    static void require(boolean condition, String message) {
         if (!condition) throw new IllegalStateException(message);
     }
 }

@@ -4,35 +4,13 @@
   <img alt="OpenUI/FX, a JavaFX renderer for streaming OpenUI Lang" src="docs/svg/header.svg" width="880">
 </picture>
 
-OpenUI/FX turns [OpenUI Lang](https://github.com/thesysdev/openui) into native JavaFX controls as a model streams its response. You can start filling out a form while the rest of the screen arrives. The renderer updates existing controls in place, preserving focus and typed text without a WebView.
+OpenUI/FX renders streaming [OpenUI Lang](https://github.com/thesysdev/openui) as native JavaFX controls, so you can fill out a form while the model is still writing it.
 
-[Watch the demo (78 s)](https://youtu.be/FmYyGC1DYoM) · [Download the Playground](https://github.com/icantcodefyi/openui-javafx/releases) · [Getting started](docs/getting-started.md) · [Streaming report](docs/streaming-report.md)
+[Watch the demo (78 s)](https://youtu.be/FmYyGC1DYoM)
 
-<img alt="The Playground plots a chart point by point as OpenUI Lang arrives on the right" src="docs/media/hero.gif" width="880">
+<img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
-## Conformance and streaming
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 495 tests passed" src="docs/svg/coverage.svg" width="880">
-</picture>
-
-Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component.
-
-Across 58 programs and seven Playground demos, **17,286 of 17,286** intermediate states matched the TypeScript reference. In a separate [typing test](#streaming-verification), the passenger field kept its focus and selection through 70 renders.
-
-## Time per streamed push
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/svg/pipeline-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/svg/pipeline.svg">
-  <img alt="At 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot" src="docs/svg/pipeline.svg" width="880">
-</picture>
-
-In the [2,000-statement benchmark](docs/benchmarks.md) on an Apple M4 Pro, p95 time through layout fell from **6.126 to 4.297 ms**. Core processing took **2.943 ms** at p95. The FX thread allocated **4,260.2 KiB per push**, down 57% from 9,926.9 KiB.
-
-These headless runs used Monocle and software rendering. Including a 960 × 720 snapshot brought p95 to **10.069 ms**. At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks. See the [benchmark notes](docs/benchmarks.md) for the method and results at other sizes.
+*The field keeps focus, the caret and the selection as each chunk arrives. The cabin choice stays put as the fares load.*
 
 ## Run the Playground
 
@@ -42,19 +20,47 @@ To run from source, use JDK 17 and a desktop session. Gradle downloads JavaFX 21
 
 ```sh
 git clone https://github.com/icantcodefyi/openui-javafx.git
-cd openui-javafx
-./gradlew :examples:run
+cd openui-javafx && ./gradlew :examples:run
 ```
 
-Three modes work without an API key.
+Open **Replay** and choose the [flight booking form](docs/02-flight-booking.png). No API key is required. See [Playground modes](#playground-modes) for more ways to try it.
 
-- **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. Try the [flight booking form](docs/02-flight-booking.png), [Kyoto itinerary](docs/03-trip-itinerary.png) or [recorded Monid data](docs/monid.md).
-- **Gallery** shows each component beside its source. Search for `BarChart` and switch between Paper and Graphite.
-- **Paste & stream** (⌘4 on macOS, Ctrl+4 elsewhere) accepts your own program. Choose **Render** to see it all at once or **Stream** to send as little as one character at a time. Diagnostics appear below the source.
+## Coverage and limits
 
-[Live mode](#live-mode) connects to a streaming model endpoint.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 495 tests passed" src="docs/svg/coverage.svg" width="880">
+</picture>
+
+Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
+
+The fixtures cover a subset of the written rules. For example, nested loops that reuse a variable name can bind the wrong value. The [compatibility matrix](docs/spec-compatibility.md) lists known deviations and workarounds.
 
 ## Embed a view
+
+With the [Gradle or Maven dependency](docs/getting-started.md) installed, create a view on the JavaFX thread and add it to your scene.
+
+```java
+var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+stage.setScene(new Scene(view, 640, 360));
+stage.show();
+
+view.push("root = Stack([hdr, frm])\n");
+view.push("hdr = TextContent(\"He");
+view.push("llo\")\nfrm = Form(\"f\", Buttons([]), [f1])\n");
+view.push("f1 = FormControl(\"City\", Input(\"city\"))\n");
+view.finish();
+```
+
+These calls share a pulse when run together. For a live response, pass each incoming chunk to `push` and call `finish` at the end. Both methods accept calls from any thread. Use `setText` for a complete program, `applyPatch` for an edit and `reset` to clear a session.
+
+Call `view.setDark(true)` on the FX thread to switch to Graphite. The [core guide](openui-fx/README.md) shows how to connect actions, tools and URL handlers and read `errorsProperty()` and `streamingProperty()`.
+
+For chat replies, use the [chat library](#standard-components). If a reply has errors, `view.correctionMessage()` gives the host a repair request to send back to the model.
+
+<details>
+<summary>Standalone Gradle project and complete Java example</summary>
 
 In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`.
 
@@ -110,9 +116,7 @@ public class HelloStream extends Application {
 }
 ```
 
-These calls share a pulse when run together. For a live response, pass each incoming chunk to `push` and call `finish` at the end. Both methods accept calls from any thread. Use `setText` for a complete program, `applyPatch` for an edit and `reset` to clear a session.
-
-Call `view.setDark(true)` on the FX thread to switch to Graphite. The [core guide](openui-fx/README.md) shows how to connect actions, tools and URL handlers and read `errorsProperty()` and `streamingProperty()`.
+</details>
 
 ## How streaming works
 
@@ -127,6 +131,8 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 1. `OpenUIView` buffers incoming chunks. An on-demand `AnimationTimer` drains the queue on the FX thread.
 2. `StreamParser` reads the partial program. `Session` evaluates props, bindings and form fields into a tree keyed by statement identity and location.
 3. The [reconciler](openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) calls `update` when the key, component type and renderer match. It calls `create` for a new node or when `update` returns `false`.
+
+Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight booking GIF. The [renderer](examples/src/main/java/dev/openuifx/examples/HeroRenderer.java) streams a shorter version of the flight demo into a headless JavaFX stage using Monocle.
 
 ## Verification
 
@@ -164,13 +170,25 @@ The widget test uses the production registry with each program’s own schema. T
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples after layout. All **40 focusable controls** had names and all **19 images and charts** had descriptions (`openui-fx-components/build/reports/accessibility.json`).
 
+## Time per streamed push
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/svg/pipeline-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/svg/pipeline.svg">
+  <img alt="At 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot" src="docs/svg/pipeline.svg" width="880">
+</picture>
+
+In the [2,000-statement benchmark](docs/benchmarks.md) on an Apple M4 Pro, p95 time through layout fell from **6.126 to 4.297 ms**. Core processing took **2.943 ms** at p95. The FX thread allocated **4,260.2 KiB per push**, down 57% from 9,926.9 KiB.
+
+These headless runs used Monocle and software rendering. Including a 960 × 720 snapshot brought p95 to **10.069 ms**. At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks. See the [benchmark notes](docs/benchmarks.md) for the method and results at other sizes.
+
 ### Reproduce the measurements
 
 Run `./gradlew -q :benchmarks:tokenToFrame --args="200 2000"` to measure time through layout and the software snapshot. Use `--args=5000` for the larger report.
 
 `./gradlew :benchmarks:run` measures parsing, evaluation and reconciliation per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push.
 
-### Check the packaged app and dependencies
+## Check the packaged app and dependencies
 
 Run `./gradlew :examples:run --args=--smoke` to replay Cloud operations offline, check the shift log controls and exit. A successful run prints `SMOKE OK`. Release builds repeat this check with the packaged launcher before archiving.
 
@@ -193,9 +211,19 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 [StandardComponentsCoverageTest](openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`.
 
-The upstream chat library is supported too. `ChatComponents.createRegistry()` adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem` (86 components in all), `ChatLibrary.prompt()` matches the upstream chat prompt, and `view.correctionMessage()` builds the repair message a host sends back to the model when a reply has errors. See [getting started](docs/getting-started.md).
+The upstream chat library is supported too. `ChatComponents.createRegistry()` adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem` (86 components in all). `ChatLibrary.prompt()` matches the upstream chat prompt. See [getting started](docs/getting-started.md).
 
 To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:screenshots` to regenerate the Playground captures in `docs/`.
+
+## Playground modes
+
+Three modes work without an API key.
+
+- **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. Try the [flight booking form](docs/02-flight-booking.png), [Kyoto itinerary](docs/03-trip-itinerary.png) or [recorded Monid data](docs/monid.md).
+- **Gallery** shows each component beside its source. Search for `BarChart` and switch between Paper and Graphite.
+- **Paste & stream** (⌘4 on macOS, Ctrl+4 elsewhere) accepts your own program. Choose **Render** to see it all at once or **Stream** to send as little as one character at a time. Diagnostics appear below the source.
+
+[Live mode](#live-mode) connects to a streaming model endpoint.
 
 ## Live mode
 
