@@ -83,6 +83,104 @@ class StreamingFuzzRegressionTest {
                 flush());
     }
 
+    /** A host update to a form, issued before the user typed into one of its fields, replaced that field at the flush. */
+    @Test void earlierHostFormUpdateKeepsLaterFieldEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"A\", Input(\"a\")), FormControl(\"B\", Input(\"b\"))])\n"),
+                finish(),
+                flush(),
+                type(0, 0, 0, "first"),
+                flush(),
+                setState(map("f", map("a", map("value", "host-a"), "b", map("value", "host-b")))),
+                type(1, 0, 0, "mine"),
+                flush());
+    }
+
+    /** A streamed date replaced the text being typed into the DatePicker editor. */
+    @Test void streamedDateWaitsForTypedDraft() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([DatePicker(\"d\", \"single\", null, $d)])\n$d = \"2026-05-0"),
+                flush(),
+                type(0, 0, 0, "2027-01-0"),
+                push("5\"\n"),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /**
+     * An EditableTable text cell holding a line break never matched its TextField, which drops
+     * the break, so every update reset the text and the caret.
+     */
+    @Test void lineBreakCellKeepsSelection() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("root = Card([EditableTable(\"t\", [{type: \"text\", key: \"a\", header: \"A\"}, {type: \"text\", key: \"b\", header: \"B\"}],"
+                        + " [{id: \"r1\", values: [\"Line\\nbreak\", \"x\"]}]), TextContent($z)])\n"),
+                flush(),
+                select(0, 2, 4),
+                push("$z = \"q\"\n"),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /**
+     * A switch group in a tab shown again kept the pending edit but forgot which items the user
+     * had toggled, so the next toggle reset the earlier one to its default.
+     */
+    @Test void remountedGroupKeepsEarlierToggle() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Tabs([TabItem(\"a\", \"A\", [Form(\"f\", Buttons([]), [FormControl(\"L\", SwitchGroup(\"g\","
+                        + " [SwitchItem(\"x\", \"\", \"v0\", false), SwitchItem(\"y\", \"\", \"v1\", false)]))])]),"
+                        + " TabItem(\"b\", \"B\", [TextContent(\"b\")])])\n"),
+                flush(),
+                toggle(1),
+                flush(),
+                tab(1, false),
+                flush(),
+                tab(0, false),
+                flush(),
+                toggle(0),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /** The same after a host value for the group: an item the user set back to false stays false. */
+    @Test void remountedGroupKeepsToggleAgainstHostValue() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Tabs([TabItem(\"a\", \"A\", [Form(\"f\", Buttons([]), [FormControl(\"L\", SwitchGroup(\"g\","
+                        + " [SwitchItem(\"x\", \"\", \"v0\", false), SwitchItem(\"y\", \"\", \"v1\", false)]))])]),"
+                        + " TabItem(\"b\", \"B\", [TextContent(\"b\")])])\n"),
+                flush(),
+                setState(map("f", map("g", map("value", map("v0", true, "v1", true))))),
+                flush(),
+                toggle(0),
+                flush(),
+                tab(1, false),
+                flush(),
+                tab(0, false),
+                flush(),
+                toggle(1),
+                flush());
+    }
+
+    /**
+     * A complete field counted as still streaming whenever the text ended with its name, as in an
+     * unrelated Slider("pass4 that had just begun. Its edit left getState().
+     */
+    @Test void unrelatedOpenLiteralLeavesCompleteFieldAlone() throws Exception {
+        for (String name : new String[]{"pass4", "s4"}) {
+            FuzzRunner.replay(FuzzLib.STANDARD,
+                    push("root = Stack([s1])\nin5 = CheckBoxGroup(\"" + name + "\", [CheckBoxItem(\"s3\", \"s2\", \"v0\", true)])\n"
+                            + "f2 = Form(\"s7\", Buttons([]), [FormControl(\"s1\", in5)])\ns1 = Card([f2])\n"),
+                    flush(),
+                    toggle(0),
+                    push(" Slider(\"pass4"),
+                    flush());
+        }
+    }
+
     /** A host value that is not a date left a stale date in the DatePicker after finish. */
     @Test void malformedDateStateClearsPicker() throws Exception {
         FuzzRunner.replay(FuzzLib.STANDARD,

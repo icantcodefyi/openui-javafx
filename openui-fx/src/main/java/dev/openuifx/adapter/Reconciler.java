@@ -28,6 +28,8 @@ final class Reconciler {
     private int depth;
     private boolean truncated;
     private String streamSource;
+    // Component type of the innermost call the stream leaves open, or "" for none.
+    private String openCall;
     private Context active;
     private record Editor(String path, String part) {}
     private record Selection(String text, int anchor, int caret) {}
@@ -43,8 +45,27 @@ final class Reconciler {
         page = new Fields(null, session);
     }
 
+    private String openCall() {
+        if (openCall != null) return openCall;
+        openCall = "";
+        var tokens = com.openui.lang.Lexer.INSTANCE.tokenize(streamSource);
+        int depth = 0;
+        for (int i = tokens.getSize() - 1; i > 0; i--) {
+            var kind = tokens.kind(i);
+            if (kind == com.openui.lang.TokenKind.RParen) depth++;
+            else if (kind == com.openui.lang.TokenKind.LParen && depth-- == 0) {
+                int name = i - 1;
+                while (name >= 0 && tokens.kind(name) == com.openui.lang.TokenKind.Newline) name--;
+                if (name >= 0 && tokens.kind(name) == com.openui.lang.TokenKind.Type) openCall = tokens.text(name);
+                break;
+            }
+        }
+        return openCall;
+    }
+
     Node reconcile(UINode root) {
         streamSource = null;
+        openCall = null;
         page.begin();
         forms.values().forEach(Fields::begin);
         next = new HashMap<>();
@@ -328,7 +349,18 @@ final class Reconciler {
             dynamic = true;
             if (!session.streaming()) return false;
             if (streamSource == null) streamSource = session.text();
-            return streamSource.endsWith(token);
+            if (token.isEmpty()) return true;
+            if (!streamSource.endsWith(token)) return false;
+            // The open literal or reference must be the token itself, inside a call of this
+            // component: a stream ending in Slider("pass4 leaves complete fields "s4" and "pass4" alone.
+            int start = streamSource.length() - token.length();
+            if (start > 0) {
+                char before = streamSource.charAt(start - 1);
+                boolean whole = token.startsWith("$") ? !Character.isLetterOrDigit(before) && before != '_' && before != '$'
+                        : before == '"';
+                if (!whole) return false;
+            }
+            return current.type().equals(openCall());
         }
         public FormScope form() { return this; }
         public String formName() { return fields.formName(); }
