@@ -46,7 +46,7 @@ Node reuse is `updates / (creates + updates)`.
 
 Observations:
 
-- Across all 6 demos at 16-char chunks, p50 flush latency is 0.076-0.219 ms and p95 is 0.199-0.378 ms (under 2.3% of a 16.67 ms 60 Hz frame budget).
+- With 16-character chunks across the six demos bundled at `32fea46`, p50 flush latency is 0.076-0.219 ms and p95 is 0.199-0.378 ms (under 2.3% of a 16.67 ms 60 Hz frame budget).
 - On `synthetic-large` (200 statements, 100-row table), p50 stays at 0.574-0.661 ms and p95 at 0.737-2.135 ms across chunk sizes; max flush latency stays at or below 6.467 ms.
 - Reconciler reuse is 96.6-97.9% at 16-char chunks on the demos and 99.6-99.9% on `synthetic-large`.
 - The first root is ready to draw after 0.080-0.634 ms (chunks 1-5 depending on chunk size and root statement length).
