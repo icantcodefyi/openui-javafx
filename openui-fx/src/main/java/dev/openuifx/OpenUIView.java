@@ -43,6 +43,11 @@ public final class OpenUIView extends VBox {
     private final Session session;
     private final ObservableValue<Boolean> showing = sceneProperty().flatMap(Scene::windowProperty)
             .flatMap(Window::showingProperty).orElse(false);
+    private final List<AssistantListener> assistants = new ArrayList<>();
+    private final List<Consumer<String>> urlOpeners = new ArrayList<>();
+    private final List<Consumer<ActionEvent>> actionListeners = new ArrayList<>();
+    private final List<Consumer<Map<String, Object>>> stateListeners = new ArrayList<>();
+    private Map<String, Object> lastState = Map.of();
     private AssistantListener assistant;
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
@@ -103,6 +108,7 @@ public final class OpenUIView extends VBox {
             schedule();
         }
     }
+    /** During a stream, merge edits in order at finish. Reset or setText discards pending edits. */
     public void applyPatch(String patch) {
         Objects.requireNonNull(patch);
         submit(() -> session.patch(patch));
@@ -181,6 +187,13 @@ public final class OpenUIView extends VBox {
         incomplete.set(session.incomplete());
         // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
         streaming.set(session.streaming());
+        if (!stateListeners.isEmpty()) {
+            var snapshot = session.state();
+            if (!snapshot.equals(lastState)) {
+                lastState = snapshot;
+                for (var callback : List.copyOf(stateListeners)) callback.accept(snapshot);
+            }
+        }
     }
 
     public boolean isStreaming() { return streaming.get(); }
@@ -215,6 +228,24 @@ public final class OpenUIView extends VBox {
     public ReadOnlyBooleanProperty incompleteProperty() { return incomplete.getReadOnlyProperty(); }
     public String getText() { return session.text(); }
     public Map<String, Object> getState() { return session.state(); }
+    /**
+     * Queue a top-level merge of JSON values as user edits. Use getState() keys, including
+     * the $ prefix. A named form replaces its entire object. May be called on any thread.
+     */
+    public void setState(Map<String, ?> values) { submit(session.stateUpdate(values)); }
+
+    /** Receive immutable snapshots on the FX thread once per changed frame, including defaults. */
+    public void addStateListener(Consumer<Map<String, Object>> callback) {
+        Objects.requireNonNull(callback);
+        if (stateListeners.isEmpty()) lastState = getState();
+        stateListeners.add(callback);
+    }
+
+    public void removeStateListener(Consumer<Map<String, Object>> callback) {
+        stateListeners.remove(callback);
+        if (stateListeners.isEmpty()) lastState = Map.of();
+    }
+
     public Map<String, Object> getQueryStatus() { return session.status(); }
     public Theme getTheme() { return theme; }
     public void setDark(boolean dark) { setTheme(dark ? Themes.DARK : Themes.LIGHT); }
@@ -226,11 +257,23 @@ public final class OpenUIView extends VBox {
         invalidateFrame();
     }
 
+    /** Replace the default callback (null clears it). Added listeners remain registered. */
     public void setAssistantListener(AssistantListener callback) { assistant = callback; }
+    public void addAssistantListener(AssistantListener callback) { assistants.add(Objects.requireNonNull(callback)); }
+    public void removeAssistantListener(AssistantListener callback) { assistants.remove(callback); }
+
+    /** Replace the default callback (null clears it). Added listeners remain registered. */
     public void setUrlOpener(Consumer<String> callback) { urlOpener = callback; }
+    public void addUrlOpener(Consumer<String> callback) { urlOpeners.add(Objects.requireNonNull(callback)); }
+    public void removeUrlOpener(Consumer<String> callback) { urlOpeners.remove(callback); }
+
     /** Optional predicate controlling which URLs may be opened by @OpenUrl and Markdown links (default: http/https with host). */
     public void setUrlPolicy(Predicate<String> policy) { session.urlPolicy(policy); }
+    /** Replace the default callback (null clears it). Added listeners remain registered. */
     public void setActionListener(Consumer<ActionEvent> callback) { listener = callback; }
+    public void addActionListener(Consumer<ActionEvent> callback) { actionListeners.add(Objects.requireNonNull(callback)); }
+    public void removeActionListener(Consumer<ActionEvent> callback) { actionListeners.remove(callback); }
+
     public void setActionHandler(String name, Consumer<Map<String, Object>> callback) {
         if (callback == null) actions.remove(name);
         else actions.put(name, callback);
@@ -240,15 +283,21 @@ public final class OpenUIView extends VBox {
         invalidateFrame();
     }
 
+    private static <T> void notifyListeners(T primary, List<T> added, Consumer<T> invoke) {
+        var snapshot = List.copyOf(added);
+        if (primary != null) invoke.accept(primary);
+        snapshot.forEach(invoke);
+    }
+
     private void emit(ActionEvent event) {
-        if (listener != null) listener.accept(event);
+        notifyListeners(listener, actionListeners, callback -> callback.accept(event));
         switch (event.type()) {
             case "continue_conversation" -> {
-                if (assistant != null)
-                    assistant.onMessage(event.humanFriendlyMessage(), event.params().get("context"), event.formState());
+                notifyListeners(assistant, assistants, callback -> callback.onMessage(
+                        event.humanFriendlyMessage(), event.params().get("context"), event.formState()));
             }
             case "open_url" -> {
-                if (urlOpener != null) urlOpener.accept((String) event.params().get("url"));
+                notifyListeners(urlOpener, urlOpeners, callback -> callback.accept((String) event.params().get("url")));
             }
             default -> {
                 var handler = actions.get(event.type());

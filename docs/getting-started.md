@@ -131,10 +131,23 @@ public final class HelloStream extends Application {
 
 - Create the view, register callbacks and read properties on the JavaFX application thread. Observe `streamingProperty()` for progress and `errorsProperty()` for diagnostics.
 - Call `push(delta)` from any thread. The view batches consecutive chunks until the next pulse. Call `finish()` once at the end. The next push starts a new message. For tests, call `flush()` on the FX thread to apply pending changes immediately.
-- Use `setText(program)` for a complete message, `applyPatch(patch)` for an edit and `reset()` to clear the session. All three accept calls from any thread.
+- Use `setText(program)` for a complete message, `applyPatch(patch)` for an edit and `reset()` to clear the session. All three accept calls from any thread. During streaming, patches merge in order at `finish()`. Replacing the stream with `setText` or `reset` discards waiting patches.
 - The view loads its CSS automatically. Call `view.setDark(true)` for Graphite or `view.setDark(false)` for Paper on the FX thread. Use `view.setTheme(theme)` for a custom `dev.openuifx.api.Theme`.
 
 For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
+
+### Restore state and observe edits
+
+Before the first push, pass a saved `getState()` snapshot or supply individual keys. For a new message on a reused view, call `reset()` first.
+
+```java
+view.setState(java.util.Map.of("$city", "Paris"));
+java.util.function.Consumer<java.util.Map<String, Object>> save = snapshot -> System.out.println(snapshot);
+view.addStateListener(save);
+// When the host stops observing, call view.removeStateListener(save).
+```
+
+`setState` also updates a live view. It replaces each supplied top-level value, including whole named forms. Restored edits override defaults until changed or reset by `@Reset`. Listeners receive one immutable snapshot per changed frame on the FX thread, including defaults and `@Set` updates.
 
 ### Detect an unusable reply
 
@@ -192,9 +205,12 @@ ToolProvider tools = (tool, args) -> switch (tool) {
 view.setToolProvider(tools);
 
 AssistantListener assistant = (message, context, formState) -> System.out.println(message);
-view.setAssistantListener(assistant);
+view.addAssistantListener(assistant);
+// To unsubscribe later, call view.removeAssistantListener(assistant).
 ```
 
 `Query` and `Mutation` call the provider on the FX thread. Return promptly and complete the future with JSON-compatible data from any thread. Return `null` for an unknown tool.
+
+`setAssistantListener` replaces the default callback and leaves added listeners in place. The same pattern applies to `addActionListener` and `addUrlOpener`.
 
 `@ToAssistant` delivers the message, optional JSON context and form state on the FX thread. Start the next request asynchronously. See the [core guide](../openui-fx/README.md) for URL handlers, custom actions and query status.

@@ -17,6 +17,9 @@ import java.util.concurrent.CompletableFuture;
 var registry = new ComponentRegistry();
 StandardComponents.registerAll(registry);
 var view = new OpenUIView(StandardLibrary.load(), registry);
+view.setState(Map.of("$city", "Paris"));
+view.addStateListener(snapshot -> System.out.println(snapshot.get("$city")));
+view.addActionListener(event -> System.out.println(event.type()));
 view.setAssistantListener((message, context, formState) ->
     System.out.println(message + " " + formState));
 view.setUrlOpener(url -> getHostServices().showDocument(url));
@@ -35,8 +38,11 @@ Add `view` to a scene, for example as the content of a width-fitting `ScrollPane
 ### Input and lifecycle
 
 - `push(delta)`, `finish()`, `setText(full)`, `applyPatch(patch)` and `reset()` accept calls from any thread. Calls are queued in order. Consecutive deltas share a buffer. An on-demand `AnimationTimer` drains it once per pulse. `flush()` on the FX thread applies queued work immediately for a snapshot or test.
-- `setText` installs a completed program and preserves user edits. `applyPatch` merges a completed edit by statement name with the official merger, including deletion and reachability pruning. `getText()` returns the last applied source. Use `reset()` for an unrelated message. A push after finish starts a new message automatically.
+- `setText` installs a completed program and preserves user edits. `applyPatch` merges a completed edit by statement name with the official merger, including deletion and reachability pruning. `getText()` returns the last applied source. During streaming, patches wait for `finish()` and merge in order against the completed source. Replacing the stream with `setText` or `reset` discards them. Use `reset()` for an unrelated message. A push after finish starts a new message automatically.
+- Queue `setState(snapshot)` from any thread before the first push or at runtime. It merges JSON values by top-level key as edits, replacing whole named forms. Restore the exact `getState()` shape, including `$` prefixes and nested form entries. Defaults fill missing keys and `@Reset` restores the declared default. For another stream, call `reset()`, then `setState`, then `push`.
+- `addStateListener` receives an immutable snapshot once per changed frame on the FX thread, including defaults, edits, actions and resets. Pass the same callback to `removeStateListener` to unsubscribe.
 - Configure callbacks and read snapshots on the FX thread. Observe `streamingProperty()` and `errorsProperty()`, or read `isStreaming()` and `getErrors()`. Diagnostics clear during streaming and publish only when the completed list changes. `unresolvedReferencesProperty()`, `contentProperty()` and `incompleteProperty()` tell an unusable reply from an empty one (see [Detect an unusable reply](../docs/getting-started.md#detect-an-unusable-reply)). `getState()` returns an immutable snapshot. `setDark(true)` or `setTheme(theme)` updates the mounted controls.
+- Each setter replaces its default callback or clears it with `null`. Independent observers run after that default in registration order. Use `addActionListener`, `addAssistantListener` or `addUrlOpener` and the matching `remove…` method with the same instance.
 - `setActionListener` receives all host events with type, message, params, form name and form state. `setAssistantListener` receives the message, arbitrary context and form snapshot for `@ToAssistant`. `setUrlOpener` receives HTTP and HTTPS links only. Register a named custom action with `setActionHandler(name, params -> ...)`. No URL opens automatically.
 - `ToolProvider.call(name, args)` runs on the FX thread and should return promptly. Complete its future with JSON-compatible data from any thread. Return null for an unknown tool. `getQueryStatus()` includes results, mutation states, `__openui_loading`, `__openui_refetching` and `__openui_errors`. Polling uses seconds and pauses while the view has no visible window. Reset invalidates pending completions without cancelling host-owned futures.
 
