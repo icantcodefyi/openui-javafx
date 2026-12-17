@@ -50,7 +50,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
-val openuiVersion = "v0.3.0"
+val openuiVersion = "v0.4.0"
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
 }
@@ -131,14 +131,14 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **405 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **406**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **458 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **459**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
-| `openui-fx` | 196 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 2 prefix equivalence tests, 1 TypeScript comparison, 1 Monocle keyboard test, 11 runtime tests, 5 render-limit and error-boundary tests, 5 action-sequence tests, 3 content diagnostics, 4 pinned parser deviations and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
-| `openui-fx-components` | 160 | 82 render samples, 2 registry and resource checks, 22 core behavior tests, 21 per-family behavior tests, 12 node-identity and focus tests, 5 incremental Markdown tests, 7 modal, image-policy and Tab traversal tests (range slider endpoints, chart curve geometries, markdown link activation/tables/nesting, changed-prop updates, binding round-trips, streaming and malformed inputs), 5 accessibility checks and 4 visual and font checks |
+| `openui-fx` | 209 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 2 prefix equivalence tests, 1 TypeScript comparison, 1 Monocle keyboard test, 11 runtime tests, 7 render-limit, shared-subtree and error-boundary tests, 11 action-sequence tests (including targets redefined mid-run), 5 content and cycle diagnostics, 3 embedding API tests (state restore, listeners, patches during streaming), 4 pinned parser deviations and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
+| `openui-fx-components` | 197 | 82 render samples, 2 registry and resource checks, 22 core behavior tests, 21 per-family behavior tests, 12 node-identity and focus tests, 5 incremental Markdown tests, 27 streaming form tests (streamed defaults, focused `@Set`, password masking, long-form culling), 17 modal, theme, image-policy, narrow-layout, resize and Tab traversal tests (range slider endpoints, chart curve geometries, markdown link activation/tables/nesting, changed-prop updates, binding round-trips, streaming and malformed inputs), 5 accessibility checks and 4 visual and font checks |
 | `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
-| `examples` | 42 | Playground demos, Paste & stream, fence and SSE delta parsing, diagnostics, offline Monid replay with live subreddit switching, Live Monid wiring, gallery and transport |
+| `examples` | 45 | Playground demos, Paste & stream, fence and SSE delta parsing, diagnostics, offline Monid replay with live subreddit switching, Live Monid wiring, gallery and transport |
 | `examples-hello` | 1 | The hello app (about 40 lines of application code) renders without placeholders |
 
 ### Streaming verification

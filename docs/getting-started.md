@@ -10,7 +10,7 @@ A card appears with the heading **First stream**. Every 300 ms the app adds a ch
 
 ## Install in your own project
 
-Choose a [release tag](https://github.com/icantcodefyi/openui-javafx/releases) and keep the leading `v`. The examples use `v0.3.0`. [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds each tag on the first request. The components module brings in the core renderer and parser. Your app supplies JavaFX Controls.
+Choose a [release tag](https://github.com/icantcodefyi/openui-javafx/releases) and keep the leading `v`. The examples use `v0.4.0`. [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds each tag on the first request. The components module brings in the core renderer and parser. Your app supplies JavaFX Controls.
 
 ### Gradle
 
@@ -32,7 +32,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.3.0")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.0")
 }
 application { mainClass.set("dev.openuifx.hello.HelloStream") }
 ```
@@ -61,7 +61,7 @@ Add these entries under `<project>` in `pom.xml`. Merge them with existing secti
   <dependency>
     <groupId>com.github.icantcodefyi.openui-javafx</groupId>
     <artifactId>openui-fx-components</artifactId>
-    <version>v0.3.0</version>
+    <version>v0.4.0</version>
   </dependency>
 </dependencies>
 <build>
@@ -78,7 +78,7 @@ Add these entries under `<project>` in `pom.xml`. Merge them with existing secti
 </build>
 ```
 
-If you supply every renderer yourself, use `com.github.icantcodefyi.openui-javafx:openui-fx:v0.3.0` and build your own `ComponentRegistry`.
+If you supply every renderer yourself, use `com.github.icantcodefyi.openui-javafx:openui-fx:v0.4.0` and build your own `ComponentRegistry`.
 
 ## Run the app
 
@@ -167,7 +167,7 @@ A model can return text that parses but shows nothing. `root = Stack([missing])`
 
 No content together with unresolved references usually means the model forgot statements, so ask it again. Cyclic references mean it wrote statements that contain each other. No content and neither kind of reference means the reply was empty, or was not OpenUI at all.
 
-Up to 0.3.0, a name in a cycle was listed as unresolved, as if it were never defined, and the cycle produced no error.
+Up to v0.3.0, a name in a cycle was listed as unresolved, as if it were never defined, and the cycle produced no error.
 
 ```java
 view.streamingProperty().addListener((obs, was, streaming) -> {

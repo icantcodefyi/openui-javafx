@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="240" viewBox="0 0 880 240" role="img" aria-label="Local build results, 59/59 Level 1, 12/12 Level 2, 82/82 Components, 405 tests passing">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="240" viewBox="0 0 880 240" role="img" aria-label="Local build results, 59/59 Level 1, 12/12 Level 2, 82/82 Components, 458 tests passing">
   <title>OpenUI 1.0 fixtures and local build results</title>
   <rect width="880" height="240" fill="#141413"/>
 
@@ -55,7 +55,7 @@
 
   <g>
     <text x="668" y="72" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="1.6" fill="#A8A499">04 / TESTS</text>
-    <text x="668" y="114" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="34" font-weight="600" fill="#ECE8DE">405</text>
+    <text x="668" y="114" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="34" font-weight="600" fill="#ECE8DE">458</text>
     <line x1="668" y1="132" x2="846" y2="132" stroke="#F0603F" stroke-width="2.5"/>
     <path d="M668 128v8M712 130v4M757 129v6M801 130v4M846 128v8" stroke="#A8A499" stroke-width="0.9" fill="none"/>
     <text x="668" y="153" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" fill="#A8A499">./gradlew build</text>
