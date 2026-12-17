@@ -1,12 +1,15 @@
 package dev.openuifx.adapter;
 
 import com.openui.lang.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /** Single-owner incremental parser. Only the live tail uses pending-statement semantics. */
 public final class Program {
     private final Library library;
     private final StringBuilder text = new StringBuilder();
+    private final List<String> pendingPatches = new ArrayList<>();
     private StreamParser parser;
     private boolean streaming;
     private ParseResult result;
@@ -33,10 +36,14 @@ public final class Program {
     void finish() {
         // §4 rule 7. Kotlin 1.3 StreamParser.finish still rejects an implicitly closed
         // redefinition. The batch parser correctly promotes it on the end signal.
-        if (streaming) set(text.toString());
+        if (!streaming) return;
+        String source = text();
+        for (String patch : pendingPatches) source = MergeKt.mergeStatements(source, patch, "root");
+        set(source);
     }
 
     void set(String source) {
+        pendingPatches.clear();
         parser = null;
         streaming = false;
         text.setLength(0);
@@ -44,7 +51,10 @@ public final class Program {
         result = library.parse(source);
     }
 
-    void patch(String patch) { set(MergeKt.mergeStatements(text(), patch, "root")); }
+    void patch(String patch) {
+        if (streaming) pendingPatches.add(patch);
+        else set(MergeKt.mergeStatements(text(), patch, "root"));
+    }
 
     /**
      * Whether {@code value} came from a string literal that the source ended inside, such

@@ -55,7 +55,8 @@ public final class Session {
     }
 
     public void push(String delta) {
-        if (!streaming()) reset();
+        // Before the first parse the fresh store may already contain restored values.
+        if (!streaming() && result() != null) reset();
         program.push(delta);
     }
 
@@ -72,6 +73,13 @@ public final class Session {
     public void provider(ToolProvider value) { tools.provider(value); }
     public void polling(boolean value) { tools.polling(value); }
     public Map<String, Object> state() { return map(store.getSnapshot()); }
+    /** Freeze input on submission, then update whichever store is current at execution. */
+    public Runnable stateUpdate(Map<String, ?> values) {
+        var edits = new LinkedHashMap<String, OpenUIValue>();
+        values.forEach((key, value) -> edits.put(Objects.requireNonNull(key), of(value)));
+        return () -> edits.forEach((key, value) -> store.set(key, value, false));
+    }
+
     public Map<String, Object> status() { return tools.status(); }
     public List<OpenUIError> errors() { return streaming() ? List.of() : List.copyOf(errors); }
     /** Sorted names the program references without defining, as of the last render. */

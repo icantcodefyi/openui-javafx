@@ -15,6 +15,7 @@ import javafx.util.Duration;
 public final class HelloStream extends Application {
     @Override public void start(Stage stage) {
         var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        // To restore a saved message, call view.setState(savedSnapshot) before the first push.
         view.setPadding(new Insets(16));
         stage.setScene(new Scene(view, 420, 180));
         stage.setTitle("OPENUI/FX");

@@ -152,6 +152,26 @@ class ActionSequenceTest {
         });
     }
 
+    @Test void patchedNewStreamDropsPreviousMutationContinuation() throws Exception {
+        fx(() -> {
+            app.load(PROGRAM);
+            app.click("save");
+            app.view.push(PROGRAM);
+            app.view.applyPatch("title = Text(\"Hotels\")");
+            app.view.flush();
+            assertTrue(app.view.isStreaming());
+            app.view.finish();
+            app.view.flush();
+        });
+        saves.get(0).complete("ok");
+        app.settle();
+        fx(() -> {
+            assertTrue(app.events.isEmpty());
+            assertTrue(app.view.getErrors().isEmpty());
+            assertEquals(List.of("read", "save", "read"), tools);
+        });
+    }
+
     @Test void newProgramDropsContinuationButSameTextKeepsIt() throws Exception {
         fx(() -> {
             app.load(PROGRAM);
