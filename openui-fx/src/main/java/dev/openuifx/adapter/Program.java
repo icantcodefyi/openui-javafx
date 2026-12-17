@@ -15,6 +15,9 @@ public final class Program {
     private final StringBuilder text = new StringBuilder();
     private final List<String> pendingPatches = new ArrayList<>();
     private StreamParser parser;
+    private InlineTail inline;
+    private int renderedLength;
+    private ParseResult pending;
     private StringBuilder envelope;
     private boolean streaming;
     private ParseResult result;
@@ -34,7 +37,20 @@ public final class Program {
     }
     public String text() { return text.toString(); }
     boolean streaming() { return streaming; }
-    ParseResult result() { return result; }
+    ParseResult result() {
+        // Several pushes can share a flush. Materialize only the last snapshot.
+        if (pending != null) {
+            result = inline == null ? null : inline.append(text.substring(renderedLength));
+            if (result == null) {
+                String source = text();
+                result = LanguageRules.apply(library, source, pending, true);
+                inline = InlineTail.start(library, source, result);
+            }
+            pending = null;
+            renderedLength = text.length();
+        }
+        return result;
+    }
 
     void push(String delta) {
         if (!streaming) {
@@ -51,13 +67,16 @@ public final class Program {
             // A replacement section or a held-back marker can shorten the
             // visible program. Only restart when it is no longer an append.
             if (!content.startsWith(text.toString())) {
+                inline = null;
                 parser = library.stream();
                 text.setLength(0);
             }
             delta = content.substring(text.length());
         }
         text.append(delta);
-        result = parser.push(delta, false);
+        // StreamParser.push records the scan immediately but materializes its snapshot lazily.
+        // Advance it even on a cache hit so a structural edit can fall back without replay.
+        pending = parser.push(delta, false);
     }
 
     void finish() {
@@ -74,12 +93,18 @@ public final class Program {
         source = ResponseContent.program(source, false);
         pendingPatches.clear();
         parser = null;
+        pending = null;
+        inline = null;
         streaming = false;
         text.setLength(0);
         text.append(source);
-        result = library.parse(source);
+        result = parse(source);
         String marked = ActionSource.probe(source, result.getMeta(), marker);
-        actionProbe = marked == null ? null : library.parse(marked);
+        actionProbe = marked == null ? null : parse(marked);
+    }
+
+    private ParseResult parse(String source) {
+        return LanguageRules.apply(library, source, library.parse(source), false);
     }
 
     void patch(String patch) {
@@ -90,7 +115,7 @@ public final class Program {
     private String merge(String source, String patch) {
         // §7 and editing/006 keep orphans on ordinary edits without "root".
         // Extend pruning only when replacing the §2.2 fallback entry itself.
-        var current = streaming ? library.parse(source) : result;
+        var current = streaming ? parse(source) : result;
         String entryId = "root";
         if (current != null && current.getHasRoot() && current.getMeta().getErrors().stream()
                 .anyMatch(error -> error.getCode() == OpenUIErrorCode.NoRoot)) {
@@ -138,7 +163,7 @@ public final class Program {
             while (name >= 0 && tokens.kind(name) == TokenKind.Newline) name--;
             if (name >= 0 && tokens.kind(name) == TokenKind.Type && tokens.text(name).equals("Input")) {
                 String marked = source.substring(0, tokens.start(name)) + "Input(\"" + marker + "\")";
-                probe(root, context, library.parse(marked));
+                probe(root, context, parse(marked));
             }
             return;
         }
@@ -166,7 +191,7 @@ public final class Program {
         while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
         if (last < 0) return;
         if (tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker))
-            probe(root, context, library.parse(source));
+            probe(root, context, parse(source));
     }
 
     private void probe(OpenUIElement root, EvaluationContext context, ParseResult probe) {

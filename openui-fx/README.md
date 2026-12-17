@@ -83,17 +83,9 @@ Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catal
 
 See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage and the Rule 7 end-of-stream fix.
 
-### Known deviations
+### Language rules enforced by the adapter
 
-These inputs give results that differ from the [written spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md). Each comes from the pinned parser and evaluator, `com.openui:openui-lang:1.3.0`. The TypeScript reference `@openuidev/lang-core` 1.3.0 gives the same result in all three cases. The adapter cannot change them without rewriting the parser's internal, already-lowered tree, so it leaves them alone. [KnownDeviationsTest](src/test/java/dev/openuifx/adapter/KnownDeviationsTest.java) pins the current behaviour, so an upgrade that changes it fails the build and prompts a review of this list.
-
-| Input | Spec | Expected | Actual (Kotlin and TypeScript) |
-| --- | --- | --- | --- |
-| `root = Table([Col("p", [Count([1, 2]), 9])])` | §1.5 calls, §2.3 | `data` is `[9]`. `Count(...)` without `@` is the unresolved reference `Count`, which an array leaves out. | `data` is `[[1, 2], 9]`. The arguments survive as an array, and `Count` is listed as unresolved. |
-| `root = Stack([TextContent("" + @Count([a, b]))])` with only `a = 1` defined | §2.3 | `"1"`. An unresolved array element is left out, in computed expressions too. | `"2"`. The unresolved `b` is counted. |
-| `root = Stack(@Each(outer, "x", Stack(@Each(x.kids, "x", TextContent(x)))))` with `outer = [{kids: ["a", "b"]}, {kids: ["c"]}]` | §3.5 | Labels `a`, `b`, `c`. The inner `x` shadows the outer one. | Each `text` is the outer element (`{kids: [...]}`), so the standard `TextContent` shows three empty labels. The outer loop substitutes its element into the whole template, nested loop included. |
-
-To avoid the third case, give nested loops distinct variable names, such as `@Each(x.kids, "kid", TextContent(kid))`. That form renders `a`, `b`, `c`.
+[LanguageRulesTest](src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) checks bare builtins, omission of unresolved array entries and nested `@Each` scope. In all three cases OPENUI/FX matches the written spec and the TypeScript 1.3.0 reference differs. The [comparison table](../docs/spec-compatibility.md) records both outcomes. Recheck the Kotlin token, AST and lowered-value accessors when upgrading the parser.
 
 ## Verification
 
@@ -107,13 +99,13 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 | Level 2, nine action and three state interactions | 12 | 0 | 0 |
 | Streaming, including every split of all 58 programs | 61 | 0 | 0 |
 | Actions, chat, diagnostics, embedding, program tails and runtime | 55 | 0 | 0 |
-| Known deviations of the pinned parser | 4 | 0 | 0 |
+| Language rules and inline streaming | 8 | 0 | 0 |
 | Streaming torture tests | 32 | 0 | 0 |
 | Layout and render boundaries | 18 | 0 | 0 |
 | Generic and production prefixes, typing and differential replay | 4 | 0 | 0 |
 | [lang-core ports](../docs/upstream-tests/lang-core.md) | 222 | 0 | 0 |
 | [Renderer ports](../docs/upstream-tests/renderers.md) | 67 | 0 | 0 |
-| **Total** | **534** | **0** | **0** |
+| **Total** | **538** | **0** | **0** |
 
 The table counts JUnit executions. The linked inventories count upstream declarations. One Java test can cover several declarations and one declaration can generate several tests.
 

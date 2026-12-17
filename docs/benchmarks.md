@@ -1,5 +1,16 @@
 # Token to frame on JavaFX
 
+## Large unfinished expression
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args=--unfinished`. A 960 × 720 scene hosts the view directly. The initial push opens a Stack with 5,000 complete `TextContent("x")` children and one unfinished string. The next 100 pushes each add one character and include flush, CSS and layout. These times exclude snapshots and the initial render from the percentiles.
+
+| Apple M4 Pro, JDK 17.0.19, JavaFX 21.0.6, Monocle | First render | p50 | p95 | Max update |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 1,608 ms | 31.14 ms | 63.37 ms | 315.11 ms |
+| After | 835 ms | 2.62 ms | 7.86 ms | 144.66 ms |
+
+These are individual local runs. In a warmed scroll pane, parsing took about 2.2 ms, static evaluation under 0.01 ms and reconciliation about 1.4 ms. In a direct scene after parser reuse, CSS and layout still took roughly 10 and 15 ms respectively. Columns of at least 512 labels now cull outside the scene bounds with 160 px of overscan. A detached label remains in the logical children list and rejoins the scene when it comes into view. Initial measurement and detaching offscreen nodes can still cause a slow update. The parser reuses immutable siblings in flat static lists while the final quoted argument grows and falls back on an escape or structural change.
+
 ## Skipping unchanged components
 
 On the 2,000-statement fleet, median ready p95 fell **10.6%** and FX-thread allocation per push fell **11.7%**. Reuse includes both successful in-place updates and unchanged nodes retained without an update.

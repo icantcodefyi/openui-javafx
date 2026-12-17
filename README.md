@@ -61,12 +61,12 @@ For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 885 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 890 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
 
-The fixtures cover a subset of the written rules. For example, nested loops that reuse a variable name can bind the wrong value. The [compatibility matrix](docs/spec-compatibility.md) lists known deviations and workarounds.
+The [compatibility matrix](docs/spec-compatibility.md) compares the written rules and TypeScript behavior for bare builtins, unresolved array entries and nested loop scope.
 
 ### Upstream test suites
 
@@ -74,7 +74,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 | Suite | Cases | Ported | Covered | Not applicable | Parser deviations |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [lang-core](docs/upstream-tests/lang-core.md) | 263 | 215 | 3 | 42 | 3 |
+| [lang-core](docs/upstream-tests/lang-core.md) | 263 | 218 | 3 | 42 | 0 |
 
 `./gradlew :openui-fx:test --tests 'dev.openuifx.upstream.core.*'`
 
@@ -196,7 +196,7 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Component snapshots need a desktop toolkit.
 
-**885 tests passed locally** across `openui-fx` (534), `openui-fx-components` (299), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**890 tests passed locally** across `openui-fx` (538), `openui-fx-components` (300), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -206,7 +206,7 @@ The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) co
 
 ### Streaming verification
 
-The [differential test](docs/differential-report.md) compared **290,871 frames across 311 programs** covering all 82 components. All 203,144 single-unit prefixes (UTF-16) and 26,903 frames from random chunks matched TypeScript. Of 60,824 streams finished at token boundaries, 330 differed on unfinished redefinitions. The test checks both outcomes against TypeScript. Streaming keeps the old value. On finish, the adapter follows rule 7 and matches the batch parse.
+The [differential test](docs/differential-report.md) compared **290,871 frames across 311 programs** covering all 82 components. Of these, 288,820 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
 The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos. It checked node identity 89,634 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 

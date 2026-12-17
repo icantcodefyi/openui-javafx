@@ -28,6 +28,7 @@ class UpstreamDiffTest {
             var standard = StandardLibrary.load();
             var counts = new TreeMap<String, Integer>();
             var names = new HashSet<String>();
+            var omitted = new TreeMap<String, Integer>();
 
             for (int index = 0; index < originals.size() + GENERATED; index++) {
                 var header = read(input);
@@ -57,16 +58,31 @@ class UpstreamDiffTest {
                         var actual = snapshot(stream.result(), stream.text(), stream.streaming());
                         // The two upstream EOF outcomes are pinned separately for rule 7.
                         var batch = expected.get("batch");
+                        var written = expected.get("written");
+                        if (written != null) {
+                            assertNull(batch);
+                            expected = new HashMap<>(expected);
+                            expected.remove("written");
+                            omitted.merge(kind, 1, Integer::sum);
+                        }
                         if (batch != null) {
                             expected = new HashMap<>(expected);
                             expected.remove("batch");
                         }
                         compared++;
-                        if (batch == null && expected.equals(actual)) {
+                        if (written == null && batch == null && expected.equals(actual)) {
                             equal++;
                             continue;
                         }
                         String location = test.name() + " " + kind + " frame " + frame + " offset " + end;
+                        if (written != null) {
+                            assertNotEquals(expected, actual, location);
+                            assertEquals(written, actual, location);
+                            var reference = test.library().stream().push(stream.text(), false);
+                            assertEquals(expected, snapshot(kind.equals("finish") ? test.library().parse(stream.text())
+                                    : reference, stream.text(), stream.streaming()), location);
+                            continue;
+                        }
                         if (batch == null) fail(location + "\nlang-core " + expected + "\nJavaFX " + actual);
                         assertEquals("finish", kind);
                         assertNotEquals(expected, actual, location);
@@ -79,12 +95,13 @@ class UpstreamDiffTest {
                 }
             }
             assertEquals(Map.of("prefix", 203144, "random", 26903, "finish", 60824), counts);
+            assertEquals(Map.of("prefix", 1312, "random", 245, "finish", 164), omitted);
             assertNull(input.readLine());
         }
         System.out.printf("%d states compared with upstream lang-core, %d equal%n", compared, equal);
         StreamingCases.report("upstream-diff", Map.of("compared", compared, "equal", equal,
                 "differences", compared - equal, "version", "1.3.0"));
-        assertEquals(330, compared - equal);
+        assertEquals(330 + 1721, compared - equal);
     }
 
     private static Map<String, Object> read(BufferedReader input) throws IOException {
