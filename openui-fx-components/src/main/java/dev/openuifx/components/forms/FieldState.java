@@ -64,4 +64,23 @@ class FieldState {
         }
         ComponentSupport.writeFieldValue(lastProps, fieldName, value, lastCtx);
     }
+
+    /** A user's committed choice: store it, then check it as react-ui does on commit. */
+    final void commit(Object value) {
+        if (syncing || lastCtx == null) return;
+        edit(value);
+        validate();
+    }
+
+    /** Checks the field against its rules now, unless the stream is still writing it. */
+    final void validate() {
+        if (lastCtx == null || fieldName.isBlank() || lastCtx.form() == null || lastCtx.isStreaming()) return;
+        lastCtx.form().validateField(fieldName);
+    }
+
+    /** Hides the field's message while the user works in it, as react-ui does on focus. */
+    final void clearError() {
+        if (lastCtx == null || fieldName.isBlank() || lastCtx.form() == null) return;
+        lastCtx.form().clearError(fieldName);
+    }
 }

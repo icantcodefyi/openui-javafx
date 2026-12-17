@@ -449,6 +449,8 @@ final class Reconciler {
         }
         public void setValue(String name, Object value) { interaction(); fields.setValue(name, value); }
         public void previewValue(String name, Object value) { deferEdit(name, false, value); }
+        public void validateField(String name) { if (!session.streaming()) fields.validateField(name); }
+        public void clearError(String name) { fields.clearError(name); }
         public void registerField(String name, Object rules) {
             // Fields.track replays the declared registration even on a skipped visit.
             // Arbitrary registrations still need the component to run each frame.

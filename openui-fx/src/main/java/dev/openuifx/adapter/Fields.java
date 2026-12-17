@@ -96,14 +96,30 @@ final class Fields implements FormScope {
         registered.put(field, new Field(prior.type, prior.binding, rules(rules)));
     }
 
+    /** Checks one field as react-ui does on blur or commit. A field without rules has nothing to report. */
+    public void validateField(String field) {
+        var registration = registered.get(field);
+        if (name == null || registration == null || registration.rules.isEmpty()) return;
+        var error = check(registration, Objects.requireNonNullElse(current(field), NIL));
+        if (Objects.equals(error, errors.get(field))) return;
+        if (error == null) errors.remove(field);
+        else errors.put(field, error);
+        session.changed();
+    }
+
+    public void clearError(String field) { clear(field); }
+
+    private static String check(Field field, OpenUIValue value) {
+        return field.type.equals("slider") ? sliderError(value, field.rules)
+                : RuleValidationKt.validateRules(value, field.rules);
+    }
+
     boolean validate() {
         if (!errors.isEmpty()) session.changed();
         errors.clear();
         if (name == null) return true;
         registered.forEach((key, field) -> {
-            var value = Objects.requireNonNullElse(current(key), NIL);
-            var error = field.type.equals("slider") ? sliderError(value, field.rules)
-                    : RuleValidationKt.validateRules(value, field.rules);
+            var error = check(field, Objects.requireNonNullElse(current(key), NIL));
             if (error != null) errors.put(key, error);
         });
         return errors.isEmpty();

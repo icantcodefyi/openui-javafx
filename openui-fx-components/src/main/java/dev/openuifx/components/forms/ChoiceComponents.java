@@ -87,7 +87,7 @@ public final class ChoiceComponents {
             if (state.selected.contains(value)) state.selected.remove(value);
             else state.selected.add(value);
         }
-        state.edit(selectionValue(state));
+        state.commit(selectionValue(state));
     }
 
     private static Object selectionValue(SelectionState state) {

@@ -75,6 +75,27 @@ public final class MarkdownBuilder {
         state(container).update(container, markdown, ctx);
     }
 
+    /**
+     * Turns a single newline inside a paragraph into a line break, as {@code remark-breaks} does
+     * for react-ui's {@code TextContent}. Off by default, where the lines join with a space as in
+     * CommonMark.
+     *
+     * @param container a box made by {@link #create}
+     * @param breaks    {@code true} to break lines
+     */
+    public static void setLineBreaks(VBox container, boolean breaks) {
+        MarkdownState state = state(container);
+        if (state.breaks == breaks) return;
+        state.breaks = breaks;
+        if (state.previous == null) return;
+        String source = state.previous;
+        // Rebuild every paragraph.
+        state.previous = null;
+        container.getChildren().clear();
+        state.blocks.clear();
+        state.update(container, source, state.context);
+    }
+
     private static MarkdownState state(VBox container) {
         return (MarkdownState) container.getProperties().computeIfAbsent(PROP_STATE, k -> new MarkdownState());
     }
@@ -99,6 +120,7 @@ public final class MarkdownBuilder {
         String previous;
         RenderContext context;
         boolean blocked;
+        boolean breaks;
 
         void update(VBox box, String markdown, RenderContext ctx) {
             context = ctx;
@@ -128,13 +150,13 @@ public final class MarkdownBuilder {
                 if (kind != Kind.BLANK) {
                     Block block = new Block(kind, start, offset - 1);
                     if (index == blocks.size()) {
-                        additions.add(renderBlock(lines, i, next, kind, ctxRef));
+                        additions.add(renderBlock(lines, i, next, kind, ctxRef, breaks));
                         blocks.add(block);
                     } else {
                         Block old = blocks.set(index, block);
                         if (!block.matches(source, old, previous)
                                 || (refreshImages && source.substring(start, block.end()).contains("!["))) {
-                            children.set(index, renderBlock(lines, i, next, kind, ctxRef));
+                            children.set(index, renderBlock(lines, i, next, kind, ctxRef, breaks));
                         }
                     }
                     index++;
@@ -207,7 +229,7 @@ public final class MarkdownBuilder {
     }
 
     private static Node renderBlock(String[] lines, int start, int end, Kind kind,
-                                    AtomicReference<RenderContext> ctxRef) {
+                                    AtomicReference<RenderContext> ctxRef, boolean breaks) {
         String trimmed = lines[start].trim();
         return switch (kind) {
             case CODE -> {
@@ -253,7 +275,7 @@ public final class MarkdownBuilder {
             case LIST -> buildList(lines, start, end, ctxRef);
             case PARAGRAPH -> {
                 StringBuilder para = new StringBuilder(trimmed);
-                for (int i = start + 1; i < end; i++) para.append(' ').append(lines[i].trim());
+                for (int i = start + 1; i < end; i++) para.append(breaks ? '\n' : ' ').append(lines[i].trim());
                 TextFlow tf = buildInlineFlow(para.toString(), ctxRef);
                 tf.getStyleClass().add("openui-md-paragraph");
                 yield tf;

@@ -64,7 +64,7 @@ public final class SelectComponents {
             cb.getProperties().put("openui.select.state", state);
 
             cb.valueProperty().addListener((obs, oldOpt, newOpt) -> {
-                if (newOpt != null) state.edit(newOpt.value());
+                if (newOpt != null) state.commit(newOpt.value());
             });
 
             update(cb, node, ctx);

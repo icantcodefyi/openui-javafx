@@ -1757,6 +1757,53 @@
 .openui-chart .default-color6.chart-series-area-fill { -fx-fill: CHART_COLOR_7_TRANS_20; }
 .openui-chart .default-color7.chart-series-area-fill { -fx-fill: CHART_COLOR_8_TRANS_20; }
 
+/* Hover tooltip — one row per series: square swatch, name, value */
+.openui-chart-tooltip {
+    -fx-background-color: -oui-border-strong, -oui-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 0;
+    -fx-padding: 7 10 8 10;
+    -fx-spacing: 5;
+    -fx-min-width: 136;
+}
+.openui-chart-tooltip-label {
+    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-fg;
+}
+.openui-chart-tooltip-rule {
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+    -fx-background-color: -oui-border-subtle;
+}
+.openui-chart-tooltip-row {
+    -fx-spacing: 7;
+    -fx-alignment: center-left;
+}
+.openui-chart-tooltip-dot {
+    -fx-min-width: 7;
+    -fx-min-height: 7;
+    -fx-max-width: 7;
+    -fx-max-height: 7;
+    -fx-background-radius: 0;
+}
+.openui-chart-tooltip-name {
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-fg-secondary;
+}
+.openui-chart-tooltip-value {
+    -fx-padding: 0 0 0 12;
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: -oui-fg;
+}
+.openui-chart-tooltip-more {
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -oui-muted;
+}
+
 /* PieChart native labels */
 .openui-chart .chart-pie-label {
     -fx-fill: -oui-muted;
