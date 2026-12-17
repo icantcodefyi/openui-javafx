@@ -196,11 +196,11 @@ final class ContentCases {
                 .arg("language", q("java")).arg("codeString", q("int x = 1;"));
         code.prop("language")
                 .is(q("java"), (n, r) -> {
-                    assertEquals("JAVA", labelText(n, "openui-codeblock-lang"));
+                    assertEquals("java", labelText(n, "openui-codeblock-lang"));
                     assertEquals("java code block", Rig.styledOne(n, "openui-codeblock-text").getAccessibleRoleDescription());
                     accessibleText(Rig.styledOne(n, "openui-codeblock-copy"), "Copy java code");
                 })
-                .is(q("python"), (n, r) -> assertEquals("PYTHON", labelText(n, "openui-codeblock-lang")));
+                .is(q("python"), (n, r) -> assertEquals("python", labelText(n, "openui-codeblock-lang")));
         code.prop("codeString")
                 .is(q("int x = 1;"), (n, r) -> {
                     TextFlow body = (TextFlow) Rig.styledOne(n, "openui-codeblock-text");
@@ -218,10 +218,10 @@ final class ContentCases {
         var inline = new Matrix.Fixture("InlineHeader", false).arg("heading", q("Cabins")).arg("description", q("Two left"));
         inline.prop("heading")
                 .is(q("Cabins"), (n, r) -> {
-                    assertEquals("CABINS", labelText(n, "openui-inline-header-heading"));
+                    assertEquals("Cabins", labelText(n, "openui-inline-header-heading"));
                     accessibleText(Rig.styledOne(n, "openui-inline-header-heading"), "Cabins");
                 })
-                .is(q("Decks"), (n, r) -> assertEquals("DECKS", labelText(n, "openui-inline-header-heading")));
+                .is(q("Decks"), (n, r) -> assertEquals("Decks", labelText(n, "openui-inline-header-heading")));
         inline.prop("description")
                 .is(q("Two left"), (n, r) -> assertEquals("Two left", labelText(n, "openui-inline-header-desc")))
                 .is("null", (n, r) -> shown(Rig.styledOne(n, "openui-inline-header-desc"), false));

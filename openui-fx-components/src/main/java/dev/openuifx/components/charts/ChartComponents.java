@@ -43,7 +43,7 @@ public final class ChartComponents {
 
     static String summarize2D(ChartDataSupport.Chart2D data, String xLabel, String yLabel, String fallback) {
         if (yLabel != null && !yLabel.isBlank()) {
-            return (xLabel != null && !xLabel.isBlank()) ? (yLabel + " BY " + xLabel) : yLabel;
+            return (xLabel != null && !xLabel.isBlank()) ? (yLabel + " by " + xLabel) : yLabel;
         }
         if (!data.series().isEmpty()) {
             return data.series().stream()

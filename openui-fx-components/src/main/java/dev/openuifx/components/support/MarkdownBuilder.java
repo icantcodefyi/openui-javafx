@@ -400,7 +400,7 @@ public final class MarkdownBuilder {
 
             Pos align = alignments.get(c);
             String hdrPlain = stripInlineSyntax(headers.get(c));
-            Label hdr = new Label(hdrPlain.toUpperCase(Locale.ROOT));
+            Label hdr = new Label(hdrPlain);
             hdr.getStyleClass().add("openui-table-header-cell");
             hdr.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
             AccessibilitySupport.setAccessibleText(hdr, hdrPlain);

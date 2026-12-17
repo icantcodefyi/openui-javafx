@@ -144,8 +144,7 @@ public final class FormComponents {
             String lblText = ComponentSupport.str(node.props(), "label", "");
             if (!Objects.equals(box.getProperties().get("openui.fc.lbl"), lblText)) {
                 box.getProperties().put("openui.fc.lbl", lblText);
-                String upper = lblText.toUpperCase(Locale.ROOT);
-                if (!upper.equals(label.getText())) label.setText(upper);
+                if (!lblText.equals(label.getText())) label.setText(lblText);
                 AccessibilitySupport.setAccessibleText(label, lblText);
                 boolean hasLbl = !lblText.isEmpty();
                 if (label.isVisible() != hasLbl) label.setVisible(hasLbl);
@@ -258,8 +257,7 @@ public final class FormComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Label label)) return false;
             String rawText = ComponentSupport.str(node.props(), "text", "");
-            String text = rawText.toUpperCase(Locale.ROOT);
-            if (!Objects.equals(label.getText(), text)) label.setText(text);
+            if (!Objects.equals(label.getText(), rawText)) label.setText(rawText);
             AccessibilitySupport.setAccessibleText(label, rawText);
             return true;
         }

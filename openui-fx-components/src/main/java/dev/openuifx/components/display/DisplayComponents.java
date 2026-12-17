@@ -162,8 +162,7 @@ public final class DisplayComponents {
                 ComponentSupport.reconcileNodes(tag.getChildren(), List.of(open, dot, lbl, close));
             }
 
-            String upper = text.toUpperCase(Locale.ROOT);
-            if (!upper.equals(lbl.getText())) lbl.setText(upper);
+            if (!text.equals(lbl.getText())) lbl.setText(text);
             AccessibilitySupport.setAccessibleText(lbl, text);
             AccessibilitySupport.setAccessibleText(tag, text);
             return true;
@@ -196,8 +195,7 @@ public final class DisplayComponents {
                 if (i == pool.size()) pool.add(new TagPill());
                 TagPill pill = pool.get(i);
                 ComponentSupport.setVariantClass(pill.box, "openui-tag-", size, "sm", "md", "lg");
-                String text = tag.toUpperCase(Locale.ROOT);
-                if (!text.equals(pill.label.getText())) pill.label.setText(text);
+                if (!tag.equals(pill.label.getText())) pill.label.setText(tag);
                 AccessibilitySupport.setAccessibleText(pill.label, tag);
                 AccessibilitySupport.setAccessibleText(pill.box, tag);
                 pills.add(pill.box);
@@ -310,10 +308,8 @@ public final class DisplayComponents {
                 String l = ComponentSupport.mapStr(m, "left", "");
                 String r = ComponentSupport.mapStr(m, "right", "");
                 String rightVariant = ComponentSupport.mapStr(m, "rightVariant", "text");
-                String lText = isHeader ? l.toUpperCase(Locale.ROOT) : l;
-                String rText = isHeader ? r.toUpperCase(Locale.ROOT) : r;
-                if (!lText.equals(left.getText())) left.setText(lText);
-                if (!rText.equals(right.getText())) right.setText(rText);
+                if (!l.equals(left.getText())) left.setText(l);
+                if (!r.equals(right.getText())) right.setText(r);
                 AccessibilitySupport.setAccessibleText(left, l);
                 AccessibilitySupport.setAccessibleText(right, r);
                 ComponentSupport.setStyleFlag(right, "openui-entity-number", "number".equalsIgnoreCase(rightVariant));
@@ -420,8 +416,7 @@ public final class DisplayComponents {
             if (action != null) {
                 ComponentSupport.setStyleFlag(row, "openui-list-item-clickable", true);
                 if (!actionLabel.isEmpty()) {
-                    String upper = actionLabel.toUpperCase(Locale.ROOT);
-                    if (!upper.equals(parts.actionLabel.getText())) parts.actionLabel.setText(upper);
+                    if (!actionLabel.equals(parts.actionLabel.getText())) parts.actionLabel.setText(actionLabel);
                     AccessibilitySupport.setAccessibleText(parts.actionLabel, actionLabel);
                     kids.add(parts.actionLabel);
                 }

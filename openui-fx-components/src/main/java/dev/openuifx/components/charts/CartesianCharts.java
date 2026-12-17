@@ -151,8 +151,8 @@ public final class CartesianCharts {
 
         CategoryAxis xAxis = (CategoryAxis) chart.getXAxis();
         NumberAxis yAxis = (NumberAxis) chart.getYAxis();
-        String nextX = xLabel != null && !xLabel.isBlank() ? xLabel.toUpperCase(Locale.ROOT) : null;
-        String nextY = yLabel != null && !yLabel.isBlank() ? yLabel.toUpperCase(Locale.ROOT) : null;
+        String nextX = xLabel != null && !xLabel.isBlank() ? xLabel : null;
+        String nextY = yLabel != null && !yLabel.isBlank() ? yLabel : null;
         if (!Objects.equals(xAxis.getLabel(), nextX)) xAxis.setLabel(nextX);
         if (!Objects.equals(yAxis.getLabel(), nextY)) yAxis.setLabel(nextY);
         xAxis.setAnimated(false);
@@ -801,8 +801,8 @@ public final class CartesianCharts {
                     CategoryAxis yAxis = (CategoryAxis) chart.getYAxis();
                     xAxis.setAnimated(false);
                     yAxis.setAnimated(false);
-                    xAxis.setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
-                    yAxis.setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
+                    xAxis.setLabel(xl != null && !xl.isBlank() ? xl : null);
+                    yAxis.setLabel(yl != null && !yl.isBlank() ? yl : null);
 
                     List<String> categories = data.labels();
                     if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {

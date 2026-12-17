@@ -414,14 +414,13 @@ The checkout includes `dev.openuifx.LibrarySpec`. Use the same spec for your mod
 For example, register a renderer named `Badge` using the label implementation above. Then add its schema to the standard library and allow it inside cards.
 
 ```java
-import com.openui.lang.OpenUIObject;
-import com.openui.lang.OpenUIValue;
 import dev.openuifx.LibrarySpec;
+import dev.openuifx.OpenUIValues;
 import java.util.Map;
 ```
 
 ```java
-var badge = (OpenUIObject) OpenUIValue.Companion.fromJson("""
+var badge = OpenUIValues.object("""
     {"type":"object","properties":{"text":{"type":"string"}},
      "required":["text"],"description":"A short status label."}
     """);
@@ -456,6 +455,20 @@ view.addAssistantListener(assistant);
 ```
 
 `Query` and `Mutation` call the provider on the FX thread. Return promptly and complete the future with JSON-compatible data from any thread. Return `null` for an unknown tool.
+
+#### Numbers arrive as `Double`
+
+The language has one number type, as JavaScript does. Every number reaches Java as a `Double`: in `getState()`, state and edit listeners, tool arguments and action parameters. `Query("ticket", {id: 7}, {})` passes `{id=7.0}`, and `$count = 0` reads back as `0.0`. The type does not depend on the value, so a cast to `Double` never fails when the model writes `7.5` instead of `7`. Import `dev.openuifx.OpenUIValues` to print or count with these values.
+
+```java
+ToolProvider tickets = ToolProvider.of(Map.of("ticket", args -> {
+    String path = "/tickets/" + OpenUIValues.text(args.get("id"));   // "/tickets/7", as String(7) in JavaScript
+    Long id = OpenUIValues.wholeNumber(args.get("id"));               // 7, or null for 7.5 or "7"
+    return CompletableFuture.completedFuture(Map.of("path", path, "id", id == null ? -1 : id));
+}));
+```
+
+`OpenUIValues.text` prints any value as JavaScript's `String(value)` does, the same in every default locale. `OpenUIValues.toJava` converts a language value, such as a state declaration from `view.getParseResult().getStateDeclarations()`, to the same plain data `getState()` returns.
 
 `setAssistantListener` replaces the default callback and leaves added listeners in place. The same pattern applies to `addActionListener` and `addUrlOpener`.
 

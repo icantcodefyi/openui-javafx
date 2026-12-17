@@ -105,13 +105,13 @@ final class LayoutCases {
                 .is("[TabItem(\"a\", \"Outbound\", [TextContent(\"Out\")]), TabItem(\"b\", \"Return\", [TextContent(\"Back\")])]",
                         (n, r) -> {
                             assertEquals(2, count(n, "openui-tab-trigger"));
-                            textShows(n, "OUTBOUND");
+                            textShows(n, "Outbound");
                             textShows(n, "Out");
                         })
                 .is("[TabItem(\"a\", \"Outbound\", [TextContent(\"Out\")]), TabItem(\"b\", \"Return\", [TextContent(\"Back\")]), TabItem(\"c\", \"Layover\", [TextContent(\"Stop\")])]",
                         (n, r) -> {
                             assertEquals(3, count(n, "openui-tab-trigger"));
-                            textShows(n, "LAYOVER");
+                            textShows(n, "Layover");
                         });
 
         var tabItem = new Matrix.Fixture("TabItem", false)
@@ -122,10 +122,10 @@ final class LayoutCases {
                 .is(q("b"), (n, r) -> assertEquals("b", firstTab(n).getProperties().get("openui.tab.val")));
         tabItem.prop("trigger")
                 .is(q("Outbound"), (n, r) -> {
-                    assertEquals("OUTBOUND", firstTab(n).getText());
+                    assertEquals("Outbound", firstTab(n).getText());
                     accessibleText(firstTab(n), "Outbound");
                 })
-                .is(q("Return"), (n, r) -> assertEquals("RETURN", firstTab(n).getText()));
+                .is(q("Return"), (n, r) -> assertEquals("Return", firstTab(n).getText()));
         tabItem.prop("content")
                 .is("[TextContent(\"Out\")]", (n, r) -> assertEquals(1, tabBody(n).getChildren().size()))
                 .is("[TextContent(\"Out\"), TextContent(\"Later\")]", (n, r) -> {

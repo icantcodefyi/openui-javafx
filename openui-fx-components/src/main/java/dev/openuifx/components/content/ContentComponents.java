@@ -786,9 +786,8 @@ public final class ContentComponents {
             if (langLbl == null || body == null) return false;
             String lang = ComponentSupport.str(node.props(), "language", "text");
             String code = ComponentSupport.str(node.props(), "codeString", "");
-            String heading = lang.toUpperCase(Locale.ROOT);
-            boolean languageChanged = !heading.equals(langLbl.getText());
-            ComponentSupport.setText(langLbl, heading);
+            boolean languageChanged = !lang.equals(langLbl.getText());
+            ComponentSupport.setText(langLbl, lang);
             AccessibilitySupport.setAccessibleText(langLbl, lang);
             if (languageChanged || !code.equals(body.getAccessibleText())) {
                 highlight(body, lang, code);
@@ -834,8 +833,7 @@ public final class ContentComponents {
             }
             box.getProperties().put("openui.ih.h", h);
             box.getProperties().put("openui.ih.d", d);
-            String upper = h.toUpperCase(Locale.ROOT);
-            if (!Objects.equals(heading.getText(), upper)) heading.setText(upper);
+            if (!Objects.equals(heading.getText(), h)) heading.setText(h);
             AccessibilitySupport.markHeading(heading, h, 0);
             if (!Objects.equals(desc.getText(), d)) desc.setText(d);
             boolean hasD = !d.isEmpty();

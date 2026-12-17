@@ -87,7 +87,7 @@ public final class LibrarySpec {
      *
      * <pre>{@code
      * Library library = spec.library(Map.of(
-     *         "Double", args -> OpenUIValue.Companion.of(args.get("n").numberOrNull() * 2)));
+     *         "Double", args -> OpenUIValues.of(args.get("n").numberOrNull() * 2)));
      * }</pre>
      *
      * Functions must be pure and synchronous (§3.6): the view may call them on every frame.

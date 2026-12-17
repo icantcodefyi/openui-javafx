@@ -64,7 +64,7 @@ public final class ChartDataSupport {
 
             for (Object rowObj : rawSeries) {
                 if (!(rowObj instanceof List<?> row) || row.isEmpty()) continue;
-                categories.add(row.get(0) == null ? "" : String.valueOf(row.get(0)));
+                categories.add(row.get(0) == null ? "" : ComponentSupport.jsText(row.get(0)));
                 for (int s = 0; s < seriesCount; s++) {
                     Object cell = (s + 1) < row.size() ? row.get(s + 1) : null;
                     buckets.get(s).add(ComponentSupport.toDouble(cell));
@@ -264,7 +264,7 @@ public final class ChartDataSupport {
         String safe = summary == null ? "" : summary.trim();
         int figure = ctx == null ? 0 : ctx.position(FIGURE);
         String number = "FIG. " + Math.max(1, figure);
-        String text = safe.isEmpty() ? number : number + " \u2014 " + safe.toUpperCase(Locale.ROOT);
+        String text = safe.isEmpty() ? number : number + " \u2014 " + safe;
         if (!text.equals(caption.getText())) caption.setText(text);
     }
 

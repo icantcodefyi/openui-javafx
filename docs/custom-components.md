@@ -36,9 +36,8 @@ If the schema is missing, the parser drops the call and the view shows `Unsuppor
 ```java
 package dev.openuifx.examples.rating;
 
-import com.openui.lang.OpenUIObject;
-import com.openui.lang.OpenUIValue;
 import dev.openuifx.LibrarySpec;
+import dev.openuifx.OpenUIValues;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
@@ -64,7 +63,7 @@ public final class RatingLibrary {
 
     /** The standard spec with Rating allowed in cards and form controls. */
     public static LibrarySpec spec() {
-        var rating = (OpenUIObject) OpenUIValue.Companion.fromJson(RATING);
+        var rating = OpenUIValues.object(RATING);
         return LibrarySpec.fromJson(StandardLibrary.spec()).extend()
                 .add("Rating", rating, "Card.children", "FormControl.input")
                 .build();
@@ -383,19 +382,19 @@ Register a renderer under an existing name, such as `TextContent`, before creati
 
 ## Custom functions and actions
 
-A library can also declare functions the model calls in expressions, and action steps it hands back to the host. Declare them on the spec builder, then pass the function implementations to `spec.library(...)`. `OpenUIFunctionImpl` has one method, so a Java lambda is enough, with no Kotlin `Companion` calls:
+A library can also declare functions the model calls in expressions, and action steps it hands back to the host. Declare them on the spec builder, then pass the function implementations to `spec.library(...)`. `OpenUIFunctionImpl` has one method, so a Java lambda is enough. `OpenUIValues` reads the JSON signatures and wraps the result, so Java code needs no Kotlin `Companion` calls:
 
 ```java
 LibrarySpec spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
-        .function("Double", (OpenUIObject) OpenUIValue.Companion.fromJson("""
+        .function("Double", OpenUIValues.object("""
                 {"params": {"properties": {"n": {"type": "number"}}, "required": ["n"]},
                  "returns": {"type": "number"}, "description": "Twice n"}"""))
-        .action("Notify", (OpenUIObject) OpenUIValue.Companion.fromJson("""
+        .action("Notify", OpenUIValues.object("""
                 {"params": {"properties": {"msg": {"type": "string"}}, "required": ["msg"]},
                  "description": "Shows a notice"}"""))
         .build();
 Library library = spec.library(Map.of(
-        "Double", args -> OpenUIValue.Companion.of(args.get("n").numberOrNull() * 2)));
+        "Double", args -> OpenUIValues.of(args.get("n").numberOrNull() * 2)));
 OpenUIView view = new OpenUIView(library, StandardComponents.createRegistry());
 view.setActionHandler("Notify", params -> System.out.println(params.get("msg")));
 ```

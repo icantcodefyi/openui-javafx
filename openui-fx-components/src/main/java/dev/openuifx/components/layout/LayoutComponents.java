@@ -440,8 +440,7 @@ public final class LayoutComponents {
                     else barChildren.add(btn);
                 }
 
-                String upper = label.toUpperCase(Locale.ROOT);
-                if (!Objects.equals(btn.getText(), upper)) btn.setText(upper);
+                if (!Objects.equals(btn.getText(), label)) btn.setText(label);
                 ComponentSupport.setStyleFlag(btn, "openui-tab-trigger-active", isActive);
                 btn.setTabSelected(isActive);
                 AccessibilitySupport.setAccessibleText(btn, AccessibilitySupport.firstNonBlank(label, val, "Tab"));
@@ -763,7 +762,7 @@ public final class LayoutComponents {
                     ComponentSupport.reconcileNodes(content.getChildren(),
                             rendered != null ? List.of(titleLbl, rendered) : List.of(titleLbl));
                 } else if (rawDetails != null) {
-                    MarkdownBuilder.update(mdBox, String.valueOf(rawDetails), ctx);
+                    MarkdownBuilder.update(mdBox, ComponentSupport.jsText(rawDetails), ctx);
                     ComponentSupport.reconcileNodes(content.getChildren(), List.of(titleLbl, mdBox));
                 } else {
                     ComponentSupport.reconcileNodes(content.getChildren(), List.of(titleLbl));

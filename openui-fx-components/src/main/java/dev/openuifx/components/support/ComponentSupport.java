@@ -1,5 +1,6 @@
 package dev.openuifx.components.support;
 
+import dev.openuifx.OpenUIValues;
 import dev.openuifx.api.ActionRef;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.FormScope;
@@ -76,7 +77,7 @@ public final class ComponentSupport {
         if (s != null) return s;
         Object raw = props.raw(name);
         if (raw instanceof String rs) return rs;
-        if (raw instanceof Number || raw instanceof Boolean) return String.valueOf(raw);
+        if (raw instanceof Number || raw instanceof Boolean) return jsText(raw);
         return fallback;
     }
 
@@ -90,7 +91,7 @@ public final class ComponentSupport {
         if (s != null) return s;
         Object raw = props.raw(name);
         if (raw instanceof String rs) return rs;
-        if (raw instanceof Number || raw instanceof Boolean) return String.valueOf(raw);
+        if (raw instanceof Number || raw instanceof Boolean) return jsText(raw);
         return null;
     }
 
@@ -170,7 +171,7 @@ public final class ComponentSupport {
         }
         List<String> out = new ArrayList<>(raw.size());
         for (Object item : raw) {
-            if (item != null) out.add(String.valueOf(item));
+            if (item != null) out.add(jsText(item));
         }
         return out;
     }
@@ -238,7 +239,7 @@ public final class ComponentSupport {
 
     public static String mapStr(Map<String, Object> map, String key, String fallback) {
         Object v = map.get(key);
-        return v == null ? fallback : String.valueOf(v);
+        return v == null ? fallback : jsText(v);
     }
 
     // ── Spacing & layout tokens ──────────────────────────────────────────────
@@ -721,11 +722,24 @@ public final class ComponentSupport {
         }
     }
 
+    /**
+     * Formats a number for renderer chrome, such as a slider readout or a chart total: grouped
+     * thousands and two decimals, the same in every default locale.
+     */
     public static String formatNumber(double value) {
         if (Double.isNaN(value) || Double.isInfinite(value)) return "0";
         if (value == Math.rint(value) && Math.abs(value) < 1e12) {
-            return String.format("%,d", (long) value);
+            return String.format(Locale.ROOT, "%,d", (long) value);
         }
-        return String.format("%,.2f", value);
+        return String.format(Locale.ROOT, "%,.2f", value);
+    }
+
+    /**
+     * Prints a value the model wrote as JavaScript's {@code String(value)} does: {@code 2024}
+     * prints {@code "2024"} and {@code 0.125} prints {@code "0.125"}, in any default locale.
+     * Values other than numbers print as {@link String#valueOf(Object)} does.
+     */
+    public static String jsText(Object value) {
+        return value instanceof Number ? OpenUIValues.text(value) : String.valueOf(value);
     }
 }
