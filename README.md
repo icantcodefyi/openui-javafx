@@ -24,7 +24,11 @@ cd openui-javafx
 
 In **Replay**, pause *Cloud operations* and press **Step**. Watch the source advance on the right as the chart fills in. When the replay finishes, select **Request path** to inspect the table above. There are seven bundled programs, including a [flight booking form](docs/02-flight-booking.png), a [Kyoto itinerary](docs/03-trip-itinerary.png) and an offline [Monid live-data sheet](docs/monid.md).
 
-In **Gallery**, search for `BarChart` to see a component beside its source. Switch between Paper and Graphite to check the same data in both themes. **Live** connects to a streaming endpoint [configured below](#live-mode).
+In **Gallery**, search for `BarChart` to see a component beside its source. Switch between Paper and Graphite to check the same data in both themes.
+
+To try your own OpenUI Lang, open **Paste & stream** (`⌘4`, or `Ctrl+4` on Windows and Linux). Type or paste a program, then **Render** it at once or **Stream** it at a chunk size and speed you choose, down to one character at a time. Problems are listed with line numbers under the source. It runs without an API key.
+
+**Live** connects to a streaming endpoint [configured below](#live-mode).
 
 ## Embed a view
 

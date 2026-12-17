@@ -3,6 +3,7 @@ package dev.openuifx.examples;
 import javafx.application.Platform;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -111,17 +113,7 @@ public final class OpenAICompatibleSseClient {
                         return;
                     }
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            if (!line.startsWith("data:")) continue;
-                            String data = line.substring(5).trim();
-                            if (data.isEmpty()) continue;
-                            if ("[DONE]".equals(data)) break;
-                            String delta = extractDeltaContent(data);
-                            if (delta != null && !delta.isEmpty()) {
-                                Platform.runLater(() -> onDeltaFx.accept(delta));
-                            }
-                        }
+                        readEvents(reader, delta -> Platform.runLater(() -> onDeltaFx.accept(delta)));
                         Platform.runLater(onCompleteFx);
                     } catch (Exception e) {
                         Platform.runLater(() -> onErrorFx.accept("Stream interrupted. Check the connection and retry."));
@@ -175,44 +167,30 @@ public final class OpenAICompatibleSseClient {
         return out.toString();
     }
 
-    /** Minimal dependency-free JSON extractor for OpenAI SSE `choices[0].delta.content`. */
-    static String extractDeltaContent(String json) {
-        int deltaIdx = json.indexOf("\"delta\"");
-        if (deltaIdx < 0) return null;
-        int contentIdx = json.indexOf("\"content\"", deltaIdx);
-        if (contentIdx < 0) return null;
-        int colon = json.indexOf(':', contentIdx + 9);
-        if (colon < 0) return null;
-        int p = colon + 1;
-        while (p < json.length() && Character.isWhitespace(json.charAt(p))) p++;
-        if (p >= json.length() || json.charAt(p) != '"') return null; // null content
-        p++;
-        StringBuilder out = new StringBuilder();
-        while (p < json.length()) {
-            char c = json.charAt(p++);
-            if (c == '"') break;
-            if (c == '\\' && p < json.length()) {
-                char esc = json.charAt(p++);
-                switch (esc) {
-                    case 'n' -> out.append('\n');
-                    case 'r' -> out.append('\r');
-                    case 't' -> out.append('\t');
-                    case '"' -> out.append('"');
-                    case '\\' -> out.append('\\');
-                    case '/' -> out.append('/');
-                    case 'u' -> {
-                        if (p + 4 <= json.length()) {
-                            int code = Integer.parseInt(json.substring(p, p + 4), 16);
-                            out.append((char) code);
-                            p += 4;
-                        }
-                    }
-                    default -> out.append(esc);
-                }
-            } else {
-                out.append(c);
-            }
+    /** Reads SSE lines until {@code [DONE]} or the end of the body, passing on each content delta. */
+    static void readEvents(BufferedReader reader, Consumer<String> onDelta) throws IOException {
+        String line;
+        while ((line = reader.readLine()) != null) {
+            if (!line.startsWith("data:")) continue;
+            String data = line.substring(5).trim();
+            if (data.isEmpty()) continue;
+            if ("[DONE]".equals(data)) break;
+            String delta = extractDeltaContent(data);
+            if (delta != null && !delta.isEmpty()) onDelta.accept(delta);
         }
-        return out.toString();
+    }
+
+    /** The string at {@code choices[0].delta.content}, or null when the event carries none. */
+    static String extractDeltaContent(String json) {
+        try {
+            if (Json.parse(json) instanceof Map<?, ?> event
+                    && event.get("choices") instanceof List<?> choices && !choices.isEmpty()
+                    && choices.get(0) instanceof Map<?, ?> choice
+                    && choice.get("delta") instanceof Map<?, ?> delta
+                    && delta.get("content") instanceof String content) return content;
+        } catch (IllegalArgumentException malformed) {
+            // A keep-alive or a truncated event carries no text.
+        }
+        return null;
     }
 }
