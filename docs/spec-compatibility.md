@@ -38,6 +38,10 @@ Section 8.2 defers `no-root` and enum checks until stream end and runs scalar ty
 
 On the FX thread, `getStreamingErrors()` returns an immutable snapshot of the provisional diagnostics available after the latest streaming flush. For example, `root = TextContent(42)` already reports a type mismatch there. Outside a stream this accessor returns an empty list. Unresolved references and the incomplete flag remain observable during streaming. Cycle classification waits for stream end, and `correctionMessage()` stays empty until then.
 
+### Type mismatch messages
+
+Where a field's schema is a choice of object shapes, Kotlin 1.3.0 lists the JSON type of every choice. `Button("Click", {steps: [{type: "x"}]})` reports `field "/action" expects object | object | object | array | object but got object`. `getErrors()` and `getStreamingErrors()` name the definition the field refers to instead, as in `expects ActionExpression but got object`, and list a repeated type once. The code, path and other fields are unchanged, and `Session` keeps the reference message. See [ReadableDiagnosticsTest](../openui-fx/src/test/java/dev/openuifx/adapter/ReadableDiagnosticsTest.java).
+
 ### Rule 7 at stream end
 
 The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java) starts with a completed title of `Second` and appends `title = TextContent("Third`. While the tail is pending, the label still reads `Second`. On finish, [Program.finish()](../openui-fx/src/main/java/dev/openuifx/adapter/Program.java) merges queued patches and batch-parses the accumulated source. The same label now reads `Third`, as §4 requires. Both Kotlin 1.3.0’s incremental finish and TypeScript 1.3.0’s `push("", true)` retain `Second` on this input. The adapter therefore differs from the streaming reference **after** the end signal.
@@ -65,21 +69,21 @@ Where the Kotlin runtime's public API differs from the TypeScript one, such as m
 
 ## Component library
 
-The bundled [standard catalog, chat catalog and prompts](../openui-fx/README.md#reproduce-the-libraries) are generated from `@openuidev/react-ui` 0.20.6 and match its output byte for byte. [ComponentPropMatrixTest](../openui-fx-components/src/test/java/dev/openuifx/components/matrix/ComponentPropMatrixTest.java) renders every prop of all 82 standard components and the chat additions. These React behaviors from 0.20.4 to 0.20.6 have JavaFX tests:
+The bundled [standard catalog, chat catalog and prompts](../openui-fx/README.md#reproduce-the-libraries) are generated from `@openuidev/react-ui` 0.20.6 and match its output byte for byte. [ComponentPropMatrixTest](../openui-fx-components/src/test/java/dev/openuifx/components/matrix/ComponentPropMatrixTest.java) renders every prop of all 82 standard components and the chat additions. These React behaviors, several of them new in 0.20.4 to 0.20.6, have JavaFX tests:
 
 - `BarChart` `stackGroups` puts series with the same stack ID in one bar in grouped mode, with positive values stacked up and negative values down from zero. A stacked or `null` variant follows React. See [StackGroupsAndMissingValuesTest](../openui-fx-components/src/test/java/dev/openuifx/components/charts/StackGroupsAndMissingValuesTest.java).
 - A missing chart value is never drawn as 0. Line and area paths break at the gap, a radar series draws an open line with its fill wedged from the centre, and a bar is left out. A literal 0 still plots. The same test covers this.
 - `Slider` rules check each number of the value and report the first that fails, so `{max: 50}` rejects `[20, 80]` and `{numeric: true}` accepts `[40]`. See [SliderRangeTest](../openui-fx-components/src/test/java/dev/openuifx/components/SliderRangeTest.java).
 - `TextContent` renders GFM task list items with their bullet and a disabled checkbox. See [MarkdownAndLinksTest](../openui-fx-components/src/test/java/dev/openuifx/components/MarkdownAndLinksTest.java).
+- Inside a `Form`, `Input` and `TextArea` validate when they lose focus and clear their error when they gain it. `Select`, `RadioGroup`, `CheckBoxGroup`, `DatePicker`, `Chips` and `OptionCards` validate when a value is chosen, and `Slider` when the thumb is released. A submitting action still validates every field. See [ValidationTimingTest](../openui-fx-components/src/test/java/dev/openuifx/components/forms/ValidationTimingTest.java).
+- `TextContent` breaks a line at a single newline, as `remark-breaks` does. `MarkDownRenderer` still joins the lines of a paragraph. See [TextContentLineBreakTest](../openui-fx-components/src/test/java/dev/openuifx/components/content/TextContentLineBreakTest.java).
+- Cartesian, radial and scatter charts show a tooltip on hover with the category or slice, each series with its color, and `No data` for a missing value. Values use React's tooltip format, such as `48,000` and `1.2M`, and stacked bar segments add their percentage. Value axes abbreviate from 1000, as in `12K`, and take smaller decimals from the tick spacing. Line and area charts draw a dot only for a point with no neighbor and at the hovered category. See [ChartHoverAndFormatTest](../openui-fx-components/src/test/java/dev/openuifx/components/charts/ChartHoverAndFormatTest.java).
 
 ### Known differences from react-ui 0.20.6
 
 | Area | React reference | OPENUI/FX |
 | --- | --- | --- |
-| Field validation timing | `Input` and `TextArea` validate on blur. `Select`, `RadioGroup`, `CheckBoxGroup`, `Slider`, `DatePicker`, `Chips` and `OptionCards` validate when a value is committed. | Every field validates when a submitting action runs. Editing a field clears its error. Rules and messages are the same. |
 | `MarkDownRenderer` syntax | Parses CommonMark without `remark-gfm`, so pipe tables, `~~strikethrough~~` and task lists stay literal text. | Parses the same Markdown subset as `TextContent`, including those three. |
-| `TextContent` math | `$$…$$` renders with KaTeX through `remark-math` and `rehype-katex`. | Shows the source text. |
-| `TextContent` line breaks | `remark-breaks` turns a single newline inside a paragraph into a line break. | Joins the lines of a paragraph with a space. |
-| Line and area dots | No dots by default. Only a point between two gaps gets a dot, plus a dot that follows the hover. | A marker at every point that has a value. |
-| Chart hover | A tooltip lists each series at the hovered category and says `No data` for a missing value. | No hover tooltip. Bars show their value inside when it fits, and every chart describes its values to screen readers, leaving out missing ones. |
-| Value axis labels | Large values are abbreviated, as in `12K`. Since 0.20.4 small decimals take their precision from the tick spacing. | JavaFX `NumberAxis` labels. They also take decimals from the tick unit, so small decimals do not repeat, but large values are not abbreviated. |
+| `TextContent` math | `$$…$$` renders with KaTeX through `remark-math` and `rehype-katex`. | Shows the source text. Typesetting TeX in JavaFX needs a math layout engine such as JLaTeXMath, which the library does not bundle. |
+| Long chart tooltips | With more than 10 series the tooltip lists 5 and ends with `Click to view all N`. | Lists 5 and ends with `N more`, because the tooltip has nothing to open. |
+| Value axis spacing | d3 spaces ticks by 1, 2 or 5 times a power of ten. | JavaFX also spaces them by 2.5 or 0.25. Those labels keep the decimals the spacing needs, so `7.5` is not rounded to `8`. |
