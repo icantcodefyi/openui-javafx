@@ -6,7 +6,7 @@
 
 OpenUI/FX renders streaming [OpenUI Lang](https://github.com/thesysdev/openui) as native JavaFX controls, so you can fill out a form while the model is still writing it.
 
-[Watch the demo (78 s)](https://youtu.be/FmYyGC1DYoM)
+[Watch the demo (84 s)](https://youtu.be/ijBRuiuPQaE)
 
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
