@@ -206,7 +206,7 @@ The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) co
 
 The [differential test](docs/differential-report.md) compared **290,871 frames across 311 programs** covering all 82 components. Of these, 288,820 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
-The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos. It checked node identity 89,634 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
+The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos. It checked node identity 89,633 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
 A [fuzzer](docs/streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 5,000 cases and over a million user events. It found 17 bugs, each now fixed and pinned by a regression test. Two seeds still fail, and the report lists them.
 
