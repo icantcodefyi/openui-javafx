@@ -61,43 +61,67 @@ public final class FrameBenchmark {
         stage.setScene(scene);
         stage.show();
         try (var paths = Files.list(resolveDemosDir())) {
+            if (Arrays.equals(args, new String[]{"--heap"})) {
+                measureHeap();
+                return;
+            }
             System.out.println("Milliseconds per push (p50 / p95 / max), one warmup then " + RUNS + " pooled streams");
             System.out.println("| Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |");
             System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
             if (args.length > 0) {
-                for (String arg : args) {
-                    int n = Integer.parseInt(arg);
-                    int chunk = switch (n) {
-                        case 200 -> 64;
-                        case 500 -> 128;
-                        case 900 -> 256;
-                        case 2000 -> 512;
-                        case 5000 -> 1024;
-                        default -> throw new IllegalArgumentException(arg);
-                    };
-                    measure("fleet-" + n, syntheticProgram(n), chunk, false);
-                }
-                System.gc();
-                System.out.printf(Locale.ROOT, "Live JVM heap after final document: %.2f MiB%n",
-                        ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed() / 1048576.0);
+                for (String arg : args) measureFleet(Integer.parseInt(arg));
                 return;
             }
             for (var path : paths.filter(p -> p.toString().endsWith(".openui")).sorted().toList()) {
                 measure(path.getFileName().toString().replace(".openui", ""), Files.readString(path), 16, false);
             }
             // Keep roughly 200 frames per synthetic stream as the answer grows.
-            int chunk = 64;
-            for (int n : new int[]{200, 500, 900, 2000}) {
-                String source = syntheticProgram(n);
-                if (source.lines().count() != n) throw new AssertionError("Wrong statement count");
-                measure("fleet-" + n, source, chunk, false);
-                chunk *= 2;
-            }
+            for (int n : new int[]{200, 500, 900, 2000}) measureFleet(n);
             // Long scrolling answer following the streaming tail (most content offscreen above).
             measure("fleet-2000-bottom", syntheticProgram(2000), 512, true);
         } finally {
             stage.close();
         }
+    }
+
+    private void measureFleet(int n) {
+        int chunk = switch (n) {
+            case 200 -> 64;
+            case 500 -> 128;
+            case 900 -> 256;
+            case 2000 -> 512;
+            case 5000 -> 1024;
+            default -> throw new IllegalArgumentException("Unsupported fleet size " + n);
+        };
+        String source = syntheticProgram(n);
+        if (source.lines().count() != n) throw new AssertionError("Wrong statement count");
+        measure("fleet-" + n, source, chunk, false);
+    }
+
+    // Isolate a single document. The timing loop also retains queued FX work from prior streams.
+    private void measureHeap() {
+        scene.snapshot(image);
+        long empty = liveHeap();
+        String source = syntheticProgram(2000);
+        for (int i = 0; i < source.length(); i += 512) {
+            view.push(source.substring(i, Math.min(source.length(), i + 512)));
+            view.flush();
+            root.applyCss();
+            root.layout();
+            scene.snapshot(image);
+        }
+        view.finish();
+        view.flush();
+        scene.snapshot(image);
+        if (!view.hasContent() || !view.getErrors().isEmpty()) throw new AssertionError(view.getErrors());
+        long loaded = liveHeap();
+        System.out.printf(Locale.ROOT, "Post-GC JVM heap (MiB): empty %.2f, fleet-2000 %.2f, delta %.2f%n",
+                empty / 1048576.0, loaded / 1048576.0, (loaded - empty) / 1048576.0);
+    }
+
+    private static long liveHeap() {
+        System.gc();
+        return ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
     }
 
     private void measure(String name, String source, int chunk, boolean followBottom) {
