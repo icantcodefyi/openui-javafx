@@ -98,16 +98,14 @@ public final class ViewportVBox extends VBox {
      * in place without detaching surviving visible children.
      */
     public void setLogicalChildren(List<Node> desired) {
-        boolean sameList = desired.size() == logicalChildren.size();
-        if (sameList) {
-            for (int i = 0; i < desired.size(); i++) {
-                if (logicalChildren.get(i) != desired.get(i)) {
-                    sameList = false;
-                    break;
-                }
-            }
-        }
-        if (!sameList) {
+        int common = 0;
+        int limit = Math.min(desired.size(), logicalChildren.size());
+        while (common < limit && logicalChildren.get(common) == desired.get(common)) common++;
+        boolean sameList = common == logicalChildren.size() && common == desired.size();
+        if (common == logicalChildren.size()) {
+            // A streaming append leaves every cached row and hidden flag valid.
+            for (int i = common; i < desired.size(); i++) logicalChildren.add(desired.get(i));
+        } else {
             // Prune cached heights and hidden flags for removed children.
             if (!logicalChildren.isEmpty()) {
                 Set<Node> nextSet = Collections.newSetFromMap(new IdentityHashMap<>(desired.size()));

@@ -58,7 +58,7 @@ final class Values {
                     Object known = shared.get(value);
                     if (known != null) return known;
                 } else if (++work > BUDGET) return null;
-                Object result = value instanceof OpenUIObject o ? object(o, path) : array((OpenUIArray) value, path);
+                Object result = value instanceof OpenUIObject o ? object(o, path) : array((OpenUIArray) value, path, independent);
                 if (independent) shared.put(value, result);
                 return result;
             }
@@ -73,9 +73,14 @@ final class Values {
             return Collections.unmodifiableMap(result);
         }
 
-        private List<Object> array(OpenUIArray value, String path) {
+        private List<Object> array(OpenUIArray value, String path, boolean independent) {
             var items = new ArrayList<Object>(value.getItems().size());
-            var occurrences = new HashMap<String, Integer>();
+            if (independent) {
+                // A plain array cannot contribute a node key, even through nested values.
+                for (OpenUIValue item : value.getItems()) items.add(convert(item, ""));
+                return Collections.unmodifiableList(items);
+            }
+            var occurrences = new HashMap<String, Integer>(4);
             for (OpenUIValue item : value.getItems()) {
                 // Unresolved siblings disappear from arrays. Use per-id occurrence numbers
                 // for references, so a later insertion before a field cannot move its key.
@@ -144,8 +149,15 @@ final class Values {
             return raw(name) instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
         }
         public UINode child(String name) { return raw(name) instanceof UINode n ? n : null; }
+        @SuppressWarnings("unchecked")
         public List<UINode> children(String name) {
-            return list(name).stream().filter(UINode.class::isInstance).map(UINode.class::cast).toList();
+            List<?> children = list(name);
+            for (Object child : children) {
+                if (!(child instanceof UINode))
+                    return children.stream().filter(UINode.class::isInstance).map(UINode.class::cast).toList();
+            }
+            // Converter arrays are immutable and every entry was checked above.
+            return (List<UINode>) children;
         }
         public ActionRef action(String name) { return raw(name) instanceof ActionRef a ? a : null; }
         public Binding binding(String name) { return raw(name) instanceof Binding b ? b : null; }
