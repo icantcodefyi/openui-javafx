@@ -1,6 +1,6 @@
 # Token to frame on JavaFX
 
-For the 200-statement fleet report, a 64-character push took **0.561 ms p95 through reconciliation**, **3.406 ms p95 through layout** and **17.015 ms p95 through the software snapshot**. On the same machine the previous implementation took 5.201, 13.365 and 27.048 ms respectively.
+For the 200-statement fleet report, a 64-character push took **0.580 ms p95 through reconciliation**, **1.887 ms p95 through layout** (**1.236 ms p95** for CSS + layout alone) and **9.375 ms p95 through the software snapshot**. At 2,000 statements (662 service cards), CSS + layout stayed flat at **1.178 ms p95** (down from 32.583 ms) and total frame time through the software snapshot fell from **114.983 ms** to **10.293 ms p95** (**9.999 ms p95** when following the streaming tail at the bottom of the scroll pane).
 
 ## Reproduce
 
@@ -10,7 +10,7 @@ Use a full JDK 17 with the HotSpot allocation counters. From the repository root
 ./gradlew :benchmarks:tokenToFrame --console=plain
 ```
 
-The baseline used commit `be3f56a` and the optimized run used `4369e10`. Both used this command in separate JVMs with profiling off. For a separate Java Flight Recorder profile add `-Pprofile` and inspect `benchmarks/build/frames.jfr`. The [older streaming report](streaming-report.md) uses a different harness that runs CSS and layout only on the first mount.
+The baseline below was reproduced on commit `b404667` and the optimized run includes viewport culling, layout-invalidation fixes, component reuse, CSS selector tightening, and opaque table-grid caching. Both used this command in separate JVMs with profiling off. For a separate Java Flight Recorder profile add `-Pprofile` and inspect `benchmarks/build/frames.jfr`. The [older streaming report](streaming-report.md) uses a different harness that runs CSS and layout only on the first mount.
 
 Measured on 17 December 2026 on an Apple M4 Pro, 12 logical processors, 24 GiB RAM, macOS 27.3 (`aarch64`), Homebrew OpenJDK 17.0.19+0, JavaFX 21.0.6+3, Monocle 17.0.10, Prism software rendering and a 2 GiB maximum heap. The task prints JVM and OS details and queries `sysctl` for the CPU and memory on macOS.
 
@@ -28,7 +28,7 @@ The [harness](../benchmarks/src/main/java/dev/openuifx/benchmarks/FrameBenchmark
 
 The benchmark measures a viewport of the growing answer. It never waits for a display refresh. The FX thread drives the loop synchronously, so queued animations, asynchronous callbacks, pulse scheduling, network delay and chunk creation are outside the measurement. The normal animation timer can combine several pushes. Here every push pays for its own frame. A chunk represents a provider delta and can contain multiple model tokens.
 
-The six [demos](../examples/src/main/resources/dev/openuifx/examples/demos) stream in 16 UTF-16 code units per push. Each [fleet report](../benchmarks/src/main/java/dev/openuifx/benchmarks/StreamingBenchmark.java) includes a header, two-series line chart, 100-row four-column table (10 rows per page), service cards with headings and body text, and a bound form. The reports have 62, 162, 295 and 662 service cards respectively. An extra note brings the third report to exactly 900 statements. Chunk size doubles from 64 to 512 to keep each report near 200 pushes. Both statement count and chunk size change across rows.
+The six [demos](../examples/src/main/resources/dev/openuifx/examples/demos) stream in 16 UTF-16 code units per push. Each [fleet report](../benchmarks/src/main/java/dev/openuifx/benchmarks/StreamingBenchmark.java) includes a header, two-series line chart, 100-row four-column table (10 rows per page), service cards with headings and body text, and a bound form. The reports have 62, 162, 295 and 662 service cards respectively. An extra note brings the third report to exactly 900 statements. Chunk size doubles from 64 to 512 to keep each report near 200 pushes. Both statement count and chunk size change across rows. An additional `fleet-2000-bottom` workload streams the 2,000-statement report while keeping the scroll pane pinned to the bottom (`vvalue = 1.0`) so most earlier content sits offscreen above the viewport.
 
 One complete warmup stream precedes three measured streams per workload. Each starts with an empty view and an untimed blank snapshot. The harness checks the received source and mounted content after each stream, then finalizes the last stream and checks diagnostics outside the push timings. Samples include early, partially resolved prefixes as well as late updates. Results describe the entire stream, including its cheaper early frames.
 
@@ -38,41 +38,46 @@ Each timing cell gives **p50 / p95 / max in milliseconds** over all measured pus
 
 | Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 01-ops-dashboard | 1663 | 16 | 312 | 0.429 / 1.092 / 2.812 | 0.827 / 2.213 / 3.413 | 1.313 / 3.167 / 5.776 | 6.591 / 8.227 / 10.381 | 8.067 / 10.733 / 13.708 | 578.8 | 97.35% |
-| 02-flight-booking | 1554 | 16 | 294 | 0.256 / 0.736 / 2.278 | 0.550 / 1.238 / 5.640 | 0.813 / 1.942 / 6.721 | 6.047 / 7.602 / 10.015 | 7.061 / 8.846 / 14.996 | 627.5 | 96.56% |
-| 03-trip-itinerary | 1646 | 16 | 309 | 0.403 / 1.037 / 1.679 | 0.662 / 1.964 / 6.169 | 1.019 / 2.784 / 6.951 | 5.621 / 10.155 / 51.205 | 6.791 / 12.603 / 55.837 | 917.7 | 97.52% |
-| 04-analytics-report | 1394 | 16 | 264 | 0.191 / 0.535 / 0.882 | 0.457 / 1.084 / 3.267 | 0.630 / 1.569 / 3.871 | 7.915 / 9.112 / 11.012 | 8.444 / 10.439 / 14.217 | 642.7 | 97.23% |
-| 05-settings-panel | 1617 | 16 | 306 | 0.200 / 0.603 / 3.598 | 0.523 / 1.349 / 3.756 | 0.724 / 1.943 / 7.354 | 5.791 / 8.398 / 13.965 | 6.532 / 10.262 / 21.319 | 961.9 | 97.91% |
-| 06-product-catalog | 1500 | 16 | 282 | 0.283 / 0.629 / 1.356 | 0.723 / 1.902 / 6.799 | 1.016 / 2.393 / 7.249 | 6.381 / 8.411 / 15.875 | 7.521 / 10.270 / 16.233 | 1164.8 | 96.82% |
-| fleet-200 | 12258 | 64 | 576 | 0.222 / 0.561 / 1.772 | 1.175 / 2.895 / 4.986 | 1.387 / 3.406 / 5.458 | 9.089 / 13.637 / 15.734 | 10.547 / 17.015 / 19.441 | 2309.7 | 98.55% |
-| fleet-500 | 26529 | 128 | 624 | 0.637 / 1.112 / 2.636 | 3.304 / 7.008 / 9.426 | 3.911 / 8.171 / 10.845 | 14.526 / 23.149 / 26.525 | 18.459 / 31.239 / 35.548 | 5370.5 | 98.88% |
-| fleet-900 | 45979 | 256 | 540 | 1.028 / 1.862 / 6.120 | 5.673 / 12.055 / 14.960 | 6.653 / 13.789 / 21.080 | 21.552 / 36.711 / 46.815 | 28.309 / 50.293 / 67.895 | 9558.4 | 98.77% |
-| fleet-2000 | 99618 | 512 | 585 | 2.149 / 5.206 / 13.528 | 13.788 / 32.065 / 79.522 | 15.928 / 37.517 / 83.755 | 39.748 / 80.394 / 128.761 | 55.984 / 116.442 / 206.099 | 20826.2 | 98.91% |
+| 01-ops-dashboard | 1663 | 16 | 312 | 0.308 / 0.886 / 2.806 | 0.259 / 1.570 / 2.530 | 0.608 / 2.441 / 3.932 | 5.872 / 7.561 / 8.441 | 6.709 / 9.317 / 11.493 | 449.7 | 97.35% |
+| 02-flight-booking | 1554 | 16 | 294 | 0.091 / 0.533 / 1.703 | 0.141 / 1.152 / 4.080 | 0.249 / 1.690 / 4.824 | 3.481 / 5.918 / 7.729 | 3.865 / 7.360 / 11.557 | 307.0 | 96.56% |
+| 03-trip-itinerary | 1646 | 16 | 309 | 0.095 / 0.310 / 1.058 | 0.123 / 0.709 / 2.411 | 0.216 / 1.003 / 2.879 | 4.362 / 6.413 / 8.346 | 4.570 / 7.565 / 10.877 | 301.2 | 97.52% |
+| 04-analytics-report | 1394 | 16 | 264 | 0.130 / 0.431 / 0.689 | 0.161 / 0.891 / 2.393 | 0.303 / 1.231 / 2.818 | 6.520 / 8.437 / 9.944 | 6.821 / 9.256 / 12.207 | 447.9 | 97.23% |
+| 05-settings-panel | 1617 | 16 | 306 | 0.070 / 0.276 / 0.608 | 0.114 / 0.782 / 2.298 | 0.189 / 1.010 / 2.618 | 3.789 / 7.321 / 9.030 | 3.896 / 7.946 / 9.774 | 374.0 | 97.91% |
+| 06-product-catalog | 1500 | 16 | 282 | 0.071 / 0.276 / 0.478 | 0.327 / 0.791 / 1.880 | 0.394 / 1.040 / 2.327 | 3.889 / 5.931 / 8.297 | 4.046 / 6.709 / 8.974 | 639.4 | 96.82% |
+| fleet-200 | 12258 | 64 | 576 | 0.291 / 0.580 / 2.310 | 0.529 / 1.236 / 3.158 | 0.844 / 1.887 / 3.349 | 6.343 / 7.857 / 10.538 | 7.174 / 9.375 / 11.256 | 1043.8 | 98.55% |
+| fleet-500 | 26529 | 128 | 624 | 0.368 / 0.912 / 2.705 | 0.500 / 0.877 / 4.112 | 0.883 / 1.810 / 4.578 | 6.042 / 7.516 / 9.388 | 6.895 / 8.646 / 12.434 | 1700.4 | 98.88% |
+| fleet-900 | 45979 | 256 | 540 | 0.652 / 1.493 / 3.568 | 0.629 / 1.044 / 3.799 | 1.313 / 2.618 / 4.445 | 6.023 / 7.479 / 9.291 | 7.290 / 9.364 / 10.820 | 2674.4 | 98.77% |
+| fleet-2000 | 99618 | 512 | 585 | 1.446 / 3.404 / 7.934 | 0.883 / 1.178 / 4.892 | 2.339 / 4.615 / 9.047 | 5.486 / 6.387 / 8.502 | 7.884 / 10.293 / 15.304 | 5086.8 | 98.91% |
+| fleet-2000-bottom | 99618 | 512 | 585 | 1.580 / 2.634 / 9.555 | 0.706 / 0.949 / 4.867 | 2.340 / 3.535 / 10.309 | 6.028 / 7.340 / 13.954 | 8.418 / 9.999 / 16.937 | 5040.8 | 98.91% |
 
-## Before
+## Before (`b404667`)
 
 | Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 01-ops-dashboard | 1663 | 16 | 312 | 0.673 / 1.441 / 3.258 | 0.954 / 2.240 / 3.623 | 1.764 / 3.659 / 6.555 | 6.287 / 8.078 / 13.590 | 8.073 / 11.490 / 20.145 | 1668.4 | 97.35% |
-| 02-flight-booking | 1554 | 16 | 294 | 0.494 / 0.987 / 1.514 | 0.854 / 1.692 / 3.412 | 1.371 / 2.842 / 4.636 | 5.713 / 7.320 / 8.640 | 7.321 / 9.990 / 12.202 | 1765.8 | 96.56% |
-| 03-trip-itinerary | 1646 | 16 | 309 | 0.275 / 1.022 / 1.911 | 0.427 / 1.529 / 2.661 | 0.703 / 2.608 / 3.505 | 4.945 / 7.607 / 8.909 | 5.685 / 10.144 / 11.581 | 1665.9 | 97.52% |
-| 04-analytics-report | 1394 | 16 | 264 | 0.649 / 1.347 / 2.215 | 0.831 / 1.966 / 2.902 | 1.515 / 3.563 / 4.165 | 7.887 / 8.538 / 10.403 | 9.554 / 11.747 / 13.943 | 2209.2 | 97.23% |
-| 05-settings-panel | 1617 | 16 | 306 | 0.540 / 1.067 / 1.963 | 0.991 / 1.837 / 2.978 | 1.532 / 2.917 / 3.917 | 5.642 / 7.805 / 9.478 | 7.244 / 10.756 / 13.099 | 2397.0 | 97.91% |
-| 06-product-catalog | 1500 | 16 | 282 | 0.517 / 0.790 / 2.527 | 1.101 / 1.703 / 3.075 | 1.618 / 3.069 / 5.209 | 5.988 / 7.528 / 8.181 | 7.560 / 9.841 / 13.390 | 2405.3 | 96.82% |
-| fleet-200 | 12258 | 64 | 576 | 1.918 / 5.201 / 9.311 | 3.550 / 8.152 / 11.263 | 5.481 / 13.365 / 20.575 | 9.274 / 13.701 / 26.390 | 14.895 / 27.048 / 39.853 | 8571.6 | 98.55% |
-| fleet-500 | 26529 | 128 | 624 | 5.732 / 17.107 / 28.384 | 8.081 / 18.901 / 32.993 | 14.011 / 35.825 / 54.395 | 14.273 / 23.020 / 26.018 | 28.037 / 59.116 / 77.377 | 17951.1 | 98.88% |
-| fleet-900 | 45979 | 256 | 540 | 13.905 / 39.980 / 44.966 | 16.042 / 36.432 / 51.537 | 30.001 / 76.181 / 87.562 | 21.596 / 38.787 / 43.477 | 51.999 / 115.543 / 127.965 | 30337.8 | 98.77% |
-| fleet-2000 | 99618 | 512 | 585 | 45.668 / 142.095 / 166.424 | 38.686 / 92.489 / 110.752 | 83.803 / 232.888 / 267.706 | 39.787 / 77.039 / 95.332 | 123.162 / 310.790 / 346.214 | 64045.8 | 98.91% |
+| 01-ops-dashboard | 1663 | 16 | 312 | 0.531 / 1.176 / 3.933 | 0.756 / 2.139 / 11.194 | 1.382 / 3.301 / 11.952 | 6.600 / 8.272 / 11.486 | 8.029 / 11.050 / 23.437 | 605.8 | 97.35% |
+| 02-flight-booking | 1554 | 16 | 294 | 0.335 / 0.759 / 1.720 | 0.592 / 1.319 / 4.030 | 0.928 / 2.071 / 5.504 | 6.071 / 8.498 / 17.338 | 7.062 / 10.441 / 19.418 | 627.6 | 96.56% |
+| 03-trip-itinerary | 1646 | 16 | 309 | 0.352 / 0.805 / 1.368 | 0.555 / 1.363 / 2.572 | 0.936 / 2.127 / 3.361 | 5.154 / 8.035 / 9.223 | 6.023 / 10.111 / 11.175 | 921.6 | 97.52% |
+| 04-analytics-report | 1394 | 16 | 264 | 0.213 / 0.547 / 0.736 | 0.443 / 1.111 / 3.242 | 0.652 / 1.588 / 3.771 | 7.904 / 8.651 / 10.339 | 8.500 / 10.330 / 12.577 | 669.2 | 97.23% |
+| 05-settings-panel | 1617 | 16 | 306 | 0.192 / 0.592 / 0.722 | 0.482 / 1.339 / 2.796 | 0.664 / 1.908 / 3.443 | 5.665 / 8.193 / 9.783 | 6.264 / 10.227 / 11.874 | 963.9 | 97.91% |
+| 06-product-catalog | 1500 | 16 | 282 | 0.261 / 0.524 / 3.339 | 0.708 / 1.338 / 9.569 | 0.990 / 1.846 / 12.909 | 6.169 / 7.966 / 18.468 | 7.209 / 9.794 / 26.710 | 1171.1 | 96.82% |
+| fleet-200 | 12258 | 64 | 576 | 0.453 / 0.779 / 3.146 | 1.517 / 3.107 / 4.943 | 1.970 / 4.085 / 5.659 | 9.511 / 13.942 / 17.792 | 11.569 / 17.541 / 22.146 | 2345.9 | 98.55% |
+| fleet-500 | 26529 | 128 | 624 | 0.771 / 1.471 / 3.634 | 3.429 / 7.796 / 14.058 | 4.198 / 9.296 / 15.404 | 14.929 / 24.317 / 37.759 | 19.193 / 33.272 / 47.846 | 5407.8 | 98.88% |
+| fleet-900 | 45979 | 256 | 540 | 1.131 / 2.294 / 7.558 | 6.037 / 12.914 / 28.749 | 7.290 / 14.900 / 33.343 | 21.473 / 36.976 / 50.888 | 28.629 / 51.943 / 69.432 | 9597.6 | 98.77% |
+| fleet-2000 | 99618 | 512 | 585 | 2.279 / 4.917 / 11.028 | 14.546 / 32.583 / 50.399 | 16.882 / 36.881 / 54.662 | 40.877 / 78.377 / 134.814 | 57.793 / 114.983 / 159.989 | 20868.9 | 98.91% |
 
 ## Where the time went
 
-A separate Java Flight Recorder sample showed repeated CSS work when the active variant class was removed and added again. Appending a child also detached existing siblings from the scene through `setAll`. Table updates rebuilt the grid and category charts replaced all series even when the data stayed the same.
+A Java Flight Recorder profile of `b404667` showed three linear bottlenecks as answers grew to 662 cards (12,845 live JavaFX nodes):
 
-The renderer now keeps the active style class, requests layout for the card's corner overlay, and only changes the tail of the child list when the prefix matches. It keeps unchanged chart series and visible scalar table cells. Component-valued cells still go through reconciliation. The parser already processes deltas incrementally.
+1. **Offscreen CSS, layout, and Prism software rasterization**: All 662 cards stayed attached in the root `VBox`, so every `applyCss()` cascaded `UPDATE` across all 12,845 nodes, `VBox.layoutChildren()` re-measured every card, and `ScrollPaneSkin`'s `viewport` cache re-rasterized offscreen text (`CTFontDrawGlyphs`) and regions on every push.
+2. **Unconditional `Card` overlay invalidation and +2 px/push drift**: `DraftingOverlay`'s corner `Line` nodes were managed children of `Pane`, so their stroke bounds participated in `StackPane` preferred size and grew cards by 2 px on every forced `overlay.requestLayout()`.
+3. **Per-push subtree rebuilds in components**: `Tabs`, `Accordion`, `Steps`, `RadioGroup`, `ContextCardItem`, `Tag`, `Callout` icons, and non-line/area charts (`HorizontalBarChart`, `PieChart`, `SingleStackedBarChart`, `RadarChart`, `RadialChart`, `ScatterChart`) recreated child controls, legends, or canvas drawings on every push; `Table` rebuilt its 10-row grid whenever later pages grew; `setVariantClass` allocated and scanned every variant name on every update.
 
-For a separate visual check, we compared CRC32 checksums of the 960 × 720 BGRA pixels after every push and finalization in one stream of each demo and the 200-statement report. All 788 checksums matched the baseline. The [component tests](../openui-fx-components/src/test/java/dev/openuifx/components/ComponentBehaviorTest.java) also compare streaming card geometry with a forced CSS refresh and cover scene attachment, chart updates and pagination.
+The renderer now uses `ViewportVBox` for vertical flex containers inside a `ScrollPane`, measuring newly added or dirtied offscreen children once, caching their exact styled heights, and detaching clean offscreen nodes outside the viewport + overscan band while pinning any focused subtree so scrolling, focus, typed input, and scrollbar geometry stay intact. `DraftingOverlay` marks its decorative lines unmanaged with zero preferred size and caches its last laid-out dimensions, removing the unconditional `overlay.requestLayout()` and the +2 px/push height drift. Stable opaque `Table` grids use `CacheHint.SPEED` during streaming, category `LineChart`/`AreaChart` series update point values in place, remaining chart/tab/accordion/steps/radio/tag/card components reuse or memoize unchanged subtrees, and direct-child CSS selectors replace redundant descendant walks in `openui-fx-components.css`.
 
-At 200 statements, mean FX-thread allocation fell from 8,572 to 2,310 KiB per push while component reuse held at 98.55%. At 2,000 statements, total p95 fell from 310.790 to 116.442 ms. Small workloads varied. The trip itinerary and product catalog had higher snapshot-inclusive p95 after the changes. The table includes those regressions and all observed maxima. A single pair of JVM runs cannot separate small differences from machine load or JIT and GC effects.
+All 10 light/dark gallery PNGs from `ComponentGallerySnapshotTest` remain bit-for-bit identical to `b404667`. Across the 788 streamed frames of the six demos and `fleet-200`, all 788 CRC32 pixel checksums match between unculled clean layout (without the +2 px/push card drift) and the full optimized renderer.
+
+At 2,000 statements, CSS + layout p95 fell from **32.583 ms** to **1.178 ms** (27.7×), snapshot p95 fell from **78.377 ms** to **6.387 ms** (12.3×), total p95 fell from **114.983 ms** to **10.293 ms** (11.2×), and FX-thread allocation fell from **20,869** to **5,087 KiB/push** (4.1×) while component reuse held at 98.91%. All six demos also improved in every phase.
 
 ## Other projects’ published results
 
@@ -80,7 +85,7 @@ Each row reports the project’s own published measurements on its own hardware 
 
 | Project | Workload and measurement | Published result |
 | --- | --- | --- |
-| [OPENUI/FX](#after) | Fleet, all pushes, core through JavaFX reconciliation | 200 statements at 0.222 ms p50 and 0.561 ms p95, 2,000 at 2.149 ms p50 |
+| [OPENUI/FX](#after) | Fleet, all pushes, core through JavaFX reconciliation (layout & snapshot) | 200 statements at 0.291 ms p50 and 0.580 ms p95 core (1.887 ms ready, 9.375 ms total); 2,000 at 1.446 ms p50 core (4.615 ms p95 ready, 10.293 ms p95 total) |
 | [openui-godot](https://github.com/yigitcankzl/openui-godot) | [40 sampled 12-character updates](https://github.com/yigitcankzl/openui-godot/blob/master/docs/BENCH.md#streaming-frame-work), including parse, evaluation, reconciliation and placeholders on a Ryzen 9 7940HS | 200 statements at 4.14 ms p50 and 5.03 ms p95, 2,000 at 47.36 ms p50 |
 | [openui-gtk](https://github.com/yigitcankzl/openui-gtk) | [Frame cost](https://github.com/yigitcankzl/openui-gtk/blob/main/docs/BENCH.md#frame-cost-020) through GTK calls around 900 statements, 64-byte chunks, coalesced updates on shared Linux under Xvfb | Flat, nested, form and table workloads at 11–29 ms median and 64–75 ms p95. Chart workload at 81 ms median and 115 ms p95 |
 | [openUI.WPF](https://github.com/Nandan-D14/openUI.WPF) | [501 native controls](https://github.com/Nandan-D14/openUI.WPF#verified-benchmarks--test-suite), reactive changes and a separate 200-character streaming test | Under 11 ms incremental update, 96.9% control reuse in streaming |
