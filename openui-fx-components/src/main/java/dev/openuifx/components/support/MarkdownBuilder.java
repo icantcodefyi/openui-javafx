@@ -94,6 +94,7 @@ public final class MarkdownBuilder {
                 flushParagraph(para, nodes);
                 Separator sep = new Separator();
                 sep.getStyleClass().add("openui-separator");
+                AccessibilitySupport.markDecorative(sep);
                 nodes.add(sep);
                 i++;
                 continue;
@@ -110,6 +111,7 @@ public final class MarkdownBuilder {
                     String text = trimmed.substring(level + 1).trim();
                     TextFlow tf = buildInlineFlow(text);
                     tf.getStyleClass().addAll("openui-md-heading", "openui-md-h" + Math.min(level, 4));
+                    AccessibilitySupport.markHeading(tf, stripInlineSyntax(text), level);
                     nodes.add(tf);
                     i++;
                     continue;
@@ -128,6 +130,7 @@ public final class MarkdownBuilder {
                 }
                 VBox quoteBox = new VBox(4, buildInlineFlow(q.toString()));
                 quoteBox.getStyleClass().add("openui-md-blockquote");
+                quoteBox.setAccessibleRoleDescription("quote");
                 nodes.add(quoteBox);
                 continue;
             }
@@ -183,6 +186,10 @@ public final class MarkdownBuilder {
         Label marker = new Label(bullet);
         marker.getStyleClass().add("openui-md-bullet");
         marker.setMinWidth(18);
+        marker.setFocusTraversable(false);
+        if ("\u2022".equals(bullet)) {
+            marker.setAccessibleText("");
+        }
         TextFlow content = buildInlineFlow(itemText);
         content.getStyleClass().add("openui-md-list-item");
         HBox.setHgrow(content, Priority.ALWAYS);
@@ -202,8 +209,28 @@ public final class MarkdownBuilder {
         Label body = new Label(code);
         body.getStyleClass().add("openui-codeblock-text");
         body.setWrapText(true);
+        body.setAccessibleRoleDescription(lang != null && !lang.isEmpty() ? lang + " code block" : "code block");
         box.getChildren().add(body);
         return box;
+    }
+
+    private static String stripInlineSyntax(String text) {
+        if (text == null || text.isEmpty()) return "";
+        Matcher m = INLINE_PATTERN.matcher(text);
+        StringBuilder sb = new StringBuilder();
+        int last = 0;
+        while (m.find()) {
+            if (m.start() > last) sb.append(text, last, m.start());
+            if (m.group(2) != null) sb.append(m.group(2));
+            else if (m.group(4) != null) sb.append(m.group(4));
+            else if (m.group(6) != null) sb.append(m.group(6));
+            else if (m.group(8) != null) sb.append(m.group(8));
+            else if (m.group(10) != null) sb.append(m.group(10));
+            else if (m.group(13) != null) sb.append('[').append(m.group(13)).append(']');
+            last = m.end();
+        }
+        if (last < text.length()) sb.append(text, last, text.length());
+        return sb.toString().trim();
     }
 
     public static TextFlow buildInlineFlow(String text) {
@@ -237,9 +264,13 @@ public final class MarkdownBuilder {
                 code.getStyleClass().add("openui-md-inline-code");
                 flow.getChildren().add(code);
             } else if (m.group(10) != null) {
-                Hyperlink link = new Hyperlink(m.group(10));
+                String linkText = m.group(10);
+                String linkUrl = m.group(11);
+                Hyperlink link = new Hyperlink(linkText);
                 link.getStyleClass().add("openui-md-link");
-                link.setUserData(m.group(11));
+                link.setUserData(linkUrl);
+                AccessibilitySupport.setAccessibleText(link, AccessibilitySupport.firstNonBlank(linkText, linkUrl, "Link"));
+                AccessibilitySupport.setAccessibleHelp(link, linkUrl);
                 flow.getChildren().add(link);
             } else if (m.group(13) != null) {
                 Label cite = new Label(m.group(13));

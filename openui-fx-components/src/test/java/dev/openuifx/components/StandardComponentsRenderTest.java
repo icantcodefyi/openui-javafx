@@ -65,7 +65,7 @@ class StandardComponentsRenderTest {
         return new UINode(type, key, MapProps.of(kv));
     }
 
-    private static UINode buildSampleNode(String type) {
+    static UINode buildSampleNode(String type) {
         UINode txt = ui("TextContent", "t1", "text", "Hello OpenUI", "size", "default");
         UINode icon = ui("Icon", "ic1", "name", "rocket", "category", "dev");
         UINode tag = ui("Tag", "tg1", "text", "Active", "icon", icon, "size", "sm", "variant", "success");

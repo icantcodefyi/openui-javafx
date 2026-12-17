@@ -5,10 +5,12 @@ import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -95,7 +97,11 @@ public final class FormComponents {
             HBox buttonsSlot = (HBox) root.getProperties().get("openui.form.buttons");
             if (fieldsBox == null || buttonsSlot == null) return false;
 
-            root.getProperties().put("openui.form.name", ComponentSupport.str(node.props(), "name", ""));
+            String formName = ComponentSupport.str(node.props(), "name", "");
+            root.getProperties().put("openui.form.name", formName);
+            root.setAccessibleRoleDescription("form");
+            AccessibilitySupport.setAccessibleHelp(root,
+                    formName.isBlank() ? null : "Form: " + AccessibilitySupport.humanizeName(formName));
             ComponentSupport.reconcileChildren(
                     fieldsBox.getChildren(),
                     ComponentSupport.uiChildren(node.props(), "fields"),
@@ -141,7 +147,9 @@ public final class FormComponents {
             Label errorLbl = new Label();
             errorLbl.getStyleClass().add("openui-form-error");
             errorLbl.setWrapText(true);
-            errorRow.getChildren().addAll(IconGlyphs.createIcon("alert-circle", null, 13), errorLbl);
+            Node errIcon = IconGlyphs.createIcon("alert-circle", null, 13);
+            AccessibilitySupport.markDecorative(errIcon);
+            errorRow.getChildren().addAll(errIcon, errorLbl);
 
             box.getChildren().addAll(label, inputSlot, hint, errorRow);
             box.getProperties().put("openui.fc.label", label);
@@ -165,6 +173,7 @@ public final class FormComponents {
 
             String lblText = ComponentSupport.str(node.props(), "label", "");
             label.setText(lblText.toUpperCase(Locale.ROOT));
+            AccessibilitySupport.setAccessibleText(label, lblText);
             label.setVisible(!lblText.isEmpty());
             label.setManaged(!lblText.isEmpty());
 
@@ -184,12 +193,57 @@ public final class FormComponents {
             String error = ComponentSupport.fieldError(fieldName, ctx);
             boolean hasError = error != null && !error.isBlank();
             errorLbl.setText(hasError ? error : "");
+            AccessibilitySupport.setAccessibleText(errorLbl, hasError ? "Error: " + error : "");
             errorRow.setVisible(hasError);
             errorRow.setManaged(hasError);
             if (renderedInput != null) {
                 ComponentSupport.setStyleFlag(renderedInput, "openui-input-error", hasError);
+                applyFormControlAccessibility(label, renderedInput, lblText, AccessibilitySupport.combineHelp(hintText, error));
             }
             return true;
+        }
+
+        private static void applyFormControlAccessibility(Label label, Node renderedInput, String lblText, String help) {
+            if (renderedInput instanceof TextField || renderedInput instanceof TextArea || renderedInput instanceof ComboBox<?>) {
+                if (!lblText.isBlank()) AccessibilitySupport.setAccessibleText(renderedInput, lblText);
+                AccessibilitySupport.setAccessibleHelp(renderedInput, help);
+                label.setLabelFor(renderedInput);
+            } else if (renderedInput instanceof HBox && renderedInput.getProperties().get("openui.date.state") instanceof DateState ds) {
+                if (ds.range) {
+                    if (!lblText.isBlank()) {
+                        AccessibilitySupport.setAccessibleText(ds.from, lblText + " start date");
+                        AccessibilitySupport.setAccessibleText(ds.from.getEditor(), lblText + " start date");
+                        AccessibilitySupport.setAccessibleText(ds.to, lblText + " end date");
+                        AccessibilitySupport.setAccessibleText(ds.to.getEditor(), lblText + " end date");
+                    }
+                    AccessibilitySupport.setAccessibleHelp(ds.from, help);
+                    AccessibilitySupport.setAccessibleHelp(ds.from.getEditor(), help);
+                    AccessibilitySupport.setAccessibleHelp(ds.to, help);
+                    AccessibilitySupport.setAccessibleHelp(ds.to.getEditor(), help);
+                } else {
+                    if (!lblText.isBlank()) {
+                        AccessibilitySupport.setAccessibleText(ds.from, lblText);
+                        AccessibilitySupport.setAccessibleText(ds.from.getEditor(), lblText);
+                    }
+                    AccessibilitySupport.setAccessibleHelp(ds.from, help);
+                    AccessibilitySupport.setAccessibleHelp(ds.from.getEditor(), help);
+                }
+                label.setLabelFor(ds.from);
+            } else if (renderedInput instanceof VBox && renderedInput.getProperties().get("openui.slider.state") instanceof SliderState ss) {
+                if (!lblText.isBlank() && ss.titleLbl.getText().isBlank()) {
+                    AccessibilitySupport.setAccessibleText(ss.slider, lblText);
+                }
+                if (help != null) {
+                    AccessibilitySupport.setAccessibleHelp(ss.slider, help);
+                }
+                label.setLabelFor(ss.slider);
+            } else {
+                if (!lblText.isBlank()) {
+                    renderedInput.setAccessibleRoleDescription(lblText + " group");
+                }
+                AccessibilitySupport.setAccessibleHelp(renderedInput, help);
+                label.setLabelFor(renderedInput);
+            }
         }
     }
 
@@ -208,8 +262,10 @@ public final class FormComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Label label)) return false;
-            String text = ComponentSupport.str(node.props(), "text", "").toUpperCase(Locale.ROOT);
+            String rawText = ComponentSupport.str(node.props(), "text", "");
+            String text = rawText.toUpperCase(Locale.ROOT);
             if (!Objects.equals(label.getText(), text)) label.setText(text);
+            AccessibilitySupport.setAccessibleText(label, rawText);
             return true;
         }
     }
@@ -276,6 +332,9 @@ public final class FormComponents {
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(tf, "openui-input-error", err != null && !err.isBlank());
+            AccessibilitySupport.setAccessibleText(tf,
+                    AccessibilitySupport.firstNonBlank(placeholder, AccessibilitySupport.humanizeName(state.fieldName), "Text input"));
+            AccessibilitySupport.setAccessibleHelp(tf, AccessibilitySupport.combineHelp(null, err));
             ComponentSupport.applyStreamingState(tf, ctx);
             return true;
         }
@@ -332,6 +391,9 @@ public final class FormComponents {
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(ta, "openui-input-error", err != null && !err.isBlank());
+            AccessibilitySupport.setAccessibleText(ta,
+                    AccessibilitySupport.firstNonBlank(placeholder, AccessibilitySupport.humanizeName(state.fieldName), "Text area"));
+            AccessibilitySupport.setAccessibleHelp(ta, AccessibilitySupport.combineHelp(null, err));
             ComponentSupport.applyStreamingState(ta, ctx);
             return true;
         }
@@ -436,6 +498,9 @@ public final class FormComponents {
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(cb, "openui-input-error", err != null && !err.isBlank());
+            AccessibilitySupport.setAccessibleText(cb,
+                    AccessibilitySupport.firstNonBlank(placeholder, AccessibilitySupport.humanizeName(state.fieldName), "Select"));
+            AccessibilitySupport.setAccessibleHelp(cb, AccessibilitySupport.combineHelp(null, err));
             ComponentSupport.applyStreamingState(cb, ctx);
             return true;
         }
@@ -444,13 +509,17 @@ public final class FormComponents {
     public static final class SelectItemComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            return new Label(ComponentSupport.str(node.props(), "label", ""));
+            Label l = new Label();
+            update(l, node, ctx);
+            return l;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Label l)) return false;
-            l.setText(ComponentSupport.str(node.props(), "label", ""));
+            String text = ComponentSupport.str(node.props(), "label", "");
+            l.setText(text);
+            AccessibilitySupport.setAccessibleText(l, text);
             return true;
         }
     }
@@ -542,6 +611,23 @@ public final class FormComponents {
             } finally {
                 state.syncing = false;
             }
+            String baseName = AccessibilitySupport.firstNonBlank(AccessibilitySupport.humanizeName(state.fieldName), "Date");
+            String errHelp = AccessibilitySupport.combineHelp(null, ComponentSupport.fieldError(state.fieldName, ctx));
+            if (range) {
+                AccessibilitySupport.setAccessibleText(state.from, baseName + " start date");
+                AccessibilitySupport.setAccessibleText(state.from.getEditor(), baseName + " start date");
+                AccessibilitySupport.setAccessibleHelp(state.from, errHelp);
+                AccessibilitySupport.setAccessibleHelp(state.from.getEditor(), errHelp);
+                AccessibilitySupport.setAccessibleText(state.to, baseName + " end date");
+                AccessibilitySupport.setAccessibleText(state.to.getEditor(), baseName + " end date");
+                AccessibilitySupport.setAccessibleHelp(state.to, errHelp);
+                AccessibilitySupport.setAccessibleHelp(state.to.getEditor(), errHelp);
+            } else {
+                AccessibilitySupport.setAccessibleText(state.from, baseName);
+                AccessibilitySupport.setAccessibleText(state.from.getEditor(), baseName);
+                AccessibilitySupport.setAccessibleHelp(state.from, errHelp);
+                AccessibilitySupport.setAccessibleHelp(state.from.getEditor(), errHelp);
+            }
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
         }
@@ -577,6 +663,7 @@ public final class FormComponents {
             state.titleLbl = new Label();
             state.titleLbl.getStyleClass().add("openui-label");
             Region spacer = new Region();
+            AccessibilitySupport.markDecorative(spacer);
             HBox.setHgrow(spacer, Priority.ALWAYS);
             state.valueLbl = new Label();
             state.valueLbl.getStyleClass().add("openui-slider-value");
@@ -617,8 +704,16 @@ public final class FormComponents {
             String label = ComponentSupport.str(node.props(), "label", "");
 
             state.titleLbl.setText(label.toUpperCase(Locale.ROOT));
+            AccessibilitySupport.setAccessibleText(state.titleLbl, label);
             state.titleLbl.setManaged(!label.isEmpty());
             state.titleLbl.setVisible(!label.isEmpty());
+            state.titleLbl.setLabelFor(state.slider);
+
+            String sliderName = AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(state.fieldName), "Slider");
+            AccessibilitySupport.setAccessibleText(state.slider, sliderName);
+            String rangeHint = "Range " + ComponentSupport.formatNumber(min) + " to " + ComponentSupport.formatNumber(max);
+            AccessibilitySupport.setAccessibleHelp(state.slider,
+                    AccessibilitySupport.combineHelp(rangeHint, ComponentSupport.fieldError(state.fieldName, ctx)));
 
             state.syncing = true;
             try {
@@ -711,6 +806,9 @@ public final class FormComponents {
                 CheckBox cb = new CheckBox();
                 cb.setSelected(checked);
                 cb.setDisable(ctx.isStreaming());
+                AccessibilitySupport.setAccessibleText(cb,
+                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(itemName), "Checkbox"));
+                AccessibilitySupport.setAccessibleHelp(cb, desc);
                 cb.selectedProperty().addListener((obs, o, n) -> {
                     state.userEdited = true;
                     state.values.put(itemName, n);
@@ -722,6 +820,7 @@ public final class FormComponents {
                 Label lbl = new Label(label);
                 lbl.getStyleClass().add("openui-choice-label");
                 lbl.setWrapText(true);
+                lbl.setLabelFor(cb);
                 text.getChildren().add(lbl);
                 if (!desc.isEmpty()) {
                     Label d = new Label(desc);
@@ -746,15 +845,22 @@ public final class FormComponents {
     public static final class CheckBoxItemComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            CheckBox cb = new CheckBox(ComponentSupport.str(node.props(), "label", ""));
+            CheckBox cb = new CheckBox();
             cb.setSelected(ComponentSupport.bool(node.props(), "defaultChecked", false));
+            update(cb, node, ctx);
             return cb;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof CheckBox cb)) return false;
-            cb.setText(ComponentSupport.str(node.props(), "label", ""));
+            String label = ComponentSupport.str(node.props(), "label", "");
+            String name = ComponentSupport.str(node.props(), "name", "");
+            String desc = ComponentSupport.str(node.props(), "description", "");
+            cb.setText(label);
+            AccessibilitySupport.setAccessibleText(cb,
+                    AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(name), "Checkbox"));
+            AccessibilitySupport.setAccessibleHelp(cb, desc);
             return true;
         }
     }
@@ -810,11 +916,15 @@ public final class FormComponents {
                 rb.setUserData(value);
                 rb.setSelected(Objects.equals(state.selected, value));
                 rb.setDisable(ctx.isStreaming());
+                AccessibilitySupport.setAccessibleText(rb,
+                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(value), "Option"));
+                AccessibilitySupport.setAccessibleHelp(rb, desc);
 
                 VBox text = new VBox(2);
                 Label lbl = new Label(label);
                 lbl.getStyleClass().add("openui-choice-label");
                 lbl.setWrapText(true);
+                lbl.setLabelFor(rb);
                 text.getChildren().add(lbl);
                 if (!desc.isEmpty()) {
                     Label d = new Label(desc);
@@ -849,13 +959,21 @@ public final class FormComponents {
     public static final class RadioItemComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            return new RadioButton(ComponentSupport.str(node.props(), "label", ""));
+            RadioButton rb = new RadioButton();
+            update(rb, node, ctx);
+            return rb;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof RadioButton rb)) return false;
-            rb.setText(ComponentSupport.str(node.props(), "label", ""));
+            String label = ComponentSupport.str(node.props(), "label", "");
+            String value = ComponentSupport.str(node.props(), "value", "");
+            String desc = ComponentSupport.str(node.props(), "description", "");
+            rb.setText(label);
+            AccessibilitySupport.setAccessibleText(rb,
+                    AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(value), "Option"));
+            AccessibilitySupport.setAccessibleHelp(rb, desc);
             return true;
         }
     }
@@ -922,8 +1040,11 @@ public final class FormComponents {
                 }
                 HBox.setHgrow(text, Priority.ALWAYS);
 
-                StackPane toggle = buildToggleSwitch(on);
-                toggle.setFocusTraversable(true);
+                AccessibilitySupport.AccessibleToggleSwitch toggle = buildToggleSwitch(on);
+                AccessibilitySupport.setAccessibleText(toggle,
+                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(itemName), "Switch"));
+                AccessibilitySupport.setAccessibleHelp(toggle, desc);
+                lbl.setLabelFor(toggle);
                 ComponentSupport.applyStreamingState(toggle, ctx);
                 Runnable doToggle = () -> {
                     if (ctx.isStreaming()) return;
@@ -934,12 +1055,7 @@ public final class FormComponents {
                             new LinkedHashMap<>(state.values), state.lastCtx);
                 };
                 toggle.setOnMouseClicked(e -> doToggle.run());
-                toggle.setOnKeyPressed(e -> {
-                    if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
-                        doToggle.run();
-                        e.consume();
-                    }
-                });
+                toggle.setOnFire(doToggle);
 
                 HBox row = new HBox(12, text, toggle);
                 row.getStyleClass().add("openui-choice-item");
@@ -951,34 +1067,46 @@ public final class FormComponents {
             return true;
         }
 
-        private StackPane buildToggleSwitch(boolean on) {
-            StackPane track = new StackPane();
+        private AccessibilitySupport.AccessibleToggleSwitch buildToggleSwitch(boolean on) {
+            AccessibilitySupport.AccessibleToggleSwitch track = new AccessibilitySupport.AccessibleToggleSwitch();
             track.getStyleClass().add("openui-switch-track");
             Rectangle thumb = new Rectangle(12, 12);
             thumb.setArcWidth(1);
             thumb.setArcHeight(1);
             thumb.getStyleClass().add("openui-switch-thumb");
+            AccessibilitySupport.markDecorative(thumb);
             track.getChildren().add(thumb);
             updateToggleVisual(track, on);
             return track;
         }
 
-        private void updateToggleVisual(StackPane track, boolean on) {
+        private void updateToggleVisual(AccessibilitySupport.AccessibleToggleSwitch track, boolean on) {
             ComponentSupport.setStyleFlag(track, "openui-switch-track-on", on);
             StackPane.setAlignment(track.getChildren().get(0), on ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+            track.setChecked(on);
         }
     }
 
     public static final class SwitchItemComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            return new CheckBox(ComponentSupport.str(node.props(), "label", ComponentSupport.str(node.props(), "name", "")));
+            CheckBox cb = new CheckBox();
+            cb.setSelected(ComponentSupport.bool(node.props(), "defaultChecked", false));
+            cb.setAccessibleRoleDescription("switch");
+            update(cb, node, ctx);
+            return cb;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof CheckBox cb)) return false;
-            cb.setText(ComponentSupport.str(node.props(), "label", ComponentSupport.str(node.props(), "name", "")));
+            String label = ComponentSupport.str(node.props(), "label", ComponentSupport.str(node.props(), "name", ""));
+            String desc = ComponentSupport.str(node.props(), "description", "");
+            cb.setText(label);
+            cb.setAccessibleRoleDescription("switch");
+            AccessibilitySupport.setAccessibleText(cb,
+                    AccessibilitySupport.firstNonBlank(label, "Switch"));
+            AccessibilitySupport.setAccessibleHelp(cb, desc);
             return true;
         }
     }
@@ -1076,15 +1204,22 @@ public final class FormComponents {
                 boolean disabled = ComponentSupport.bool(item.props(), "disabled", false);
                 boolean selected = state.selected.contains(value);
 
-                HBox chip = new HBox(6);
+                AccessibilitySupport.AccessibleHBox chip = new AccessibilitySupport.AccessibleHBox(6);
                 chip.getStyleClass().add("openui-chip");
                 if (selected) chip.getStyleClass().add("openui-chip-selected");
                 chip.setAlignment(Pos.CENTER);
+                chip.setAccessibleRole(AccessibleRole.TOGGLE_BUTTON);
+                chip.setSelectedSupplier(() -> selected);
+                AccessibilitySupport.setAccessibleText(chip,
+                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(value), "Option"));
 
                 UINode iconNode = ComponentSupport.uiChild(item.props(), "icon");
                 if (iconNode != null) {
                     Node icon = ctx.render(iconNode);
-                    if (icon != null) chip.getChildren().add(icon);
+                    if (icon != null) {
+                        AccessibilitySupport.markDecorative(icon);
+                        chip.getChildren().add(icon);
+                    }
                 }
                 Label lbl = new Label(label);
                 chip.getChildren().add(lbl);
@@ -1097,12 +1232,7 @@ public final class FormComponents {
                     renderChips(pane, state, items, ctx);
                 };
                 chip.setOnMouseClicked(e -> doToggle.run());
-                chip.setOnKeyPressed(e -> {
-                    if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
-                        doToggle.run();
-                        e.consume();
-                    }
-                });
+                chip.setOnFire(doToggle);
                 chips.add(chip);
             }
             pane.getChildren().setAll(chips);
@@ -1112,15 +1242,18 @@ public final class FormComponents {
     public static final class ChipItemComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            Label l = new Label(ComponentSupport.str(node.props(), "label", ""));
+            Label l = new Label();
             l.getStyleClass().add("openui-chip");
+            update(l, node, ctx);
             return l;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Label l)) return false;
-            l.setText(ComponentSupport.str(node.props(), "label", ""));
+            String label = ComponentSupport.str(node.props(), "label", "");
+            l.setText(label);
+            AccessibilitySupport.setAccessibleText(l, label);
             return true;
         }
     }
@@ -1157,15 +1290,23 @@ public final class FormComponents {
                 boolean disabled = ComponentSupport.bool(item.props(), "disabled", false);
                 boolean selected = state.selected.contains(value);
 
-                VBox card = new VBox(6);
+                AccessibilitySupport.AccessibleVBox card = new AccessibilitySupport.AccessibleVBox(6);
                 card.getStyleClass().add("openui-option-card");
                 if (selected) card.getStyleClass().add("openui-option-card-selected");
                 card.setMaxWidth(Double.MAX_VALUE);
+                card.setAccessibleRole("single".equals(state.mode) ? AccessibleRole.RADIO_BUTTON : AccessibleRole.CHECK_BOX);
+                card.setSelectedSupplier(() -> selected);
+                AccessibilitySupport.setAccessibleText(card,
+                        AccessibilitySupport.firstNonBlank(title, AccessibilitySupport.humanizeName(value), "Option"));
+                AccessibilitySupport.setAccessibleHelp(card, subtitle);
 
                 UINode top = ComponentSupport.uiChild(item.props(), "topContent");
                 if (top != null) {
                     Node topNode = ctx.render(top);
-                    if (topNode != null) card.getChildren().add(topNode);
+                    if (topNode != null) {
+                        AccessibilitySupport.markDecorative(topNode);
+                        card.getChildren().add(topNode);
+                    }
                 }
 
                 Label tLbl = new Label(title);
@@ -1189,12 +1330,7 @@ public final class FormComponents {
                     renderCards(pane, state, items, ctx);
                 };
                 card.setOnMouseClicked(e -> doToggle.run());
-                card.setOnKeyPressed(e -> {
-                    if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
-                        doToggle.run();
-                        e.consume();
-                    }
-                });
+                card.setOnFire(doToggle);
                 cards.add(card);
             }
             pane.getChildren().setAll(cards);
@@ -1213,9 +1349,12 @@ public final class FormComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox card)) return false;
-            Label t = new Label(ComponentSupport.str(node.props(), "title", ""));
+            String title = ComponentSupport.str(node.props(), "title", "");
+            Label t = new Label(title);
             t.getStyleClass().add("openui-option-card-title");
             String sub = ComponentSupport.str(node.props(), "subtitle", "");
+            AccessibilitySupport.setAccessibleText(card, title);
+            AccessibilitySupport.setAccessibleHelp(card, sub);
             if (!sub.isEmpty()) {
                 Label s = new Label(sub);
                 s.getStyleClass().add("openui-option-card-subtitle");

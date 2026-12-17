@@ -4,11 +4,13 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.PlotterMotion;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -70,10 +72,13 @@ public final class TableComponents {
             TableState state = new TableState();
             state.grid.getStyleClass().add("openui-table-grid");
             state.grid.setMaxWidth(Double.MAX_VALUE);
+            state.grid.setAccessibleRole(AccessibleRole.TABLE_VIEW);
 
             state.prevBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
             state.prevBtn.setAccessibleText("Previous page");
-            state.prevBtn.setGraphic(IconGlyphs.createIcon("chevron-left", null, 14));
+            Node prevIcon = IconGlyphs.createIcon("chevron-left", null, 14);
+            AccessibilitySupport.markDecorative(prevIcon);
+            state.prevBtn.setGraphic(prevIcon);
             state.prevBtn.setOnAction(e -> {
                 if (state.currentPage > 0) {
                     state.currentPage--;
@@ -83,7 +88,9 @@ public final class TableComponents {
 
             state.nextBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
             state.nextBtn.setAccessibleText("Next page");
-            state.nextBtn.setGraphic(IconGlyphs.createIcon("chevron-right", null, 14));
+            Node nextIcon = IconGlyphs.createIcon("chevron-right", null, 14);
+            AccessibilitySupport.markDecorative(nextIcon);
+            state.nextBtn.setGraphic(nextIcon);
             state.nextBtn.setOnAction(e -> {
                 int totalPages = totalPages(state.lastCols);
                 if (state.currentPage < totalPages - 1) {
@@ -150,12 +157,14 @@ public final class TableComponents {
             List<ColDef> cols = state.lastCols;
             boolean streaming = state.lastCtx != null && state.lastCtx.isStreaming();
             if (cols.isEmpty()) {
+                AccessibilitySupport.setAccessibleText(grid, streaming ? "Table awaiting columns" : "Empty table");
                 grid.add(emptyRow(streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]"), 0, 0);
                 state.pager.setVisible(false);
                 state.pager.setManaged(false);
                 return;
             }
 
+            List<String> colNames = new ArrayList<>(cols.size());
             for (int c = 0; c < cols.size(); c++) {
                 ColumnConstraints cc = new ColumnConstraints();
                 cc.setHgrow(Priority.ALWAYS);
@@ -164,8 +173,12 @@ public final class TableComponents {
                 grid.getColumnConstraints().add(cc);
 
                 boolean isNum = "number".equalsIgnoreCase(cols.get(c).type());
-                Label hdr = new Label(cols.get(c).label().toUpperCase(Locale.ROOT));
+                String colLabel = cols.get(c).label();
+                if (!colLabel.isBlank()) colNames.add(colLabel);
+                Label hdr = new Label(colLabel.toUpperCase(Locale.ROOT));
                 hdr.getStyleClass().add("openui-table-header-cell");
+                hdr.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
+                AccessibilitySupport.setAccessibleText(hdr, colLabel);
                 hdr.setMaxWidth(Double.MAX_VALUE);
                 hdr.setWrapText(true);
                 hdr.setMinHeight(Region.USE_PREF_SIZE);
@@ -179,6 +192,9 @@ public final class TableComponents {
             }
 
             int totalRows = rowCount(cols);
+            String colsSummary = colNames.isEmpty() ? "" : ": " + String.join(", ", colNames);
+            AccessibilitySupport.setAccessibleText(grid,
+                    "Table with " + cols.size() + " columns and " + totalRows + " rows" + colsSummary);
             int totalPages = totalPages(cols);
             state.currentPage = Math.min(state.currentPage, totalPages - 1);
             int start = state.currentPage * PAGE_SIZE;
@@ -207,6 +223,9 @@ public final class TableComponents {
                             String text = formatCell(cell, col.type());
                             Label l = new Label(text);
                             l.getStyleClass().add("openui-table-cell");
+                            l.setAccessibleRole(AccessibleRole.TABLE_CELL);
+                            AccessibilitySupport.setAccessibleText(l,
+                                    col.label().isBlank() ? text : col.label() + ": " + text);
                             l.setMinHeight(Region.USE_PREF_SIZE);
                             if (isNum) {
                                 l.getStyleClass().add("openui-table-cell-number");
@@ -230,7 +249,11 @@ public final class TableComponents {
             state.pager.setVisible(showPager);
             state.pager.setManaged(showPager);
             if (showPager) {
+                String pageDesc = "Page " + (state.currentPage + 1) + " of " + totalPages;
                 state.pageInfo.setText((state.currentPage + 1) + " / " + totalPages);
+                AccessibilitySupport.setAccessibleText(state.pageInfo, pageDesc);
+                AccessibilitySupport.setAccessibleHelp(state.prevBtn, pageDesc);
+                AccessibilitySupport.setAccessibleHelp(state.nextBtn, pageDesc);
                 state.prevBtn.setDisable(state.currentPage <= 0);
                 state.nextBtn.setDisable(state.currentPage >= totalPages - 1);
             }
@@ -258,15 +281,19 @@ public final class TableComponents {
     public static final class ColComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            Label l = new Label(ComponentSupport.str(node.props(), "label", ""));
+            Label l = new Label();
             l.getStyleClass().add("openui-table-header-cell");
+            l.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
+            update(l, node, ctx);
             return l;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Label l)) return false;
-            l.setText(ComponentSupport.str(node.props(), "label", ""));
+            String label = ComponentSupport.str(node.props(), "label", "");
+            l.setText(label);
+            AccessibilitySupport.setAccessibleText(l, label);
             return true;
         }
     }
@@ -284,6 +311,8 @@ public final class TableComponents {
         RenderContext lastCtx;
         final GridPane grid = new GridPane();
         final Label statusLbl = new Label();
+        Button addRowBtn;
+        Button saveBtn;
     }
 
     public static final class EditableTableComponent implements FxComponent {
@@ -295,9 +324,12 @@ public final class TableComponents {
             EditableTableState state = new EditableTableState();
             state.grid.getStyleClass().add("openui-table-grid");
             state.grid.setMaxWidth(Double.MAX_VALUE);
+            state.grid.setAccessibleRole(AccessibleRole.TABLE_VIEW);
 
             Button addRowBtn = new Button("+ Add Row");
             addRowBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            addRowBtn.setAccessibleText("Add row");
+            state.addRowBtn = addRowBtn;
             addRowBtn.setOnAction(e -> {
                 state.userEdited = true;
                 List<Object> emptyVals = new ArrayList<>();
@@ -312,6 +344,8 @@ public final class TableComponents {
 
             Button saveBtn = new Button("Save Changes");
             saveBtn.getStyleClass().addAll("openui-btn", "openui-btn-primary", "openui-btn-small");
+            saveBtn.setAccessibleText("Save changes");
+            state.saveBtn = saveBtn;
             saveBtn.setOnAction(e -> {
                 syncToForm(state);
                 state.statusLbl.setText("Saved " + state.rows.size() + " rows");
@@ -319,6 +353,7 @@ public final class TableComponents {
 
             state.statusLbl.getStyleClass().add("openui-form-hint");
             Region spacer = new Region();
+            AccessibilitySupport.markDecorative(spacer);
             HBox.setHgrow(spacer, Priority.ALWAYS);
             HBox footer = new HBox(8, addRowBtn, state.statusLbl, spacer, saveBtn);
             footer.setAlignment(Pos.CENTER_LEFT);
@@ -337,6 +372,11 @@ public final class TableComponents {
 
             state.lastCtx = ctx;
             state.name = ComponentSupport.str(node.props(), "name", "editable-table");
+            String readableName = AccessibilitySupport.humanizeName(state.name);
+            AccessibilitySupport.setAccessibleText(state.addRowBtn,
+                    readableName.isBlank() ? "Add row" : "Add row to " + readableName);
+            AccessibilitySupport.setAccessibleText(state.saveBtn,
+                    readableName.isBlank() ? "Save changes" : "Save changes to " + readableName);
 
             List<EditCol> cols = new ArrayList<>();
             for (Object colObj : node.props().list("columns")) {
@@ -407,12 +447,18 @@ public final class TableComponents {
 
                 Label hdr = new Label(col.header().toUpperCase(Locale.ROOT));
                 hdr.getStyleClass().add("openui-table-header-cell");
+                hdr.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
+                AccessibilitySupport.setAccessibleText(hdr,
+                        AccessibilitySupport.firstNonBlank(col.header(), AccessibilitySupport.humanizeName(col.key()), "Column " + (c + 1)));
                 hdr.setMaxWidth(Double.MAX_VALUE);
                 HBox wrap = new HBox(hdr);
                 wrap.getStyleClass().add("openui-table-header-row");
                 HBox.setHgrow(hdr, Priority.ALWAYS);
                 grid.add(wrap, c, 0);
             }
+            String tableLabel = AccessibilitySupport.firstNonBlank(AccessibilitySupport.humanizeName(state.name), "Editable table");
+            AccessibilitySupport.setAccessibleText(grid,
+                    tableLabel + ", " + state.columns.size() + " columns, " + state.rows.size() + " rows");
 
             for (int r = 0; r < state.rows.size(); r++) {
                 final int rowIdx = r;
@@ -427,7 +473,7 @@ public final class TableComponents {
                     Object rawCell = vals.get(c);
                     String currentVal = formatEditableValue(rawCell, col.type());
 
-                    Node editor = buildEditor(col, currentVal, nextVal -> {
+                    Node editor = buildEditor(col, rowIdx, colIdx, currentVal, nextVal -> {
                         state.userEdited = true;
                         vals.set(colIdx, nextVal);
                         syncToForm(state);
@@ -457,12 +503,16 @@ public final class TableComponents {
             return String.valueOf(raw);
         }
 
-        private Node buildEditor(EditCol col, String initial, java.util.function.Consumer<Object> onChange) {
+        private Node buildEditor(EditCol col, int rowIdx, int colIdx, String initial, java.util.function.Consumer<Object> onChange) {
+            String colName = AccessibilitySupport.firstNonBlank(
+                    col.header(), AccessibilitySupport.humanizeName(col.key()), "Column " + (colIdx + 1));
+            String cellName = colName + ", row " + (rowIdx + 1);
             return switch (col.type().toLowerCase(Locale.ROOT)) {
                 case "select" -> {
                     ComboBox<SelectOpt> cb = new ComboBox<>();
                     cb.getStyleClass().add("openui-select");
                     cb.setMaxWidth(Double.MAX_VALUE);
+                    AccessibilitySupport.setAccessibleText(cb, cellName);
                     cb.setCellFactory(lv -> new ListCell<>() {
                         @Override protected void updateItem(SelectOpt item, boolean empty) {
                             super.updateItem(item, empty);
@@ -489,6 +539,8 @@ public final class TableComponents {
                     DatePicker dp = new DatePicker();
                     dp.getStyleClass().add("openui-datepicker");
                     dp.setMaxWidth(Double.MAX_VALUE);
+                    AccessibilitySupport.setAccessibleText(dp, cellName);
+                    AccessibilitySupport.setAccessibleText(dp.getEditor(), cellName);
                     try {
                         if (!initial.isBlank()) dp.setValue(LocalDate.parse(initial.trim()));
                     } catch (Exception ignored) {}
@@ -498,6 +550,8 @@ public final class TableComponents {
                 case "number" -> {
                     TextField tf = new TextField(initial);
                     tf.getStyleClass().addAll("openui-input", "openui-inline-number");
+                    AccessibilitySupport.setAccessibleText(tf, cellName);
+                    AccessibilitySupport.setAccessibleHelp(tf, "Numeric value");
                     tf.textProperty().addListener((obs, o, n) -> {
                         Double d = ComponentSupport.toDouble(n);
                         onChange.accept(d != null ? d : n);
@@ -507,6 +561,7 @@ public final class TableComponents {
                 default -> {
                     TextField tf = new TextField(initial);
                     tf.getStyleClass().add("openui-input");
+                    AccessibilitySupport.setAccessibleText(tf, cellName);
                     tf.textProperty().addListener((obs, o, n) -> onChange.accept(n));
                     yield tf;
                 }

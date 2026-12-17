@@ -7,6 +7,7 @@ import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.content.ContentComponents;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
@@ -14,6 +15,7 @@ import dev.openuifx.components.support.PlotterMotion;
 import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -66,6 +68,73 @@ public final class CardComponents {
         registry.register("VisualCardItem", new VisualCardItemComponent());
     }
 
+    // ── Shared Stat/KPI accessible summary helpers ───────────────────────────
+
+    private static String formatStatText(String label, String value) {
+        boolean hasLabel = label != null && !label.isBlank();
+        boolean hasValue = value != null && !value.isBlank();
+        if (hasLabel && hasValue) return label.trim() + ": " + value.trim();
+        if (hasLabel) return label.trim();
+        if (hasValue) return value.trim();
+        return "";
+    }
+
+    private static String extractSummary(UINode node) {
+        if (node == null || node.props() == null) return "";
+        Props p = node.props();
+        return switch (node.type()) {
+            case "IconText", "ImageText", "ImageTextLarge" ->
+                    AccessibilitySupport.firstNonBlank(ComponentSupport.str(p, "title", ""), ComponentSupport.str(p, "subtitle", ""));
+            case "Text", "BoldText" -> {
+                String val = ComponentSupport.str(p, "value", "");
+                String sub = ComponentSupport.str(p, "subtext", "");
+                yield sub.isBlank() ? val : (val.isBlank() ? sub : val + " (" + sub + ")");
+            }
+            case "MetricIndicatorInline", "MetricIndicatorWithStrikethrough" -> formatMetricSummary(p, "MetricIndicatorWithStrikethrough".equals(node.type()));
+            case "Tag" -> ComponentSupport.str(p, "text", "");
+            case "TextContent" -> ComponentSupport.str(p, "text", "");
+            case "OverviewCardItem" -> formatStatText(
+                    extractSummary(ComponentSupport.uiChild(p, "top")),
+                    extractSummary(ComponentSupport.uiChild(p, "bottom")));
+            case "SnippetCardItem" -> formatStatText(
+                    extractSummary(ComponentSupport.uiChild(p, "lhs")),
+                    extractSummary(ComponentSupport.uiChild(p, "rhs")));
+            case "ContextCardItem" -> {
+                UINode tNode = ComponentSupport.uiChild(p, "title");
+                String title = tNode != null ? extractSummary(tNode) : ComponentSupport.str(p, "title", "");
+                yield AccessibilitySupport.firstNonBlank(title, ComponentSupport.str(p, "body", ""));
+            }
+            case "CompositeCardItem" -> extractSummary(ComponentSupport.uiChild(p, "header"));
+            case "VisualCardItem" -> AccessibilitySupport.firstNonBlank(
+                    extractSummary(ComponentSupport.uiChild(p, "body")),
+                    ComponentSupport.str(p, "bgImageAlt", ""));
+            default -> AccessibilitySupport.firstNonBlank(
+                    ComponentSupport.str(p, "title", ""),
+                    ComponentSupport.str(p, "value", ""),
+                    ComponentSupport.str(p, "text", ""));
+        };
+    }
+
+    private static String formatMetricSummary(Props props, boolean withStrikethrough) {
+        String value = ComponentSupport.str(props, "value", "");
+        String subtext = ComponentSupport.str(props, "subtext", "");
+        String prevValue = withStrikethrough ? ComponentSupport.str(props, "previousValue", "") : "";
+        Map<String, Object> trend = ComponentSupport.asMap(props.raw("trend"));
+
+        List<String> parts = new ArrayList<>();
+        if (!value.isBlank()) parts.add(value);
+        if (!prevValue.isBlank()) parts.add("was " + prevValue);
+        if (!trend.isEmpty()) {
+            String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
+            Double tv = ComponentSupport.toDouble(trend.get("value"));
+            String trendText = ("down".equals(dir) ? "down" : "up")
+                    + (tv != null ? " " + ComponentSupport.formatNumber(tv) + "%" : "");
+            parts.add(trendText);
+        }
+        if (!subtext.isBlank()) parts.add(subtext);
+        return String.join(", ", parts);
+    }
+
     // ── 66. Text & 67. BoldText ──────────────────────────────────────────────
 
     public static final class InlineTextComponent implements FxComponent {
@@ -110,6 +179,8 @@ public final class CardComponents {
             subLbl.setManaged(!subtext.isEmpty());
             ComponentSupport.setStyleFlag(subLbl, "openui-inline-number",
                     "number".equalsIgnoreCase(subVariant) || "metric".equalsIgnoreCase(subVariant));
+            box.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(box, subtext.isEmpty() ? value : value + ", " + subtext);
             return true;
         }
     }
@@ -153,10 +224,16 @@ public final class CardComponents {
                             ComponentSupport.strOrNull(iconNode.props(), "category"),
                             px);
                 }
-                if (rendered != null) badge.getChildren().add(rendered);
+                if (rendered != null) {
+                    AccessibilitySupport.markDecorative(rendered);
+                    badge.getChildren().add(rendered);
+                }
             } else {
-                badge.getChildren().add(IconGlyphs.createIcon("sparkles", null, px));
+                Node fallbackIcon = IconGlyphs.createIcon("sparkles", null, px);
+                AccessibilitySupport.markDecorative(fallbackIcon);
+                badge.getChildren().add(fallbackIcon);
             }
+            AccessibilitySupport.markDecorative(badge);
             badge.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
             VBox textCol = new VBox(2);
@@ -174,6 +251,7 @@ public final class CardComponents {
             HBox.setHgrow(textCol, Priority.ALWAYS);
 
             pane.getChildren().setAll(badge, textCol);
+            AccessibilitySupport.setAccessibleText(pane, subtitle.isEmpty() ? title : title + ", " + subtitle);
             return true;
         }
     }
@@ -204,7 +282,8 @@ public final class CardComponents {
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
             double imgSize = ComponentSupport.num(node.props(), "imageSize", 40);
 
-            StackPane img = ContentComponents.buildImageFrame(src, alt.isEmpty() ? title : alt, imgSize, imgSize);
+            StackPane img = ContentComponents.buildImageFrame(src,
+                    AccessibilitySupport.firstNonBlank(alt, title, "Image"), imgSize, imgSize);
             img.setMinSize(imgSize, imgSize);
             img.setPrefSize(imgSize, imgSize);
             img.setMaxSize(imgSize, imgSize);
@@ -224,6 +303,7 @@ public final class CardComponents {
             HBox.setHgrow(textCol, Priority.ALWAYS);
 
             pane.getChildren().setAll(img, textCol);
+            AccessibilitySupport.setAccessibleText(pane, subtitle.isEmpty() ? title : title + ", " + subtitle);
             return true;
         }
     }
@@ -247,7 +327,8 @@ public final class CardComponents {
             String subtitle = ComponentSupport.str(node.props(), "subtitle", "");
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
 
-            StackPane img = ContentComponents.buildImageFrame(src, alt.isEmpty() ? title : alt, 260, 150);
+            StackPane img = ContentComponents.buildImageFrame(src,
+                    AccessibilitySupport.firstNonBlank(alt, title, "Image"), 260, 150);
             Label tLbl = new Label(title);
             tLbl.getStyleClass().add("openui-inline-text-md");
             if (bold) tLbl.getStyleClass().add("openui-inline-bold");
@@ -263,6 +344,7 @@ public final class CardComponents {
                 kids.add(sLbl);
             }
             box.getChildren().setAll(kids);
+            AccessibilitySupport.setAccessibleText(box, subtitle.isEmpty() ? title : title + ", " + subtitle);
             return true;
         }
     }
@@ -306,6 +388,7 @@ public final class CardComponents {
                     Text prevText = new Text(prevValue);
                     prevText.getStyleClass().add("openui-metric-prev");
                     prevText.setStrikethrough(true);
+                    AccessibilitySupport.setAccessibleText(prevText, "was " + prevValue);
                     metaRow.getChildren().add(prevText);
                 }
                 if (!trend.isEmpty()) {
@@ -330,6 +413,8 @@ public final class CardComponents {
                 kids.add(subLbl);
             }
             box.getChildren().setAll(kids);
+            box.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(box, formatMetricSummary(node.props(), withStrikethrough));
             return true;
         }
 
@@ -341,6 +426,7 @@ public final class CardComponents {
             Label badge = new Label(arrow + formatted);
             badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
             badge.setMinWidth(Region.USE_PREF_SIZE);
+            AccessibilitySupport.setAccessibleText(badge, ("down".equals(dir) ? "down " : "up ") + formatted);
             return badge;
         }
     }
@@ -370,6 +456,7 @@ public final class CardComponents {
                 sp.setFitToHeight(true);
                 sp.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
                 sp.setPannable(true);
+                AccessibilitySupport.setAccessibleText(sp, AccessibilitySupport.humanizeName(kind) + " cards carousel");
                 wrapper.getChildren().add(sp);
                 wrapper.getProperties().put("openui.cardblock.container", track);
             } else {
@@ -415,7 +502,20 @@ public final class CardComponents {
                     }
                     if (blockAction != null) {
                         ComponentSupport.setStyleFlag(card, "openui-card-tile-clickable", true);
-                        card.setOnMouseClicked(e -> ComponentSupport.dispatchIfPresent(blockAction, ctx));
+                        card.setFocusTraversable(true);
+                        card.setAccessibleRole(AccessibleRole.BUTTON);
+                        if (card.getAccessibleText() == null || card.getAccessibleText().isBlank()) {
+                            AccessibilitySupport.setAccessibleText(card,
+                                    AccessibilitySupport.firstNonBlank(extractSummary(item), "Select card"));
+                        }
+                        Runnable fireAction = () -> ComponentSupport.dispatchIfPresent(blockAction, ctx);
+                        card.setOnMouseClicked(e -> fireAction.run());
+                        AccessibilitySupport.installKeyboardActivation(card, fireAction);
+                    } else {
+                        ComponentSupport.setStyleFlag(card, "openui-card-tile-clickable", false);
+                        card.setFocusTraversable(false);
+                        card.setOnMouseClicked(null);
+                        card.setOnKeyPressed(null);
                     }
                     rendered.add(card);
                 }
@@ -458,6 +558,8 @@ public final class CardComponents {
                 if (r != null) kids.add(r);
             }
             ComponentSupport.reconcileNodes(tile.getChildren(), kids);
+            tile.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(tile, formatStatText(extractSummary(lhs), extractSummary(rhs)));
             return true;
         }
     }
@@ -490,6 +592,8 @@ public final class CardComponents {
                 if (b != null) kids.add(b);
             }
             ComponentSupport.reconcileNodes(tile.getChildren(), kids);
+            tile.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(tile, formatStatText(extractSummary(top), extractSummary(bottom)));
             return true;
         }
     }
@@ -515,23 +619,23 @@ public final class CardComponents {
 
             List<Node> kids = new ArrayList<>();
             String bgSrc = ComponentSupport.str(node.props(), "bgImageSrc", "");
+            UINode titleNode = ComponentSupport.uiChild(node.props(), "title");
+            String titleStr = titleNode == null ? ComponentSupport.str(node.props(), "title", "") : "";
             if (!bgSrc.isEmpty()) {
                 String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
-                kids.add(ContentComponents.buildImageFrame(bgSrc, bgAlt, 232, 110));
+                kids.add(ContentComponents.buildImageFrame(bgSrc,
+                        AccessibilitySupport.firstNonBlank(bgAlt, titleStr, extractSummary(titleNode), "Card image"), 232, 110));
             }
 
-            UINode titleNode = ComponentSupport.uiChild(node.props(), "title");
             if (titleNode != null) {
                 Node tn = ctx.render(titleNode);
                 if (tn != null) kids.add(tn);
-            } else {
-                String titleStr = ComponentSupport.str(node.props(), "title", "");
-                if (!titleStr.isEmpty()) {
-                    Label lbl = new Label(titleStr);
-                    lbl.getStyleClass().add("openui-card-header-title");
-                    lbl.setWrapText(true);
-                    kids.add(lbl);
-                }
+            } else if (!titleStr.isEmpty()) {
+                Label lbl = new Label(titleStr);
+                lbl.getStyleClass().add("openui-card-header-title");
+                lbl.setWrapText(true);
+                AccessibilitySupport.markHeading(lbl, titleStr, 0);
+                kids.add(lbl);
             }
 
             String body = ComponentSupport.str(node.props(), "body", "");
@@ -575,9 +679,12 @@ public final class CardComponents {
             Map<String, Object> footerMap = ComponentSupport.asMap(node.props().raw("footer"));
             if (!footerMap.isEmpty()) {
                 Region push = new Region();
+                AccessibilitySupport.markDecorative(push);
                 VBox.setVgrow(push, Priority.ALWAYS);
                 kids.add(push);
-                kids.add(new Separator());
+                Separator sep = new Separator();
+                AccessibilitySupport.markDecorative(sep);
+                kids.add(sep);
 
                 HBox footerRow = new HBox(10);
                 footerRow.setAlignment(Pos.BOTTOM_LEFT);
@@ -626,7 +733,9 @@ public final class CardComponents {
 
             String bgSrc = ComponentSupport.str(node.props(), "bgImageSrc", "");
             String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
-            StackPane media = ContentComponents.buildImageFrame(bgSrc, bgAlt.isEmpty() ? "Preview" : bgAlt, 260, 140);
+            UINode body = ComponentSupport.uiChild(node.props(), "body");
+            String effectiveAlt = AccessibilitySupport.firstNonBlank(bgAlt, extractSummary(body), "Preview");
+            StackPane media = ContentComponents.buildImageFrame(bgSrc, effectiveAlt, 260, 140);
             media.setMaxWidth(Double.MAX_VALUE);
 
             UINode tag = ComponentSupport.uiChild(node.props(), "tag");
@@ -643,7 +752,6 @@ public final class CardComponents {
             }
             kids.add(media);
 
-            UINode body = ComponentSupport.uiChild(node.props(), "body");
             if (body != null) {
                 Node b = ctx.render(body);
                 if (b != null) kids.add(b);
