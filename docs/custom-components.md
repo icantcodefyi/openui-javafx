@@ -379,6 +379,29 @@ To run the tests in your own project without a display, add Monocle as shown in 
 
 Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so no prompt change is needed. See [Override a component](getting-started.md#override-a-component).
 
+## Custom functions and actions
+
+A library can also declare functions the model calls in expressions, and action steps it hands back to the host. Declare them on the spec builder, then pass the function implementations to `spec.library(...)`. `OpenUIFunctionImpl` has one method, so a Java lambda is enough, with no Kotlin `Companion` calls:
+
+```java
+LibrarySpec spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
+        .function("Double", (OpenUIObject) OpenUIValue.Companion.fromJson("""
+                {"params": {"properties": {"n": {"type": "number"}}, "required": ["n"]},
+                 "returns": {"type": "number"}, "description": "Twice n"}"""))
+        .action("Notify", (OpenUIObject) OpenUIValue.Companion.fromJson("""
+                {"params": {"properties": {"msg": {"type": "string"}}, "required": ["msg"]},
+                 "description": "Shows a notice"}"""))
+        .build();
+Library library = spec.library(Map.of(
+        "Double", args -> OpenUIValue.Companion.of(args.get("n").numberOrNull() * 2)));
+OpenUIView view = new OpenUIView(library, StandardComponents.createRegistry());
+view.setActionHandler("Notify", params -> System.out.println(params.get("msg")));
+```
+
+The model writes `@Double(21)` and `Button("Notify", @Notify("Saved"))`. The implementation gets its arguments keyed by param name, after defaults apply. It must be pure and synchronous, because the view may call it on every frame. `spec.library(...)` throws if a key names a function that the spec does not declare. A declared function with no implementation evaluates to null.
+
+Section 1.5 of the spec says built-ins and custom functions need the `@`. lang-core 1.3.0 enforces this only for built-ins: `Double(21)` and `Notify("hi")` without the `@` still run. OpenUI/FX does the same, so prompts should keep the `@`.
+
 ## Checklist
 
 - The schema and the renderer use the same name, and the view uses the extended spec.
