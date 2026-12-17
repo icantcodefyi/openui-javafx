@@ -110,11 +110,11 @@ class StreamingFidelityTest {
         FxTestSupport.runOnFxAndWait(() -> {
             var view = view();
             frame(view, "root = Stack([first, second])\nsecond = BarChart([\"a\"],[Series(\"Second\",[1])])\n");
-            assertEquals(List.of("FIG. 1 \u2014 SECOND"), captions(view));
+            assertEquals(List.of("FIG. 1 \u2014 Second"), captions(view));
             frame(view, "first = BarChart([\"a\"],[Series(\"First\",[2])])\n");
-            assertEquals(List.of("FIG. 1 \u2014 FIRST", "FIG. 2 \u2014 SECOND"), captions(view), "while streaming");
+            assertEquals(List.of("FIG. 1 \u2014 First", "FIG. 2 \u2014 Second"), captions(view), "while streaming");
             frame(view, null);
-            assertEquals(List.of("FIG. 1 — FIRST", "FIG. 2 — SECOND"), captions(view));
+            assertEquals(List.of("FIG. 1 — First", "FIG. 2 — Second"), captions(view));
         });
     }
 

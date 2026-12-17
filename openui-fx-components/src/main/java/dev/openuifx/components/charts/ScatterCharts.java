@@ -81,8 +81,8 @@ public final class ScatterCharts {
                     chart.getProperties().put(ChartComponents.ScatterInputs.class, inputs);
                     chart.getXAxis().setAnimated(false);
                     chart.getYAxis().setAnimated(false);
-                    chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
-                    chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
+                    chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl : null);
+                    chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl : null);
 
                     double minZ = Double.POSITIVE_INFINITY;
                     double maxZ = Double.NEGATIVE_INFINITY;

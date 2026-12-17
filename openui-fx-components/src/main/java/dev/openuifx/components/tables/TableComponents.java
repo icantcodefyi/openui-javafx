@@ -57,7 +57,7 @@ public final class TableComponents {
 
     private record ColDef(String label, List<Object> data, String type) {}
 
-    private record Page(int index, List<ColDef> columns, boolean streaming, Locale numberLocale) {}
+    private record Page(int index, List<ColDef> columns, boolean streaming) {}
 
     private static final class TableState {
         int currentPage = 0;
@@ -219,7 +219,7 @@ public final class TableComponents {
                 var values = col.data().subList(Math.min(start, size), Math.min(end, size));
                 visible.add(new ColDef(col.label(), new ArrayList<>(values), col.type()));
             }
-            var page = new Page(state.currentPage, visible, streaming, Locale.getDefault(Locale.Category.FORMAT));
+            var page = new Page(state.currentPage, visible, streaming);
             if (page.equals(state.rendered)) {
                 if (state.lastTotalPages != totalPages || state.lastTotalRows != totalRows) {
                     updatePager(state, totalPages, totalRows, cols);
@@ -267,7 +267,7 @@ public final class TableComponents {
                 String colLabel = cols.get(c).label();
                 if (!colLabel.isBlank()) colNames.add(colLabel);
                 Label hdr = header.label;
-                String text = colLabel.toUpperCase(Locale.ROOT);
+                String text = colLabel;
                 if (!text.equals(hdr.getText())) hdr.setText(text);
                 AccessibilitySupport.setAccessibleText(hdr, colLabel);
                 hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
@@ -393,13 +393,9 @@ public final class TableComponents {
             return state.emptyRow;
         }
 
+        /** As the reference prints a cell: {@code String(cell ?? "")}, whatever the column type. */
         private String formatCell(Object cell, String type) {
-            if (cell == null) return "";
-            if ("number".equalsIgnoreCase(type)) {
-                Double d = ComponentSupport.toDouble(cell);
-                if (d != null) return ComponentSupport.formatNumber(d);
-            }
-            return String.valueOf(cell);
+            return cell == null ? "" : ComponentSupport.jsText(cell);
         }
     }
 
@@ -633,7 +629,7 @@ public final class TableComponents {
                 cc.setFillWidth(true);
                 grid.getColumnConstraints().add(cc);
 
-                Label hdr = new Label(col.header().toUpperCase(Locale.ROOT));
+                Label hdr = new Label(col.header());
                 hdr.getStyleClass().add("openui-table-header-cell");
                 hdr.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
                 AccessibilitySupport.setAccessibleText(hdr,
@@ -751,14 +747,9 @@ public final class TableComponents {
             if (raw == null) return "";
             if ("number".equalsIgnoreCase(type)) {
                 Double d = ComponentSupport.toDouble(raw);
-                if (d != null) {
-                    if (d == Math.rint(d) && Math.abs(d) < 1e12) {
-                        return Long.toString(d.longValue());
-                    }
-                    return String.valueOf(d);
-                }
+                if (d != null) return ComponentSupport.jsText(d);
             }
-            return String.valueOf(raw);
+            return ComponentSupport.jsText(raw);
         }
 
         @SuppressWarnings("unchecked")

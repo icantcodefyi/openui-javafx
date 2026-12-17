@@ -33,7 +33,7 @@ final class DisplayCases {
         tagBlock.prop("tags")
                 .is("[\"Quiet\", \"Coastal\"]", (n, r) -> {
                     assertEquals(2, count(n, "openui-tag"));
-                    textShows(n, "QUIET");
+                    textShows(n, "Quiet");
                     accessibleText(Rig.styled(n, "openui-tag").get(1), "Coastal");
                 })
                 .is("[\"Quiet\", \"Coastal\", \"Remote\"]", (n, r) -> assertEquals(3, count(n, "openui-tag")));
@@ -44,7 +44,7 @@ final class DisplayCases {
         var tag = new Matrix.Fixture("Tag", false).arg("text", q("Open"));
         tag.prop("text")
                 .is(q("Open"), (n, r) -> {
-                    assertEquals("OPEN", labelText(n, "openui-tag-label"));
+                    assertEquals("Open", labelText(n, "openui-tag-label"));
                     accessibleText(n, "Open");
                 })
                 .is(q("Closed"), (n, r) -> accessibleText(n, "Closed"));
@@ -105,18 +105,17 @@ final class DisplayCases {
             assertEquals(v.equals("small") ? 2 : 4, entityRows(n).size(), "small lists drop the header and footer");
         });
         for (String part : List.of("header", "footer")) {
-            boolean upper = part.equals("header");
             String cls = "openui-entity-" + part;
             entity.prop(part)
                     .is("{left: \"A\", right: \"B\"}", (n, r) -> assertEquals(1, count(n, cls)))
                     .is("null", (n, r) -> assertEquals(0, count(n, cls)));
             entity.prop(part + ".left").via(part)
-                    .is("{left: \"Item\", right: \"Cost\"}", (n, r) -> assertEquals(upper ? "ITEM" : "Item",
+                    .is("{left: \"Item\", right: \"Cost\"}", (n, r) -> assertEquals("Item",
                             labelText(Rig.styledOne(n, cls), "openui-entity-left")))
                     .is("{left: \"Line\", right: \"Cost\"}", (n, r) -> accessibleText(
                             Rig.styledOne(Rig.styledOne(n, cls), "openui-entity-left"), "Line"));
             entity.prop(part + ".right").via(part)
-                    .is("{left: \"Item\", right: \"Cost\"}", (n, r) -> assertEquals(upper ? "COST" : "Cost",
+                    .is("{left: \"Item\", right: \"Cost\"}", (n, r) -> assertEquals("Cost",
                             labelText(Rig.styledOne(n, cls), "openui-entity-right")))
                     .is("{left: \"Item\", right: \"Price\"}", (n, r) -> accessibleText(
                             Rig.styledOne(Rig.styledOne(n, cls), "openui-entity-right"), "Price"));
@@ -180,7 +179,7 @@ final class DisplayCases {
                         (n, r) -> accessibleText(Rig.styledOne(n, "openui-image-frame"), "Pack"));
         item.prop("actionLabel")
                 .is(q("Open"), (n, r) -> {
-                    assertEquals("OPEN", labelText(n, "openui-list-action-label"));
+                    assertEquals("Open", labelText(n, "openui-list-action-label"));
                     accessibleText(row(n), "Pack, Open");
                 })
                 .is("null", (n, r) -> accessibleText(row(n), "Pack"))

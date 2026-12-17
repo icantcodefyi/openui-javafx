@@ -350,7 +350,7 @@ class ComponentBehaviorTest {
             UINode col = new UINode("Col", "c", MapProps.of("label", "Name", "data", List.of()));
             UINode withColumn = new UINode("Table", "table", MapProps.of("columns", List.of(col)));
             assertSame(table, ctx.render(withColumn));
-            assertNotNull(findLabelWithText(table, "NAME"));
+            assertNotNull(findLabelWithText(table, "Name"));
             assertEquals("", band.getText());
             ctx.streaming = false;
             assertSame(table, ctx.render(withColumn));

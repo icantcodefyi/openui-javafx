@@ -42,7 +42,7 @@ final class TableCases {
                 .arg("columns", "[Col(\"City\", [\"Oslo\", \"Rome\"]), Col(\"Temp\", [4, 18], \"number\")]");
         table.prop("columns")
                 .is("[Col(\"City\", [\"Oslo\", \"Rome\"]), Col(\"Temp\", [4, 18], \"number\")]", (n, r) -> {
-                    assertEquals(List.of("CITY", "TEMP"), headers(n).stream().map(Label::getText).toList());
+                    assertEquals(List.of("City", "Temp"), headers(n).stream().map(Label::getText).toList());
                     assertEquals(4, cells(n).size());
                     assertEquals("Table with 2 columns and 2 rows: City, Temp", grid(n).getAccessibleText());
                 })
@@ -55,7 +55,7 @@ final class TableCases {
                 .wrap(call -> "Table([" + call + ", Col(\"Note\", [\"a\", \"b\"])])");
         col.prop("label")
                 .is(q("City"), (n, r) -> {
-                    assertEquals("CITY", headers(n).get(0).getText());
+                    assertEquals("City", headers(n).get(0).getText());
                     accessibleText(headers(n).get(0), "City");
                     accessibleText(cells(n).get(0), "City: Oslo");
                 })
@@ -96,7 +96,7 @@ final class TableCases {
                 })
                 .is(q("kit"), (n, r) -> assertTrue(save(n, r).contains("kit")));
         editable.prop("columns")
-                .is(columns, (n, r) -> assertEquals(List.of("NAME", "QTY"), headers(n).stream().map(Label::getText).toList()))
+                .is(columns, (n, r) -> assertEquals(List.of("Name", "Qty"), headers(n).stream().map(Label::getText).toList()))
                 .is("[{type: \"text\", key: \"name\", header: \"Name\"}]", (n, r) -> assertEquals(1, headers(n).size()));
         editable.prop("columns[].type").via("columns")
                 .is("text", "[{type: \"text\", key: \"name\", header: \"Name\"}]", (n, r) -> assertEquals(2, fields(n).size()))
@@ -116,10 +116,10 @@ final class TableCases {
                         (n, r) -> accessibleText(headers(n).get(0), "item name"));
         editable.prop("columns[].header").via("columns")
                 .is("[{type: \"text\", key: \"name\", header: \"Name\"}]", (n, r) -> {
-                    assertEquals("NAME", headers(n).get(0).getText());
+                    assertEquals("Name", headers(n).get(0).getText());
                     assertTrue(fields(n).get(0).getAccessibleText().startsWith("Name"), fields(n).get(0).getAccessibleText());
                 })
-                .is("[{type: \"text\", key: \"name\", header: \"Item\"}]", (n, r) -> assertEquals("ITEM", headers(n).get(0).getText()));
+                .is("[{type: \"text\", key: \"name\", header: \"Item\"}]", (n, r) -> assertEquals("Item", headers(n).get(0).getText()));
         editable.prop("columns[].width").via("columns")
                 .is("[{type: \"text\", key: \"name\", header: \"Name\", width: 220}]", (n, r) -> {
                     ColumnConstraints cc = grid(n).getColumnConstraints().get(0);

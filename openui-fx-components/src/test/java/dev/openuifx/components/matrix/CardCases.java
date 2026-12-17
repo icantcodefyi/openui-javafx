@@ -395,7 +395,7 @@ final class CardCases {
                     assertTrue(context(r).contains("\"itemBodyCount\":1"), context(r));
                 })
                 .is("[Text(null, \"Sleeps 4\"), TagBlock([\"Pets\"]), MetricIndicatorInline(\"9.1\")]", (n, r) -> {
-                    textShows(tiles(n).get(0), "PETS");
+                    textShows(tiles(n).get(0), "Pets");
                     textShows(tiles(n).get(0), "9.1");
                 });
         composite.prop("footer")

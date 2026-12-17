@@ -165,7 +165,7 @@ public final class SliderComponents {
                 if (transfer) (wantRange ? state.rangeSlider.getLowThumb() : state.slider).requestFocus();
             }
 
-            state.titleLbl.setText(label.toUpperCase(Locale.ROOT));
+            state.titleLbl.setText(label);
             AccessibilitySupport.setAccessibleText(state.titleLbl, label);
             state.titleLbl.setManaged(!label.isEmpty());
             state.titleLbl.setVisible(!label.isEmpty());

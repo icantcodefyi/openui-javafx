@@ -134,7 +134,7 @@ final class FormCases {
         control.prop("label")
                 .is(q("Email"), (n, r) -> {
                     Label l = (Label) Rig.styledOne(n, "openui-label");
-                    assertEquals("EMAIL", l.getText());
+                    assertEquals("Email", l.getText());
                     TextField tf = Rig.first(n, TextField.class);
                     assertSame(tf, l.getLabelFor());
                     accessibleText(tf, "Email");
@@ -158,7 +158,7 @@ final class FormCases {
         label.prop("text")
                 .is(q("Seat"), (n, r) -> {
                     hasClass(n, "openui-label");
-                    textShows(n, "SEAT");
+                    textShows(n, "Seat");
                     accessibleText(n, "Seat");
                 })
                 .is(q("Meal"), (n, r) -> accessibleText(n, "Meal"));
@@ -352,11 +352,11 @@ final class FormCases {
         slider.prop("label")
                 .is(q("Budget"), (n, r) -> {
                     Label l = (Label) Rig.styledOne(n, "openui-label");
-                    assertTrue(Rig.styled(n, "openui-label").stream().anyMatch(x -> "BUDGET".equals(((Label) x).getText())));
+                    assertTrue(Rig.styled(n, "openui-label").stream().anyMatch(x -> "Budget".equals(((Label) x).getText())));
                     assertNotNull(l);
                 })
                 .is("null", (n, r) -> assertTrue(Rig.styled(n, "openui-label").stream()
-                        .noneMatch(x -> "BUDGET".equals(((Label) x).getText()) && x.isVisible())));
+                        .noneMatch(x -> "Budget".equals(((Label) x).getText()) && x.isVisible())));
         slider.prop("rules")
                 .is("null", (n, r) -> submits(n, r))
                 .is("{required: true}", (n, r) -> {

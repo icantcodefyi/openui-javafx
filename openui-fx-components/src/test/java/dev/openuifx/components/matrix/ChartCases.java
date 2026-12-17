@@ -80,14 +80,14 @@ final class ChartCases {
         f.prop("xLabel")
                 .is(q("Quarter"), (n, r) -> {
                     XYChart<String, Number> c = xy(n, key);
-                    assertEquals("QUARTER", c.getXAxis().getLabel());
+                    assertEquals("Quarter", c.getXAxis().getLabel());
                     accessibleContains(n, "(Quarter)");
                 })
                 .is("null", (n, r) -> assertNull(((XYChart<?, ?>) xy(n, key)).getXAxis().getLabel()));
         f.prop("yLabel")
                 .is(q("Revenue"), (n, r) -> {
                     XYChart<String, Number> c = xy(n, key);
-                    assertEquals("REVENUE", c.getYAxis().getLabel());
+                    assertEquals("Revenue", c.getYAxis().getLabel());
                     accessibleContains(n, "(Revenue)");
                 })
                 .is("null", (n, r) -> assertNull(((XYChart<?, ?>) xy(n, key)).getYAxis().getLabel()));
@@ -169,11 +169,11 @@ final class ChartCases {
             assertEquals(List.of("Sales"), seriesNames(c));
         });
         hbar.prop("xLabel")
-                .is(q("Units"), (n, r) -> assertEquals("UNITS", ((XYChart<?, ?>) xy(n, "openui.hbar.chart")).getXAxis().getLabel()))
+                .is(q("Units"), (n, r) -> assertEquals("Units", ((XYChart<?, ?>) xy(n, "openui.hbar.chart")).getXAxis().getLabel()))
                 .is("null", (n, r) -> assertNull(((XYChart<?, ?>) xy(n, "openui.hbar.chart")).getXAxis().getLabel()));
         hbar.prop("yLabel")
                 .is(q("Region"), (n, r) -> {
-                    assertEquals("REGION", ((XYChart<?, ?>) xy(n, "openui.hbar.chart")).getYAxis().getLabel());
+                    assertEquals("Region", ((XYChart<?, ?>) xy(n, "openui.hbar.chart")).getYAxis().getLabel());
                     accessibleContains(n, "(Region)");
                 })
                 .is("null", (n, r) -> assertNull(((XYChart<?, ?>) xy(n, "openui.hbar.chart")).getYAxis().getLabel()));
@@ -273,11 +273,11 @@ final class ChartCases {
                         (n, r) -> assertEquals(List.of("A", "B"), seriesNames(xy(n, "openui.scatter.chart"))))
                 .is("empty", "[]", (n, r) -> accessibleText(n, "Scatter chart, no data"));
         scatter.prop("xLabel")
-                .is(q("Height"), (n, r) -> assertEquals("HEIGHT", ((XYChart<?, ?>) xy(n, "openui.scatter.chart")).getXAxis().getLabel()))
+                .is(q("Height"), (n, r) -> assertEquals("Height", ((XYChart<?, ?>) xy(n, "openui.scatter.chart")).getXAxis().getLabel()))
                 .is("null", (n, r) -> assertNull(((XYChart<?, ?>) xy(n, "openui.scatter.chart")).getXAxis().getLabel()));
         scatter.prop("yLabel")
                 .is(q("Weight"), (n, r) -> {
-                    assertEquals("WEIGHT", ((XYChart<?, ?>) xy(n, "openui.scatter.chart")).getYAxis().getLabel());
+                    assertEquals("Weight", ((XYChart<?, ?>) xy(n, "openui.scatter.chart")).getYAxis().getLabel());
                     accessibleContains(n, "(Weight)");
                 })
                 .is("null", (n, r) -> assertNull(((XYChart<?, ?>) xy(n, "openui.scatter.chart")).getYAxis().getLabel()));
