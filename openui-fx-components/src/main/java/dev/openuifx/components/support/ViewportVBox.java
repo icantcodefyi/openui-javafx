@@ -1,6 +1,7 @@
 package dev.openuifx.components.support;
 
 import javafx.beans.InvalidationListener;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Bounds;
 import javafx.geometry.HPos;
 import javafx.geometry.Insets;
@@ -42,13 +43,17 @@ public final class ViewportVBox extends VBox {
 
     private final List<Node> logicalChildren = new ArrayList<>();
     private final IdentityHashMap<Node, Double> cachedHeights = new IdentityHashMap<>();
+    private final IdentityHashMap<Node, Integer> heightGenerations = new IdentityHashMap<>();
+    private final IdentityHashMap<Node, Boolean> cachedFocusable = new IdentityHashMap<>();
     private final Set<Node> attachedSet = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<Node> hiddenForMeasure = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<Node> focusKeepAlive = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private boolean virtualizing;
     private boolean allowVirtualize = true;
     private boolean syncingChildren;
     private boolean inLayout;
+    private int widthGeneration;
     private double measuredWidth = -1;
     private double lastVpWidth = -1;
     private double lastVpHeight = -1;
@@ -56,12 +61,23 @@ public final class ViewportVBox extends VBox {
     private double estimatedHeight = DEFAULT_ESTIMATED_HEIGHT;
 
     private ScrollPane scrollPane;
+    private Scene observedScene;
     private final InvalidationListener vvalueListener = obs -> onViewportChanged();
     private final InvalidationListener boundsListener = obs -> onViewportBoundsChanged();
+    private final ChangeListener<Node> focusOwnerListener = (obs, oldFocus, newFocus) -> onFocusOwnerChanged(newFocus);
 
     public ViewportVBox() {
         parentProperty().addListener((obs, oldP, newP) -> resolveScrollPane());
-        sceneProperty().addListener((obs, oldS, newS) -> resolveScrollPane());
+        sceneProperty().addListener((obs, oldS, newS) -> {
+            if (observedScene != null) {
+                observedScene.focusOwnerProperty().removeListener(focusOwnerListener);
+            }
+            observedScene = newS;
+            if (observedScene != null) {
+                observedScene.focusOwnerProperty().addListener(focusOwnerListener);
+            }
+            resolveScrollPane();
+        });
     }
 
     public List<Node> getLogicalChildren() {
@@ -95,6 +111,8 @@ public final class ViewportVBox extends VBox {
                 Set<Node> nextSet = Collections.newSetFromMap(new IdentityHashMap<>(desired.size()));
                 nextSet.addAll(desired);
                 cachedHeights.keySet().retainAll(nextSet);
+                heightGenerations.keySet().retainAll(nextSet);
+                cachedFocusable.keySet().retainAll(nextSet);
                 for (Node old : logicalChildren) {
                     if (!nextSet.contains(old)) {
                         restoreIfHidden(old);
@@ -135,7 +153,7 @@ public final class ViewportVBox extends VBox {
 
     private ScrollPane findAncestorScrollPane() {
         Parent p = getParent();
-        for (int depth = 0; depth < 8 && p != null; depth++) {
+        while (p != null) {
             if (p instanceof ScrollPane sp) return sp;
             p = p.getParent();
         }
@@ -183,14 +201,193 @@ public final class ViewportVBox extends VBox {
     private Node findFocusedLogicalChild() {
         Scene scene = getScene();
         if (scene == null) return null;
-        Node owner = scene.getFocusOwner();
-        if (owner == null) return null;
-        Node cur = owner;
+        return findLogicalChildFor(scene.getFocusOwner());
+    }
+
+    private Node findLogicalChildFor(Node node) {
+        Node cur = node;
         while (cur != null) {
             if (cur.getParent() == this) return cur;
             cur = cur.getParent();
         }
         return null;
+    }
+
+    private void onFocusOwnerChanged(Node newFocus) {
+        if (syncingChildren || !virtualizing || logicalChildren.isEmpty()) return;
+        Node focusedChild = findLogicalChildFor(newFocus);
+        if (focusedChild == null || !focusedChild.isManaged()) {
+            syncAttachedChildren(false);
+            return;
+        }
+        scrollLogicalChildIntoView(focusedChild, newFocus);
+        syncAttachedChildren(false);
+    }
+
+    private void scrollLogicalChildIntoView(Node logicalChild, Node focusOwner) {
+        if (scrollPane == null) return;
+        Bounds vp = scrollPane.getViewportBounds();
+        if (vp == null || vp.getHeight() <= 0) return;
+        double vpH = vp.getHeight();
+
+        Node content = scrollPane.getContent();
+        double offsetY = 0;
+        Node cur = this;
+        while (cur != null && cur != content) {
+            offsetY += cur.getLayoutY();
+            cur = cur.getParent();
+        }
+        double contentH = 0;
+        if (content instanceof Region r) {
+            contentH = r.getHeight();
+        } else if (content != null) {
+            contentH = content.getLayoutBounds().getHeight();
+        }
+        double estSelfH = estimateTotalHeight();
+        double effectiveContentH = Math.max(contentH, estSelfH + offsetY);
+        double maxScroll = Math.max(0.0, effectiveContentH - vpH);
+        if (maxScroll <= 0.0) return;
+
+        Insets ins = getInsets();
+        double spacing = getSpacing();
+        double y = ins.getTop();
+        int managedIdx = 0;
+        double childTop = -1;
+        double childH = estimatedHeight;
+        for (int i = 0, n = logicalChildren.size(); i < n; i++) {
+            Node c = logicalChildren.get(i);
+            if (!c.isManaged()) continue;
+            if (managedIdx > 0) y += spacing;
+            managedIdx++;
+            Double cached = cachedHeights.get(c);
+            double h = cached != null ? cached : estimatedHeight;
+            if (c == logicalChild) {
+                childTop = y;
+                childH = h;
+                break;
+            }
+            y += h;
+        }
+        if (childTop < 0) return;
+
+        double targetTop = offsetY + childTop;
+        double targetBottom = targetTop + childH;
+        if (childH > vpH && focusOwner != null && focusOwner != logicalChild) {
+            double relY = 0;
+            Node n = focusOwner;
+            while (n != null && n != logicalChild) {
+                relY += n.getLayoutY();
+                n = n.getParent();
+            }
+            double focusH = focusOwner.getLayoutBounds().getHeight();
+            if (n == logicalChild && focusH > 0) {
+                targetTop = offsetY + childTop + relY;
+                targetBottom = targetTop + focusH;
+            }
+        }
+
+        double vMin = scrollPane.getVmin();
+        double vMax = scrollPane.getVmax();
+        double vRange = vMax - vMin;
+        if (vRange <= 0) return;
+        double vFrac = Math.max(0.0, Math.min(1.0, (scrollPane.getVvalue() - vMin) / vRange));
+        double scrollY = vFrac * maxScroll;
+
+        double desiredScrollY;
+        if (targetTop < scrollY) {
+            desiredScrollY = Math.max(0.0, targetTop);
+        } else if (targetBottom > scrollY + vpH) {
+            desiredScrollY = Math.min(maxScroll, targetBottom - vpH);
+        } else {
+            return;
+        }
+
+        if (Math.abs(desiredScrollY - scrollY) > 0.5) {
+            double newVvalue = vMin + (desiredScrollY / maxScroll) * vRange;
+            scrollPane.setVvalue(Math.max(vMin, Math.min(vMax, newVvalue)));
+        }
+    }
+
+    private boolean isHeightFresh(Node child) {
+        Integer gen = heightGenerations.get(child);
+        return gen != null && gen == widthGeneration && cachedHeights.containsKey(child);
+    }
+
+    private boolean isLogicalChildFocusable(Node child) {
+        if (child == null || !child.isManaged() || child.isDisabled()) return false;
+        if (!child.isVisible() && !hiddenForMeasure.contains(child)) return false;
+        boolean attached = child.getParent() == this;
+        Boolean cached = cachedFocusable.get(child);
+        if (cached != null && !attached && !(child instanceof Parent p && p.isNeedsLayout())) {
+            return cached;
+        }
+        boolean result = containsFocusableNode(child, true);
+        cachedFocusable.put(child, result);
+        return result;
+    }
+
+    private boolean containsFocusableNode(Node node, boolean ignoreSelfHidden) {
+        if (node == null || node.isDisabled()) return false;
+        if (!ignoreSelfHidden && !node.isVisible()) return false;
+        if (node.isFocusTraversable()) return true;
+        if (node instanceof ViewportVBox nested) {
+            for (int i = 0, n = nested.logicalChildren.size(); i < n; i++) {
+                if (nested.isLogicalChildFocusable(nested.logicalChildren.get(i))) return true;
+            }
+            return false;
+        }
+        if (node instanceof Parent p) {
+            var kids = p.getChildrenUnmodifiable();
+            for (int i = 0, n = kids.size(); i < n; i++) {
+                if (containsFocusableNode(kids.get(i), false)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void updateFocusKeepAlive(Node focused) {
+        focusKeepAlive.clear();
+        int n = logicalChildren.size();
+        for (int i = 0; i < n; i++) {
+            Node c = logicalChildren.get(i);
+            if (isLogicalChildFocusable(c)) {
+                focusKeepAlive.add(c);
+                break;
+            }
+        }
+        for (int i = n - 1; i >= 0; i--) {
+            Node c = logicalChildren.get(i);
+            if (isLogicalChildFocusable(c)) {
+                focusKeepAlive.add(c);
+                break;
+            }
+        }
+        if (focused != null) {
+            focusKeepAlive.add(focused);
+            int focusedIdx = -1;
+            for (int i = 0; i < n; i++) {
+                if (logicalChildren.get(i) == focused) {
+                    focusedIdx = i;
+                    break;
+                }
+            }
+            if (focusedIdx >= 0) {
+                for (int i = focusedIdx - 1; i >= 0; i--) {
+                    Node c = logicalChildren.get(i);
+                    if (isLogicalChildFocusable(c)) {
+                        focusKeepAlive.add(c);
+                        break;
+                    }
+                }
+                for (int i = focusedIdx + 1; i < n; i++) {
+                    Node c = logicalChildren.get(i);
+                    if (isLogicalChildFocusable(c)) {
+                        focusKeepAlive.add(c);
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private double[] computeCullWindow() {
@@ -253,6 +450,7 @@ public final class ViewportVBox extends VBox {
                     }
                     hiddenForMeasure.clear();
                     attachedSet.clear();
+                    focusKeepAlive.clear();
                 }
                 ComponentSupport.reconcileNodes(getChildren(), logicalChildren);
                 return;
@@ -271,6 +469,7 @@ public final class ViewportVBox extends VBox {
                                 Insets m = VBox.getMargin(c);
                                 double mv = m != null ? m.getTop() + m.getBottom() : 0;
                                 cachedHeights.put(c, snapSizeY(h) + mv);
+                                heightGenerations.put(c, widthGeneration);
                             }
                         }
                     }
@@ -281,6 +480,7 @@ public final class ViewportVBox extends VBox {
             double cullTop = window[0];
             double cullBottom = window[1];
             Node focused = findFocusedLogicalChild();
+            updateFocusKeepAlive(focused);
 
             Insets ins = getInsets();
             double spacing = getSpacing();
@@ -304,10 +504,10 @@ public final class ViewportVBox extends VBox {
                 Double cached = cachedHeights.get(c);
                 double h = cached != null ? cached : estimatedHeight;
                 boolean inWindow = (y + h >= cullTop) && (y <= cullBottom);
-                boolean isFocused = (c == focused);
+                boolean keepVisible = inWindow || focusKeepAlive.contains(c);
                 boolean dirty = (cached == null) || (c instanceof Parent p && p.isNeedsLayout());
 
-                if (inWindow || isFocused) {
+                if (keepVisible) {
                     restoreIfHidden(c);
                     desiredAttached.add(c);
                     attachedSet.add(c);
@@ -438,13 +638,14 @@ public final class ViewportVBox extends VBox {
             if (!c.isManaged()) continue;
             double h;
             if (attachedSet.contains(c) && availW > 0) {
-                Double cached = matchesMeasured ? cachedHeights.get(c) : null;
+                Double cached = (matchesMeasured && isHeightFresh(c)) ? cachedHeights.get(c) : null;
                 if (cached != null && !(c instanceof Parent p && p.isNeedsLayout())) {
                     h = cached;
                 } else {
                     h = measureChildHeight(c, availW);
                     if (matchesMeasured) {
                         cachedHeights.put(c, h);
+                        heightGenerations.put(c, widthGeneration);
                         sumMeasured += h;
                         countMeasured++;
                     }
@@ -477,7 +678,9 @@ public final class ViewportVBox extends VBox {
             double top = ins.getTop();
             double availW = snapSizeX(Math.max(0, getWidth() - left - ins.getRight()));
             if (availW > 0 && measuredWidth > 0 && Math.abs(availW - measuredWidth) > 0.5) {
-                cachedHeights.clear();
+                // Width changed: invalidate freshness so visible/re-entering children re-measure,
+                // while keeping cachedHeights as per-child estimates to prevent scrollbar jumps.
+                widthGeneration++;
             }
             if (availW > 0) {
                 measuredWidth = availW;
@@ -516,7 +719,7 @@ public final class ViewportVBox extends VBox {
                                 snapSizeX(boundedSize(c.minWidth(-1), c.prefWidth(-1), c.maxWidth(-1))));
                     }
                     double childH;
-                    Double cached = cachedHeights.get(c);
+                    Double cached = isHeightFresh(c) ? cachedHeights.get(c) : null;
                     if (cached != null && !(c instanceof Parent p && p.isNeedsLayout()) && mTop == 0 && mBottom == 0) {
                         childH = cached;
                     } else {
@@ -524,6 +727,7 @@ public final class ViewportVBox extends VBox {
                     }
                     double totalH = childH + mTop + mBottom;
                     cachedHeights.put(c, totalH);
+                    heightGenerations.put(c, widthGeneration);
 
                     double x = left + mLeft;
                     if (hpos == HPos.CENTER) {
@@ -533,7 +737,7 @@ public final class ViewportVBox extends VBox {
                     }
 
                     boolean inWindow = (y + totalH >= cullTop) && (y <= cullBottom);
-                    if (inWindow || c == focused) {
+                    if (inWindow || c == focused || focusKeepAlive.contains(c)) {
                         restoreIfHidden(c);
                     } else {
                         hideForMeasure(c);

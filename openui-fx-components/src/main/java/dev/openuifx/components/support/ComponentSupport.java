@@ -11,20 +11,29 @@ import dev.openuifx.api.UINode;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * Shared utility methods for native JavaFX OpenUI components: prop extraction,
@@ -66,6 +75,7 @@ public final class ComponentSupport {
                 }
             }
     );
+    private static volatile Function<String, Image> imageLoader = ComponentSupport::defaultLoadImage;
 
     private ComponentSupport() {}
 
@@ -581,22 +591,147 @@ public final class ComponentSupport {
         }
     }
 
+    // ── Stylesheet collection for dialogs/overlays ───────────────────────────
+
+    /**
+     * Collects all stylesheets applicable to {@code node}: scene-level stylesheets first,
+     * followed by node-level stylesheets walking from the outermost ancestor down to {@code node}.
+     */
+    public static List<String> collectStylesheets(Node node) {
+        if (node == null) return List.of();
+        LinkedHashSet<String> sheets = new LinkedHashSet<>();
+        Scene scene = node.getScene();
+        if (scene != null) {
+            sheets.addAll(scene.getStylesheets());
+        }
+        List<Parent> ancestors = new ArrayList<>();
+        Node cur = node;
+        while (cur != null) {
+            if (cur instanceof Parent p) {
+                ancestors.add(p);
+            }
+            cur = cur.getParent();
+        }
+        for (int i = ancestors.size() - 1; i >= 0; i--) {
+            sheets.addAll(ancestors.get(i).getStylesheets());
+        }
+        return new ArrayList<>(sheets);
+    }
+
     // ── Async image loader ───────────────────────────────────────────────────
 
-    public static Image loadImageAsync(String src) {
-        if (src == null || src.isBlank()) return null;
+    /** Replaces the backing image loader (for tests or custom hosts); {@code null} restores the default. */
+    public static void setImageLoader(Function<String, Image> loader) {
+        imageLoader = loader != null ? loader : ComponentSupport::defaultLoadImage;
+    }
+
+    /** Clears the in-memory image cache. */
+    public static void clearImageCache() {
+        IMAGE_CACHE.clear();
+    }
+
+    /** Returns the current number of cached image entries. */
+    public static int imageCacheSize() {
+        return IMAGE_CACHE.size();
+    }
+
+    /**
+     * Checks whether {@code src} is permitted for image loading under {@code ctx}'s URL policy.
+     * Allows inline {@code data:image/*} payloads and URLs approved by {@link RenderContext#allowsUrl(String)}
+     * (default: {@code http://} and {@code https://} with a non-null host; {@code file:} and {@code jar:} rejected).
+     */
+    public static boolean isAllowedImageUrl(String src, RenderContext ctx) {
+        if (src == null || src.isBlank()) return false;
         String trimmed = src.trim();
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")
-                && !trimmed.startsWith("file:") && !trimmed.startsWith("data:")) {
+        if (isDataImageUrl(trimmed)) {
+            return true;
+        }
+        if (ctx != null) {
+            return ctx.allowsUrl(trimmed);
+        }
+        return isDefaultWebUrl(trimmed);
+    }
+
+    public static Image loadImageAsync(String src) {
+        return loadImageAsync(src, null);
+    }
+
+    public static Image loadImageAsync(String src, RenderContext ctx) {
+        if (src == null || src.isBlank()) return null;
+        if (ctx != null && ctx.isStreaming()) return null;
+        String trimmed = src.trim();
+        if (!isAllowedImageUrl(trimmed, ctx)) {
             return null;
         }
-        return IMAGE_CACHE.computeIfAbsent(trimmed, url -> {
-            try {
-                return new Image(url, 0, 0, true, true, true);
-            } catch (IllegalArgumentException ex) {
-                return null;
+        Image cached = IMAGE_CACHE.get(trimmed);
+        if (cached != null) {
+            if (!cached.isError()) return cached;
+            IMAGE_CACHE.remove(trimmed, cached);
+        }
+        Image loaded;
+        try {
+            loaded = imageLoader.apply(trimmed);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+        if (loaded == null || loaded.isError()) {
+            return loaded;
+        }
+        IMAGE_CACHE.put(trimmed, loaded);
+        loaded.errorProperty().addListener((obs, wasErr, isErr) -> {
+            if (Boolean.TRUE.equals(isErr)) {
+                IMAGE_CACHE.remove(trimmed, loaded);
             }
         });
+        return loaded;
+    }
+
+    private static Image defaultLoadImage(String url) {
+        if (isDataImageUrl(url)) {
+            return decodeDataImage(url);
+        }
+        try {
+            return new Image(url, 0, 0, true, true, true);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static boolean isDataImageUrl(String trimmed) {
+        if (trimmed.length() < 12) return false;
+        if (!trimmed.regionMatches(true, 0, "data:image/", 0, 11)) return false;
+        int comma = trimmed.indexOf(',', 11);
+        return comma > 11 && comma < trimmed.length() - 1;
+    }
+
+    private static Image decodeDataImage(String dataUrl) {
+        int comma = dataUrl.indexOf(',');
+        if (comma < 0) return null;
+        String meta = dataUrl.substring(5, comma).toLowerCase(Locale.ROOT);
+        if (!meta.startsWith("image/")) return null;
+        String payload = dataUrl.substring(comma + 1);
+        try {
+            byte[] bytes;
+            if (meta.endsWith(";base64") || meta.contains(";base64;")) {
+                bytes = Base64.getMimeDecoder().decode(payload);
+            } else {
+                bytes = URLDecoder.decode(payload, StandardCharsets.UTF_8).getBytes(StandardCharsets.UTF_8);
+            }
+            if (bytes.length == 0) return null;
+            return new Image(new ByteArrayInputStream(bytes));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static boolean isDefaultWebUrl(String text) {
+        try {
+            URI uri = URI.create(text);
+            return uri.getHost() != null
+                    && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     public static String formatNumber(double value) {
