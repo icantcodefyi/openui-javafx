@@ -772,7 +772,9 @@ public final class TableComponents {
             AccessibilitySupport.setAccessibleText(editor, cellName);
             if (editor instanceof TextField field) {
                 // Numeric input can have significant editing state (e.g. "1.") beyond its parsed value.
-                if (patchText && !Objects.equals(field.getText(), value)) field.setText(value);
+                // TextField drops control characters such as line breaks. Compare what it would
+                // show, or every update resets the caret of a cell holding one.
+                if (patchText && !Objects.equals(field.getText(), singleLine(value))) field.setText(value);
                 if (state.lastCtx != null && field.getProperties().putIfAbsent("openui.selection", true) == null)
                     state.lastCtx.trackSelection(field, cellName);
             } else if (editor instanceof ComboBox<?> combo) {
@@ -788,6 +790,18 @@ public final class TableComponents {
                 } catch (java.time.format.DateTimeParseException ignored) {}
                 if (!Objects.equals(date.getValue(), parsed)) date.setValue(parsed);
             }
+        }
+
+        private static String singleLine(String value) {
+            for (int i = 0; i < value.length(); i++) {
+                char c = value.charAt(i);
+                if (c < 0x20 || c == 0x7F) {
+                    var text = new StringBuilder(value.length());
+                    value.chars().filter(ch -> ch >= 0x20 && ch != 0x7F).forEach(ch -> text.append((char) ch));
+                    return text.toString();
+                }
+            }
+            return value;
         }
 
         private void syncUrlState(TextField field, Button button, EditableTableState state, EditableCell cell) {

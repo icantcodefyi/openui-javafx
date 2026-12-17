@@ -168,9 +168,13 @@ public final class ToggleComponents {
                 ComponentSupport.setStyleFlag(box, "openui-input-error", err != null && !err.isBlank());
             }
 
+            // Siblings the pending edit did not touch follow their streamed default, unless a
+            // committed value (a host merge or an earlier edit) exists for them.
+            Map<String, Object> committed = state.hasPendingEdit() && kind != Kind.RADIO
+                    ? ComponentSupport.asMap(ComponentSupport.readFieldValue(props, state.fieldName, ctx)) : Map.of();
             state.syncing = true;
             try {
-                reconcileRows(box, state, ComponentSupport.asMap(current));
+                reconcileRows(box, state, ComponentSupport.asMap(current), committed);
             } finally {
                 state.syncing = false;
             }
@@ -181,7 +185,7 @@ public final class ToggleComponents {
             return true;
         }
 
-        private void reconcileRows(VBox box, GroupState state, Map<String, Object> current) {
+        private void reconcileRows(VBox box, GroupState state, Map<String, Object> current, Map<String, Object> committed) {
             var items = ComponentSupport.uiChildren(state.lastProps, "items");
             var occurrences = new HashMap<String, Integer>();
             var next = new LinkedHashMap<ItemKey, ChoiceRow>();
@@ -198,8 +202,8 @@ public final class ToggleComponents {
                     boolean fallback = ComponentSupport.bool(props, "defaultChecked", false);
                     // An unbound edit writes the entire group, including provisional sibling defaults.
                     boolean useStored = state.edited.isEmpty() || state.edited.contains(value);
-                    boolean checked = useStored && current.containsKey(value)
-                            ? ComponentSupport.isTruthy(current.get(value)) : fallback;
+                    boolean checked = useStored && current.containsKey(value) ? ComponentSupport.isTruthy(current.get(value))
+                            : committed.containsKey(value) ? ComponentSupport.isTruthy(committed.get(value)) : fallback;
                     state.values.put(value, checked);
                     if (row.control instanceof CheckBox check) {
                         check.setSelected(checked);

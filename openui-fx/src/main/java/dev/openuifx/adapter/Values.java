@@ -21,6 +21,13 @@ final class Values {
         return new Converter(null).object(value, "");
     }
 
+    /** Host-facing state: JSON data only, so components and actions held in state compare by value. */
+    static Map<String, Object> data(OpenUIObject value) {
+        var converter = new Converter(null);
+        converter.data = true;
+        return converter.object(value, "");
+    }
+
     static UINode node(OpenUIElement e, String path, Library lib, OpenUIElement openCall) {
         String identity = identity(e);
         String key = path + (identity == null ? "" : "#" + identity);
@@ -45,6 +52,7 @@ final class Values {
         private final Map<OpenUIValue, Boolean> plain = new IdentityHashMap<>(2);
         private final Map<OpenUIValue, Object> shared = new IdentityHashMap<>(2);
         private int work;
+        private boolean data;
 
         Converter(Library lib) { this(lib, null); }
 
@@ -55,6 +63,8 @@ final class Values {
 
         Object convert(OpenUIValue value, String path) {
             if (value == null || value.isNull()) return null;
+            if (data && (value instanceof OpenUIElement || value instanceof OpenUIActionPlanValue))
+                return convert(OpenUIValue.Companion.fromJson(value.toJson()), path);
             if (value instanceof OpenUIElement e) return node(e, path, lib, openCall);
             if (value instanceof ReactiveAssign b) return new Binding(b.getTarget());
             if (value instanceof OpenUIActionPlanValue a) return new Plan(a);

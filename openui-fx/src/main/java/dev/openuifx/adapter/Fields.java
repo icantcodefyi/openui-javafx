@@ -74,6 +74,7 @@ final class Fields implements FormScope {
             else provisional.remove(field);
             fields.put(field, wrapped);
             session.write(name, of(fields), false);
+            session.edits.userWrite(name, field);
         }
     }
 

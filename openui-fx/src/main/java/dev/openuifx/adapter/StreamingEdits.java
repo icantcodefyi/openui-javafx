@@ -1,5 +1,6 @@
 package dev.openuifx.adapter;
 
+import com.openui.lang.OpenUIObject;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.UINode;
 import dev.openuifx.api.RenderContext.Draft;
@@ -22,15 +23,38 @@ public final class StreamingEdits {
     private final Map<Key, Edit> drafts = new LinkedHashMap<>();
     private final Map<String, Key> paths = new HashMap<>();
     private final Map<String, Long> hostWrites = new HashMap<>();
+    // Latest user or action write per state key, and per "form\0field" for form fields.
+    private final Map<String, Long> userWrites = new HashMap<>();
     private long revision;
 
     static long nextSequence() { return sequence.incrementAndGet(); }
+
+    void userWrite(String key) { userWrites.put(key, nextSequence()); }
+    void userWrite(String form, String field) { userWrites.put(form + "\u0000" + field, nextSequence()); }
     long revision() { return revision; }
 
+    /**
+     * A host update runs at the next flush. A user edit made after the host call but before
+     * that flush is newer and survives: a $variable keeps its value, and a form keeps the
+     * edited fields while taking the host's other fields.
+     */
     public static Runnable hostUpdate(Session session, Map<String, ?> values) {
-        Runnable update = session.stateUpdate(values);
-        var keys = Set.copyOf(values.keySet());
         long issued = nextSequence();
+        var keys = new HashSet<String>();
+        Runnable update = session.stateUpdate(values, (key, value) -> {
+            var state = session.edits;
+            if (state.userWrites.getOrDefault(key, 0L) < issued) {
+                keys.add(key);
+                return value;
+            }
+            if (!(value instanceof OpenUIObject host) || !(session.store.get(key) instanceof OpenUIObject current)) return null;
+            var merged = new LinkedHashMap<>(map(host));
+            for (String field : current.getKeys()) {
+                if (state.userWrites.getOrDefault(key + "\u0000" + field, 0L) > issued) merged.put(field, unwrap(current.get(field)));
+            }
+            keys.add(key);
+            return of(merged);
+        });
         return () -> {
             update.run();
             var state = session.edits;
@@ -76,7 +100,9 @@ public final class StreamingEdits {
         if (!key.equals(prior) || commit) {
             drafts.remove(prior);
             paths.remove(path);
-            if (prior.provisionalPath != null || binding != null) session.userEdit();
+            // Announce the draft once it is visible under its final key. Moving it to a binding
+            // whose name is still streaming only hides it from getState() for a while.
+            if ((prior.provisionalPath != null || binding != null) && !provisional) session.userEdit();
         }
         if (!commit) {
             paths.put(path, key);

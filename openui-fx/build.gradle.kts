@@ -21,14 +21,18 @@ tasks.test {
     inputs.file(rootProject.file("tools/upstream-diff/prefixes.jsonl.gz"))
     val reports = rootProject.layout.buildDirectory.dir("reports")
     systemProperty("streamReports", reports.get().asFile)
-    for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff"))
+    // Long fuzz runs: -Pfuzz.iterations=N, -Pfuzz.minutes=M, -Pfuzz.seed=S (see docs/fuzzing.md).
+    for (name in listOf("fuzz.iterations", "fuzz.minutes", "fuzz.seed", "fuzz.stallMs", "fuzz.shrinkBudget", "fuzz.only", "fuzz.trace"))
+        providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+    for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff", "fuzz"))
         outputs.file(reports.map { it.file("$name.json") })
     val prefixReport = reports.map { it.file("prefix-streaming.json") }
     outputs.file(prefixReport)
     systemProperty("prefixReport", prefixReport.get().asFile)
     addTestOutputListener { _, event ->
         if (event.message.startsWith("Prefix streaming:") || event.message.contains("states compared with upstream") ||
-            event.message.startsWith("Production prefixes") || event.message.startsWith("Typing during streaming")) {
+            event.message.startsWith("Production prefixes") || event.message.startsWith("Typing during streaming") ||
+            event.message.startsWith("Fuzz")) {
             logger.lifecycle(event.message.trimEnd())
         }
     }

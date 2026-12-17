@@ -13,7 +13,10 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 
+import javafx.util.StringConverter;
+
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,12 +48,14 @@ public final class DatePickerComponents {
 
             DateState state = new DateState();
             state.from = new DatePicker();
+            lenient(state.from);
             state.from.getStyleClass().add("openui-datepicker");
             state.from.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(state.from, Priority.ALWAYS);
 
             box.getChildren().add(state.from);
             state.to = new DatePicker();
+            lenient(state.to);
             state.to.getStyleClass().add("openui-datepicker");
             state.to.setPromptText("End date");
             state.to.setMaxWidth(Double.MAX_VALUE);
@@ -92,9 +97,36 @@ public final class DatePickerComponents {
                 }
                 emitRange.run();
             });
+            applyDeferred(state.from, state);
+            applyDeferred(state.to, state);
             box.getProperties().put("openui.date.state", state);
             update(box, node, ctx);
             return box;
+        }
+
+        /**
+         * Typed text commits when the editor loses focus. Accept the locale format or ISO
+         * (the prompt shows YYYY-MM-DD) and keep the current date for anything else, where the
+         * default converter would throw from a focus listener.
+         */
+        private static void lenient(DatePicker picker) {
+            StringConverter<LocalDate> format = picker.getConverter();
+            picker.setConverter(new StringConverter<>() {
+                @Override public String toString(LocalDate date) { return format.toString(date); }
+
+                @Override public LocalDate fromString(String text) {
+                    if (text == null || text.isBlank()) return null;
+                    try {
+                        return format.fromString(text.strip());
+                    } catch (DateTimeParseException localeFormat) {
+                        try {
+                            return LocalDate.parse(text.strip());
+                        } catch (DateTimeParseException invalid) {
+                            return picker.getValue();
+                        }
+                    }
+                }
+            });
         }
 
         @Override
@@ -121,6 +153,7 @@ public final class DatePickerComponents {
                 }
             }
             state.from.setPromptText(range ? "Start date" : "YYYY-MM-DD");
+            boolean streaming = ctx.isStreaming();
             state.syncing = true;
             try {
                 if (range) {
@@ -128,17 +161,17 @@ public final class DatePickerComponents {
                         Map<String, Object> map = ComponentSupport.asMap(m);
                         Object fromVal = map.containsKey("from") ? map.get("from") : map.get("start");
                         Object toVal = map.containsKey("to") ? map.get("to") : map.get("end");
-                        parseDateInto(state.from, fromVal);
-                        parseDateInto(state.to, toVal);
+                        parseDateInto(state.from, fromVal, streaming);
+                        parseDateInto(state.to, toVal, streaming);
                     } else if (val instanceof List<?> list) {
-                        parseDateInto(state.from, list.size() > 0 ? list.get(0) : null);
-                        parseDateInto(state.to, list.size() > 1 ? list.get(1) : null);
+                        parseDateInto(state.from, list.size() > 0 ? list.get(0) : null, streaming);
+                        parseDateInto(state.to, list.size() > 1 ? list.get(1) : null, streaming);
                     } else if (val == null) {
-                        parseDateInto(state.from, null);
-                        parseDateInto(state.to, null);
+                        parseDateInto(state.from, null, streaming);
+                        parseDateInto(state.to, null, streaming);
                     }
                 } else {
-                    parseDateInto(state.from, val);
+                    parseDateInto(state.from, val, streaming);
                 }
             } finally {
                 state.syncing = false;
@@ -172,19 +205,47 @@ public final class DatePickerComponents {
             return true;
         }
 
-        private void parseDateInto(DatePicker dp, Object v) {
+        private void parseDateInto(DatePicker dp, Object v, boolean streaming) {
             // The committed value is separate from the editor's draft. Only change it
             // when the store differs, so a render echo leaves live typing intact.
-            if (v == null || String.valueOf(v).trim().isEmpty()) {
-                if (dp.getValue() != null) dp.setValue(null);
+            LocalDate parsed = null;
+            if (v != null && !String.valueOf(v).trim().isEmpty()) {
+                try {
+                    parsed = LocalDate.parse(String.valueOf(v).trim());
+                } catch (Exception malformed) {
+                    // Keep the last date while a partial date streams in. Once finished, a
+                    // malformed value shows as empty rather than as a date the state lacks.
+                    if (streaming) return;
+                }
+            }
+            if (Objects.equals(dp.getValue(), parsed)) {
+                dp.getProperties().remove(DEFERRED);
                 return;
             }
-            try {
-                LocalDate parsed = LocalDate.parse(String.valueOf(v).trim());
-                if (!Objects.equals(dp.getValue(), parsed)) dp.setValue(parsed);
-            } catch (Exception ignored) {
-                // ignore malformed or partial streaming date strings
+            // Text typed but not yet committed is a draft. A new value waits for the commit.
+            if (dp.getEditor().isFocused() && !dp.getEditor().getText().equals(dp.getConverter().toString(dp.getValue()))) {
+                dp.getProperties().put(DEFERRED, new Object[]{parsed, dp.getValue()});
+                return;
             }
+            dp.getProperties().remove(DEFERRED);
+            dp.setValue(parsed);
+        }
+
+        private static final String DEFERRED = "openui.date.deferred";
+
+        /** After a commit that left the value unchanged, apply a value that arrived while typing. */
+        private static void applyDeferred(DatePicker dp, DateState state) {
+            dp.focusedProperty().addListener((obs, was, focused) -> {
+                if (focused || !(dp.getProperties().remove(DEFERRED) instanceof Object[] deferred)) return;
+                // A commit of valid typed text changed the value and wins.
+                if (!Objects.equals(dp.getValue(), deferred[1])) return;
+                state.syncing = true;
+                try {
+                    dp.setValue((LocalDate) deferred[0]);
+                } finally {
+                    state.syncing = false;
+                }
+            });
         }
     }
 }

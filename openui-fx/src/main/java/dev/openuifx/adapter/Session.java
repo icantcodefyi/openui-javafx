@@ -83,14 +83,19 @@ public final class Session {
     public void polling(boolean value) { tools.polling(value); }
     public Map<String, Object> state() {
         if (rendering) reconciler.watchHostSnapshot();
-        return map(store.getSnapshot());
+        return Values.data(store.getSnapshot());
     }
 
-    /** Freeze input on submission, then update whichever store is current at execution. */
-    public Runnable stateUpdate(Map<String, ?> values) {
+    /**
+     * Freeze input on submission, then update whichever store is current at execution.
+     * {@code adjust} may rewrite or drop (null) each value against the store as it is then.
+     */
+    Runnable stateUpdate(Map<String, ?> values, java.util.function.BiFunction<String, OpenUIValue, OpenUIValue> adjust) {
         var edits = new LinkedHashMap<String, OpenUIValue>();
         values.forEach((key, value) -> edits.put(Objects.requireNonNull(key), of(value)));
-        return () -> edits.forEach((key, value) -> {
+        return () -> edits.forEach((key, frozen) -> {
+            var value = adjust.apply(key, frozen);
+            if (value == null) return;
             if (!key.startsWith("$")) restoredForms.put(key, value);
             store.set(key, value, false);
         });
@@ -223,6 +228,7 @@ public final class Session {
     void write(String name, OpenUIValue value, boolean pristine) {
         if (store.set(name, value, pristine)) {
             editRevision++;
+            if (!rendering) edits.userWrite(name);
             markEdit();
             changed();
         }
