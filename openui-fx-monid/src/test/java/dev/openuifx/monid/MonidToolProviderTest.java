@@ -394,7 +394,7 @@ class MonidToolProviderTest {
         assertTrue(prompt.contains("youtube_search"));
         assertTrue(prompt.contains("BarChart"));
         assertTrue(prompt.contains("Table"));
-        assertEquals(6, MonidToolProvider.toolNames().size());
+        assertEquals(6, MonidToolProvider.supportedTools().size());
     }
 
     @Test

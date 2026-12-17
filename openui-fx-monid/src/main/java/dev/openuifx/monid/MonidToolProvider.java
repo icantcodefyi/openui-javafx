@@ -107,7 +107,13 @@ public final class MonidToolProvider implements ToolProvider {
     }
 
     /** Ordered, unmodifiable set of curated OpenUI tool names handled by this provider. */
-    public static Set<String> toolNames() {
+    public static Set<String> supportedTools() {
+        return TOOLS.keySet();
+    }
+
+    /** The curated tool names, listed in the {@code tool-not-found} hint. Same as {@link #supportedTools()}. */
+    @Override
+    public Set<String> toolNames() {
         return TOOLS.keySet();
     }
 
