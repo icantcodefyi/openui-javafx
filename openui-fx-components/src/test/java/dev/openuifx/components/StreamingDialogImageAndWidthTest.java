@@ -21,6 +21,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ class StreamingDialogImageAndWidthTest {
     }
 
     @Test
+    @Tag("windowGeometry")
     void streamedModalGrowsToTheScreenThenScrollsAndTabReachesEveryField() {
         assumeReliableWindowGeometry();
         var fixture = open();
@@ -133,6 +135,7 @@ class StreamingDialogImageAndWidthTest {
     }
 
     @Test
+    @Tag("windowGeometry")
     void galleryPreviewWithLongDetailsStaysOnScreenAndScrolls() {
         assumeReliableWindowGeometry();
         var fixture = open();
@@ -333,6 +336,7 @@ class StreamingDialogImageAndWidthTest {
     private static void assumeReliableWindowGeometry() {
         boolean monocle = "Monocle".equals(System.getProperty("glass.platform"));
         boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
-        assumeTrue(monocle || mac, "Window geometry needs Monocle or macOS");
+        boolean managed = Boolean.parseBoolean(System.getenv("OPENUI_FX_WINDOW_MANAGER"));
+        assumeTrue(monocle || mac || managed, "Window geometry needs Monocle, macOS or a window manager");
     }
 }

@@ -1,8 +1,8 @@
-# Media Assets
+# OPENUI/FX documentation
 
-Place recorded demo assets here before submission:
-
-- `demo-streaming.gif` — Split-pane streaming replay (left: OpenUI Lang tokens, right: live JavaFX UI)
-- `playground-light.png` — Cloud Ops & SRE Dashboard in Light Theme
-- `playground-dark.png` — Q4 Product Analytics Report in Dark Theme
-- `gallery-82.png` — 82-Component Gallery view
+- [Getting started](getting-started.md) covers embedding the JavaFX renderer.
+- [Spec compatibility](spec-compatibility.md) separates fixture results, runtime comparisons and known deviations.
+- [Monid integration](monid.md) explains the Playground data provider.
+- [Benchmarks](benchmarks.md) and the [streaming report](streaming-report.md) describe performance measurements and streaming tests.
+- [Core API and verification](../openui-fx/README.md) describes the renderer and its adapter.
+- [Playground](../README.md#run-the-playground) includes download and source-build instructions.

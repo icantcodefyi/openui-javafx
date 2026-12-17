@@ -1,6 +1,8 @@
 # Streaming Verification and Benchmark Report
 
-This report records the streaming torture test coverage, defects fixed in `openui-fx`, and measured streaming latency, allocation, node reuse, and time-to-first-paint numbers on `openui-javafx`.
+The benchmark table comes from [revision 32fea46](https://github.com/icantcodefyi/openui-javafx/commit/32fea46), when the Playground bundled six demos. The coverage section below describes the current seven-demo suite.
+
+This report records the streaming torture test coverage, defects fixed in `openui-fx`, and measured streaming latency, allocation, node reuse, and time until the first root is ready to draw on `openui-javafx`.
 
 ## Environment
 
@@ -12,13 +14,13 @@ This report records the streaming torture test coverage, defects fixed in `openu
 
 ## Benchmark Results
 
-Measured with `./gradlew :benchmarks:run --console=plain`. Each flush times `view.push(delta); view.flush();` (and the final `view.finish(); view.flush();`) on the FX thread, covering incremental parsing, evaluation, and JavaFX node reconciliation. The first flush that mounts a root node also runs `applyCss()` and `layout()` to measure time-to-first-paint (TTFP). Each row is the median of 5 timed runs for the bundled demos (after 2 warmups) and 3 timed runs for `synthetic-large` (after 1 warmup), following a global JIT warmup pass.
+Measured with `./gradlew :benchmarks:run --console=plain`. Each flush times `view.push(delta); view.flush();` (and the final `view.finish(); view.flush();`) on the FX thread, covering incremental parsing, evaluation, and JavaFX node reconciliation. The first flush that mounts a root node also runs `applyCss()` and `layout()` on the scene root. “Ready to draw” sums flush times through that layout pass. The benchmark does not observe pixels reaching the display. Each row is the median of 5 timed runs for the bundled demos (after 2 warmups) and 3 timed runs for `synthetic-large` (after 1 warmup), following a global JIT warmup pass.
 
 `synthetic-large` is a 12,258-character, 200-statement program containing a `CardHeader`, a 2-series `LineChart`, a 100-row 4-column `Table`, 62 `Card` blocks (`InlineHeader` + `TextContent`), and a bound `Form`.
 
 Node reuse is `updates / (creates + updates)`.
 
-| Program | Chars | Chunk | Flushes | p50 (ms) | p95 (ms) | Max (ms) | Total (ms) | Alloc/flush (KB) | Total alloc (MB) | Node reuse | Creates / Updates | TTFP (ms @ chunk) |
+| Program | Chars | Chunk | Flushes | p50 (ms) | p95 (ms) | Max (ms) | Total (ms) | Alloc/flush (KB) | Total alloc (MB) | Node reuse | Creates / Updates | Ready to draw (ms @ chunk) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `01-ops-dashboard` | 1663 | 4 | 417 | 0.239 | 0.383 | 2.810 | 96.52 | 498.6 | 203.02 | 99.1% | 20 / 2237 | 0.634 (@ 5) |
 | `01-ops-dashboard` | 1663 | 16 | 105 | 0.219 | 0.378 | 0.555 | 23.20 | 511.1 | 52.40 | 97.4% | 15 / 565 | 0.287 (@ 2) |
@@ -47,17 +49,17 @@ Observations:
 - Across all 6 demos at 16-char chunks, p50 flush latency is 0.076-0.219 ms and p95 is 0.199-0.378 ms (under 2.3% of a 16.67 ms 60 Hz frame budget).
 - On `synthetic-large` (200 statements, 100-row table), p50 stays at 0.574-0.661 ms and p95 at 0.737-2.135 ms across chunk sizes; max flush latency stays at or below 6.467 ms.
 - Reconciler reuse is 96.6-97.9% at 16-char chunks on the demos and 99.6-99.9% on `synthetic-large`.
-- First paint occurs within 0.080-0.634 ms (chunks 1-5 depending on chunk size and root statement length).
+- The first root is ready to draw after 0.080-0.634 ms (chunks 1-5 depending on chunk size and root statement length).
 - Note that in live execution, `OpenUIView` coalesces all `push()` calls arriving between JavaFX pulses into a single flush per 60 Hz frame, reducing total flushes and total allocation relative to this uncoalesced per-chunk stress test.
 
 ## Torture Suite Coverage
 
-`openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java` adds 30 headless Monocle tests exercising `OpenUIView` directly against `StandardLibrary.load()`:
+`openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java` runs 32 headless Monocle tests exercising `OpenUIView` directly against `StandardLibrary.load()`:
 
-1. **Exhaustive byte-boundary splits (6 dynamic tests)**: reads all 6 bundled `examples/src/main/resources/dev/openuifx/examples/demos/*.openui` files (9,412 bytes total), splits each at every UTF-8 byte boundary (`0..length`, 9,418 splits total) using a streaming `UTF-8 CharsetDecoder`, flushes both chunks and `finish()`, and asserts exact equivalence of the final JavaFX scene tree, diagnostics, state, and source text against batch `setText()`.
-2. **Seeded random chunking (6 dynamic tests)**: streams each demo across 5 seeded random chunk schedules (`maxChunk` = 1, 3, 7, 16, 64), verifying zero exceptions on every intermediate frame, final tree equivalence, and reconciler node reuse.
+1. **Exhaustive byte-boundary splits (7 dynamic tests)**: reads all 7 bundled `examples/src/main/resources/dev/openuifx/examples/demos/*.openui` files (11,231 bytes total), splits each at every UTF-8 byte boundary (`0..length`, 11,238 splits total) using a streaming `UTF-8 CharsetDecoder`, flushes both chunks and `finish()`, and asserts exact equivalence of the final JavaFX scene tree, diagnostics, state, and source text against batch `setText()`.
+2. **Seeded random chunking (7 dynamic tests)**: streams each demo across 5 seeded random chunk schedules (`maxChunk` = 1, 3, 7, 16, 64), verifying zero exceptions on every intermediate frame, final tree equivalence, and reconciler node reuse.
 3. **Markdown fences and surrounding prose**: tests ```` ```openui ````, plain ```` ``` ````, multiple fenced blocks with commentary between them, unclosed final fences, prose-only output, and mixed unfenced prose across every 2-chunk char split and random small chunks.
-4. **CRLF line endings**: converts all 6 demos to `\r\n`, explicitly splits between every `\r` and `\n` as well as at random small chunks, and verifies exact equivalence with LF batch output.
+4. **CRLF line endings**: converts all 7 demos to `\r\n`, explicitly splits between every `\r` and `\n` as well as at random small chunks, and verifies exact equivalence with LF batch output.
 5. **Unicode and emoji**: streams CJK, diacritics, math symbols, 4-byte emoji, ZWJ sequences, flags, and `\uXXXX` escapes at 1 UTF-16 `char` per push (splitting surrogate pairs across `push()` calls), every 2-chunk char split, and every UTF-8 byte boundary.
 6. **Abrupt truncation before `finish()`**: 12 truncated programs ending mid-string, mid-escape, mid-`\u` escape, mid-identifier, mid-argument list, mid-array, mid-object, mid-expression, empty input, and inside an unclosed fence.
 7. **Unknown component names**: unknown components at root and nested beside valid siblings, verifying `.openui-placeholder` notices, `UnknownComponent` diagnostics, intact siblings, and cleanup on `reset()`.

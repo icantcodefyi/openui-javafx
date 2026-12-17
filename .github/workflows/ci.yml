@@ -35,34 +35,32 @@ jobs:
       - name: Smoke test the Playground
         timeout-minutes: 5
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} ./gradlew :examples:run --args=--smoke
+      - name: Window geometry tests under Monocle
+        if: runner.os == 'Linux'
+        run: ./gradlew :openui-fx-components:windowGeometryTest
+      - name: Native window geometry under Xvfb and Openbox
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y openbox wmctrl
+          xvfb-run -a bash -ec '
+            openbox &
+            trap "kill $!" EXIT
+            timeout 15 bash -c "until wmctrl -m | grep -qi openbox; do sleep 0.2; done"
+            OPENUI_FX_WINDOW_MANAGER=true ./gradlew :openui-fx-components:nativeWindowGeometryTest
+          '
       - name: Publish JUnit summary
         if: always()
-        run: |
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          print("## JavaFX tests\n")
-          print("| Suite | Tests | Failed | Skipped |")
-          print("|---|---:|---:|---:|")
-          totals = [0, 0, 0]
-          for path in sorted(Path(".").glob("*/build/test-results/test/TEST-*.xml")):
-              suite = ET.parse(path).getroot()
-              counts = [int(suite.get("tests")), int(suite.get("failures")) + int(suite.get("errors")), int(suite.get("skipped"))]
-              totals = [a + b for a, b in zip(totals, counts)]
-              print("| {} | {} | {} | {} |".format(suite.get("name"), *counts))
-          print("| **Total** | {} | {} | {} |".format(*totals))
-          PY
+        run: python .github/junit_summary.py >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: junit-and-html-reports-${{ matrix.os }}
+          name: junit-and-html-reports-${{ runner.os }}
           path: |
             build/reports/*.json
             */build/reports/tests/
-            */build/test-results/test/*.xml
-      - name: Window geometry tests under Monocle
-        if: runner.os == 'Linux'
-        run: ./gradlew :openui-fx-components:test -Pmonocle --tests '*StreamingDialogImageAndWidthTest*'
+            */build/test-results/*/*.xml
 
   consumer:
     runs-on: ubuntu-latest

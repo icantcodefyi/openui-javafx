@@ -66,9 +66,11 @@ Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to
 
 Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catalog` admits an array in the compiled ActionExpression union so a plain action list stays data. Only an action plan is dispatchable. The original JSON stays intact. This adapter reads Kotlin module-internal schema and function accessors, so recheck it when upgrading the pinned dependency.
 
+See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage and the Rule 7 end-of-stream fix.
+
 ### Known deviations
 
-These inputs give results that differ from the [written spec](https://github.com/thesysdev/openui/blob/main/spec/language.md). Each comes from the pinned parser and evaluator, `com.openui:openui-lang:1.3.0`. The TypeScript reference `@openuidev/lang-core` 1.3.0 gives the same result in all three cases. The adapter cannot change them without rewriting the parser's internal, already-lowered tree, so it leaves them alone. [KnownDeviationsTest](src/test/java/dev/openuifx/adapter/KnownDeviationsTest.java) pins the current behaviour, so an upgrade that changes it fails the build and prompts a review of this list.
+These inputs give results that differ from the [written spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md). Each comes from the pinned parser and evaluator, `com.openui:openui-lang:1.3.0`. The TypeScript reference `@openuidev/lang-core` 1.3.0 gives the same result in all three cases. The adapter cannot change them without rewriting the parser's internal, already-lowered tree, so it leaves them alone. [KnownDeviationsTest](src/test/java/dev/openuifx/adapter/KnownDeviationsTest.java) pins the current behaviour, so an upgrade that changes it fails the build and prompts a review of this list.
 
 | Input | Spec | Expected | Actual (Kotlin and TypeScript) |
 | --- | --- | --- | --- |

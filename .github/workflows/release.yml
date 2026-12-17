@@ -22,7 +22,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xauth libgtk-3-0t64
       - run: xvfb-run -a ./gradlew build
-      - run: ./gradlew :openui-fx-components:test -Pmonocle --tests '*StreamingDialogImageAndWidthTest*'
+      - run: ./gradlew :openui-fx-components:windowGeometryTest
+      - name: Publish JUnit summary
+        if: always()
+        run: python3 .github/junit_summary.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-and-html-reports-${{ runner.os }}
+          path: |
+            build/reports/*.json
+            */build/reports/tests/
+            */build/test-results/*/*.xml
 
   package:
     needs: build
