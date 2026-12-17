@@ -31,6 +31,11 @@ public final class OpenUIView extends VBox {
     private final ObservableList<OpenUIError> diagnostics = FXCollections.observableArrayList();
     private final ReadOnlyListWrapper<OpenUIError> errors = new ReadOnlyListWrapper<>(this, "errors",
             FXCollections.unmodifiableObservableList(diagnostics));
+    private final ObservableList<String> references = FXCollections.observableArrayList();
+    private final ReadOnlyListWrapper<String> unresolved = new ReadOnlyListWrapper<>(this, "unresolvedReferences",
+            FXCollections.unmodifiableObservableList(references));
+    private final ReadOnlyBooleanWrapper renderable = new ReadOnlyBooleanWrapper(this, "content");
+    private final ReadOnlyBooleanWrapper incomplete = new ReadOnlyBooleanWrapper(this, "incomplete");
     private final Map<String, Consumer<Map<String, Object>>> actions = new HashMap<>();
     private final Session session;
     private final ObservableValue<Boolean> showing = sceneProperty().flatMap(Scene::windowProperty)
@@ -167,6 +172,9 @@ public final class OpenUIView extends VBox {
             return label;
         });
         if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
+        if (!session.unresolved().equals(references)) references.setAll(session.unresolved());
+        renderable.set(session.hasContent());
+        incomplete.set(session.incomplete());
         // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
         streaming.set(session.streaming());
     }
@@ -175,6 +183,23 @@ public final class OpenUIView extends VBox {
     public ReadOnlyBooleanProperty streamingProperty() { return streaming.getReadOnlyProperty(); }
     public ObservableList<OpenUIError> getErrors() { return errors.get(); }
     public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }
+    /**
+     * Sorted names the program references but never defines, such as {@code missing} in
+     * {@code root = Stack([missing])} or a self-reference that closes a cycle. While
+     * streaming this includes forward references to statements that have not arrived yet.
+     */
+    public ObservableList<String> getUnresolvedReferences() { return unresolved.get(); }
+    public ReadOnlyListProperty<String> unresolvedReferencesProperty() { return unresolved.getReadOnlyProperty(); }
+    /**
+     * True when the rendered tree shows something: text, data, an action, or a component
+     * that needs no arguments. False for no program, a program with no entry, and a tree
+     * of containers whose children all failed to resolve.
+     */
+    public boolean hasContent() { return renderable.get(); }
+    public ReadOnlyBooleanProperty contentProperty() { return renderable.getReadOnlyProperty(); }
+    /** True when the parser reports the program as incomplete, such as an unclosed call. */
+    public boolean isIncomplete() { return incomplete.get(); }
+    public ReadOnlyBooleanProperty incompleteProperty() { return incomplete.getReadOnlyProperty(); }
     public String getText() { return session.text(); }
     public Map<String, Object> getState() { return session.state(); }
     public Map<String, Object> getQueryStatus() { return session.status(); }

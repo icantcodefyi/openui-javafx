@@ -136,6 +136,25 @@ public final class HelloStream extends Application {
 
 For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
 
+### Detect an unusable reply
+
+A model can return text that parses but shows nothing. `root = Stack([missing])` and `root = Stack([root])` name statements that do not exist, and `garbage` has no entry at all. None of these is an error, so `getErrors()` stays empty. Read three more properties on the FX thread once `streamingProperty()` turns false.
+
+| Property | Meaning |
+| --- | --- |
+| `contentProperty()` / `hasContent()` | True when the tree shows something: text, data, an action, or a component that needs no arguments. False for `garbage`, `Stack([])` and `Stack([missing])`. |
+| `unresolvedReferencesProperty()` / `getUnresolvedReferences()` | Sorted names that are used but never defined, such as `[missing]` or `[root]`. While streaming it also lists statements that have not arrived yet. |
+| `incompleteProperty()` / `isIncomplete()` | True when the reply ended mid-statement, such as an unclosed call or string. What did arrive still renders. |
+
+No content together with unresolved references usually means the model forgot statements, so ask it again. No content and no unresolved references means the reply was empty, or was not OpenUI at all.
+
+```java
+view.streamingProperty().addListener((obs, was, streaming) -> {
+    if (!streaming && !view.hasContent())
+        System.out.println("Nothing to show. Missing: " + view.getUnresolvedReferences());
+});
+```
+
 ### Override a component
 
 Import `dev.openuifx.api.*`, `javafx.scene.Node` and `javafx.scene.control.Label`. Replace the first line of `start` with this code to render `TextContent` as a plain label.

@@ -20,6 +20,13 @@ public final class Session {
     private final Consumer<ActionEvent> listener;
     private final Tools tools = new Tools(this);
     private final List<OpenUIError> errors = new ArrayList<>();
+    // Diagnostics from action sequences. They outlive renders and end with the program.
+    private final List<OpenUIError> actionErrors = new ArrayList<>();
+    // Advanced only by a fresh message or a different program, never by a patch, so a
+    // suspended action sequence survives edits to unrelated statements.
+    private long epoch;
+    private List<String> unresolved = List.of();
+    private boolean content;
     private Program program;
     private Reconciler reconciler;
     private Predicate<String> urlPolicy;
@@ -37,6 +44,7 @@ public final class Session {
     public void reset() {
         tools.clear();
         errors.clear();
+        endPrograms();
         store = new Store();
         program = new Program(library);
         reconciler = new Reconciler(this, registry);
@@ -48,7 +56,10 @@ public final class Session {
     }
 
     public void finish() { program.finish(); }
-    public void set(String text) { program.set(text); }
+    public void set(String text) {
+        if (streaming() || !text.equals(program.text())) endPrograms();
+        program.set(text);
+    }
     public void patch(String patch) { program.patch(patch); }
     public String text() { return program.text(); }
     public boolean streaming() { return program.streaming(); }
@@ -59,6 +70,17 @@ public final class Session {
     public Map<String, Object> state() { return map(store.getSnapshot()); }
     public Map<String, Object> status() { return tools.status(); }
     public List<OpenUIError> errors() { return streaming() ? List.of() : List.copyOf(errors); }
+    /** Sorted names the program references without defining, as of the last render. */
+    public List<String> unresolved() { return unresolved; }
+    /** Whether the last render produced at least one element that shows something. */
+    public boolean hasContent() { return content; }
+    /** Whether the parser reported the current program as incomplete. */
+    public boolean incomplete() { return result() != null && result().getMeta().getIncomplete(); }
+
+    private void endPrograms() {
+        epoch++;
+        actionErrors.clear();
+    }
 
     ParseResult result() { return program.result(); }
     void changed() { invalidate.run(); }
@@ -71,12 +93,19 @@ public final class Session {
     public Node render() {
         errors.clear();
         var result = result();
-        if (result == null) return null;
+        if (result == null) {
+            unresolved = List.of();
+            content = false;
+            return null;
+        }
         errors.addAll(result.getMeta().getErrors());
         store.initialize(result.getStateDeclarations(), EMPTY);
         var element = result.evaluateRoot(context());
+        unresolved = result.getMeta().getUnresolved().stream().sorted().toList();
+        content = Content.shows(element, library);
         if (!streaming()) tools.sync();
         errors.addAll(tools.errors.values());
+        errors.addAll(actionErrors);
         return reconciler.reconcile(element == null ? null : Values.node(element, "root", library));
     }
 
@@ -111,10 +140,11 @@ public final class Session {
             changed();
             return;
         }
-        run(steps, 0, fields);
+        run(steps, 0, fields, null);
     }
 
-    private void run(List<ActionStep> steps, int start, Fields fields) {
+    /** §6.3: steps run in order, and a mutation suspends the rest until it succeeds. */
+    private void run(List<ActionStep> steps, int start, Fields fields, String awaited) {
         for (int i = start; i < steps.size(); i++) {
             var step = steps.get(i);
             if (step instanceof ActionStep.SetState set) {
@@ -123,12 +153,26 @@ public final class Session {
                 for (String name : reset.getTargets())
                     write(name, Objects.requireNonNullElse(result().getStateDeclarations().get(name), NIL), true);
             } else if (step instanceof ActionStep.Run run) {
-                if (run.getRefType() == RefType.Mutation) {
+                // Resolve the target against the current program. A patch may have
+                // removed it while an earlier mutation in this sequence was running.
+                String id = run.getStatementId();
+                var current = result();
+                if (current.getMutationStatements().stream().anyMatch(m -> m.getStatementId().equals(id))) {
                     int next = i + 1;
-                    tools.mutate(run.getStatementId(), () -> run(steps, next, fields));
+                    long started = epoch;
+                    tools.mutate(id, () -> {
+                        if (epoch == started) run(steps, next, fields, id);
+                    }, () -> {
+                        if (epoch == started) skipped(id, "removed while it was running",
+                                steps.size() - next, id);
+                    });
                     return;
                 }
-                tools.invalidate(run.getStatementId());
+                if (current.getQueryStatements().stream().noneMatch(q -> q.getStatementId().equals(id))) {
+                    skipped(id, "no longer exists", 1, awaited);
+                    continue;
+                }
+                tools.invalidate(id);
                 changed();
             } else if (step instanceof ActionStep.ContinueConversation send) {
                 Object context = unwrap(send.getContext());
@@ -140,6 +184,15 @@ public final class Session {
                 emit(custom.getName(), "", map(custom.getParams()), fields);
             }
         }
+    }
+
+    private void skipped(String id, String reason, int count, String awaited) {
+        String message = "@Run(" + id + ") " + reason + "; " + (count == 0 ? "its result was discarded"
+                : count + " action" + (count == 1 ? "" : "s") + " skipped");
+        String hint = awaited == null ? null : "The program changed while mutation " + awaited + " was running";
+        actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
+                message, id, null, null, null, hint, null));
+        changed();
     }
 
     void openUrl(String url, Fields fields) {

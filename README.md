@@ -127,7 +127,7 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **328 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **329**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **341 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **342**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
