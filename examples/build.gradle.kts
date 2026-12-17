@@ -11,6 +11,8 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+val headless = providers.gradleProperty("monocle").isPresent
+val headlessArgs = listOf("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
 tasks.test { useJUnitPlatform() }
 application { mainClass.set("dev.openuifx.examples.Playground") }
 
@@ -64,4 +66,14 @@ tasks.register<JavaExec>("playgroundScreenshots") {
     mainClass.set("dev.openuifx.examples.Screenshots")
     jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
     args(rootProject.file("docs/media").absolutePath, "--playground")
+}
+
+// `-Pmonocle` (or `monocle=true` in ~/.gradle/gradle.properties) keeps tests and the smoke run off the desktop.
+if (headless) {
+    tasks.test { classpath += monocle; jvmArgs(headlessArgs) }
+    tasks.named<JavaExec>("run") {
+        jvmArgs(headlessArgs)
+        // The app runs on the module path, so Monocle is patched into javafx.graphics.
+        jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("--patch-module", "javafx.graphics=${monocle.singleFile}") })
+    }
 }

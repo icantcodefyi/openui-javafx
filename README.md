@@ -194,7 +194,7 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 [![CI](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml/badge.svg)](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml)
 
-Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Component snapshots need a desktop toolkit.
+Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
 **890 tests passed locally** across `openui-fx` (538), `openui-fx-components` (300), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
