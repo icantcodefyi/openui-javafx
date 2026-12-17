@@ -96,6 +96,9 @@ public final class ContentComponents {
             ComponentSupport.setVariantClass(frame, "openui-card-", variant, "card", "sunk", "clear");
             boolean showChrome = "card".equals(variant);
             overlay.setVisible(showChrome);
+            // The corner lines participate in preferred size. Refresh their geometry
+            // even when the card's unchanged variant no longer triggers a CSS pass.
+            overlay.requestLayout();
 
             if (!LayoutComponents.updateFlexContainer(inner, node.props(), ctx, "column", "m")) {
                 Pane nextInner = LayoutComponents.createFlexContainer(node.props(), "column", "m");

@@ -52,9 +52,12 @@ public final class TableComponents {
 
     private record ColDef(String label, List<Object> data, String type) {}
 
+    private record Page(int index, int pages, List<ColDef> columns, boolean streaming, Locale numberLocale) {}
+
     private static final class TableState {
         int currentPage = 0;
         List<ColDef> lastCols = List.of();
+        Page rendered;
         RenderContext lastCtx;
         final GridPane grid = new GridPane();
         final HBox pager = new HBox(8);
@@ -150,17 +153,34 @@ public final class TableComponents {
         }
 
         private void renderPage(TableState state) {
+            List<ColDef> cols = state.lastCols;
+            boolean streaming = state.lastCtx != null && state.lastCtx.isStreaming();
+            int totalRows = rowCount(cols);
+            int totalPages = totalPages(cols);
+            state.currentPage = Math.min(state.currentPage, totalPages - 1);
+            int start = state.currentPage * PAGE_SIZE;
+            int end = Math.min(start + PAGE_SIZE, totalRows);
+
+            // Snapshot only the visible scalar cells. Off-page edits still go into lastCols.
+            List<ColDef> visible = new ArrayList<>(cols.size());
+            for (ColDef col : cols) {
+                int size = col.data().size();
+                var values = col.data().subList(Math.min(start, size), Math.min(end, size));
+                visible.add(new ColDef(col.label(), new ArrayList<>(values), col.type()));
+            }
+            var page = new Page(state.currentPage, totalPages, visible, streaming, Locale.getDefault(Locale.Category.FORMAT));
+            if (page.equals(state.rendered)) return;
+            state.rendered = null;
+
             GridPane grid = state.grid;
             grid.getChildren().clear();
             grid.getColumnConstraints().clear();
-
-            List<ColDef> cols = state.lastCols;
-            boolean streaming = state.lastCtx != null && state.lastCtx.isStreaming();
             if (cols.isEmpty()) {
                 AccessibilitySupport.setAccessibleText(grid, streaming ? "Table awaiting columns" : "Empty table");
                 grid.add(emptyRow(streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]"), 0, 0);
                 state.pager.setVisible(false);
                 state.pager.setManaged(false);
+                state.rendered = page;
                 return;
             }
 
@@ -191,14 +211,9 @@ public final class TableComponents {
                 grid.add(hdrWrap, c, 0);
             }
 
-            int totalRows = rowCount(cols);
             String colsSummary = colNames.isEmpty() ? "" : ": " + String.join(", ", colNames);
             AccessibilitySupport.setAccessibleText(grid,
                     "Table with " + cols.size() + " columns and " + totalRows + " rows" + colsSummary);
-            int totalPages = totalPages(cols);
-            state.currentPage = Math.min(state.currentPage, totalPages - 1);
-            int start = state.currentPage * PAGE_SIZE;
-            int end = Math.min(start + PAGE_SIZE, totalRows);
 
             if (totalRows == 0) {
                 grid.add(emptyRow(streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]"), 0, 1, cols.size(), 1);
@@ -216,6 +231,9 @@ public final class TableComponents {
                         if (isLastRow) cellWrap.getStyleClass().add("openui-table-row-last");
                         cellWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
 
+                        // Components need reconciliation each frame. Other objects may be mutable.
+                        if (cell != null && !(cell instanceof String || cell instanceof Double || cell instanceof Boolean))
+                            page = null;
                         if (cell instanceof UINode uiCell && state.lastCtx != null) {
                             Node rendered = state.lastCtx.render(uiCell);
                             if (rendered != null) cellWrap.getChildren().add(rendered);
@@ -257,6 +275,7 @@ public final class TableComponents {
                 state.prevBtn.setDisable(state.currentPage <= 0);
                 state.nextBtn.setDisable(state.currentPage >= totalPages - 1);
             }
+            state.rendered = page;
         }
 
         private HBox emptyRow(String message) {

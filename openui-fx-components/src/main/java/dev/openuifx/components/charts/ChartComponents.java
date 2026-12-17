@@ -132,6 +132,9 @@ public final class ChartComponents {
         }
     }
 
+    private record ChartInputs(ChartDataSupport.Chart2D data, String xLabel, String yLabel, double height,
+                               List<String> palette, boolean dark, Locale numberLocale) {}
+
     private static void populateCategoryNumberChart(
             XYChart<String, Number> chart,
             ChartDataSupport.Chart2D data,
@@ -140,6 +143,11 @@ public final class ChartComponents {
             double height,
             RenderContext ctx
     ) {
+        // Replacing the series recreates every point, legend entry and bar readout.
+        var inputs = new ChartInputs(data, xLabel, yLabel, height, List.copyOf(ComponentSupport.palette(ctx)),
+                ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+        if (inputs.equals(chart.getProperties().get(ChartInputs.class))) return;
+
         CategoryAxis xAxis = (CategoryAxis) chart.getXAxis();
         NumberAxis yAxis = (NumberAxis) chart.getYAxis();
         xAxis.setLabel(xLabel != null && !xLabel.isBlank() ? xLabel.toUpperCase(Locale.ROOT) : null);
@@ -175,6 +183,7 @@ public final class ChartComponents {
         chart.setPrefHeight(h);
         chart.setMinHeight(Math.min(190, h));
         ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+        chart.getProperties().put(ChartInputs.class, inputs);
     }
 
     // ── 34. BarChart ─────────────────────────────────────────────────────────

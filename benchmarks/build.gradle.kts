@@ -24,7 +24,7 @@ application {
     mainClass.set("dev.openuifx.benchmarks.StreamingBenchmark")
 }
 
-tasks.named<JavaExec>("run") {
+tasks.withType<JavaExec>().configureEach {
     jvmArgs(
         "--add-exports=javafx.graphics/com.sun.glass.ui=ALL-UNNAMED",
         "--add-exports=javafx.graphics/com.sun.glass.events=ALL-UNNAMED",
@@ -45,4 +45,16 @@ tasks.named<JavaExec>("run") {
         "benchmarks.demosDir",
         rootProject.file("examples/src/main/resources/dev/openuifx/examples/demos").absolutePath
     )
+}
+
+tasks.register<JavaExec>("tokenToFrame") {
+    group = "benchmark"
+    description = "Measure each streamed push through a synchronous software snapshot"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.openuifx.benchmarks.FrameBenchmark")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    maxHeapSize = "2g"
+    if (project.hasProperty("profile")) {
+        jvmArgs("-XX:StartFlightRecording=filename=build/frames.jfr,settings=profile")
+    }
 }

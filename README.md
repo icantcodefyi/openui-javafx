@@ -103,7 +103,9 @@ Across 58 Level 1 programs and six demos, the [prefix test](openui-fx/src/test/j
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples on a laid-out scene graph: **39/39 focusable controls named, 19/19 images and charts described** (`openui-fx-components/build/reports/accessibility.json`).
 
-`./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. On an Apple-silicon Mac the six demos stay under 0.4 ms per flush at p95 with 16-character chunks, and a 200-statement program reuses 99.6% of nodes. Full tables are in the [streaming report](docs/streaming-report.md). A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
+On an Apple M4 Pro, [p95 per 64-character push](docs/benchmarks.md) for a 200-statement report was **0.56 ms through reconciliation**, **3.41 ms through layout** and **17.02 ms through a 960 × 720 software snapshot**.
+
+`./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push. A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
 
 The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [upstream revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 uses test renderers on a JavaFX stage to check clicks, typing, state, host events and tool calls.
 

@@ -332,17 +332,16 @@ public final class ComponentSupport {
     }
 
     public static void reconcileNodes(ObservableList<Node> target, List<Node> desired) {
-        if (target.size() == desired.size()) {
-            boolean identical = true;
-            for (int i = 0; i < target.size(); i++) {
-                if (target.get(i) != desired.get(i)) {
-                    identical = false;
-                    break;
-                }
+        // A streamed append must not detach the existing subtree from its Scene.
+        int common = Math.min(target.size(), desired.size());
+        for (int i = 0; i < common; i++) {
+            if (target.get(i) != desired.get(i)) {
+                target.setAll(desired);
+                return;
             }
-            if (identical) return;
         }
-        target.setAll(desired);
+        if (target.size() > common) target.remove(common, target.size());
+        if (desired.size() > common) target.addAll(desired.subList(common, desired.size()));
     }
 
     /**
@@ -369,15 +368,12 @@ public final class ComponentSupport {
     }
 
     public static void setVariantClass(Node node, String prefix, String value, String... allValues) {
+        String active = value == null || value.isBlank() ? null : value.trim().toLowerCase();
+        var classes = node.getStyleClass();
         for (String v : allValues) {
-            node.getStyleClass().remove(prefix + v);
+            if (!v.equals(active)) classes.remove(prefix + v);
         }
-        if (value != null && !value.isBlank()) {
-            String cls = prefix + value.trim().toLowerCase();
-            if (!node.getStyleClass().contains(cls)) {
-                node.getStyleClass().add(cls);
-            }
-        }
+        if (active != null) setStyleFlag(node, prefix + active, true);
     }
 
     public static void applyStreamingState(Node node, RenderContext ctx) {
