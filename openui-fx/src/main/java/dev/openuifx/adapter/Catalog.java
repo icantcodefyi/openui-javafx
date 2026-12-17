@@ -4,12 +4,12 @@ import com.openui.lang.*;
 
 import java.util.*;
 
-/** Kotlin 1.3 compatibility. Keep access to the pinned module's internal schema here. */
+/** Kotlin 1.3 compatibility: adapts the pinned module's schema through {@link LangInternals}. */
 final class Catalog {
     private Catalog() {}
 
     static Library forRenderer(Library source) {
-        var schema = source.getSchema$com_openui_openui_lang();
+        var schema = LangInternals.schema(source);
         if (schema == null || !(schema.get("$defs") instanceof OpenUIObject defs)) return source;
         var adapted = defs;
         for (String name : source.getComponentNames()) {
@@ -49,7 +49,7 @@ final class Catalog {
         }
         var updated = with(schema, "$defs", adapted);
         var spec = Map.of("root", Values.of(source.getRootName()), "schema", updated, "components", components);
-        return Library.Companion.fromSpec((OpenUIObject) Values.of(spec), source.getFunctions$com_openui_openui_lang());
+        return Library.Companion.fromSpec((OpenUIObject) Values.of(spec), LangInternals.functions(source));
     }
 
     private static OpenUIObject with(OpenUIObject original, String key, Object value) {

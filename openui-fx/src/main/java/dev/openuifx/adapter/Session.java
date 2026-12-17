@@ -29,6 +29,10 @@ public final class Session {
     private List<String> cyclic = List.of();
     private List<OpenUIError> cycleErrors = List.of();
     private ParseResult parsed;
+    // The result last rendered and what that render found unfinished. Actions are judged
+    // against them, so text that has not been rendered yet cannot run anything.
+    private ParseResult rendered;
+    private Safety frame = Safety.NONE;
     private Definitions definitions;
     private boolean content;
     private Program program;
@@ -67,6 +71,19 @@ public final class Session {
         // Before the first parse the fresh store may already contain restored values.
         if (!streaming() && result() != null) reset();
         program.push(delta);
+        if (program.takeRetry()) retry();
+    }
+
+    /**
+     * A retry section replaces the answer streamed so far. Drop what the abandoned program
+     * declared or fetched, as if the message had held only the retry. Host-restored forms
+     * apply again on the next render.
+     */
+    private void retry() {
+        tools.clear();
+        endPrograms();
+        store = new Store();
+        declarations = null;
     }
 
     public void finish() { program.finish(); }
@@ -112,8 +129,6 @@ public final class Session {
     /** Whether the parser reported the current program as incomplete. */
     public boolean incomplete() { return result() != null && result().getMeta().getIncomplete(); }
 
-    boolean truncated(String value) { return program.truncated(value); }
-
     private void endPrograms() {
         epoch++;
         actionErrors.clear();
@@ -131,6 +146,8 @@ public final class Session {
     public Node render() {
         errors.clear();
         var result = result();
+        rendered = result;
+        frame = Safety.NONE;
         if (result == null) {
             unresolved = List.of();
             cyclic = List.of();
@@ -146,7 +163,7 @@ public final class Session {
         declarations = defaults;
         var context = context();
         var element = result.evaluateRoot(context);
-        program.trackTruncation(element, context);
+        frame = program.trackTruncation(element, context);
         references(result.getMeta().getUnresolved());
         errors.addAll(cycleErrors);
         content = Content.shows(element, library, store);
@@ -155,7 +172,7 @@ public final class Session {
         errors.addAll(actionErrors);
         rendering = true;
         try {
-            Node root = reconciler.reconcile(element == null ? null : Values.node(element, "root", library, program.openInput()));
+            Node root = reconciler.reconcile(element == null ? null : Values.node(element, "root", library, frame));
             if (!streaming()) edits.finish(this);
             return root;
         } finally {
@@ -247,15 +264,19 @@ public final class Session {
         return Collections.unmodifiableMap(values);
     }
 
-    void dispatch(ActionRef action, String label, Fields fields, Props props) {
+    /**
+     * Run a component's action, or send {@code label} when it has none.
+     * {@code props} are the component's current props, or null for a plain message, and
+     * {@code safety} the verdicts of the frame they come from.
+     */
+    void dispatch(ActionRef action, String label, Fields fields, Props props, Safety safety) {
         if (streaming() || result() == null) return;
-        boolean missing = action == null && props instanceof Values.Properties p
-                && (p.element().getProps().getKeys().contains("action") || program.missingAction(p.element()));
-        if (missing || (action == null && truncated(label))
-                || action instanceof Plan candidate && program.truncated(candidate.value())) {
+        String problem = result() != rendered ? "the program changed before it was shown"
+                : !safe(action, label, props, safety) ? "of an incomplete or invalid action or unterminated string"
+                : null;
+        if (problem != null) {
             actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
-                    "Action skipped because of an incomplete or invalid action or unterminated string",
-                    null, null, null, null, null, null));
+                    "Action skipped because " + problem, null, null, null, null, null, null));
             changed();
             return;
         }
@@ -278,7 +299,24 @@ public final class Session {
         var targets = new HashMap<String, String>();
         for (var step : steps) if (step instanceof ActionStep.Run run) targets.putIfAbsent(run.getStatementId(),
                 target(run.getStatementId()));
-        run(steps, 0, fields, null, targets);
+        run(steps, 0, fields, null, targets, plan.frame());
+    }
+
+    /**
+     * Judges an action by the frame that produced it. A component keeps the props of the last
+     * frame in which it updated, and skips a frame only when its props and their verdicts are
+     * unchanged, so those verdicts hold for the frame shown now. A handler the component kept
+     * from an earlier frame is also checked against its current props.
+     */
+    private static boolean safe(ActionRef action, String label, Props props, Safety safety) {
+        if (action == null) {
+            boolean missing = props instanceof Values.Properties p
+                    && (p.element().getProps().getKeys().contains("action") || safety.missingAction(p.element()));
+            return !missing && !safety.truncated(label);
+        }
+        if (!(action instanceof Plan plan)) return true;
+        if (plan.frame().unsafe(plan.value())) return false;
+        return plan.frame() == safety || !(props instanceof Values.Properties p) || !p.reachesUnsafe();
     }
 
     /**
@@ -287,7 +325,8 @@ public final class Session {
      * diagnostic and the steps after it still run. A running mutation that a patch removed or
      * redefined discards its result and ends the sequence, also with a diagnostic.
      */
-    private void run(List<ActionStep> steps, int start, Fields fields, String awaited, Map<String, String> targets) {
+    private void run(List<ActionStep> steps, int start, Fields fields, String awaited, Map<String, String> targets,
+                     Safety safety) {
         for (int i = start; i < steps.size(); i++) {
             var step = steps.get(i);
             if (step instanceof ActionStep.SetState set) {
@@ -315,7 +354,7 @@ public final class Session {
                     int next = i + 1;
                     long started = epoch;
                     tools.mutate(id, now, () -> {
-                        if (epoch == started) run(steps, next, fields, id, targets);
+                        if (epoch == started) run(steps, next, fields, id, targets, safety);
                     }, reason -> {
                         if (epoch == started) skipped(id, reason + " while it was running",
                                 steps.size() - next, id);
@@ -329,11 +368,11 @@ public final class Session {
                 emit("continue_conversation", send.getMessage(),
                         context == null ? Map.of() : Map.of("context", context), fields);
             } else if (step instanceof ActionStep.OpenUrl open) {
-                openUrl(open.getUrl(), fields);
+                open(open.getUrl(), fields, safety);
             } else if (step instanceof ActionStep.Custom custom) {
                 var params = map(custom.getParams());
                 if ("open_url".equals(custom.getName())) {
-                    if (params.get("url") instanceof String url) openUrl(url, fields);
+                    if (params.get("url") instanceof String url) open(url, fields, safety);
                 } else emit(custom.getName(), "", params, fields);
             }
         }
@@ -350,8 +389,13 @@ public final class Session {
         changed();
     }
 
-    void openUrl(String url, Fields fields) {
-        if (streaming() || truncated(url) || !isAllowedUrl(url)) return;
+    /** Open a URL a component shows, judged by the frame its props come from. */
+    void openUrl(String url, Fields fields, Safety safety) {
+        if (result() == rendered) open(url, fields, safety);
+    }
+
+    private void open(String url, Fields fields, Safety safety) {
+        if (streaming() || safety.truncated(url) || !isAllowedUrl(url)) return;
         emit("open_url", "", Map.of("url", url.trim()), fields);
     }
 

@@ -18,7 +18,10 @@ public final class Program {
     private InlineTail inline;
     private int renderedLength;
     private ParseResult pending;
-    private StringBuilder envelope;
+    private ResponseContent response;
+    // Where text starts in the streamed response, or -1 when text is a decoded section.
+    private int slice;
+    private boolean retried;
     private boolean streaming;
     private ParseResult result;
     private final String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
@@ -54,23 +57,28 @@ public final class Program {
 
     void push(String delta) {
         if (!streaming) {
-            envelope = new StringBuilder();
+            response = new ResponseContent();
+            slice = 0;
             parser = library.stream();
             actionProbe = null;
             text.setLength(0);
             streaming = true;
         }
-        if (envelope != null) {
-            String raw = envelope.append(delta).toString();
-            String content = ResponseContent.program(raw, true);
-            if (!ResponseContent.possibleHeader(raw)) envelope = null;
-            // A replacement section or a held-back marker can shorten the
-            // visible program. Only restart when it is no longer an append.
-            if (!content.startsWith(text.toString())) {
-                inline = null;
-                parser = library.stream();
-                text.setLength(0);
-            }
+        // A retry section or a trailer can replace or shorten the visible
+        // program. Only restart the parser when it is no longer an append.
+        int attempt = response.attempt();
+        boolean open = response.push(delta);
+        if (response.attempt() != attempt && !text.toString().isBlank()) retried = true;
+        if (open) {
+            CharSequence raw = response.raw();
+            int from = response.start(), to = response.end();
+            if ((slice != from || to - from < text.length()) && !continues(raw, from, to)) restart();
+            slice = from;
+            delta = raw.subSequence(from + text.length(), to).toString();
+        } else {
+            String content = response.content();
+            if (!content.startsWith(text.toString())) restart();
+            slice = -1;
             delta = content.substring(text.length());
         }
         text.append(delta);
@@ -79,18 +87,40 @@ public final class Program {
         pending = parser.push(delta, false);
     }
 
+    /** Whether raw[from, to) starts with the current text. */
+    private boolean continues(CharSequence raw, int from, int to) {
+        if (to - from < text.length()) return false;
+        for (int i = 0; i < text.length(); i++) if (raw.charAt(from + i) != text.charAt(i)) return false;
+        return true;
+    }
+
+    private void restart() {
+        inline = null;
+        parser = library.stream();
+        text.setLength(0);
+    }
+
+    /** Whether a retry section replaced the program shown, once per retry. */
+    boolean takeRetry() {
+        boolean value = retried;
+        retried = false;
+        return value;
+    }
+
     void finish() {
         // §4 rule 7. Kotlin 1.3 StreamParser.finish still rejects an implicitly closed
         // redefinition. The batch parser correctly promotes it on the end signal.
         if (!streaming) return;
-        String source = envelope == null ? text() : ResponseContent.program(envelope.toString(), false);
+        String source = response.finish();
         for (String patch : pendingPatches) source = merge(source, patch);
-        set(source);
+        load(source);
     }
 
-    void set(String source) {
-        envelope = null;
-        source = ResponseContent.program(source, false);
+    /** Replace the program with the one a complete response holds. */
+    void set(String message) { load(ResponseContent.program(message)); }
+
+    private void load(String source) {
+        response = null;
         pendingPatches.clear();
         parser = null;
         pending = null;
@@ -109,7 +139,7 @@ public final class Program {
 
     void patch(String patch) {
         if (streaming) pendingPatches.add(patch);
-        else set(merge(text(), patch));
+        else load(merge(text(), patch));
     }
 
     private String merge(String source, String patch) {
@@ -130,24 +160,9 @@ public final class Program {
         return MergeKt.mergeStatements(source, patch, entryId);
     }
 
-    // Values.Converter hands the exact evaluated String to components. Equal text
-    // in a different property must never inherit the unfinished literal's status.
-    private final Set<String> truncated = Collections.newSetFromMap(new IdentityHashMap<>());
-
-    private final Set<OpenUIActionPlanValue> unsafePlans = Collections.newSetFromMap(new IdentityHashMap<>());
-
-    private final Set<OpenUIElement> missingActions = Collections.newSetFromMap(new IdentityHashMap<>());
-
-    boolean missingAction(OpenUIElement element) { return missingActions.contains(element); }
-    boolean truncated(OpenUIActionPlanValue plan) { return unsafePlans.contains(plan); }
-    boolean truncated(String value) { return truncated.contains(value); }
-
-    private OpenUIElement openInput;
-    OpenUIElement openInput() { return openInput; }
-
     // OpenUIElement.partial applies to the whole evaluation. Mark just the open
     // Input so references and identical sibling fields resolve independently.
-    private void probeInput(OpenUIElement root, EvaluationContext context) {
+    private void probeInput(OpenUIElement root, EvaluationContext context, Safety safety) {
         if (text.lastIndexOf("Input") < 0) return;
         String source = text();
         var tokens = Lexer.INSTANCE.tokenize(source);
@@ -163,24 +178,22 @@ public final class Program {
             while (name >= 0 && tokens.kind(name) == TokenKind.Newline) name--;
             if (name >= 0 && tokens.kind(name) == TokenKind.Type && tokens.text(name).equals("Input")) {
                 String marked = source.substring(0, tokens.start(name)) + "Input(\"" + marker + "\")";
-                probe(root, context, parse(marked));
+                probe(root, context, parse(marked), safety);
             }
             return;
         }
     }
 
-    void trackTruncation(OpenUIElement root, EvaluationContext context) {
-        truncated.clear();
-        unsafePlans.clear();
-        missingActions.clear();
-        openInput = null;
-        if (root == null) return;
+    /** What is unfinished in {@code root}, the evaluation of the current result. */
+    Safety trackTruncation(OpenUIElement root, EvaluationContext context) {
+        if (root == null) return Safety.NONE;
+        var safety = new Safety();
         if (streaming) {
-            if (result.getMeta().getIncomplete()) probeInput(root, context);
-            return;
+            if (result.getMeta().getIncomplete()) probeInput(root, context, safety);
+            return safety;
         }
-        if (actionProbe != null) probe(root, context, actionProbe);
-        if (!result.getMeta().getIncomplete()) return;
+        if (actionProbe != null) probe(root, context, actionProbe, safety);
+        if (!result.getMeta().getIncomplete()) return safety;
 
         // An unfinished literal can also reach an action through a reference.
         String tail = text().stripTrailing();
@@ -189,12 +202,12 @@ public final class Program {
         TokenList tokens = Lexer.INSTANCE.tokenize(source);
         int last = tokens.getSize() - 1;
         while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
-        if (last < 0) return;
-        if (tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker))
-            probe(root, context, parse(source));
+        if (last >= 0 && tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker))
+            probe(root, context, parse(source), safety);
+        return safety;
     }
 
-    private void probe(OpenUIElement root, EvaluationContext context, ParseResult probe) {
+    private void probe(OpenUIElement root, EvaluationContext context, ParseResult probe, Safety safety) {
         var state = new Store();
         state.initialize(context.getState(), Values.EMPTY);
         for (String key : probe.getStateDeclarations().getKeys()) {
@@ -204,39 +217,39 @@ public final class Program {
         }
         var marked = probe.evaluateRoot(new EvaluationContext(state.getSnapshot(), context.getQueryResults(),
                 context.getMutationResults(), ignored -> kotlin.Unit.INSTANCE, context.getRegisteredQueries()));
-        collect(root, marked, marker, Collections.newSetFromMap(new IdentityHashMap<>()));
+        collect(root, marked, Collections.newSetFromMap(new IdentityHashMap<>()), safety);
     }
 
-    private void collect(OpenUIValue original, OpenUIValue marked, String marker, Set<OpenUIValue> seen) {
+    private void collect(OpenUIValue original, OpenUIValue marked, Set<OpenUIValue> seen, Safety safety) {
         if (original == null || marked == null || !seen.add(marked)) return;
         if (original instanceof OpenUIValue.Str a && marked instanceof OpenUIValue.Str b) {
-            if (b.getValue().contains(marker)) truncated.add(a.getValue());
+            if (b.getValue().contains(marker)) safety.markTruncated(a.getValue());
         } else if (original instanceof OpenUIActionPlanValue a && marked instanceof OpenUIActionPlanValue b) {
             // Check the entire plan before any step can have side effects. @Set
             // keeps an unevaluated expression whose identity changes on every parse.
-            if (a.getSteps().size() != b.getSteps().size()) unsafePlans.add(a);
-            for (int i = 0; i < b.getSteps().size() && !unsafePlans.contains(a); i++) {
+            if (a.getSteps().size() != b.getSteps().size()) safety.markUnsafe(a);
+            for (int i = 0; i < b.getSteps().size() && !safety.unsafe(a); i++) {
                 var step = b.getSteps().get(i);
                 if (step instanceof ActionStep.SetState set) {
                     Ast.INSTANCE.walk(set.getValueAst(), node -> {
-                        if (node instanceof AstNode.Str str && str.getValue().contains(marker)) unsafePlans.add(a);
+                        if (node instanceof AstNode.Str str && str.getValue().contains(marker)) safety.markUnsafe(a);
                         return kotlin.Unit.INSTANCE;
                     });
-                } else if (!step.equals(a.getSteps().get(i))) unsafePlans.add(a);
+                } else if (!step.equals(a.getSteps().get(i))) safety.markUnsafe(a);
             }
         } else if (original instanceof OpenUIElement a && marked instanceof OpenUIElement b) {
             if (streaming && b.getProps().get("name") instanceof OpenUIValue.Str name && marker.equals(name.getValue())) {
-                openInput = a;
+                safety.openInput = a;
                 return;
             }
             if (!(a.getProps().get("action") instanceof OpenUIActionPlanValue)
-                    && b.getProps().get("action") instanceof OpenUIActionPlanValue) missingActions.add(a);
-            collect(a.getProps(), b.getProps(), marker, seen);
+                    && b.getProps().get("action") instanceof OpenUIActionPlanValue) safety.markMissing(a);
+            collect(a.getProps(), b.getProps(), seen, safety);
         } else if (original instanceof OpenUIObject a && marked instanceof OpenUIObject b) {
-            for (String name : a.getKeys()) collect(a.get(name), b.get(name), marker, seen);
+            for (String name : a.getKeys()) collect(a.get(name), b.get(name), seen, safety);
         } else if (original instanceof OpenUIArray a && marked instanceof OpenUIArray b) {
             for (int i = 0; i < Math.min(a.getItems().size(), b.getItems().size()); i++) {
-                collect(a.getItems().get(i), b.getItems().get(i), marker, seen);
+                collect(a.getItems().get(i), b.getItems().get(i), seen, safety);
             }
         }
     }

@@ -34,7 +34,7 @@ final class InlineTail {
         }
         if (count < 256 || !OPEN.matcher(source).region(pos, source.length()).matches()) return null;
         var root = staticRoot(result);
-        if (root == null || !(root.getProps().valueAt$com_openui_openui_lang(0) instanceof OpenUIArray children)
+        if (root == null || !(only(root) instanceof OpenUIArray children)
                 || children.getSize() != count + 1 || !(children.get(count) instanceof OpenUIElement last)) return null;
         var tail = library.stream();
         tail.push(source.substring(0, head.end()) + source.substring(pos), false);
@@ -42,8 +42,13 @@ final class InlineTail {
     }
 
     private static OpenUIElement staticRoot(ParseResult result) {
-        return result.getProgram$com_openui_openui_lang().root instanceof Lowered.Value value
+        return LangInternals.program(result).root instanceof Lowered.Value value
                 && value.pv instanceof OpenUIElement e && e.getProps().getSize() == 1 ? e : null;
+    }
+
+    /** The single prop of a static root. */
+    private static OpenUIValue only(OpenUIElement root) {
+        return root.getProps().get(root.getProps().getKeys().get(0));
     }
 
     ParseResult append(String delta) {
@@ -52,15 +57,15 @@ final class InlineTail {
         var result = tail.push(delta, false);
         var compact = staticRoot(result);
         if (compact == null || !result.getMeta().getErrors().isEmpty()
-                || !(compact.getProps().valueAt$com_openui_openui_lang(0) instanceof OpenUIArray items)
+                || !(only(compact) instanceof OpenUIArray items)
                 || items.getSize() != 1 || !(items.get(0) instanceof OpenUIElement child)
                 || !last.getTypeName().equals(child.getTypeName())) return null;
-        var values = children.getArray$com_openui_openui_lang().clone();
+        var values = children.getItems().toArray(new OpenUIValue[0]);
         values[values.length - 1] = copy(last, child.getProps());
-        var props = new OpenUIObject(root.getProps().getKeyArray$com_openui_openui_lang(),
+        var props = new OpenUIObject(root.getProps().getKeys().toArray(new String[0]),
                 new OpenUIValue[]{new OpenUIArray(values, false)}, false);
         var updated = new Lowered.Value(copy(root, props));
-        var p = result.getProgram$com_openui_openui_lang();
+        var p = LangInternals.program(result);
         return new ParseResult(p.library, () -> new com.openui.lang.Program(p.library, updated, null, p.meta,
                 p.stateDeclarations, p.queryStatements, p.mutationStatements));
     }

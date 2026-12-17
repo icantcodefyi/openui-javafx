@@ -354,7 +354,10 @@ public final class OpenUIView extends VBox {
     public void removeUrlOpener(Consumer<String> callback) { urlOpeners.remove(callback); }
 
     /** Optional predicate controlling which URLs may be opened by @OpenUrl and Markdown links (default: http/https with host). */
-    public void setUrlPolicy(Predicate<String> policy) { session.urlPolicy(policy); }
+    public void setUrlPolicy(Predicate<String> policy) {
+        session.urlPolicy(policy);
+        invalidateFrame();
+    }
     /** Replace the default callback (null clears it). Added listeners remain registered. */
     public void setActionListener(Consumer<ActionEvent> callback) { listener = callback; }
     public void addActionListener(Consumer<ActionEvent> callback) { actionListeners.add(Objects.requireNonNull(callback)); }

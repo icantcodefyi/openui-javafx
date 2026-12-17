@@ -15,9 +15,9 @@ public final class OpenUISerializer {
 
     private OpenUISerializer(Library library) {
         this.library = library;
-        var functions = library.getFunctionSchemas$com_openui_openui_lang();
+        var functions = dev.openuifx.adapter.LangInternals.functionSchemas(library);
         if (functions != null) calls.addAll(functions.getKeys());
-        var actions = library.getActionSchemas$com_openui_openui_lang();
+        var actions = dev.openuifx.adapter.LangInternals.actionSchemas(library);
         if (actions != null) calls.addAll(actions.getKeys());
     }
 
