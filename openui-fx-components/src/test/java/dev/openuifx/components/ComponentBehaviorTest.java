@@ -12,8 +12,11 @@ import dev.openuifx.components.testdouble.FakeRenderContext;
 import dev.openuifx.components.testdouble.FxTestSupport;
 import dev.openuifx.components.testdouble.MapProps;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -209,6 +212,105 @@ class ComponentBehaviorTest {
                 assertEquals(Color.web("#141413"), ChartDataSupport.contrastInkFor(Color.web(fill)));
             }
             assertEquals(Color.web("#FBF9F4"), ChartDataSupport.contrastInkFor(Color.web("#1A1A18")));
+        });
+    }
+
+    @Test
+    void streamingAppendKeepsExistingSceneAndStyleClassesStable() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            new Scene(view);
+            view.push("root = Stack([first, second])\nfirst = TextContent(\"Hello\")\n");
+            view.flush();
+            Label first = findLabelWithText(view, "Hello");
+            assertNotNull(first);
+            var changes = new java.util.ArrayList<String>();
+            first.sceneProperty().addListener((obs, old, value) -> changes.add("scene"));
+            first.getStyleClass().addListener((javafx.beans.InvalidationListener) obs -> changes.add("style"));
+            view.push("second = TextContent(\"World\")\n");
+            view.flush();
+            assertSame(first, findLabelWithText(view, "Hello"));
+            assertNotNull(findLabelWithText(view, "World"));
+            assertTrue(changes.isEmpty(), changes::toString);
+            view.push("first = TextContent(\"Hello\", \"large\")\n");
+            view.finish();
+            view.flush();
+            assertTrue(first.getStyleClass().contains("openui-text-large"));
+            assertFalse(first.getStyleClass().contains("openui-text-default"));
+        });
+    }
+
+    @Test
+    void streamingCardGeometryMatchesFullCssRefresh() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var library = StandardLibrary.load();
+            var incremental = new OpenUIView(library, registry);
+            var reference = new OpenUIView(library, registry);
+            for (var view : List.of(incremental, reference)) {
+                var pane = new ScrollPane(view);
+                pane.setFitToWidth(true);
+                new Scene(pane, 480, 320).snapshot(null);
+            }
+            for (String chunk : List.of("root = Card([CardHeader(\"San", " Francisco", " to Tokyo",
+                    "\", \"Flight", " details\")])\n")) {
+                for (var view : List.of(incremental, reference)) {
+                    view.push(chunk);
+                    view.flush();
+                    if (view == reference) {
+                        var styles = view.lookup(".openui-card").getStyleClass();
+                        styles.remove("openui-card-card");
+                        styles.add("openui-card-card");
+                    }
+                    var root = view.getScene().getRoot();
+                    root.applyCss();
+                    root.layout();
+                    view.getScene().snapshot(null);
+                }
+                assertEquals(reference.lookup(".openui-card").getLayoutBounds(),
+                        incremental.lookup(".openui-card").getLayoutBounds());
+            }
+        });
+    }
+
+    @Test
+    void categoryChartPreservesSeriesUntilValuesOrThemeChange() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var ctx = new FakeRenderContext(registry);
+            var props = MapProps.of("labels", List.of("Mon"),
+                    "series", List.of(Map.of("category", "Visits", "values", List.of(3))));
+            var node = new UINode("LineChart", "chart", props);
+            var chart = (XYChart<?, ?>) ctx.render(node).lookup(".openui-chart");
+            var original = chart.getData();
+            ctx.render(node);
+            assertSame(original, chart.getData());
+            props.put("series", List.of(Map.of("category", "Visits", "values", List.of(5))));
+            ctx.render(node);
+            assertEquals(5.0, chart.getData().get(0).getData().get(0).getYValue());
+            String light = chart.getStyle();
+            ctx.theme = new FakeRenderContext.FakeTheme(true);
+            ctx.render(node);
+            assertNotEquals(light, chart.getStyle());
+        });
+    }
+
+    @Test
+    void scalarTableKeepsVisibleCellsAndPaginatesIntoLatestData() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var ctx = new FakeRenderContext(registry);
+            var data = new java.util.ArrayList<>(java.util.Collections.nCopies(11, "old"));
+            var col = new UINode("Col", "c", MapProps.of("label", "Name", "data", data));
+            var table = new UINode("Table", "table", MapProps.of("columns", List.of(col)));
+            var wrapper = ctx.render(table);
+            var first = findLabelWithText(wrapper, "old");
+            assertNotNull(first);
+            data.set(10, "new");
+            assertSame(first, findLabelWithText(ctx.render(table), "old"));
+            data.set(0, "updated");
+            assertNotNull(findLabelWithText(ctx.render(table), "updated"));
+            var next = wrapper.lookupAll(".openui-btn").stream().map(Button.class::cast)
+                    .filter(b -> "Next page".equals(b.getAccessibleText())).findFirst().orElseThrow();
+            next.fire();
+            assertNotNull(findLabelWithText(wrapper, "new"));
         });
     }
 
