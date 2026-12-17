@@ -98,14 +98,22 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 
 Streaming tests evaluate intermediate frames at every two-chunk boundary, one character at a time and with four seeded random chunk patterns. Editing cases use the merged program. Additional mounted checks cover end-of-stream redefinition, background coalescing, focus, caret, selection, scroll and edits across patches.
 
-## Reproduce the standard library
+## Chat responses and model repair
 
-The bundled JSON and prompt were generated from `@openuidev/react-ui@0.20.3` and `@openuidev/lang-core@1.3.0`. Run this as an ES module in a temporary npm project with those packages installed. Copy the two outputs into `src/main/resources/dev/openuifx/` alongside the upstream license.
+Use `new OpenUIView(ChatLibrary.load(), ChatComponents.createRegistry())` with `ChatLibrary.prompt()`. The [upstream chat catalog](https://github.com/thesysdev/openui/blob/f44b643b9fdbe3fa0a725a97e5f0012ebb9d5f1d/packages/react-ui/src/genui-lib/openuiChatLibrary.tsx) has a vertical `Card` root with optional sources. It shares 80 of the 82 standard components, excludes `Stack` and `Modal`, and adds `SectionBlock`, `SectionItem`, `FollowUpBlock` and `FollowUpItem`. That gives 84 chat components and 86 distinct names overall. Sections open as they stream and return to the first section on completion unless the user intervenes. Follow-ups emit `continue_conversation` with the suggestion text.
+
+On the FX thread, `view.correctionMessage()` formats the last flushed errors using the [upstream renderer example](https://github.com/thesysdev/openui/blob/f44b643b9fdbe3fa0a725a97e5f0012ebb9d5f1d/docs/content/docs/openui-lang/renderer.mdx#L75-L89). Upstream documents the format without exporting a helper. JavaFX appends a separate `[parser] Unresolved reference: name` entry per missing name and `[parser] Incomplete output.` for truncation. The result is empty while streaming or when no issues remain. This works with either catalog.
+
+## Reproduce the libraries
+
+The bundled JSON and prompt were generated from `@openuidev/react-ui@0.20.3` and `@openuidev/lang-core@1.3.0`. Run this as an ES module in a temporary npm project with those packages installed. Copy the four outputs into `src/main/resources/dev/openuifx/` alongside the upstream license.
 
 ```js
 import { writeFileSync } from "node:fs";
-import { openuiLibrary, openuiPromptOptions } from "@openuidev/react-ui/genui-lib";
+import { openuiLibrary, openuiPromptOptions, openuiChatLibrary, openuiChatPromptOptions } from "@openuidev/react-ui/genui-lib";
 
 writeFileSync("standard.json", JSON.stringify(openuiLibrary.toSpec(), null, 2) + "\n");
 writeFileSync("prompt.txt", openuiLibrary.prompt(openuiPromptOptions));
+writeFileSync("chat.json", JSON.stringify(openuiChatLibrary.toSpec(), null, 2) + "\n");
+writeFileSync("chat-prompt.txt", openuiChatLibrary.prompt(openuiChatPromptOptions));
 ```

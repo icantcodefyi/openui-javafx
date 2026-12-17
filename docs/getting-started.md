@@ -135,6 +135,26 @@ public final class HelloStream extends Application {
 
 For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
 
+### Render a chat reply
+
+For a chat response, pair the chat prompt with the chat registry. The standard library has 82 components. Chat shares 80, omits `Stack` and `Modal`, and adds four for a total of 84. Use a vertical `Card` as the root.
+
+```java
+var chat = new OpenUIView(dev.openuifx.ChatLibrary.load(),
+        dev.openuifx.components.ChatComponents.createRegistry());
+chat.setAssistantListener((message, context, form) -> System.out.println(message));
+chat.setText("""
+        root = Card([sections, suggestions])
+        sections = SectionBlock([intro])
+        intro = SectionItem("intro", "Overview", [body])
+        body = TextContent("Your train arrives at noon.")
+        suggestions = FollowUpBlock([next])
+        next = FollowUpItem("Show connecting trains")
+        """);
+```
+
+Send `ChatLibrary.prompt()` as the system message. Selecting the suggestion sends its exact text to the assistant listener. After the final frame, check `chat.correctionMessage()` on the FX thread. If nonempty, you can send it back to the model for a bounded retry. The view never starts a retry itself.
+
 ### Theme
 
 The view loads its CSS automatically. On the FX thread, call `view.setTheme(theme)` with a `dev.openuifx.api.Theme` to update mounted controls, open modal dialogs and canvas drawings. The theme supplies accent, foreground, muted, surface and border colors. Primary buttons use the custom accent, and chart series use `palette()`.

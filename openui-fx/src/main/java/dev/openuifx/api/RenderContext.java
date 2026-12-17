@@ -19,6 +19,8 @@ public interface RenderContext {
     }
     /** Run an action plan; form state of the enclosing Form is attached automatically. */
     void dispatch(ActionRef action);
+    /** Send a plain user message, with the same form and streaming rules as @ToAssistant. */
+    default void sendMessage(String text) {}
     /** Open an external URL through the host URL policy (same path as @OpenUrl). */
     default void openUrl(String url) {}
     /** Returns true when the host URL policy allows opening {@code url} (default: http/https with host). */
