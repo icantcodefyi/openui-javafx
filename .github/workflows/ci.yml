@@ -60,6 +60,9 @@ jobs:
             build/reports/*.json
             */build/reports/tests/
             */build/test-results/test/*.xml
+      - name: Window geometry tests under Monocle
+        if: runner.os == 'Linux'
+        run: ./gradlew :openui-fx-components:test -Pmonocle --tests '*StreamingDialogImageAndWidthTest*'
 
   consumer:
     runs-on: ubuntu-latest

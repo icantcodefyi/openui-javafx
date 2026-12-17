@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Dialogs that outgrow the screen, image URLs cut off by the end of a stream, and wide tables. */
 class StreamingDialogImageAndWidthTest {
@@ -44,6 +45,7 @@ class StreamingDialogImageAndWidthTest {
 
     @Test
     void streamedModalGrowsToTheScreenThenScrollsAndTabReachesEveryField() {
+        assumeReliableWindowGeometry();
         var fixture = open();
         try {
             onFx(() -> {
@@ -132,6 +134,7 @@ class StreamingDialogImageAndWidthTest {
 
     @Test
     void galleryPreviewWithLongDetailsStaysOnScreenAndScrolls() {
+        assumeReliableWindowGeometry();
         var fixture = open();
         try {
             onFx(() -> {
@@ -320,5 +323,16 @@ class StreamingDialogImageAndWidthTest {
             for (Node child : parent.getChildrenUnmodifiable()) out.addAll(all(child, type));
         }
         return out;
+    }
+
+    /**
+     * These checks measure real window geometry. Monocle and macOS report it exactly. Xvfb has no
+     * window manager to apply resizes and Windows reports decorated sizes, so CI runs them under
+     * Monocle (see the "Window geometry" step in ci.yml) instead of the native toolkit there.
+     */
+    private static void assumeReliableWindowGeometry() {
+        boolean monocle = "Monocle".equals(System.getProperty("glass.platform"));
+        boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
+        assumeTrue(monocle || mac, "Window geometry needs Monocle or macOS");
     }
 }
