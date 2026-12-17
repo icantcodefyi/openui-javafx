@@ -32,6 +32,7 @@ tasks.register<JavaExec>("screenshots") {
 }
 
 tasks.register<JavaExec>("video") {
+    dependsOn("hero")
     description = "Render the Playground demo, README loop and poster with FFmpeg"
     group = "documentation"
     val suites = listOf(project(":openui-fx"), project(":openui-fx-components"), project(":openui-fx-monid"), project, project(":examples-hello"))
@@ -42,4 +43,16 @@ tasks.register<JavaExec>("video") {
         "--add-modules", "javafx.controls", "-Djava.awt.headless=true")
     args(rootProject.file("docs/media").absolutePath)
     args(suites.map { it.layout.buildDirectory.dir("test-results/test").get().asFile.absolutePath })
+}
+
+val monocle by configurations.creating
+dependencies { monocle("org.testfx:openjfx-monocle:17.0.10") }
+
+tasks.register<JavaExec>("hero") {
+    description = "Render the README flight booking loop with Monocle and FFmpeg"
+    group = "documentation"
+    classpath = sourceSets["main"].runtimeClasspath + monocle
+    mainClass.set("dev.openuifx.examples.HeroRenderer")
+    jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
+    args(rootProject.file("docs/media/hero.gif").absolutePath)
 }
