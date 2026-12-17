@@ -28,11 +28,14 @@ import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Table components (3): Table, Col, EditableTable.
@@ -371,11 +374,35 @@ public final class TableComponents {
     private record EditCol(String type, String key, String header, Double width, List<SelectOpt> options) {}
     private record SelectOpt(String value, String label) {}
 
+    private record EditRow(String id, List<Object> values, boolean local) {}
+    // Disambiguate unkeyed columns and temporarily duplicated IDs in a streaming prefix.
+    private record Key(String value, int occurrence) {
+        static Key next(String value, Map<String, Integer> counts) {
+            return new Key(value, counts.merge(value, 1, Integer::sum));
+        }
+    }
+    private record CellKey(Key row, Key column) {}
+
+    private static final class EditableCell {
+        final HBox box = new HBox();
+        String type;
+        List<Object> values;
+        int column;
+        boolean dirty;
+        boolean syncing;
+
+        EditableCell() {
+            box.getStyleClass().add("openui-table-row");
+            box.setPadding(new Insets(6, 12, 6, 12));
+        }
+    }
+
     private static final class EditableTableState {
         String name = "";
         List<EditCol> columns = List.of();
-        final List<Map<String, Object>> rows = new ArrayList<>();
-        boolean userEdited = false;
+        List<EditRow> rows = new ArrayList<>();
+        final Map<CellKey, EditableCell> cells = new HashMap<>();
+        boolean formSynced;
         RenderContext lastCtx;
         final GridPane grid = new GridPane();
         final Label statusLbl = new Label();
@@ -399,15 +426,13 @@ public final class TableComponents {
             addRowBtn.setAccessibleText("Add row");
             state.addRowBtn = addRowBtn;
             addRowBtn.setOnAction(e -> {
-                state.userEdited = true;
-                List<Object> emptyVals = new ArrayList<>();
-                for (int i = 0; i < state.columns.size(); i++) emptyVals.add("");
-                Map<String, Object> newRow = new LinkedHashMap<>();
-                newRow.put("id", "row-" + (state.rows.size() + 1));
-                newRow.put("values", emptyVals);
-                state.rows.add(newRow);
+                Set<String> ids = new HashSet<>();
+                for (EditRow row : state.rows) ids.add(row.id());
+                int next = state.rows.size() + 1;
+                while (ids.contains("row-" + next)) next++;
+                state.rows.add(new EditRow("row-" + next, new ArrayList<>(), true));
+                reconcileCells(state);
                 syncToForm(state);
-                rebuildGrid(state);
             });
 
             Button saveBtn = new Button("Save Changes");
@@ -464,33 +489,36 @@ public final class TableComponents {
                 }
                 cols.add(new EditCol(
                         ComponentSupport.mapStr(m, "type", "text"),
-                        ComponentSupport.mapStr(m, "key", "col"),
+                        // The parser supplies "default" for an omitted key only after finish().
+                        ComponentSupport.mapStr(m, "key", "default"),
                         ComponentSupport.mapStr(m, "header", ""),
                         ComponentSupport.toDouble(m.get("width")),
                         opts
                 ));
             }
 
-            boolean columnsChanged = !Objects.equals(state.columns, cols);
-            state.columns = cols;
-
-            if (!state.userEdited) {
-                List<Map<String, Object>> incoming = new ArrayList<>();
-                for (Object rowObj : node.props().list("data")) {
-                    Map<String, Object> m = ComponentSupport.asMap(rowObj);
-                    Map<String, Object> copy = new LinkedHashMap<>();
-                    copy.put("id", ComponentSupport.mapStr(m, "id", "row-" + incoming.size()));
-                    copy.put("values", new ArrayList<>(ComponentSupport.asList(m.get("values"))));
-                    incoming.add(copy);
-                }
-                if (columnsChanged || !Objects.equals(state.rows, incoming)) {
-                    state.rows.clear();
-                    state.rows.addAll(incoming);
-                    rebuildGrid(state);
-                }
-            } else if (columnsChanged) {
-                rebuildGrid(state);
+            if (!state.columns.equals(cols)) {
+                state.columns = cols;
+                updateHeaders(state);
             }
+
+            List<EditRow> incoming = new ArrayList<>();
+            Set<String> ids = new HashSet<>();
+            for (Object rowObj : node.props().list("data")) {
+                Map<String, Object> m = ComponentSupport.asMap(rowObj);
+                String id = ComponentSupport.mapStr(m, "id", "row-" + incoming.size());
+                ids.add(id);
+                incoming.add(new EditRow(id, new ArrayList<>(ComponentSupport.asList(m.get("values"))), false));
+            }
+            // Upstream owns row order and deletion, including edits on deleted rows.
+            // Keep locally added rows at the end until the source includes their id.
+            List<EditRow> previous = state.rows;
+            for (EditRow row : previous) {
+                if (row.local() && !ids.contains(row.id())) incoming.add(new EditRow(row.id(), new ArrayList<>(), true));
+            }
+            state.rows = incoming;
+            reconcileCells(state);
+            if (state.formSynced && !previous.equals(state.rows)) syncToForm(state);
 
             ComponentSupport.applyStreamingState(wrapper, ctx);
             return true;
@@ -498,14 +526,15 @@ public final class TableComponents {
 
         private void syncToForm(EditableTableState state) {
             if (state.lastCtx != null && state.lastCtx.form() != null && !state.name.isBlank()) {
-                state.lastCtx.form().setValue(state.name, new ArrayList<>(state.rows));
+                state.formSynced = true;
+                state.lastCtx.form().setValue(state.name, state.rows.stream()
+                        .map(row -> Map.of("id", row.id(), "values", new ArrayList<>(row.values()))).toList());
             }
         }
 
-        @SuppressWarnings("unchecked")
-        private void rebuildGrid(EditableTableState state) {
+        private void updateHeaders(EditableTableState state) {
             GridPane grid = state.grid;
-            grid.getChildren().clear();
+            grid.getChildren().removeIf(node -> GridPane.getRowIndex(node) == 0);
             grid.getColumnConstraints().clear();
 
             for (int c = 0; c < state.columns.size(); c++) {
@@ -530,36 +559,69 @@ public final class TableComponents {
                 HBox.setHgrow(hdr, Priority.ALWAYS);
                 grid.add(wrap, c, 0);
             }
+        }
+
+        private void reconcileCells(EditableTableState state) {
+            GridPane grid = state.grid;
             String tableLabel = AccessibilitySupport.firstNonBlank(AccessibilitySupport.humanizeName(state.name), "Editable table");
             AccessibilitySupport.setAccessibleText(grid,
                     tableLabel + ", " + state.columns.size() + " columns, " + state.rows.size() + " rows");
 
+            Set<CellKey> live = new HashSet<>();
+            var columnCounts = new HashMap<String, Integer>();
+            var columnKeys = state.columns.stream().map(col -> Key.next(col.key(), columnCounts)).toList();
+            var rowCounts = new HashMap<String, Integer>();
             for (int r = 0; r < state.rows.size(); r++) {
-                final int rowIdx = r;
-                boolean isLastRow = (r == state.rows.size() - 1);
-                Map<String, Object> rowMap = state.rows.get(r);
-                List<Object> vals = (List<Object>) rowMap.computeIfAbsent("values", k -> new ArrayList<>());
-                while (vals.size() < state.columns.size()) vals.add("");
+                EditRow row = state.rows.get(r);
+                Key rowKey = Key.next(row.id(), rowCounts);
+                while (row.values().size() < state.columns.size()) row.values().add("");
 
                 for (int c = 0; c < state.columns.size(); c++) {
-                    final int colIdx = c;
-                    EditCol col = state.columns.get(c);
-                    Object rawCell = vals.get(c);
-                    String currentVal = formatEditableValue(rawCell, col.type());
-
-                    Node editor = buildEditor(col, rowIdx, colIdx, currentVal, state, nextVal -> {
-                        state.userEdited = true;
-                        vals.set(colIdx, nextVal);
-                        syncToForm(state);
-                    });
-
-                    HBox cell = new HBox(editor);
-                    cell.getStyleClass().add("openui-table-row");
-                    if (isLastRow) cell.getStyleClass().add("openui-table-row-last");
-                    cell.setPadding(new Insets(6, 12, 6, 12));
-                    HBox.setHgrow(editor, Priority.ALWAYS);
-                    grid.add(cell, c, rowIdx + 1);
+                    CellKey key = new CellKey(rowKey, columnKeys.get(c));
+                    live.add(key);
+                    EditableCell cell = state.cells.computeIfAbsent(key, k -> new EditableCell());
+                    if (cell.dirty) row.values().set(c, cell.values.get(cell.column));
+                    cell.values = row.values();
+                    cell.column = c;
+                    updateCell(state, cell, r);
                 }
+            }
+            state.cells.entrySet().removeIf(entry -> {
+                if (live.contains(entry.getKey())) return false;
+                grid.getChildren().remove(entry.getValue().box);
+                return true;
+            });
+        }
+
+        private void updateCell(EditableTableState state, EditableCell cell, int row) {
+            EditCol col = state.columns.get(cell.column);
+            boolean newEditor = !col.type().equalsIgnoreCase(cell.type);
+            if (newEditor) {
+                cell.type = col.type();
+                Node editor = buildEditor(col, state, next -> {
+                    if (cell.syncing) return;
+                    cell.dirty = true;
+                    cell.values.set(cell.column, next);
+                    syncToForm(state);
+                });
+                HBox.setHgrow(editor, Priority.ALWAYS);
+                cell.box.getChildren().setAll(editor);
+            }
+            if (cell.box.getParent() == null) {
+                state.grid.add(cell.box, cell.column, row + 1);
+            } else {
+                if (GridPane.getColumnIndex(cell.box) != cell.column) GridPane.setColumnIndex(cell.box, cell.column);
+                if (GridPane.getRowIndex(cell.box) != row + 1) GridPane.setRowIndex(cell.box, row + 1);
+            }
+            ComponentSupport.setStyleFlag(cell.box, "openui-table-row-last", row == state.rows.size() - 1);
+            String colName = AccessibilitySupport.firstNonBlank(
+                    col.header(), AccessibilitySupport.humanizeName(col.key()), "Column " + (cell.column + 1));
+            cell.syncing = true;
+            try {
+                updateEditor(cell.box.getChildren().get(0), col, colName + ", row " + (row + 1),
+                        formatEditableValue(cell.values.get(cell.column), col.type()), newEditor || !cell.dirty, state);
+            } finally {
+                cell.syncing = false;
             }
         }
 
@@ -577,17 +639,48 @@ public final class TableComponents {
             return String.valueOf(raw);
         }
 
-        private Node buildEditor(EditCol col, int rowIdx, int colIdx, String initial,
-                                 EditableTableState state, java.util.function.Consumer<Object> onChange) {
-            String colName = AccessibilitySupport.firstNonBlank(
-                    col.header(), AccessibilitySupport.humanizeName(col.key()), "Column " + (colIdx + 1));
-            String cellName = colName + ", row " + (rowIdx + 1);
+        @SuppressWarnings("unchecked")
+        private void updateEditor(Node editor, EditCol col, String cellName, String value,
+                                  boolean patchText, EditableTableState state) {
+            if (editor instanceof HBox urlBox) {
+                TextField field = (TextField) urlBox.getChildren().get(0);
+                Button button = (Button) urlBox.getChildren().get(1);
+                AccessibilitySupport.setAccessibleText(button, "Open URL for " + cellName);
+                syncUrlState(field, button, state);
+                editor = field;
+            }
+            AccessibilitySupport.setAccessibleText(editor, cellName);
+            if (editor instanceof TextField field) {
+                // Numeric input can have significant editing state (e.g. "1.") beyond its parsed value.
+                if (patchText && !Objects.equals(field.getText(), value)) field.setText(value);
+            } else if (editor instanceof ComboBox<?> combo) {
+                ComboBox<SelectOpt> select = (ComboBox<SelectOpt>) combo;
+                if (!select.getItems().equals(col.options())) select.getItems().setAll(col.options());
+                SelectOpt option = col.options().stream().filter(o -> o.value().equals(value)).findFirst().orElse(null);
+                if (!Objects.equals(select.getValue(), option)) select.setValue(option);
+            } else if (editor instanceof DatePicker date) {
+                AccessibilitySupport.setAccessibleText(date.getEditor(), cellName);
+                LocalDate parsed = null;
+                try {
+                    if (!value.isBlank()) parsed = LocalDate.parse(value.trim());
+                } catch (java.time.format.DateTimeParseException ignored) {}
+                if (!Objects.equals(date.getValue(), parsed)) date.setValue(parsed);
+            }
+        }
+
+        private void syncUrlState(TextField field, Button button, EditableTableState state) {
+            String val = field.getText() == null ? "" : field.getText().trim();
+            boolean allowed = !val.isEmpty() && state.lastCtx != null && state.lastCtx.allowsUrl(val);
+            ComponentSupport.setStyleFlag(field, "openui-input-error", !val.isEmpty() && !allowed);
+            button.setDisable(!allowed || state.lastCtx.isStreaming());
+        }
+
+        private Node buildEditor(EditCol col, EditableTableState state, Consumer<Object> onChange) {
             return switch (col.type().toLowerCase(Locale.ROOT)) {
                 case "select" -> {
                     ComboBox<SelectOpt> cb = new ComboBox<>();
                     cb.getStyleClass().add("openui-select");
                     cb.setMaxWidth(Double.MAX_VALUE);
-                    AccessibilitySupport.setAccessibleText(cb, cellName);
                     cb.setCellFactory(lv -> new ListCell<>() {
                         @Override protected void updateItem(SelectOpt item, boolean empty) {
                             super.updateItem(item, empty);
@@ -600,13 +693,6 @@ public final class TableComponents {
                             setText(empty || item == null ? null : item.label());
                         }
                     });
-                    cb.getItems().addAll(col.options());
-                    if (!initial.isEmpty()) {
-                        col.options().stream()
-                                .filter(o -> o.value().equals(initial))
-                                .findFirst()
-                                .ifPresent(cb::setValue);
-                    }
                     cb.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n.value()));
                     yield cb;
                 }
@@ -614,18 +700,12 @@ public final class TableComponents {
                     DatePicker dp = new DatePicker();
                     dp.getStyleClass().add("openui-datepicker");
                     dp.setMaxWidth(Double.MAX_VALUE);
-                    AccessibilitySupport.setAccessibleText(dp, cellName);
-                    AccessibilitySupport.setAccessibleText(dp.getEditor(), cellName);
-                    try {
-                        if (!initial.isBlank()) dp.setValue(LocalDate.parse(initial.trim()));
-                    } catch (Exception ignored) {}
                     dp.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n.toString()));
                     yield dp;
                 }
                 case "number" -> {
-                    TextField tf = new TextField(initial);
+                    TextField tf = new TextField();
                     tf.getStyleClass().addAll("openui-input", "openui-inline-number");
-                    AccessibilitySupport.setAccessibleText(tf, cellName);
                     AccessibilitySupport.setAccessibleHelp(tf, "Numeric value");
                     tf.textProperty().addListener((obs, o, n) -> {
                         Double d = ComponentSupport.toDouble(n);
@@ -634,10 +714,9 @@ public final class TableComponents {
                     yield tf;
                 }
                 case "url" -> {
-                    TextField tf = new TextField(initial);
+                    TextField tf = new TextField();
                     tf.getStyleClass().addAll("openui-input", "openui-input-url");
                     tf.setPromptText("https://...");
-                    AccessibilitySupport.setAccessibleText(tf, cellName);
                     AccessibilitySupport.setAccessibleHelp(tf, "URL");
                     HBox.setHgrow(tf, Priority.ALWAYS);
 
@@ -646,17 +725,8 @@ public final class TableComponents {
                     Node linkIcon = IconGlyphs.createIcon("external-link", null, 13);
                     AccessibilitySupport.markDecorative(linkIcon);
                     openBtn.setGraphic(linkIcon);
-                    AccessibilitySupport.setAccessibleText(openBtn, "Open URL for " + cellName);
-
-                    Runnable syncUrlState = () -> {
-                        String val = tf.getText() == null ? "" : tf.getText().trim();
-                        boolean allowed = !val.isEmpty() && state.lastCtx != null && state.lastCtx.allowsUrl(val);
-                        ComponentSupport.setStyleFlag(tf, "openui-input-error", !val.isEmpty() && !allowed);
-                        openBtn.setDisable(!allowed || (state.lastCtx != null && state.lastCtx.isStreaming()));
-                    };
-                    syncUrlState.run();
                     tf.textProperty().addListener((obs, o, n) -> {
-                        syncUrlState.run();
+                        syncUrlState(tf, openBtn, state);
                         onChange.accept(n);
                     });
                     openBtn.setOnAction(e -> {
@@ -671,9 +741,8 @@ public final class TableComponents {
                     yield urlBox;
                 }
                 default -> {
-                    TextField tf = new TextField(initial);
+                    TextField tf = new TextField();
                     tf.getStyleClass().add("openui-input");
-                    AccessibilitySupport.setAccessibleText(tf, cellName);
                     tf.textProperty().addListener((obs, o, n) -> onChange.accept(n));
                     yield tf;
                 }

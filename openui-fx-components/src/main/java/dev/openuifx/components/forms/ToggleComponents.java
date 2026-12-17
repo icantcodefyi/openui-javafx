@@ -1,6 +1,5 @@
 package dev.openuifx.components.forms;
 
-import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.Props;
@@ -20,9 +19,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -43,97 +41,227 @@ public final class ToggleComponents {
         registry.register("SwitchItem", new SwitchItemComponent());
     }
 
-    private static final class MapToggleState {
-        final Map<String, Boolean> values = new LinkedHashMap<>();
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
+    private enum Kind { CHECKBOX, RADIO, SWITCH }
+
+    // Several partially streamed items may still have the same (often empty) key.
+    private record ItemKey(String value, int occurrence) {}
+
+    private static final class ChoiceRow {
+        final Node control;
+        final HBox box;
+        final Label label = new Label();
+        final Label description = new Label();
+        final VBox text = new VBox(2, label);
+
+        ChoiceRow(Node control) {
+            this.control = control;
+            label.getStyleClass().add("openui-choice-label");
+            label.setWrapText(true);
+            label.setLabelFor(control);
+            description.getStyleClass().add("openui-choice-desc");
+            description.setWrapText(true);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            boolean isSwitch = control instanceof AccessibilitySupport.AccessibleToggleSwitch;
+            box = isSwitch ? new HBox(12, text, control) : new HBox(10, control, text);
+            box.setAlignment(isSwitch ? Pos.CENTER_LEFT : Pos.TOP_LEFT);
+            box.getStyleClass().add("openui-choice-item");
+        }
+
+        void update(Props props, String value, boolean last) {
+            String title = ComponentSupport.str(props, "label", value);
+            String desc = ComponentSupport.str(props, "description", "");
+            label.setText(title);
+            description.setText(desc);
+            if (desc.isEmpty()) text.getChildren().remove(description);
+            else if (description.getParent() == null) text.getChildren().add(description);
+            String fallback = control instanceof CheckBox ? "Checkbox" : control instanceof RadioButton ? "Option" : "Switch";
+            AccessibilitySupport.setAccessibleText(control,
+                    AccessibilitySupport.firstNonBlank(title, AccessibilitySupport.humanizeName(value), fallback));
+            AccessibilitySupport.setAccessibleHelp(control, desc);
+            ComponentSupport.setStyleFlag(box, "openui-choice-item-last", last);
+        }
     }
 
-    public static final class CheckBoxGroupComponent implements FxComponent {
+    private static final class GroupState {
+        final Map<String, Boolean> values = new LinkedHashMap<>();
+        Map<ItemKey, ChoiceRow> rows = new LinkedHashMap<>();
+        final ToggleGroup radios = new ToggleGroup();
+        String selected;
+        Props lastProps;
+        RenderContext lastCtx;
+        String fieldName;
+        boolean syncing;
+
+        void setChecked(String name, boolean checked) {
+            if (syncing) return;
+            values.put(name, checked);
+            ComponentSupport.writeFieldValue(lastProps, fieldName, new LinkedHashMap<>(values), lastCtx);
+        }
+    }
+
+    private abstract static class GroupComponent implements FxComponent {
+        private final Kind kind;
+
+        GroupComponent(Kind kind) {
+            this.kind = kind;
+        }
+
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
+            VBox box = new VBox(kind == Kind.SWITCH ? 8 : 6);
             box.getStyleClass().add("openui-choice-group");
-            box.getProperties().put("openui.cbg.state", new MapToggleState());
+            GroupState state = new GroupState();
+            box.getProperties().put(kind, state);
+            if (kind == Kind.RADIO) {
+                state.radios.selectedToggleProperty().addListener((obs, old, next) -> {
+                    if (state.syncing || next == null) return;
+                    state.selected = String.valueOf(next.getUserData());
+                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, state.selected, state.lastCtx);
+                });
+            }
             update(box, node, ctx);
             return box;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof VBox box)) return false;
-            MapToggleState state = (MapToggleState) box.getProperties().get("openui.cbg.state");
-            if (state == null) return false;
-
-            state.lastProps = node.props();
+            if (!(existing instanceof VBox box) || !(box.getProperties().get(kind) instanceof GroupState state)) return false;
+            Props props = node.props();
+            state.lastProps = props;
             state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
+            state.fieldName = ComponentSupport.str(props, "name", "");
+            ComponentSupport.registerFormField(props, state.fieldName, ctx);
 
-            Binding binding = node.props().binding("value");
-            Object rawBound = ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx);
-            Map<String, Object> boundMap = ComponentSupport.asMap(rawBound);
-
-            List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
-            List<Node> rows = new ArrayList<>(items.size());
-            for (int idx = 0; idx < items.size(); idx++) {
-                UINode item = items.get(idx);
-                String itemName = ComponentSupport.str(item.props(), "name", "");
-                String label = ComponentSupport.str(item.props(), "label", itemName);
-                String desc = ComponentSupport.str(item.props(), "description", "");
-                boolean defChecked = ComponentSupport.bool(item.props(), "defaultChecked", false);
-
-                boolean checked;
-                if (boundMap.containsKey(itemName)) {
-                    checked = ComponentSupport.isTruthy(boundMap.get(itemName));
-                } else if (binding != null) {
-                    checked = defChecked;
-                } else if (state.values.containsKey(itemName)) {
-                    checked = state.values.get(itemName);
-                } else {
-                    checked = defChecked;
+            boolean bound = props.binding("value") != null;
+            Object current = ComponentSupport.readFieldValue(props, state.fieldName, ctx);
+            if (kind == Kind.RADIO) {
+                if (current != null && !String.valueOf(current).isEmpty()) {
+                    state.selected = String.valueOf(current);
+                } else if (bound || state.selected == null) {
+                    state.selected = ComponentSupport.strOrNull(props, "defaultValue");
                 }
-                state.values.put(itemName, checked);
-
-                CheckBox cb = new CheckBox();
-                cb.setSelected(checked);
-                cb.setDisable(ctx.isStreaming());
-                AccessibilitySupport.setAccessibleText(cb,
-                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(itemName), "Checkbox"));
-                AccessibilitySupport.setAccessibleHelp(cb, desc);
-                cb.selectedProperty().addListener((obs, o, n) -> {
-                    state.values.put(itemName, n);
-                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName,
-                            new LinkedHashMap<>(state.values), state.lastCtx);
-                });
-
-                VBox text = new VBox(2);
-                Label lbl = new Label(label);
-                lbl.getStyleClass().add("openui-choice-label");
-                lbl.setWrapText(true);
-                lbl.setLabelFor(cb);
-                text.getChildren().add(lbl);
-                if (!desc.isEmpty()) {
-                    Label d = new Label(desc);
-                    d.getStyleClass().add("openui-choice-desc");
-                    d.setWrapText(true);
-                    text.getChildren().add(d);
-                }
-                HBox.setHgrow(text, Priority.ALWAYS);
-                HBox row = new HBox(10, cb, text);
-                row.getStyleClass().add("openui-choice-item");
-                if (idx == items.size() - 1) row.getStyleClass().add("openui-choice-item-last");
-                row.setAlignment(Pos.TOP_LEFT);
-                rows.add(row);
+            }
+            if (kind == Kind.SWITCH) {
+                String variant = ComponentSupport.str(props, "variant", "clear");
+                ComponentSupport.setStyleFlag(box, "openui-card", !"clear".equalsIgnoreCase(variant));
+                ComponentSupport.setVariantClass(box, "openui-card-", variant, "clear", "card", "sunk");
+            } else {
+                String err = ComponentSupport.fieldError(state.fieldName, ctx);
+                ComponentSupport.setStyleFlag(box, "openui-input-error", err != null && !err.isBlank());
             }
 
-            box.getChildren().setAll(rows);
-            String err = ComponentSupport.fieldError(state.fieldName, ctx);
-            ComponentSupport.setStyleFlag(box, "openui-input-error", err != null && !err.isBlank());
+            state.syncing = true;
+            try {
+                reconcileRows(box, state, ComponentSupport.asMap(current), bound);
+            } finally {
+                state.syncing = false;
+            }
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
         }
+
+        private void reconcileRows(VBox box, GroupState state, Map<String, Object> current, boolean bound) {
+            var items = ComponentSupport.uiChildren(state.lastProps, "items");
+            var occurrences = new HashMap<String, Integer>();
+            var next = new LinkedHashMap<ItemKey, ChoiceRow>();
+            for (UINode item : items) {
+                Props props = item.props();
+                String value = ComponentSupport.str(props, kind == Kind.RADIO ? "value" : "name", "");
+                ItemKey key = new ItemKey(value, occurrences.merge(value, 1, Integer::sum));
+                ChoiceRow row = state.rows.get(key);
+                if (row == null) row = createRow(state, value);
+                next.put(key, row);
+                row.update(props, value, next.size() == items.size());
+                if (row.control instanceof RadioButton radio) {
+                    radio.setDisable(state.lastCtx.isStreaming());
+                } else {
+                    boolean fallback = ComponentSupport.bool(props, "defaultChecked", false);
+                    boolean checked = current.containsKey(value) ? ComponentSupport.isTruthy(current.get(value))
+                            : bound ? fallback : state.values.getOrDefault(value, fallback);
+                    state.values.put(value, checked);
+                    if (row.control instanceof CheckBox check) {
+                        check.setDisable(state.lastCtx.isStreaming());
+                        check.setSelected(checked);
+                    } else {
+                        var track = (AccessibilitySupport.AccessibleToggleSwitch) row.control;
+                        updateToggleVisual(track, checked);
+                        ComponentSupport.applyStreamingState(track, state.lastCtx);
+                    }
+                }
+            }
+            if (kind == Kind.RADIO) {
+                // Arrow keys follow ToggleGroup order, which can change when a reference resolves.
+                var buttons = next.values().stream().map(row -> (RadioButton) row.control).toList();
+                var toggles = state.radios.getToggles();
+                if (!toggles.equals(buttons)) toggles.setAll(buttons);
+                state.radios.selectToggle(buttons.stream()
+                        .filter(button -> Objects.equals(state.selected, button.getUserData())).findFirst().orElse(null));
+            }
+            state.values.keySet().retainAll(occurrences.keySet());
+            state.rows = next;
+            ComponentSupport.reconcileNodes(box.getChildren(), next.values().stream().<Node>map(row -> row.box).toList());
+        }
+
+        private ChoiceRow createRow(GroupState state, String value) {
+            return switch (kind) {
+                case CHECKBOX -> {
+                    CheckBox check = new CheckBox();
+                    check.selectedProperty().addListener((obs, old, next) -> state.setChecked(value, next));
+                    yield new ChoiceRow(check);
+                }
+                case RADIO -> {
+                    RadioButton radio = new RadioButton();
+                    radio.setUserData(value);
+                    ChoiceRow row = new ChoiceRow(radio);
+                    row.box.setOnMouseClicked(e -> {
+                        if (!state.lastCtx.isStreaming()) radio.setSelected(true);
+                    });
+                    yield row;
+                }
+                case SWITCH -> {
+                    var track = buildToggleSwitch();
+                    Runnable toggle = () -> {
+                        if (state.lastCtx.isStreaming() || state.syncing) return;
+                        boolean checked = !track.isChecked();
+                        updateToggleVisual(track, checked);
+                        state.setChecked(value, checked);
+                    };
+                    track.setOnMouseClicked(e -> toggle.run());
+                    track.setOnFire(toggle);
+                    yield new ChoiceRow(track);
+                }
+            };
+        }
+
+        private AccessibilitySupport.AccessibleToggleSwitch buildToggleSwitch() {
+            AccessibilitySupport.AccessibleToggleSwitch track = new AccessibilitySupport.AccessibleToggleSwitch();
+            track.getStyleClass().add("openui-switch-track");
+            Rectangle thumb = new Rectangle(12, 12);
+            thumb.setArcWidth(1);
+            thumb.setArcHeight(1);
+            thumb.getStyleClass().add("openui-switch-thumb");
+            AccessibilitySupport.markDecorative(thumb);
+            track.getChildren().add(thumb);
+            return track;
+        }
+
+        private void updateToggleVisual(AccessibilitySupport.AccessibleToggleSwitch track, boolean on) {
+            ComponentSupport.setStyleFlag(track, "openui-switch-track-on", on);
+            StackPane.setAlignment(track.getChildren().get(0), on ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+            track.setChecked(on);
+        }
+    }
+
+    public static final class CheckBoxGroupComponent extends GroupComponent {
+        public CheckBoxGroupComponent() { super(Kind.CHECKBOX); }
+    }
+
+    public static final class RadioGroupComponent extends GroupComponent {
+        public RadioGroupComponent() { super(Kind.RADIO); }
+    }
+
+    public static final class SwitchGroupComponent extends GroupComponent {
+        public SwitchGroupComponent() { super(Kind.SWITCH); }
     }
 
     public static final class CheckBoxItemComponent implements FxComponent {
@@ -159,120 +287,6 @@ public final class ToggleComponents {
         }
     }
 
-    private record RadioItemSpec(String value, String label, String desc) {}
-    private record RadioRenderKey(String selected, boolean streaming, List<RadioItemSpec> items) {}
-
-    private static final class RadioState {
-        String selected;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
-        RadioRenderKey lastKey;
-    }
-
-    public static final class RadioGroupComponent implements FxComponent {
-        @Override
-        public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(6);
-            box.getStyleClass().add("openui-choice-group");
-            box.getProperties().put("openui.radio.state", new RadioState());
-            update(box, node, ctx);
-            return box;
-        }
-
-        @Override
-        public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof VBox box)) return false;
-            RadioState state = (RadioState) box.getProperties().get("openui.radio.state");
-            if (state == null) return false;
-
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
-
-            Binding binding = node.props().binding("value");
-            Object current = ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx);
-            if (current != null && !String.valueOf(current).isEmpty()) {
-                state.selected = String.valueOf(current);
-            } else if (binding != null) {
-                state.selected = ComponentSupport.strOrNull(node.props(), "defaultValue");
-            } else if (state.selected == null) {
-                state.selected = ComponentSupport.strOrNull(node.props(), "defaultValue");
-            }
-
-            List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
-            List<RadioItemSpec> specs = new ArrayList<>(items.size());
-            for (UINode item : items) {
-                String value = ComponentSupport.str(item.props(), "value", "");
-                String label = ComponentSupport.str(item.props(), "label", value);
-                String desc = ComponentSupport.str(item.props(), "description", "");
-                specs.add(new RadioItemSpec(value, label, desc));
-            }
-            String err = ComponentSupport.fieldError(state.fieldName, ctx);
-            ComponentSupport.setStyleFlag(box, "openui-input-error", err != null && !err.isBlank());
-
-            var key = new RadioRenderKey(state.selected, ctx.isStreaming(), specs);
-            if (key.equals(state.lastKey)) {
-                ComponentSupport.applyStreamingState(box, ctx);
-                return true;
-            }
-            state.lastKey = key;
-
-            ToggleGroup group = new ToggleGroup();
-            List<Node> rows = new ArrayList<>(specs.size());
-            for (int idx = 0; idx < specs.size(); idx++) {
-                RadioItemSpec spec = specs.get(idx);
-                String value = spec.value();
-                String label = spec.label();
-                String desc = spec.desc();
-
-                RadioButton rb = new RadioButton();
-                rb.setToggleGroup(group);
-                rb.setUserData(value);
-                rb.setSelected(Objects.equals(state.selected, value));
-                rb.setDisable(ctx.isStreaming());
-                AccessibilitySupport.setAccessibleText(rb,
-                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(value), "Option"));
-                AccessibilitySupport.setAccessibleHelp(rb, desc);
-
-                VBox text = new VBox(2);
-                Label lbl = new Label(label);
-                lbl.getStyleClass().add("openui-choice-label");
-                lbl.setWrapText(true);
-                lbl.setLabelFor(rb);
-                text.getChildren().add(lbl);
-                if (!desc.isEmpty()) {
-                    Label d = new Label(desc);
-                    d.getStyleClass().add("openui-choice-desc");
-                    d.setWrapText(true);
-                    text.getChildren().add(d);
-                }
-                HBox.setHgrow(text, Priority.ALWAYS);
-                HBox row = new HBox(10, rb, text);
-                row.getStyleClass().add("openui-choice-item");
-                if (idx == specs.size() - 1) row.getStyleClass().add("openui-choice-item-last");
-                row.setAlignment(Pos.TOP_LEFT);
-                row.setOnMouseClicked(e -> {
-                    if (!state.lastCtx.isStreaming()) rb.setSelected(true);
-                });
-                rows.add(row);
-            }
-
-            group.selectedToggleProperty().addListener((obs, o, n) -> {
-                if (n != null && n.getUserData() != null) {
-                    state.selected = String.valueOf(n.getUserData());
-                    state.lastKey = null;
-                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, state.selected, state.lastCtx);
-                }
-            });
-
-            box.getChildren().setAll(rows);
-            ComponentSupport.applyStreamingState(box, ctx);
-            return true;
-        }
-    }
-
     public static final class RadioItemComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
@@ -292,117 +306,6 @@ public final class ToggleComponents {
                     AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(value), "Option"));
             AccessibilitySupport.setAccessibleHelp(rb, desc);
             return true;
-        }
-    }
-
-    public static final class SwitchGroupComponent implements FxComponent {
-        @Override
-        public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-choice-group");
-            box.getProperties().put("openui.swg.state", new MapToggleState());
-            update(box, node, ctx);
-            return box;
-        }
-
-        @Override
-        public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof VBox box)) return false;
-            MapToggleState state = (MapToggleState) box.getProperties().get("openui.swg.state");
-            if (state == null) return false;
-
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
-
-            String variant = ComponentSupport.str(node.props(), "variant", "clear");
-            ComponentSupport.setStyleFlag(box, "openui-card", !"clear".equalsIgnoreCase(variant));
-            ComponentSupport.setVariantClass(box, "openui-card-", variant, "clear", "card", "sunk");
-
-            Binding binding = node.props().binding("value");
-            Map<String, Object> boundMap = ComponentSupport.asMap(
-                    ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx));
-
-            List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
-            List<Node> rows = new ArrayList<>(items.size());
-            for (int idx = 0; idx < items.size(); idx++) {
-                UINode item = items.get(idx);
-                String itemName = ComponentSupport.str(item.props(), "name", "");
-                String label = ComponentSupport.str(item.props(), "label", itemName);
-                String desc = ComponentSupport.str(item.props(), "description", "");
-                boolean defChecked = ComponentSupport.bool(item.props(), "defaultChecked", false);
-
-                boolean on;
-                if (boundMap.containsKey(itemName)) {
-                    on = ComponentSupport.isTruthy(boundMap.get(itemName));
-                } else if (binding != null) {
-                    on = defChecked;
-                } else if (state.values.containsKey(itemName)) {
-                    on = state.values.get(itemName);
-                } else {
-                    on = defChecked;
-                }
-                state.values.put(itemName, on);
-
-                VBox text = new VBox(2);
-                Label lbl = new Label(label);
-                lbl.getStyleClass().add("openui-choice-label");
-                lbl.setWrapText(true);
-                text.getChildren().add(lbl);
-                if (!desc.isEmpty()) {
-                    Label d = new Label(desc);
-                    d.getStyleClass().add("openui-choice-desc");
-                    d.setWrapText(true);
-                    text.getChildren().add(d);
-                }
-                HBox.setHgrow(text, Priority.ALWAYS);
-
-                AccessibilitySupport.AccessibleToggleSwitch toggle = buildToggleSwitch(on);
-                AccessibilitySupport.setAccessibleText(toggle,
-                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(itemName), "Switch"));
-                AccessibilitySupport.setAccessibleHelp(toggle, desc);
-                lbl.setLabelFor(toggle);
-                ComponentSupport.applyStreamingState(toggle, ctx);
-                Runnable doToggle = () -> {
-                    if (state.lastCtx != null && state.lastCtx.isStreaming()) return;
-                    boolean next = !Boolean.TRUE.equals(state.values.get(itemName));
-                    state.values.put(itemName, next);
-                    updateToggleVisual(toggle, next);
-                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName,
-                            new LinkedHashMap<>(state.values), state.lastCtx);
-                };
-                toggle.setOnMouseClicked(e -> doToggle.run());
-                toggle.setOnFire(doToggle);
-
-                HBox row = new HBox(12, text, toggle);
-                row.getStyleClass().add("openui-choice-item");
-                if (idx == items.size() - 1) row.getStyleClass().add("openui-choice-item-last");
-                row.setAlignment(Pos.CENTER_LEFT);
-                rows.add(row);
-            }
-            box.getChildren().setAll(rows);
-            ComponentSupport.applyStreamingState(box, ctx);
-            return true;
-        }
-
-        private AccessibilitySupport.AccessibleToggleSwitch buildToggleSwitch(boolean on) {
-            AccessibilitySupport.AccessibleToggleSwitch track = new AccessibilitySupport.AccessibleToggleSwitch();
-            track.getStyleClass().add("openui-switch-track");
-            Rectangle thumb = new Rectangle(12, 12);
-            thumb.setArcWidth(1);
-            thumb.setArcHeight(1);
-            thumb.getStyleClass().add("openui-switch-thumb");
-            AccessibilitySupport.markDecorative(thumb);
-            track.getChildren().add(thumb);
-            updateToggleVisual(track, on);
-            return track;
-        }
-
-        private void updateToggleVisual(AccessibilitySupport.AccessibleToggleSwitch track, boolean on) {
-            ComponentSupport.setStyleFlag(track, "openui-switch-track-on", on);
-            StackPane.setAlignment(track.getChildren().get(0), on ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
-            track.setChecked(on);
         }
     }
 
