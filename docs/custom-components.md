@@ -375,6 +375,8 @@ To run the tests in your own project without a display, add Monocle as shown in 
 
 `UINode.key()` is the identity across frames. It combines the statement name and the position inside it, so `rating` keeps its key while later statements stream in. `RenderContext.render(child)` renders a nested `UINode` and must be used for every child, so that children are reused too.
 
+`props.children(name)` returns only the components in a slot. A container that draws a slot should use `props.content(name)` instead. When the slot's schema accepts data, as Stack's `children: any[]` does, it also returns each string, number and boolean as a node of type `UINode.TEXT` (`"#text"`) whose `text` property holds the value as JavaScript prints it, such as `42` or `true`. Nulls are left out and nested lists are flattened in order. `ctx.render` draws these nodes as wrapping labels with the style class `openui-primitive-text`. Register a renderer under `"#text"` to draw them differently. Component names are checked when the spec is built: `add` rejects the reserved names of §1.3, such as `Query`, `Action` or `Count`.
+
 ## Replace a built-in renderer
 
 Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so no prompt change is needed. See [Override a component](getting-started.md#override-a-component).

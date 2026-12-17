@@ -23,7 +23,7 @@ The table describes tested behavior against the [pinned language specification](
 | --- | --- |
 | §1 Grammar | Grammar fixtures pass. Bare builtins lose their arguments except for `Action` (§1.5). |
 | §2 Program model | Entry and reference fixtures pass. Computed arrays omit unresolved entries (§2.3). |
-| §3 Evaluation | Evaluation fixtures pass. Nested loop variables shadow outer bindings in the template (§3.5). |
+| §3 Evaluation | Evaluation fixtures pass. Nested loop variables shadow outer bindings in the template (§3.5). Strings, numbers and booleans in a children slot render as text and null renders nothing (§3.2), as the TypeScript renderer prints them. |
 | §4 Streaming | Streaming fixtures pass. The adapter enforces Rule 7 at stream end. |
 | §5 State and forms | State, binding, validation and interaction cases pass. |
 | §6 Data and actions | Interaction cases pass. The [catalog adapter](../openui-fx/src/main/java/dev/openuifx/adapter/Catalog.java) preserves plain action arrays as data under §6.3. |
@@ -51,11 +51,14 @@ The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/S
 | `[Count([1, 2]), 9]` in a column | §§1.5, 2.3 give `[9]`. The unresolved name is still `Count`. | `[[1, 2], 9]` with `Count` unresolved |
 | `@Count([a, b])` with only `a = 1` defined | §2.3 gives 1. Explicit nulls still count and a later definition restores the omitted entry. | 2 |
 | Nested `@Each` loops binding `"x"` with inner source `x.kids` and template `TextContent(x)` | §3.5 gives `a`, `b`, `c`. The inner source and following sibling use the parent binding. | The first parent object twice and the second once |
+| `LibrarySpec.fromJson(StandardLibrary.spec()).extend().add("Query", definition, "Card.children")` | §1.3 forbids reserved names for components. `add` throws `IllegalArgumentException` naming `Query`, and likewise for `true`, `false`, `null`, `Mutation`, `Action` and the built-in function and action names. | `createLibrary` checks only functions and actions, and `extend` checks no names, so the component is accepted |
 
 The adapter discards balanced argument tokens, removes unresolved direct array references while preserving diagnostic metadata, and renames colliding loop bindings within their templates. The [differential replay](differential-report.md) retains both results for every affected prefix.
 
 ### Inherited from lang-core 1.3.0 (written spec differs)
 
 §3.6 checks literal arguments of a custom function when parsing and reports `runtime-error` for arguments known only when the call runs. A reference is not a literal in the grammar, but both the Kotlin and TypeScript 1.3.0 parsers inline a referenced literal statement first. With `x = 5`, `Text(@Upper(x))` therefore reports `type-mismatch` from the parser instead of `runtime-error`. The call evaluates to null either way. OPENUI/FX inherits this, and [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins the observed code. A `$variable` argument reports `runtime-error` as written.
+
+§1.3 says an exponent marker with no digits after it, as in `1e` or `1E-`, is not a usable number, but gives it no value. Both 1.3.0 lexers read it as JavaScript's `+"1e"`, which is NaN. A stream cut at `root = TextContent("Total " + 1e` therefore shows `Total NaN` until the exponent's digits arrive, in TypeScript as in OPENUI/FX, and a batch parse of the same text gives the same. The finished stream equals the batch parse. [IncompleteExponentTest](../openui-fx/src/test/java/dev/openuifx/adapter/IncompleteExponentTest.java) pins the reference's output.
 
 Where the Kotlin runtime's public API differs from the TypeScript one, such as mutation results, the ported upstream tests use the Java equivalent. The [lang-core test inventory](upstream-tests/lang-core.md#port-conventions) lists those conventions.
