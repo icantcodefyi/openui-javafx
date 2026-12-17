@@ -1,0 +1,230 @@
+package dev.openuifx.components;
+
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.testdouble.FakeRenderContext;
+import dev.openuifx.components.testdouble.FxTestSupport;
+import dev.openuifx.components.testdouble.MapProps;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.text.Text;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Verifies Markdown link activation (host URL policy, allowed/rejected schemes,
+ * mouse + keyboard Enter activation, streaming gating), GFM pipe tables,
+ * nested inline formatting (bold-in-italic, inline code in links), and nested lists.
+ */
+class MarkdownAndLinksTest {
+
+    private static ComponentRegistry registry;
+
+    @BeforeAll
+    static void setup() {
+        FxTestSupport.ensureToolkit();
+        registry = StandardComponents.createRegistry();
+    }
+
+    @Test
+    void markdownLinksRouteThroughOpenUIViewUrlOpenerAndEnforceSchemePolicy() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+            List<String> opened = new ArrayList<>();
+            view.setUrlOpener(opened::add);
+            new Scene(view, 640, 400);
+
+            String program = """
+                    root = Stack([md, cal])
+                    md = MarkDownRenderer("Visit [Docs](https://openui.dev/docs), [Http](http://example.org), [BadJS](javascript:alert(1)), [BadFile](file:///etc/passwd), [Mail](mailto:ops@openui.dev).")
+                    cal = Callout("info", "Note", "Check [Status](https://status.openui.dev).")
+                    """;
+
+            // While streaming, links must not fire
+            view.push(program);
+            view.flush();
+            List<Hyperlink> streamingLinks = findAll(view, Hyperlink.class);
+            assertEquals(6, streamingLinks.size());
+            streamingLinks.get(0).fire();
+            assertTrue(opened.isEmpty(), "Links must not open while streaming");
+
+            // After finish, https and http are allowed; javascript, file, mailto are refused by default
+            view.finish();
+            view.flush();
+            List<Hyperlink> links = findAll(view, Hyperlink.class);
+            links.get(0).fire(); // https via click/action
+            // Keyboard Enter activation on http link
+            links.get(1).fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            links.get(2).fire(); // javascript: refused
+            links.get(3).fire(); // file: refused
+            links.get(4).fire(); // mailto: refused by default
+            links.get(5).fire(); // link inside Callout
+
+            assertEquals(List.of("https://openui.dev/docs", "http://example.org", "https://status.openui.dev"), opened);
+
+            // Host policy explicitly permitting mailto:
+            opened.clear();
+            view.setUrlPolicy(url -> url.startsWith("mailto:") || url.startsWith("https://"));
+            links.get(4).fire(); // mailto now allowed
+            links.get(2).fire(); // javascript still refused
+            links.get(1).fire(); // http refused under custom https/mailto policy
+            assertEquals(List.of("mailto:ops@openui.dev"), opened);
+        });
+    }
+
+    @Test
+    void markdownSupportsGfmTablesNestedInlineFormattingAndNestedLists() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            String md = """
+                    *Italic with **bold inside** and `code`* and **bold with *italic*** plus ***both*** and snake_case_id.
+
+                    See [`render()` API](https://openui.dev/api/render) for details.
+
+                    | Service | Latency | Docs |
+                    | :--- | ---: | :---: |
+                    | **gateway** | `18ms` | [Spec](https://openui.dev/spec) |
+                    | ledger | 42ms | [Ref](https://openui.dev/ref) |
+
+                    - Top bullet
+                      - Nested bullet
+                        - Deep bullet
+                    1. First ordered
+                      1. Sub ordered A
+                      2. Sub ordered B
+                    2. Second ordered
+                    """;
+
+            Node rendered = ctx.render(new UINode("MarkDownRenderer", "md-rich", MapProps.of(
+                    "textMarkdown", md, "variant", "card")));
+
+            // 1. Nested bold inside italic & italic inside bold & triple ***both***
+            List<Text> texts = findAll(rendered, Text.class);
+            assertTrue(texts.stream().anyMatch(t -> "bold inside".equals(t.getText())
+                    && t.getStyleClass().contains("openui-md-bold")
+                    && t.getStyleClass().contains("openui-md-italic")),
+                    "Bold inside italic should carry both bold and italic classes");
+            assertTrue(texts.stream().anyMatch(t -> "italic".equals(t.getText())
+                    && t.getStyleClass().contains("openui-md-bold")
+                    && t.getStyleClass().contains("openui-md-italic")),
+                    "Italic inside bold should carry both classes");
+            assertTrue(texts.stream().anyMatch(t -> "both".equals(t.getText())
+                    && t.getStyleClass().contains("openui-md-bold")
+                    && t.getStyleClass().contains("openui-md-italic")));
+            assertTrue(texts.stream().anyMatch(t -> t.getText().contains("snake_case_id")
+                    && !t.getStyleClass().contains("openui-md-italic")),
+                    "snake_case_id must not be italicized");
+
+            // 2. Inline code inside link
+            Hyperlink codeLink = findAll(rendered, Hyperlink.class).stream()
+                    .filter(l -> "https://openui.dev/api/render".equals(l.getUserData()))
+                    .findFirst().orElseThrow();
+            assertEquals("render() API", codeLink.getAccessibleText());
+            assertNotNull(codeLink.getGraphic(), "Link containing inline code should use rich graphic");
+            List<Label> inlineCodeInLink = findAll(codeLink.getGraphic(), Label.class).stream()
+                    .filter(l -> l.getStyleClass().contains("openui-md-inline-code")).toList();
+            assertEquals(1, inlineCodeInLink.size());
+            assertEquals("render()", inlineCodeInLink.get(0).getText());
+            codeLink.fire();
+            assertEquals(List.of("https://openui.dev/api/render"), ctx.openedUrls);
+
+            // 3. GFM Pipe Table
+            GridPane table = findFirst(rendered, GridPane.class);
+            assertNotNull(table, "Markdown pipe table should render as a GridPane");
+            assertTrue(table.getStyleClass().contains("openui-md-table"));
+            assertEquals(AccessibleRole.TABLE_VIEW, table.getAccessibleRole());
+            List<Hyperlink> tableLinks = findAll(table, Hyperlink.class);
+            assertEquals(2, tableLinks.size());
+            tableLinks.get(0).fire();
+            assertTrue(ctx.openedUrls.contains("https://openui.dev/spec"));
+
+            // 4. Nested lists preserve depth indentation and per-level numbering
+            List<HBox> listRows = findAll(rendered, HBox.class).stream()
+                    .filter(h -> h.getProperties().containsKey("openui.md.list.depth")).toList();
+            assertEquals(7, listRows.size());
+            assertEquals(0, listRows.get(0).getProperties().get("openui.md.list.depth"));
+            assertEquals(1, listRows.get(1).getProperties().get("openui.md.list.depth"));
+            assertEquals(2, listRows.get(2).getProperties().get("openui.md.list.depth"));
+            assertTrue(listRows.get(1).getPadding().getLeft() > listRows.get(0).getPadding().getLeft());
+            assertTrue(listRows.get(2).getPadding().getLeft() > listRows.get(1).getPadding().getLeft());
+
+            // Ordered sub-list numbering resets cleanly per level
+            Label firstOrd = (Label) listRows.get(3).getChildren().get(0);
+            Label subOrdA = (Label) listRows.get(4).getChildren().get(0);
+            Label subOrdB = (Label) listRows.get(5).getChildren().get(0);
+            Label secondOrd = (Label) listRows.get(6).getChildren().get(0);
+            assertEquals("1.", firstOrd.getText());
+            assertEquals("1.", subOrdA.getText());
+            assertEquals("2.", subOrdB.getText());
+            assertEquals("2.", secondOrd.getText());
+        });
+    }
+
+    @Test
+    void markdownHandlesPartialStreamingAndMalformedSyntaxSafely() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            ctx.streaming = true;
+            for (String partial : List.of(
+                    "",
+                    "```java\nint x = 1;",
+                    "**unclosed bold and *unclosed italic and `unclosed code",
+                    "[incomplete link](https://example",
+                    "| Only header |\n| not a sep |",
+                    "[bad url](ht tp://not valid uri)"
+            )) {
+                assertDoesNotThrow(() -> {
+                    Node n = ctx.render(new UINode("MarkDownRenderer", "md-p", MapProps.of("textMarkdown", partial)));
+                    assertNotNull(n);
+                });
+            }
+            // Malformed URL link refuses activation without throwing
+            ctx.streaming = false;
+            Node n = ctx.render(new UINode("MarkDownRenderer", "md-bad",
+                    MapProps.of("textMarkdown", "[Bad](ht tp://broken uri)")));
+            Hyperlink bad = findFirst(n, Hyperlink.class);
+            assertNotNull(bad);
+            assertDoesNotThrow(bad::fire);
+            assertTrue(ctx.openedUrls.isEmpty());
+        });
+    }
+
+    private static <T extends Node> T findFirst(Node root, Class<T> cls) {
+        if (cls.isInstance(root)) return cls.cast(root);
+        if (root instanceof Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                T found = findFirst(child, cls);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Node> List<T> findAll(Node root, Class<T> cls) {
+        List<T> out = new ArrayList<>();
+        collect(root, cls, out);
+        return out;
+    }
+
+    private static <T extends Node> void collect(Node root, Class<T> cls, List<T> out) {
+        if (cls.isInstance(root)) out.add(cls.cast(root));
+        if (root instanceof Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) collect(child, cls, out);
+        }
+    }
+}

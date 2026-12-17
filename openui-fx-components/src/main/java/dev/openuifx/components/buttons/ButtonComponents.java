@@ -65,7 +65,11 @@ public final class ButtonComponents {
             ActionRef action = node.props().action("action");
             btn.setDisable(ctx.isStreaming());
             ComponentSupport.applyStreamingState(btn, ctx);
-            btn.setOnAction(e -> ComponentSupport.dispatchIfPresent(action, ctx));
+            btn.setOnAction(e -> {
+                if (ctx != null && !ctx.isStreaming()) {
+                    ctx.dispatch(action);
+                }
+            });
             return true;
         }
     }
@@ -151,7 +155,11 @@ public final class ButtonComponents {
             ActionRef action = node.props().action("action");
             btn.setDisable(ctx.isStreaming());
             ComponentSupport.applyStreamingState(btn, ctx);
-            btn.setOnAction(e -> ComponentSupport.dispatchIfPresent(action, ctx));
+            btn.setOnAction(e -> {
+                if (ctx != null && !ctx.isStreaming()) {
+                    ctx.dispatch(action);
+                }
+            });
             return true;
         }
     }

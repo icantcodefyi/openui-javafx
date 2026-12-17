@@ -2,6 +2,8 @@ package dev.openuifx.api;
 
 import javafx.scene.Node;
 
+import java.net.URI;
+
 /** Services the runtime gives every component while rendering. All calls happen on the FX thread. */
 public interface RenderContext {
     /** Render (or reuse) a child node. Components must call this for every nested UINode. */
@@ -10,6 +12,12 @@ public interface RenderContext {
     boolean isStreaming();
     /** Run an action plan; form state of the enclosing Form is attached automatically. */
     void dispatch(ActionRef action);
+    /** Open an external URL through the host URL policy (same path as @OpenUrl). */
+    default void openUrl(String url) {}
+    /** Returns true when the host URL policy allows opening {@code url} (default: http/https with host). */
+    default boolean allowsUrl(String url) {
+        return isDefaultWebUrl(url);
+    }
     /** Current value of a bound $state variable (or null). */
     Object read(Binding binding);
     /** Write a user edit back into $state; survives later streaming reparses. */
@@ -18,4 +26,15 @@ public interface RenderContext {
     FormScope form();
     /** Theme tokens (colors, spacing) so components stay consistent. */
     Theme theme();
+
+    private static boolean isDefaultWebUrl(String text) {
+        if (text == null || text.isBlank()) return false;
+        try {
+            URI uri = URI.create(text.trim());
+            return uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme())
+                    || "http".equalsIgnoreCase(uri.getScheme()));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
 }

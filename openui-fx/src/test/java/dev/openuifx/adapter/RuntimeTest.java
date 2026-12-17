@@ -260,6 +260,17 @@ class RuntimeTest {
             view.flush();
             ((Button) view.lookup("#go")).fire();
             assertEquals(List.of("Hi", 0d, "Lin", "https://example.org"), messages);
+
+            // Custom host URL policy allows additional schemes when explicitly permitted
+            messages.clear();
+            view.setUrlPolicy(u -> u.startsWith("https://") || u.startsWith("mailto:"));
+            view.setText("""
+                    root = Stack([go])
+                    go = Button("Mail", Action([@OpenUrl("mailto:team@example.org"), @OpenUrl("javascript:alert(1)")]))
+                    """);
+            view.flush();
+            ((Button) view.lookup("#go")).fire();
+            assertEquals(List.of("mailto:team@example.org"), messages);
         });
     }
 

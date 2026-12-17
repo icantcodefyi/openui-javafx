@@ -571,6 +571,10 @@
     -fx-underline: true;
     -fx-padding: 0;
 }
+.openui-md-link-text {
+    -fx-fill: -oui-link;
+    -fx-underline: true;
+}
 .openui-md-blockquote {
     -fx-border-color: transparent transparent transparent -oui-border-strong;
     -fx-border-width: 0 0 0 1;
@@ -1134,6 +1138,23 @@
 .openui-select:focused {
     -fx-padding: 1 4 0 6;
 }
+.openui-select-small .list-cell {
+    -fx-padding: 3 5;
+    -fx-font-size: 12px;
+}
+.openui-select-large .list-cell {
+    -fx-padding: 9 8;
+    -fx-font-size: 14.5px;
+}
+.openui-input-url {
+    -fx-font-family: "IBM Plex Mono", monospace;
+    -fx-font-size: 12.5px;
+}
+.openui-url-open-btn {
+    -fx-padding: 5 7;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+}
 .openui-select .list-cell {
     -fx-text-fill: -oui-fg;
     -fx-background-color: transparent;
@@ -1495,6 +1516,35 @@
     -fx-stroke: -oui-border-strong;
 }
 
+/* Two-endpoint Range Slider — matches single Slider instrument tokens */
+.openui-range-track {
+    -fx-background-color: -oui-border-strong;
+    -fx-background-radius: 0;
+}
+.openui-range-fill {
+    -fx-background-color: -oui-ink-solid;
+    -fx-background-radius: 0;
+}
+.openui-range-thumb {
+    -fx-background-color: -oui-ink-solid;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1;
+    -fx-border-color: -oui-surface;
+    -fx-border-width: 1;
+    -fx-cursor: hand;
+}
+.openui-range-thumb:hover {
+    -fx-background-color: -oui-accent;
+}
+.openui-range-thumb:focused {
+    -fx-background-color: -oui-accent;
+    -fx-border-color: -oui-fg;
+}
+.openui-range-tick {
+    -fx-stroke: -oui-border-strong;
+    -fx-stroke-width: 1;
+}
+
 /* ==========================================================================
  * Charts — Plotter-Pen Aesthetic (1.5px lines, hollow square markers, dotted grid)
  * ========================================================================== */
@@ -1703,6 +1753,8 @@
 .openui-inline-bold    { -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif; }
 .openui-inline-number  { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; }
 .openui-inline-subtext { -fx-font-family: "IBM Plex Mono", monospace; -fx-font-size: 11px; -fx-text-fill: -oui-muted; }
+.openui-inline-subtext.openui-metric-positive { -fx-text-fill: -oui-success; }
+.openui-inline-subtext.openui-metric-negative { -fx-text-fill: -oui-danger; }
 
 .openui-icon-badge {
     -fx-background-radius: 0;

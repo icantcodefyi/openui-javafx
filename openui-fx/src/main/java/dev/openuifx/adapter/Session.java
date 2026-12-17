@@ -8,6 +8,7 @@ import kotlin.Unit;
 import java.net.URI;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static dev.openuifx.adapter.Values.*;
 
@@ -21,6 +22,7 @@ public final class Session {
     private final List<OpenUIError> errors = new ArrayList<>();
     private Program program;
     private Reconciler reconciler;
+    private Predicate<String> urlPolicy;
     Store store;
     Theme theme = Themes.LIGHT;
 
@@ -51,6 +53,7 @@ public final class Session {
     public String text() { return program.text(); }
     public boolean streaming() { return program.streaming(); }
     public void theme(Theme value) { theme = value; }
+    public void urlPolicy(Predicate<String> policy) { this.urlPolicy = policy; }
     public void provider(ToolProvider value) { tools.provider(value); }
     public void polling(boolean value) { tools.polling(value); }
     public Map<String, Object> state() { return map(store.getSnapshot()); }
@@ -131,12 +134,23 @@ public final class Session {
                 Object context = unwrap(send.getContext());
                 emit("continue_conversation", send.getMessage(),
                         context == null ? Map.of() : Map.of("context", context), fields);
-            } else if (step instanceof ActionStep.OpenUrl open && webUrl(open.getUrl())) {
-                emit("open_url", "", Map.of("url", open.getUrl()), fields);
+            } else if (step instanceof ActionStep.OpenUrl open && isAllowedUrl(open.getUrl())) {
+                emit("open_url", "", Map.of("url", open.getUrl().trim()), fields);
             } else if (step instanceof ActionStep.Custom custom) {
                 emit(custom.getName(), "", map(custom.getParams()), fields);
             }
         }
+    }
+
+    void openUrl(String url, Fields fields) {
+        if (streaming() || !isAllowedUrl(url)) return;
+        emit("open_url", "", Map.of("url", url.trim()), fields);
+    }
+
+    boolean isAllowedUrl(String text) {
+        if (text == null || text.isBlank()) return false;
+        String trimmed = text.trim();
+        return urlPolicy != null ? urlPolicy.test(trimmed) : webUrl(trimmed);
     }
 
     private void emit(String type, String message, Map<String, Object> params, Fields fields) {

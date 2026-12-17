@@ -88,8 +88,12 @@ final class Reconciler {
         public FormScope form() { return fields; }
         public Theme theme() { return session.theme; }
         public void dispatch(ActionRef action) {
-            session.dispatch(action, current.props().string("label"), fields);
+            String label = current.props().string("label");
+            if (label == null) label = current.props().string("name");
+            session.dispatch(action, label, fields);
         }
+        public void openUrl(String url) { session.openUrl(url, fields); }
+        public boolean allowsUrl(String url) { return session.isAllowedUrl(url); }
         public Object read(Binding binding) {
             return binding == null ? null : Values.unwrap(session.store.get(binding.stateName()));
         }

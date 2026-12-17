@@ -177,8 +177,12 @@ public final class CardComponents {
             subLbl.setText(subtext);
             subLbl.setVisible(!subtext.isEmpty());
             subLbl.setManaged(!subtext.isEmpty());
+            boolean isMetric = "metric".equalsIgnoreCase(subVariant);
             ComponentSupport.setStyleFlag(subLbl, "openui-inline-number",
-                    "number".equalsIgnoreCase(subVariant) || "metric".equalsIgnoreCase(subVariant));
+                    "number".equalsIgnoreCase(subVariant) || isMetric);
+            String trimmedSub = subtext.trim();
+            ComponentSupport.setStyleFlag(subLbl, "openui-metric-positive", isMetric && trimmedSub.startsWith("+"));
+            ComponentSupport.setStyleFlag(subLbl, "openui-metric-negative", isMetric && trimmedSub.startsWith("-"));
             box.setAccessibleRole(AccessibleRole.TEXT);
             AccessibilitySupport.setAccessibleText(box, subtext.isEmpty() ? value : value + ", " + subtext);
             return true;
@@ -476,11 +480,13 @@ public final class CardComponents {
             if (container == null) return false;
 
             double gap = ComponentSupport.gapPx(node.props().raw("gap"), 16);
+            boolean responsive = ComponentSupport.bool(node.props(), "responsive", true);
             boolean isCarousel = container instanceof HBox;
             if (isCarousel != "carousel".equals(layout)) return false;
             if (container instanceof ResponsiveGridPane rgp) {
                 rgp.setHgap(gap);
                 rgp.setVgap(gap);
+                rgp.setFixedColumns(responsive ? 0 : 2);
             } else if (container instanceof HBox hb) {
                 hb.setSpacing(gap);
             }
@@ -653,10 +659,10 @@ public final class CardComponents {
             if (!body.isEmpty()) {
                 VBox md = (VBox) tile.getProperties().get("openui.ctx.md");
                 if (md == null) {
-                    md = MarkdownBuilder.create(body);
+                    md = MarkdownBuilder.create(body, ctx);
                     tile.getProperties().put("openui.ctx.md", md);
                 } else {
-                    MarkdownBuilder.update(md, body);
+                    MarkdownBuilder.update(md, body, ctx);
                 }
                 kids.add(md);
             }

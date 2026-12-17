@@ -20,6 +20,7 @@ public final class ResponsiveGridPane extends Pane {
     private double hgap;
     private double vgap;
     private int maxColumns;
+    private int fixedColumns;
 
     public ResponsiveGridPane(double minTileWidth, double hgap, double vgap) {
         this(minTileWidth, hgap, vgap, 0);
@@ -64,6 +65,19 @@ public final class ResponsiveGridPane extends Pane {
         }
     }
 
+    /** When {@code fixedColumns > 0}, bypasses responsive width fitting and uses a fixed column count. */
+    public void setFixedColumns(int fixedColumns) {
+        int next = Math.max(0, fixedColumns);
+        if (this.fixedColumns != next) {
+            this.fixedColumns = next;
+            requestLayout();
+        }
+    }
+
+    public int getFixedColumns() {
+        return fixedColumns;
+    }
+
     @Override
     public Orientation getContentBias() {
         return Orientation.HORIZONTAL;
@@ -79,6 +93,9 @@ public final class ResponsiveGridPane extends Pane {
 
     private int columnCount(double availWidth, int itemCount) {
         if (itemCount <= 1) return Math.max(1, itemCount);
+        if (fixedColumns > 0) {
+            return Math.max(1, Math.min(itemCount, fixedColumns));
+        }
         double w = availWidth > 0 ? availWidth : (minTileWidth * itemCount + hgap * (itemCount - 1));
         int fit = Math.max(1, (int) Math.floor((w + hgap + 0.5) / (minTileWidth + hgap)));
         int cols = Math.min(itemCount, fit);
