@@ -558,6 +558,13 @@ final class FuzzRunner {
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
+                } else if (droppedColumns(actual, e)) {
+                    // A table whose program lost columns, while streaming or at finish(), shows no cell for
+                    // them. Like a dropped field, the user's cell goes with its column, and the row keeps the
+                    // program's value there.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
                 } else if (singleFromRange(actual, e)) {
                     // A range picker whose own redefinition made it single keeps the start date the user
                     // picked, or the end date when only that was picked.
@@ -804,6 +811,30 @@ final class FuzzRunner {
                 return startOfRange(a.get("value"), e.get("value"));
             return expected instanceof String date && actual instanceof Map<?, ?> range && date.equals(range.get("from"))
                     && range.get("to") == null;
+        }
+
+        /** Rows with the same ids, where every cell that differs lies past the columns the table renders now. */
+        boolean droppedColumns(Object actual, Expect e) {
+            if (!(inner(actual) instanceof List<?> rows) || !(inner(e.value) instanceof List<?> mine) || rows.size() != mine.size()) return false;
+            String field = e.path.get(e.path.size() - 1);
+            int columns = -1;
+            for (var entry : rendered.entrySet()) {
+                var ui = entry.getValue();
+                if (ui.type().equals("EditableTable") && field.equals(ui.props().string("name")) && attached(entry.getKey()))
+                    columns = ui.props().list("columns").size();
+            }
+            if (columns < 0) return false;
+            boolean differs = false;
+            for (int r = 0; r < mine.size(); r++) {
+                if (!(rows.get(r) instanceof Map<?, ?> a) || !(mine.get(r) instanceof Map<?, ?> m) || !same(a.get("id"), m.get("id"))
+                        || !(a.get("values") instanceof List<?> va) || !(m.get("values") instanceof List<?> vm)) return false;
+                for (int c = 0; c < Math.max(va.size(), vm.size()); c++) {
+                    if (same(c < va.size() ? va.get(c) : null, c < vm.size() ? vm.get(c) : null)) continue;
+                    if (c < columns) return false;
+                    differs = true;
+                }
+            }
+            return differs;
         }
 
         /** The user's range narrowed to one date, and the picker the user edited is no longer a range. */

@@ -420,4 +420,20 @@ class StreamingFuzzRegressionTest {
                 click(0, false),
                 flush());
     }
+
+    /**
+     * A table's columns render while streaming, and the finished program has none. The user's cell
+     * goes with its column, as a dropped field does, and the row keeps the program's value there.
+     * This guards the fuzzer's check.
+     */
+    @Test void droppedColumnTakesItsCell() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("ot = Stack([s1, s15], "),
+                patch("bs25 = Buttons([b55, b56, b57])"),
+                push("\"s5\", \"m\")\nin4 = EditableTable(\"s4\", [{type: \"s3\", key: \"k\", header: \"10e\"}, {type: \"s2\", key: \"n\", header: \"N\"}], [{id: \"r1\", values: [\"\", 609]}])\nfc5 = FormControl(\"s1\", in4)\nbs11 = Buttons([Button(\"s8\", @ToAssistant(\"s7\"), \"s6\"), b12, Button(\"s5\", @OpenUrl(\"s4\"))])\ns1 = Form(\"s3\", bs11, [fc5, fc7,Ed"),
+                flush(),
+                type(0, 3, 0, "a"),
+                finish(),
+                flush());
+    }
 }
