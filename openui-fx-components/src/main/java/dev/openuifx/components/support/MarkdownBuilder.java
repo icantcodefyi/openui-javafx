@@ -1,6 +1,7 @@
 package dev.openuifx.components.support;
 
 import dev.openuifx.api.RenderContext;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -9,6 +10,8 @@ import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -92,17 +95,22 @@ public final class MarkdownBuilder {
         // Each entry describes the child at the same index. Leave retained children attached.
         final List<Block> blocks = new ArrayList<>();
         String previous;
+        boolean streaming;
 
         void update(VBox box, String markdown) {
             String source = markdown == null ? "" : markdown.replace("\r\n", "\n");
-            if (source.equals(previous)) return;
+            boolean wasStreaming = streaming;
+            streaming = ctxRef.get() != null && ctxRef.get().isStreaming();
+            // A completed image can occur in an otherwise unchanged prefix.
+            boolean refreshImages = wasStreaming != streaming && source.contains("![");
+            if (!refreshImages && source.equals(previous)) return;
 
             var children = box.getChildren();
             if (children.size() != blocks.size()) {
                 children.clear();
                 blocks.clear();
             }
-            int index = restartIndex(source);
+            int index = refreshImages ? 0 : restartIndex(source);
             int offset = index == 0 ? 0 : blocks.get(index).start;
             List<Node> additions = new ArrayList<>();
             String[] lines = source.isBlank() ? new String[0] : source.substring(offset).split("\n", -1);
@@ -118,7 +126,8 @@ public final class MarkdownBuilder {
                         blocks.add(block);
                     } else {
                         Block old = blocks.set(index, block);
-                        if (!block.matches(source, old, previous)) {
+                        if (!block.matches(source, old, previous)
+                                || (refreshImages && source.substring(start, block.end()).contains("!["))) {
                             children.set(index, renderBlock(lines, i, next, kind, ctxRef));
                         }
                     }
@@ -352,7 +361,7 @@ public final class MarkdownBuilder {
         return alignments;
     }
 
-    private static GridPane buildMarkdownTable(
+    private static SidewaysScroller buildMarkdownTable(
             List<String> headers,
             List<Pos> alignments,
             List<List<String>> rows,
@@ -414,7 +423,7 @@ public final class MarkdownBuilder {
 
         AccessibilitySupport.setAccessibleText(grid,
                 "Markdown table with " + colCount + " columns and " + rows.size() + " rows");
-        return grid;
+        return new SidewaysScroller(grid);
     }
 
     private static VBox buildCodeSnippet(String lang, String code) {
@@ -478,12 +487,14 @@ public final class MarkdownBuilder {
                     continue;
                 }
             }
-            if (ch == '[') {
-                int linkClose = findMatchingBracket(text, i);
+            boolean image = ch == '!' && text.startsWith("![", i);
+            if (image || ch == '[') {
+                int open = image ? i + 1 : i;
+                int linkClose = findMatchingBracket(text, open);
                 if (linkClose > i + 1 && linkClose + 1 < n && text.charAt(linkClose + 1) == '(') {
                     int urlClose = findMatchingParen(text, linkClose + 1);
                     if (urlClose > linkClose + 2) {
-                        stripInlineRecursive(text.substring(i + 1, linkClose), sb);
+                        stripInlineRecursive(text.substring(open + 1, linkClose), sb);
                         i = urlClose + 1;
                         continue;
                     }
@@ -567,16 +578,19 @@ public final class MarkdownBuilder {
                 }
             }
 
-            // Links [label](url) and citations [n]
-            if (ch == '[') {
-                int labelClose = findMatchingBracket(text, i);
+            // Images ![alt](url), links [label](url) and citations [n]
+            boolean image = ch == '!' && text.startsWith("![", i);
+            if (image || ch == '[') {
+                int open = image ? i + 1 : i;
+                int labelClose = findMatchingBracket(text, open);
                 if (labelClose > i + 1 && labelClose + 1 < n && text.charAt(labelClose + 1) == '(') {
                     int urlClose = findMatchingParen(text, labelClose + 1);
                     if (urlClose > linkUrlStart(labelClose)) {
                         flushStyledText(buf, styles, out);
-                        String rawLabel = text.substring(i + 1, labelClose);
+                        String rawLabel = text.substring(open + 1, labelClose);
                         String linkUrl = text.substring(labelClose + 2, urlClose).trim();
-                        out.add(buildHyperlink(rawLabel, linkUrl, styles, ctxRef));
+                        out.add(image ? buildInlineImage(stripInlineSyntax(rawLabel), linkUrl, ctxRef.get())
+                                : buildHyperlink(rawLabel, linkUrl, styles, ctxRef));
                         i = urlClose + 1;
                         continue;
                     }
@@ -656,6 +670,26 @@ public final class MarkdownBuilder {
 
     private static int linkUrlStart(int labelClose) {
         return labelClose + 1;
+    }
+
+    private static Label buildInlineImage(String alt, String url, RenderContext ctx) {
+        Label label = new Label(alt);
+        label.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+        label.setAccessibleText(alt);
+        Image image = ComponentSupport.loadImageAsync(url, ctx);
+        if (image != null) {
+            ImageView view = new ImageView(image);
+            view.setAccessibleText(alt);
+            view.setPreserveRatio(true);
+            view.setFitWidth(240);
+            view.setFitHeight(160);
+            label.setGraphic(view);
+            label.contentDisplayProperty().bind(Bindings.when(
+                    image.progressProperty().greaterThanOrEqualTo(1)
+                            .and(image.errorProperty().not()).and(image.widthProperty().greaterThan(0)))
+                    .then(ContentDisplay.GRAPHIC_ONLY).otherwise(ContentDisplay.TEXT_ONLY));
+        }
+        return label;
     }
 
     private static Hyperlink buildHyperlink(
