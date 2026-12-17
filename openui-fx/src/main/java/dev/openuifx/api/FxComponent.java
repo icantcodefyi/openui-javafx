@@ -12,5 +12,11 @@ import javafx.scene.Node;
  */
 public interface FxComponent {
     Node create(UINode node, RenderContext ctx);
+
+    /** Called when update declines a same-key replacement, while the old node is still attached. */
+    default Node recreate(Node previous, UINode node, RenderContext ctx) {
+        return create(node, ctx);
+    }
+
     boolean update(Node existing, UINode node, RenderContext ctx);
 }

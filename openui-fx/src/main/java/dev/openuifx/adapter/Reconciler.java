@@ -111,7 +111,9 @@ final class Reconciler {
         try {
             if (renderer == null) node = matches ? old.node : placeholder(ui.type());
             else if (matches && renderer.update(old.node, ui, context)) node = old.node;
-            else node = Objects.requireNonNull(renderer.create(ui, context));
+            else node = Objects.requireNonNull(matches
+                    ? renderer.recreate(old.node, ui, context)
+                    : renderer.create(ui, context));
         } catch (RuntimeException failure) {
             session.renderError(ui, failure);
             if (old == null) return errorNotice(ui.type());

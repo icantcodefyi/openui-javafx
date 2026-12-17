@@ -38,6 +38,18 @@ public final class ButtonComponents {
         public Node create(UINode node, RenderContext ctx) {
             Button btn = new Button();
             btn.getStyleClass().add("openui-btn");
+            btn.setWrapText(true);
+            btn.setMinHeight(Button.USE_PREF_SIZE);
+            btn.setMnemonicParsing(false);
+            // FlowPane measures children at preferred width before breaking rows. A
+            // streamed direction change can reparent the same button into a VBox.
+            btn.parentProperty().addListener((obs, old, parent) -> {
+                if (old instanceof FlowPane) {
+                    btn.maxWidthProperty().unbind();
+                    btn.setMaxWidth(Button.USE_COMPUTED_SIZE);
+                }
+                if (parent instanceof FlowPane flow) btn.maxWidthProperty().bind(flow.widthProperty());
+            });
             update(btn, node, ctx);
             return btn;
         }
@@ -82,7 +94,10 @@ public final class ButtonComponents {
             String dir = ComponentSupport.str(node.props(), "direction", "row");
             Pane pane = "column".equalsIgnoreCase(dir) ? new VBox(8) : new FlowPane(8, 8);
             pane.getStyleClass().add("openui-buttons");
-            if (pane instanceof FlowPane flow) flow.setAlignment(Pos.CENTER_LEFT);
+            if (pane instanceof FlowPane flow) {
+                flow.setMinWidth(0);
+                flow.setAlignment(Pos.CENTER_LEFT);
+            }
             update(pane, node, ctx);
             return pane;
         }

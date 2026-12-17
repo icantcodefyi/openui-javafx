@@ -17,6 +17,11 @@ class FieldState {
         return pendingEdit;
     }
 
+    final void inheritEdit(FieldState previous) {
+        pendingEdit = previous.pendingEdit;
+        editedValue = previous.editedValue;
+    }
+
     final Object updateField(Props props, RenderContext ctx) {
         String name = ComponentSupport.str(props, "name", "");
         if (!name.equals(fieldName)) {
