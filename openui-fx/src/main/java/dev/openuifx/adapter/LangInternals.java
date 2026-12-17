@@ -9,8 +9,10 @@ import java.util.Map;
  * members to public JVM methods with a {@code $com_openui_openui_lang} suffix; Java can call
  * them, but they are not API and may change in any release of the pinned 1.3.0 artifact.
  * openui-lang 1.3.0 has no public way to read a library's schema, its function and action
- * schemas, or the lowered program behind a parse result, and the renderer needs each of
- * them, so they are read here and nowhere else. Not part of OpenUI/FX's API.
+ * schemas, the lowered program behind a parse result, or the props a call mapped its
+ * arguments to, and the renderer needs each of them, so they are read here and nowhere else.
+ * {@code LangInternalsBoundaryTest} fails if any other source file uses them. Not part of
+ * OpenUI/FX's API.
  */
 public final class LangInternals {
     private LangInternals() {}
@@ -37,4 +39,10 @@ public final class LangInternals {
     static com.openui.lang.Program program(ParseResult result) {
         return result.getProgram$com_openui_openui_lang();
     }
+
+    /** Prop names a materialized call mapped its arguments to, or null before mapping. */
+    static String[] mappedKeys(AstNode.Comp call) { return call.getMappedKeys$com_openui_openui_lang(); }
+
+    /** Argument nodes in the order of {@link #mappedKeys}. */
+    static AstNode[] mappedValues(AstNode.Comp call) { return call.getMappedValues$com_openui_openui_lang(); }
 }

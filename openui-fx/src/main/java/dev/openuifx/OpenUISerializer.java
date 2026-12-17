@@ -168,7 +168,7 @@ public final class OpenUISerializer {
     /** Custom action arguments in the order of the action's declared params, trailing nulls trimmed. */
     private String customArgs(ActionStep.Custom step) {
         var order = new ArrayList<String>();
-        var schemas = library.getActionSchemas$com_openui_openui_lang();
+        var schemas = dev.openuifx.adapter.LangInternals.actionSchemas(library);
         if (schemas != null && schemas.get(step.getName()) instanceof OpenUIObject schema
                 && schema.get("params") instanceof OpenUIObject params
                 && params.get("properties") instanceof OpenUIObject properties) order.addAll(properties.getKeys());
