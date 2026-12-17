@@ -184,7 +184,7 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 2. `StreamParser` reads the partial program. `Session` evaluates props, bindings and form fields into a tree keyed by statement identity and location.
 3. The [reconciler](openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) skips unchanged elements. It calls `update` when the key, component type and renderer match. It calls `create` for a new node or when `update` returns `false`.
 
-Reserving space for tabs and pending fields reduced cumulative vertical movement in the [paced replay](docs/benchmarks.md#first-keyboard-interaction-and-vertical-displacement). Flight booking went from 2,294 to 337 px and the ops dashboard from 1,169 to 46 px. Their first controls received a key after 1.41 s and 4.34 s respectively, including stream pacing.
+Reserving space for tabs and pending fields reduced cumulative vertical movement in the [paced replay](docs/benchmarks.md#first-keyboard-interaction-and-vertical-displacement). Flight booking went from 2,294 to 202 px and the ops dashboard from 1,169 to 46 px. Their first controls received a key after 1.41 s and 4.34 s respectively, including stream pacing. As spec §4 rule 5 requires, a child whose statement has not arrived leaves no hole or skeleton. Empty tables and charts show no "awaiting" text. `setHoldPendingSlots(true)` reserves space for pending children as an opt-in, but it changed no demo's measured movement.
 
 Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight booking GIF. The [renderer](examples/src/main/java/dev/openuifx/examples/HeroRenderer.java) streams a shorter version of the flight demo into a headless JavaFX stage using Monocle.
 

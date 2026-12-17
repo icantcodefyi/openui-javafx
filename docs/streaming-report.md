@@ -60,6 +60,8 @@ The [compatibility matrix](spec-compatibility.md) breaks down the differences be
 
 The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. It matched **17,247 of 17,286** one-shot trees, with nine pending redefinitions (rule 7) and 30 deferred notices. All 65 final trees matched.
 
+No frame shows a placeholder. A child whose statement has not arrived is left out with no hole or skeleton (§4 rule 5), and empty tables, charts and images show no text the model did not write. Figure captions are numbered by each chart's place in the evaluated tree, so `FIG. 2` stays `FIG. 2` whichever statement arrives first. [StreamingFidelityTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingFidelityTest.java) streams the seven demos and 58 conformance programs in random chunks, with one seed of 1-4 characters and three of 1-48. After `finish()`, the visible and accessible text of every streamed view equals a batch render of the same text. Holding space for pending children is an opt-in (`setHoldPendingSlots(true)`); in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement) it changed no demo's vertical movement, so the defaults measured 46, 202, 0, 9, 48, 69 and 5 px for demos 01-07.
+
 ## Torture suite coverage
 
 `openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java` runs 32 headless Monocle tests exercising `OpenUIView` directly against `StandardLibrary.load()`:

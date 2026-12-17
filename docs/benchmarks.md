@@ -273,25 +273,27 @@ Each row reports the project’s own published measurements on its own hardware 
 
 Run `./gradlew -q :benchmarks:firstInteraction` for one paced pass in filename order. This sample used macOS arm64, OpenJDK 17.0.19, JavaFX 21.0.6 and Monocle software rendering. A fresh shown 960 × 1800 scene per demo fits on a 1280 × 2048 virtual screen. The offline tool provider returns `"ok"`. The driver schedules four UTF-16 code units every 25 ms (40 approximate tokens/s, no model tokenizer), starting immediately. It waits off the FX thread so input and pulses can run between pushes.
 
-The original sample at `2cdbfbb`, a paced pass with reserved layout space and a pass with held child slots used the same benchmark. First key delivery stayed within one 25 ms chunk interval on every demo. Against the original sample, the largest increase was 1.8 ms.
+The original sample at `2cdbfbb` and the current sample used the same benchmark. First key delivery stayed within one 25 ms chunk interval on every demo.
 
-| Demo | First control | First key before (ms) | Held slots (ms) | Movement before (px) | Reserved layout (px) | Held slots (px) | Reduction |
+| Demo | First control | First key before (ms) | First key now (ms) | Movement before (px) | Movement now (px) | Held slots, opt-in (px) | Reduction |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 01 Ops dashboard | Tab button | 4,335.2 | 4,337.0 | 1,169 | 46 | 46 | 96.1% |
-| 02 Flight booking | Tab button | 1,410.8 | 1,404.9 | 2,294 | 337 | 205 | 91.1% |
-| 03 Trip itinerary | Tab button | 1,362.6 | 1,357.1 | 118 | 0 | 0 | 100.0% |
-| 04 Analytics report | Tab button | 3,705.9 | 3,706.7 | 1,301 | 190 | 38 | 97.1% |
-| 05 Settings panel | Tab button | 1,483.7 | 1,482.1 | 798 | 78 | 78 | 90.2% |
-| 06 Product catalog | Tab button | 1,465.9 | 1,456.9 | 1,602 | 70 | 70 | 95.6% |
-| 07 Monid live data | Combo box | 5,502.0 | 5,485.2 | 66 | 7 | 7 | 89.4% |
+| 01 Ops dashboard | Tab button | 4,335.2 | 4,344.5 | 1,169 | 46 | 46 | 96.1% |
+| 02 Flight booking | Tab button | 1,410.8 | 1,411.1 | 2,294 | 202 | 202 | 91.2% |
+| 03 Trip itinerary | Tab button | 1,362.6 | 1,354.2 | 118 | 0 | 0 | 100.0% |
+| 04 Analytics report | Tab button | 3,705.9 | 3,703.2 | 1,301 | 9 | 9 | 99.3% |
+| 05 Settings panel | Tab button | 1,483.7 | 1,484.8 | 798 | 48 | 48 | 94.0% |
+| 06 Product catalog | Tab button | 1,465.9 | 1,457.1 | 1,602 | 69 | 69 | 95.7% |
+| 07 Monid live data | Combo box | 5,502.0 | 5,482.3 | 66 | 5 | 5 | 92.4% |
 
-Reduction compares the held-slot pass with the original sample.
+Reduction compares the current default with the original sample. Run `./gradlew -q :benchmarks:firstInteraction --args=--hold` for the held-slot column.
 
 A separate 2,000-statement check with `./gradlew -q :benchmarks:tokenToFrame --args=2000` measured 4.967 → 4.451 ms ready p95 and 11.406 → 10.536 ms total p95. Reuse held at 98.91%. These are single JVM runs per version with 585 measured pushes each, so the difference is not evidence of a repeatable speedup.
 
-The largest shifts occurred when a newly added tab took over the panel and then reverted at finish, and when an unresolved form appeared above its status line. While auto-follow previews other tabs, the renderer holds the measured height of the first panel. Taller previews scroll. Selecting a tab or finishing the stream restores natural sizing. While streaming, a vertical `Stack` or `Card` holds a quiet, non-interactive block in place of each child that waits on a statement the stream has not defined yet. The evaluator drops unresolved children from its arrays, so the renderer reads their positions from the statement source. Each block is sized from what the source says so far. A form's block grows with its field list, a chart's matches the default plot height, and a reference whose statement has not started gets a small default. A block leaves when its content renders or the stream finishes. Resolved content never gets one. Fields taller than one line, such as a radio group with descriptions, can still move a status line. That accounts for 75 of the 78 px in 05.
+The largest shifts occurred when a newly added tab took over the panel and then reverted at finish, and when an unresolved form appeared above its status line. While auto-follow previews other tabs, the renderer holds the measured height of the first panel. Taller previews scroll. Selecting a tab or finishing the stream restores natural sizing. An accordion opens its newest section while streaming. If the user did not choose one, it opens the first section at finish, as the same answer rendered at once does. That accounts for 45 of the 48 px in 05.
 
-Charts reserve plot space while waiting for samples and ignore incomplete one- and two-digit heights during streaming. Tables reserve the header band while waiting for columns. Images keep the same box through loading and decoding. [StreamingGeometryTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingGeometryTest.java) checks all seven budgets without pacing or window animations, including the final layout.
+Spec §4 rule 5 leaves a child that names a statement the stream has not defined yet out of its container, with no hole or skeleton, so the renderer shows none by default. A host can opt in with `OpenUIView.setHoldPendingSlots(true)`. A vertical `Stack` or `Card` then holds a quiet, non-interactive block in place of each such child, sized from what the source says so far, until the content renders or the stream finishes. In this sample the blocks appeared in every demo but changed no demo's movement, which is why they are off.
+
+Charts reserve an empty plot box while waiting for samples and ignore incomplete one- and two-digit heights during streaming. Tables reserve the header band while waiting for columns. Neither shows a message the model did not write. Images keep the same box through loading and decoding. [StreamingGeometryTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingGeometryTest.java) checks all seven budgets without pacing or window animations, including the final layout.
 
 The clock starts immediately before the first push. After each flush, CSS and layout, the probe requests focus on a visible, enabled, focus-traversable control. It stops the clock when the focused control receives a JavaFX Robot Shift press. This measures keyboard delivery including stream pacing, without activating a button or changing the form. Window creation is excluded.
 
