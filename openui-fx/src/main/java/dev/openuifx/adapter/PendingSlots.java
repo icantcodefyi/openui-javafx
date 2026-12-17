@@ -131,7 +131,7 @@ public final class PendingSlots {
             if (call == null || !call.getName().equals(node.type())) return List.of();
             if (!(argument(call, slot) instanceof AstNode.Arr array)) return List.of();
             var rendered = new ArrayList<String>();
-            for (UINode child : node.props().children(slot)) rendered.add(identity(child.key()));
+            for (UINode child : node.props().content(slot)) rendered.add(identity(child.key()));
             var entries = array.getElements();
             var later = new HashSet<String>();
             for (AstNode entry : entries) if (id(entry) != null) later.add(id(entry));

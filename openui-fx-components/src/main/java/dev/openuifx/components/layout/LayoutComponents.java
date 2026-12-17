@@ -112,7 +112,7 @@ public final class LayoutComponents {
         boolean isRow = "row".equalsIgnoreCase(direction);
         Pos pos = ComponentSupport.alignmentPos(align, justify, isRow);
 
-        List<UINode> children = ComponentSupport.uiChildren(props, "children");
+        List<UINode> children = ComponentSupport.uiContent(props, "children");
         List<Node> rendered = new ArrayList<>(children.size());
         for (UINode child : children) {
             Node n = ctx.render(child);
@@ -475,7 +475,7 @@ public final class LayoutComponents {
             }
 
             if (activeItem != null && state.lastCtx != null) {
-                List<UINode> content = ComponentSupport.uiChildren(activeItem.props(), "content");
+                List<UINode> content = ComponentSupport.uiContent(activeItem.props(), "content");
                 ComponentSupport.reconcileChildren(state.body.getChildren(), content, state.lastCtx);
             } else if (!state.body.getChildren().isEmpty()) {
                 state.body.getChildren().clear();
@@ -497,7 +497,7 @@ public final class LayoutComponents {
             box.setAccessibleRole(AccessibleRole.TAB_ITEM);
             String trigger = ComponentSupport.str(node.props(), "trigger", ComponentSupport.str(node.props(), "value", ""));
             AccessibilitySupport.setAccessibleText(box, trigger);
-            ComponentSupport.reconcileChildren(box.getChildren(), ComponentSupport.uiChildren(node.props(), "content"), ctx);
+            ComponentSupport.reconcileChildren(box.getChildren(), ComponentSupport.uiContent(node.props(), "content"), ctx);
             return true;
         }
     }
@@ -643,7 +643,7 @@ public final class LayoutComponents {
                 }
 
                 if (expanded && state.lastCtx != null) {
-                    ComponentSupport.reconcileChildren(body.getChildren(), ComponentSupport.uiChildren(item.props(), "content"), state.lastCtx);
+                    ComponentSupport.reconcileChildren(body.getChildren(), ComponentSupport.uiContent(item.props(), "content"), state.lastCtx);
                     if (card.getChildren().size() < 2) card.getChildren().add(body);
                 } else {
                     if (card.getChildren().size() > 1) card.getChildren().remove(1, card.getChildren().size());
@@ -668,7 +668,7 @@ public final class LayoutComponents {
             if (!(existing instanceof VBox box)) return false;
             String trigger = ComponentSupport.str(node.props(), "trigger", ComponentSupport.str(node.props(), "value", ""));
             AccessibilitySupport.setAccessibleText(box, trigger);
-            ComponentSupport.reconcileChildren(box.getChildren(), ComponentSupport.uiChildren(node.props(), "content"), ctx);
+            ComponentSupport.reconcileChildren(box.getChildren(), ComponentSupport.uiContent(node.props(), "content"), ctx);
             return true;
         }
     }
@@ -1027,7 +1027,7 @@ public final class LayoutComponents {
 
             ComponentSupport.reconcileChildren(
                     state.contentBox.getChildren(),
-                    ComponentSupport.uiChildren(node.props(), "children"),
+                    ComponentSupport.uiContent(node.props(), "children"),
                     ctx
             );
 

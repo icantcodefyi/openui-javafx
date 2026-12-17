@@ -141,7 +141,7 @@ final class Reconciler {
                     ? prior : new Fields(name, session));
         }
         fields.track(ui);
-        var renderer = registry.get(ui.type()).orElse(null);
+        var renderer = renderer(ui.type());
         var old = mounted.get(key);
         boolean matches = old != null && !old.context.failed && old.type.equals(ui.type()) && renderer == old.renderer;
         Context context = matches ? old.context : new Context();
@@ -182,6 +182,31 @@ final class Reconciler {
         }
         destination.put(key, new Mounted(ui.type(), renderer, node, context));
         return node;
+    }
+
+    /** The registered renderer, or the built-in one for {@link UINode#TEXT}. */
+    private FxComponent renderer(String type) {
+        var renderer = registry.get(type).orElse(null);
+        return renderer == null && type.equals(UINode.TEXT) ? PrimitiveText.INSTANCE : renderer;
+    }
+
+    /** A string, number or boolean in a component position, drawn as wrapping text. */
+    private static final class PrimitiveText implements FxComponent {
+        static final PrimitiveText INSTANCE = new PrimitiveText();
+
+        public Node create(UINode node, RenderContext ctx) {
+            var label = new Label();
+            label.getStyleClass().add("openui-primitive-text");
+            label.setWrapText(true);
+            update(label, node, ctx);
+            return label;
+        }
+
+        public boolean update(Node existing, UINode node, RenderContext ctx) {
+            if (!(existing instanceof Label label)) return false;
+            label.setText(node.props().string("text"));
+            return true;
+        }
     }
 
     private void retain(Mounted entry) {
@@ -247,6 +272,7 @@ final class Reconciler {
 
         boolean unchanged(UINode ui, Fields scope) {
             if (dynamic || fields != scope || descendants > NODE_BUDGET - rendered) return false;
+            if (current.props() instanceof Values.TextProps text) return text.equals(ui.props()) && dependenciesMatch();
             return current.props() instanceof Values.Properties a && ui.props() instanceof Values.Properties b
                     && a.sameInputs(b) && dependenciesMatch();
         }
@@ -258,7 +284,7 @@ final class Reconciler {
             // Only explicit context reads need additional per-key dependencies.
             if (children != null) for (var child : children) {
                 if (mounted.get(child.context.current.key()) != child
-                        || registry.get(child.type).orElse(null) != child.renderer
+                        || renderer(child.type) != child.renderer
                         || !child.context.dependenciesMatch()) return false;
             }
             if (bindings != null) for (var e : bindings.entrySet())

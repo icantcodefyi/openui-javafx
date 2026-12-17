@@ -89,7 +89,7 @@ public final class ChatComponents {
             var card = (VBox) existing;
             var content = (ViewportVBox) card.getChildren().get(0);
             var sources = (VBox) card.getChildren().get(1);
-            var rendered = node.props().children("children").stream()
+            var rendered = node.props().content("children").stream()
                     .map(ctx::render).filter(java.util.Objects::nonNull).toList();
             content.setLogicalChildren(LayoutComponents.holdPendingSlots(content, node, "children", rendered, ctx));
             int count = 0;
@@ -285,7 +285,7 @@ public final class ChatComponents {
             section.value = str(node.props(), "value");
             section.heading.setText(str(node.props(), "trigger"));
             section.toggle.setAccessibleText(section.heading.getText());
-            reconcileChildren(section.body.getChildren(), node.props().children("content"), ctx);
+            reconcileChildren(section.body.getChildren(), node.props().content("content"), ctx);
             return true;
         }
     }

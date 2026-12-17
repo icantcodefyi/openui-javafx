@@ -97,6 +97,17 @@ public interface Props {
     List<UINode> children(String name);
 
     /**
+     * Returns what a slot shows when rendered as content, in order. Components come as in
+     * {@link #children(String)}. Strings, numbers and booleans come as {@link UINode#TEXT} nodes,
+     * nulls are left out and nested lists are flattened, as the language renders values in a
+     * component position. Use it for slots a container draws, not for slots it reads as data.
+     *
+     * @param name property name of the slot
+     * @return the nodes to render, or an empty list
+     */
+    default List<UINode> content(String name) { return children(name); }
+
+    /**
      * Returns an action argument, such as {@code @ToAssistant("Hi")}.
      *
      * @param name property name

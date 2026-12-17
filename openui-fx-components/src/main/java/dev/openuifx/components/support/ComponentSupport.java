@@ -207,6 +207,13 @@ public final class ComponentSupport {
         return result;
     }
 
+    /** The nodes a content slot renders, with strings, numbers and booleans as {@link UINode#TEXT} nodes. */
+    public static List<UINode> uiContent(Props props, String name) {
+        if (props == null) return List.of();
+        List<UINode> content = props.content(name);
+        return content == null ? List.of() : content;
+    }
+
     public static UINode uiChild(Props props, String name) {
         if (props == null) return null;
         UINode c = props.child(name);

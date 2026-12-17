@@ -131,6 +131,30 @@ final class Values {
         }
     }
 
+    /** How the TypeScript renderer prints a primitive child: Number::toString and String(boolean). */
+    static String text(Object value) {
+        if (value instanceof String s) return s;
+        if (value instanceof Double d) return JsCoercion.INSTANCE.numToStr(d);
+        if (value instanceof Boolean b) return b.toString();
+        return null;
+    }
+
+    /** Props of a {@link UINode#TEXT} node: its printed value under {@code "text"}. */
+    record TextProps(String text) implements Props {
+        public boolean has(String name) { return "text".equals(name); }
+        public String string(String name) { return has(name) ? text : null; }
+        public Double number(String name) { return null; }
+        public Boolean bool(String name) { return null; }
+        public Object raw(String name) { return string(name); }
+        public List<Object> list(String name) { return List.of(); }
+        public Map<String, Object> map(String name) { return Map.of(); }
+        public UINode child(String name) { return null; }
+        public List<UINode> children(String name) { return List.of(); }
+        public ActionRef action(String name) { return null; }
+        public Binding binding(String name) { return null; }
+        public List<String> names() { return List.of("text"); }
+    }
+
     /** Convert slots lazily. Repeated references can form large shared subtrees. */
     static final class Properties implements Props {
         private final OpenUIElement element;
@@ -233,6 +257,36 @@ final class Values {
             }
             // Converter arrays are immutable and every entry was checked above.
             return (List<UINode>) children;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public List<UINode> content(String name) {
+            List<?> children = list(name);
+            for (Object child : children) {
+                if (!(child instanceof UINode)) {
+                    var nodes = new ArrayList<UINode>(children.size());
+                    flatten(children, path + "." + name, nodes);
+                    return Collections.unmodifiableList(nodes);
+                }
+            }
+            return (List<UINode>) children;
+        }
+
+        /**
+         * §3.2: in a component position null renders nothing and other primitives render as text.
+         * The key is the index, so a value that grows while streaming keeps its node.
+         */
+        private static void flatten(List<?> entries, String path, List<UINode> out) {
+            for (int i = 0; i < entries.size(); i++) {
+                Object entry = entries.get(i);
+                if (entry instanceof UINode node) out.add(node);
+                else if (entry instanceof List<?> nested) flatten(nested, path + "[" + i + "]", out);
+                else {
+                    String text = text(entry);
+                    if (text != null) out.add(new UINode(UINode.TEXT, path + "[" + i + "]", new TextProps(text)));
+                }
+            }
         }
         public ActionRef action(String name) { return raw(name) instanceof ActionRef a ? a : null; }
         public Binding binding(String name) { return raw(name) instanceof Binding b ? b : null; }
