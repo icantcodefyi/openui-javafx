@@ -115,6 +115,9 @@ public final class DatePickerComponents {
                     dates.put("to", null);
                     state.edit(dates);
                     val = dates;
+                } else if (!range && val instanceof Map<?, ?> dates) {
+                    val = dates.containsKey("from") ? dates.get("from") : dates.get("start");
+                    state.edit(val);
                 }
             }
             state.from.setPromptText(range ? "Start date" : "YYYY-MM-DD");

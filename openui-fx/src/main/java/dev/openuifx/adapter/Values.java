@@ -21,10 +21,10 @@ final class Values {
         return new Converter(null).object(value, "");
     }
 
-    static UINode node(OpenUIElement e, String path, Library lib) {
+    static UINode node(OpenUIElement e, String path, Library lib, OpenUIElement openCall) {
         String identity = identity(e);
         String key = path + (identity == null ? "" : "#" + identity);
-        return new UINode(e.getTypeName(), key, new Properties(e, key, lib));
+        return new UINode(e.getTypeName(), key, new Properties(e, key, lib, openCall));
     }
 
     private static String identity(OpenUIElement element) {
@@ -41,15 +41,21 @@ final class Values {
     static final class Converter {
         static final int BUDGET = 100_000;
         private final Library lib;
+        private final OpenUIElement openCall;
         private final Map<OpenUIValue, Boolean> plain = new IdentityHashMap<>(2);
         private final Map<OpenUIValue, Object> shared = new IdentityHashMap<>(2);
         private int work;
 
-        Converter(Library lib) { this.lib = lib; }
+        Converter(Library lib) { this(lib, null); }
+
+        Converter(Library lib, OpenUIElement openCall) {
+            this.lib = lib;
+            this.openCall = openCall;
+        }
 
         Object convert(OpenUIValue value, String path) {
             if (value == null || value.isNull()) return null;
-            if (value instanceof OpenUIElement e) return node(e, path, lib);
+            if (value instanceof OpenUIElement e) return node(e, path, lib, openCall);
             if (value instanceof ReactiveAssign b) return new Binding(b.getTarget());
             if (value instanceof OpenUIActionPlanValue a) return new Plan(a);
             if (value instanceof OpenUIObject || value instanceof OpenUIArray) {
@@ -117,15 +123,18 @@ final class Values {
         private final OpenUIElement element;
         private final String path;
         private final Library library;
+        private final OpenUIElement openCall;
         private Map<String, Object> cache;
 
-        Properties(OpenUIElement element, String path, Library library) {
+        Properties(OpenUIElement element, String path, Library library, OpenUIElement openCall) {
+            this.openCall = openCall;
             this.element = element;
             this.path = path;
             this.library = library;
         }
 
         OpenUIElement element() { return element; }
+        public boolean isOpenInput() { return element == openCall; }
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
             // Most component reads are absent optional slots or immutable strings.
@@ -136,7 +145,7 @@ final class Values {
             if (cache == null) cache = new HashMap<>(4);
             Object known = cache.get(name);
             if (known != null) return known;
-            Object converted = new Converter(library).convert(value, path + "." + name);
+            Object converted = new Converter(library, openCall).convert(value, path + "." + name);
             if (converted != null) cache.put(name, converted);
             return converted;
         }

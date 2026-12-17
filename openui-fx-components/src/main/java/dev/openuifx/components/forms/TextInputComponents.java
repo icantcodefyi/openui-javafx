@@ -60,6 +60,16 @@ public final class TextInputComponents {
 
     public static final class InputComponent implements FxComponent {
         // A nonempty password prefix remains sensitive even if finish implicitly closes it.
+        private static String inputType(UINode node, RenderContext ctx) {
+            String raw = node.props().string("type");
+            if (raw == null) return "text";
+            String type = raw.toLowerCase(Locale.ROOT);
+            if (type.isEmpty() && !node.props().isOpenInput()) return "text";
+            if ("password".startsWith(type) && !type.equals("password")
+                    && !ctx.isProvisional(raw) && !ctx.isTruncated(raw)) return "text";
+            return type;
+        }
+
         private static boolean password(String type) {
             return type.length() >= 2 && "password".startsWith(type);
         }
@@ -104,7 +114,7 @@ public final class TextInputComponents {
         }
 
         private TextField createField(UINode node, RenderContext ctx, TextField previous) {
-            String type = ComponentSupport.str(node.props(), "type", "text").toLowerCase(Locale.ROOT);
+            String type = inputType(node, ctx);
             TextField tf = password(type) ? new PasswordField() : new StreamingField();
             tf.getStyleClass().add("openui-input");
             tf.setMaxWidth(Double.MAX_VALUE);
@@ -153,14 +163,14 @@ public final class TextInputComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof TextField tf)) return false;
-            String type = ComponentSupport.str(node.props(), "type", "text").toLowerCase(Locale.ROOT);
+            String type = inputType(node, ctx);
             if ((tf instanceof PasswordField) != password(type)) return false;
 
             TextState state = (TextState) tf.getProperties().get("openui.input.state");
             if (state == null) return false;
 
             maskPrefix(tf, type.equals("p") || type.isEmpty() ||
-                    (ctx.isStreaming() && !node.props().has("type")));
+                    (ctx.isStreaming() && node.props().isOpenInput() && !node.props().has("type")));
             state.sync(tf, node, ctx);
 
             ComponentSupport.setStyleFlag(tf, "openui-inline-number", "number".equals(type));

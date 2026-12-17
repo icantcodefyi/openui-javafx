@@ -128,7 +128,7 @@ public final class Session {
         if (!streaming()) tools.sync();
         errors.addAll(tools.errors.values());
         errors.addAll(actionErrors);
-        return reconciler.reconcile(element == null ? null : Values.node(element, "root", library));
+        return reconciler.reconcile(element == null ? null : Values.node(element, "root", library, program.openInput()));
     }
 
     /**

@@ -44,6 +44,17 @@ public final class SliderComponents {
 
     static final class SliderState extends FieldState {
         boolean rangeMode;
+        boolean editedSingle;
+
+        @Override Object resolveEdit(Object value) {
+            // Keep following the upper bound until the user edits the range itself.
+            if (editedSingle && value instanceof List<?> values && !values.isEmpty()) {
+                var defaults = SliderComponent.extractNumbers(lastProps.raw("defaultValue"));
+                if (defaults.size() >= 2) return List.of(values.get(0), defaults.get(1));
+            }
+            return value;
+        }
+
         boolean discrete;
         double min = 0;
         double max = 100;
@@ -89,14 +100,20 @@ public final class SliderComponents {
                     }
                 }
                 state.valueLbl.setText(ComponentSupport.formatNumber(v));
-                if (!state.rangeMode) state.edit(List.of(v));
+                if (!state.rangeMode && !state.syncing) {
+                    state.editedSingle = true;
+                    state.edit(List.of(v));
+                }
             });
 
             state.rangeSlider = new RangeSliderControl();
             state.rangeSlider.setMaxWidth(Double.MAX_VALUE);
             state.rangeSlider.setOnValuesChanged((lo, hi) -> {
                 state.valueLbl.setText(formatRange(lo, hi));
-                if (state.rangeMode) state.edit(List.of(lo, hi));
+                if (state.rangeMode && !state.syncing) {
+                    state.editedSingle = false;
+                    state.edit(List.of(lo, hi));
+                }
             });
 
             state.trackSlot = new StackPane(state.slider);
