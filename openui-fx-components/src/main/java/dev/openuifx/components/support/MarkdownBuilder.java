@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,9 +39,9 @@ import java.util.regex.Pattern;
  */
 public final class MarkdownBuilder {
 
-    private static final String PROP_LAST_MD = "openui.markdown.last";
-    private static final String PROP_CTX_REF = "openui.markdown.ctxRef";
+    private static final String PROP_STATE = "openui.markdown.state";
 
+    private static final Pattern RULE_PATTERN = Pattern.compile("^(-{3,}|\\*{3,}|_{3,})$");
     private static final Pattern LIST_LINE_PATTERN = Pattern.compile("^([ \\t]*)([-*+]|(\\d+)\\.)\\s+(.*)$");
     private static final Pattern TABLE_SEP_CELL = Pattern.compile("^:?-{3,}:?$");
 
@@ -57,178 +56,220 @@ public final class MarkdownBuilder {
     public static VBox create(String markdown, RenderContext ctx) {
         VBox box = new VBox(6);
         box.getStyleClass().add("openui-markdown");
-        box.getProperties().put(PROP_CTX_REF, new AtomicReference<>(ctx));
         update(box, markdown, ctx);
         return box;
     }
 
     public static void update(VBox container, String markdown) {
-        update(container, markdown, currentCtx(container));
+        state(container).update(container, markdown);
     }
 
-    @SuppressWarnings("unchecked")
     public static void update(VBox container, String markdown, RenderContext ctx) {
-        AtomicReference<RenderContext> ctxRef = (AtomicReference<RenderContext>) container.getProperties()
-                .computeIfAbsent(PROP_CTX_REF, k -> new AtomicReference<>(ctx));
-        ctxRef.set(ctx);
-
-        String safe = markdown == null ? "" : markdown;
-        Object prev = container.getProperties().get(PROP_LAST_MD);
-        if (Objects.equals(prev, safe)) {
-            return;
-        }
-        container.getProperties().put(PROP_LAST_MD, safe);
-        container.getChildren().setAll(parseBlocks(safe, ctxRef));
+        MarkdownState state = state(container);
+        state.ctxRef.set(ctx);
+        state.update(container, markdown);
     }
 
-    @SuppressWarnings("unchecked")
-    private static RenderContext currentCtx(VBox container) {
-        Object ref = container.getProperties().get(PROP_CTX_REF);
-        return ref instanceof AtomicReference<?> r && r.get() instanceof RenderContext ctx ? ctx : null;
+    private static MarkdownState state(VBox container) {
+        return (MarkdownState) container.getProperties().computeIfAbsent(PROP_STATE, k -> new MarkdownState());
     }
 
     // ── Block parser ─────────────────────────────────────────────────────────
 
-    private static List<Node> parseBlocks(String md, AtomicReference<RenderContext> ctxRef) {
-        List<Node> nodes = new ArrayList<>();
-        if (md.isBlank()) return nodes;
+    private enum Kind { BLANK, CODE, RULE, HEADING, TABLE, QUOTE, LIST, PARAGRAPH }
 
-        String[] lines = md.replace("\r\n", "\n").split("\n", -1);
-        int i = 0;
-        StringBuilder para = new StringBuilder();
+    // Offsets in the normalized document, excluding the newline after the block.
+    private record Block(Kind kind, int start, int end) {
+        boolean matches(String source, Block old, String previous) {
+            int length = end - start;
+            return kind == old.kind && length == old.end - old.start
+                    && source.regionMatches(start, previous, old.start, length);
+        }
+    }
 
-        while (i < lines.length) {
-            String line = lines[i];
-            String trimmed = line.trim();
+    private static final class MarkdownState {
+        final AtomicReference<RenderContext> ctxRef = new AtomicReference<>();
+        // Each entry describes the child at the same index. Leave retained children attached.
+        final List<Block> blocks = new ArrayList<>();
+        String previous;
 
-            // Fenced code block
-            if (trimmed.startsWith("```")) {
-                flushParagraph(para, nodes, ctxRef);
-                String lang = trimmed.substring(3).trim();
+        void update(VBox box, String markdown) {
+            String source = markdown == null ? "" : markdown.replace("\r\n", "\n");
+            if (source.equals(previous)) return;
+
+            var children = box.getChildren();
+            if (children.size() != blocks.size()) {
+                children.clear();
+                blocks.clear();
+            }
+            int index = restartIndex(source);
+            int offset = index == 0 ? 0 : blocks.get(index).start;
+            List<Node> additions = new ArrayList<>();
+            String[] lines = source.isBlank() ? new String[0] : source.substring(offset).split("\n", -1);
+            for (int i = 0; i < lines.length; ) {
+                Kind kind = kindAt(lines, i);
+                int next = blockEnd(lines, i, kind);
+                int start = offset;
+                for (int j = i; j < next; j++) offset += lines[j].length() + 1;
+                if (kind != Kind.BLANK) {
+                    Block block = new Block(kind, start, offset - 1);
+                    if (index == blocks.size()) {
+                        additions.add(renderBlock(lines, i, next, kind, ctxRef));
+                        blocks.add(block);
+                    } else {
+                        Block old = blocks.set(index, block);
+                        if (!block.matches(source, old, previous)) {
+                            children.set(index, renderBlock(lines, i, next, kind, ctxRef));
+                        }
+                    }
+                    index++;
+                }
+                i = next;
+            }
+            if (index < blocks.size()) {
+                blocks.subList(index, blocks.size()).clear();
+                children.remove(index, children.size());
+            }
+            if (!additions.isEmpty()) children.addAll(additions);
+            previous = source;
+        }
+
+        private int restartIndex(String source) {
+            if (previous == null || blocks.isEmpty() || !source.startsWith(previous)) return 0;
+            // Appending can change the last line and, via table lookahead, the line
+            // before it. Include the preceding block too in case they merge into it.
+            // A blank line between blocks stops both lookahead and continuation.
+            int last = blocks.size() - 1;
+            int index = last;
+            while (index > 0 && last - index < 2
+                    && blocks.get(index - 1).end + 1 == blocks.get(index).start) {
+                index--;
+            }
+            return index;
+        }
+    }
+
+    private static Kind kindAt(String[] lines, int i) {
+        String trimmed = lines[i].trim();
+        if (trimmed.isEmpty()) return Kind.BLANK;
+        if (trimmed.startsWith("```")) return Kind.CODE;
+        if (RULE_PATTERN.matcher(trimmed).matches()) return Kind.RULE;
+        if (headingLevel(trimmed) > 0) return Kind.HEADING;
+        if (i + 1 < lines.length && isTableHeader(lines[i], lines[i + 1])) return Kind.TABLE;
+        if (trimmed.startsWith(">")) return Kind.QUOTE;
+        if (LIST_LINE_PATTERN.matcher(lines[i]).matches()) return Kind.LIST;
+        return Kind.PARAGRAPH;
+    }
+
+    private static int headingLevel(String trimmed) {
+        int level = 0;
+        while (level < trimmed.length() && level < 6 && trimmed.charAt(level) == '#') level++;
+        return level < trimmed.length() && trimmed.charAt(level) == ' ' ? level : 0;
+    }
+
+    private static int blockEnd(String[] lines, int start, Kind kind) {
+        int i = start + 1;
+        switch (kind) {
+            case CODE -> {
+                while (i < lines.length && !lines[i].trim().startsWith("```")) i++;
+                if (i < lines.length) i++;
+            }
+            case TABLE -> {
+                i++; // Separator
+                while (i < lines.length && lines[i].contains("|")) i++;
+            }
+            case QUOTE -> {
+                while (i < lines.length && lines[i].trim().startsWith(">")) i++;
+            }
+            case LIST -> {
+                while (i < lines.length && LIST_LINE_PATTERN.matcher(lines[i]).matches()) i++;
+            }
+            case PARAGRAPH -> {
+                while (i < lines.length && kindAt(lines, i) == Kind.PARAGRAPH) i++;
+            }
+        }
+        return i;
+    }
+
+    private static Node renderBlock(String[] lines, int start, int end, Kind kind,
+                                    AtomicReference<RenderContext> ctxRef) {
+        String trimmed = lines[start].trim();
+        return switch (kind) {
+            case CODE -> {
                 StringBuilder code = new StringBuilder();
-                i++;
-                while (i < lines.length && !lines[i].trim().startsWith("```")) {
+                for (int i = start + 1; i < end && !lines[i].trim().startsWith("```"); i++) {
                     if (code.length() > 0) code.append('\n');
                     code.append(lines[i]);
-                    i++;
                 }
-                nodes.add(buildCodeSnippet(lang, code.toString()));
-                i++;
-                continue;
+                yield buildCodeSnippet(trimmed.substring(3).trim(), code.toString());
             }
-
-            // Blank line
-            if (trimmed.isEmpty()) {
-                flushParagraph(para, nodes, ctxRef);
-                i++;
-                continue;
-            }
-
-            // Horizontal rule
-            if (trimmed.matches("^(-{3,}|\\*{3,}|_{3,})$")) {
-                flushParagraph(para, nodes, ctxRef);
+            case RULE -> {
                 Separator sep = new Separator();
                 sep.getStyleClass().add("openui-separator");
                 AccessibilitySupport.markDecorative(sep);
-                nodes.add(sep);
-                i++;
-                continue;
+                yield sep;
             }
-
-            // Heading
-            if (trimmed.startsWith("#")) {
-                int level = 0;
-                while (level < trimmed.length() && level < 6 && trimmed.charAt(level) == '#') {
-                    level++;
-                }
-                if (level > 0 && level < trimmed.length() && trimmed.charAt(level) == ' ') {
-                    flushParagraph(para, nodes, ctxRef);
-                    String text = trimmed.substring(level + 1).trim();
-                    TextFlow tf = buildInlineFlow(text, ctxRef);
-                    tf.getStyleClass().addAll("openui-md-heading", "openui-md-h" + Math.min(level, 4));
-                    AccessibilitySupport.markHeading(tf, stripInlineSyntax(text), level);
-                    nodes.add(tf);
-                    i++;
-                    continue;
-                }
+            case HEADING -> {
+                int level = headingLevel(trimmed);
+                String text = trimmed.substring(level + 1).trim();
+                TextFlow tf = buildInlineFlow(text, ctxRef);
+                tf.getStyleClass().addAll("openui-md-heading", "openui-md-h" + Math.min(level, 4));
+                AccessibilitySupport.markHeading(tf, stripInlineSyntax(text), level);
+                yield tf;
             }
-
-            // GFM Pipe Table (header row + separator row)
-            if (i + 1 < lines.length && isTableHeader(lines[i], lines[i + 1])) {
-                flushParagraph(para, nodes, ctxRef);
-                List<String> headers = splitTableRow(lines[i]);
-                List<Pos> alignments = parseTableAlignments(lines[i + 1], headers.size());
-                i += 2;
+            case TABLE -> {
+                List<String> headers = splitTableRow(lines[start]);
+                List<Pos> alignments = parseTableAlignments(lines[start + 1], headers.size());
                 List<List<String>> rows = new ArrayList<>();
-                while (i < lines.length && !lines[i].trim().isEmpty() && lines[i].contains("|")) {
-                    rows.add(splitTableRow(lines[i]));
-                    i++;
-                }
-                nodes.add(buildMarkdownTable(headers, alignments, rows, ctxRef));
-                continue;
+                for (int i = start + 2; i < end; i++) rows.add(splitTableRow(lines[i]));
+                yield buildMarkdownTable(headers, alignments, rows, ctxRef);
             }
-
-            // Blockquote
-            if (trimmed.startsWith(">")) {
-                flushParagraph(para, nodes, ctxRef);
+            case QUOTE -> {
                 StringBuilder q = new StringBuilder();
-                while (i < lines.length && lines[i].trim().startsWith(">")) {
+                for (int i = start; i < end; i++) {
                     if (q.length() > 0) q.append('\n');
-                    String qt = lines[i].trim().substring(1).trim();
-                    q.append(qt);
-                    i++;
+                    q.append(lines[i].trim().substring(1).trim());
                 }
                 VBox quoteBox = new VBox(4, buildInlineFlow(q.toString(), ctxRef));
                 quoteBox.getStyleClass().add("openui-md-blockquote");
                 quoteBox.setAccessibleRoleDescription("quote");
-                nodes.add(quoteBox);
-                continue;
+                yield quoteBox;
             }
-
-            // Bullet or Ordered list (supporting nested indentation)
-            if (LIST_LINE_PATTERN.matcher(line).matches()) {
-                flushParagraph(para, nodes, ctxRef);
-                VBox listBox = new VBox(4);
-                listBox.getStyleClass().add("openui-md-list");
-                Map<Integer, Integer> orderedCounters = new HashMap<>();
-                while (i < lines.length) {
-                    Matcher lm = LIST_LINE_PATTERN.matcher(lines[i]);
-                    if (!lm.matches()) break;
-                    int indentSpaces = countIndentSpaces(lm.group(1));
-                    int depth = Math.min(6, indentSpaces / 2);
-                    // Reset deeper ordered counters when stepping back up
-                    final int curDepth = depth;
-                    orderedCounters.keySet().removeIf(d -> d > curDepth);
-
-                    boolean isOrdered = lm.group(3) != null;
-                    String markerText;
-                    if (isOrdered) {
-                        int nextNum = orderedCounters.getOrDefault(depth, 0) + 1;
-                        orderedCounters.put(depth, nextNum);
-                        markerText = nextNum + ".";
-                    } else {
-                        orderedCounters.remove(depth);
-                        markerText = switch (depth) {
-                            case 0 -> "\u2022";
-                            case 1 -> "\u25E6";
-                            default -> "\u25AA";
-                        };
-                    }
-                    String itemText = lm.group(4);
-                    listBox.getChildren().add(buildListRow(markerText, itemText, depth, ctxRef));
-                    i++;
-                }
-                nodes.add(listBox);
-                continue;
+            case LIST -> buildList(lines, start, end, ctxRef);
+            case PARAGRAPH -> {
+                StringBuilder para = new StringBuilder(trimmed);
+                for (int i = start + 1; i < end; i++) para.append(' ').append(lines[i].trim());
+                TextFlow tf = buildInlineFlow(para.toString(), ctxRef);
+                tf.getStyleClass().add("openui-md-paragraph");
+                yield tf;
             }
+            case BLANK -> throw new IllegalArgumentException("Blank lines have no node");
+        };
+    }
 
-            if (para.length() > 0) para.append(' ');
-            para.append(trimmed);
-            i++;
+    private static VBox buildList(String[] lines, int start, int end, AtomicReference<RenderContext> ctxRef) {
+        VBox listBox = new VBox(4);
+        listBox.getStyleClass().add("openui-md-list");
+        Map<Integer, Integer> orderedCounters = new HashMap<>();
+        for (int i = start; i < end; i++) {
+            Matcher lm = LIST_LINE_PATTERN.matcher(lines[i]);
+            if (!lm.matches()) throw new IllegalArgumentException("Expected a list item");
+            int depth = Math.min(6, countIndentSpaces(lm.group(1)) / 2);
+            orderedCounters.keySet().removeIf(d -> d > depth);
+            String markerText;
+            if (lm.group(3) != null) {
+                markerText = orderedCounters.merge(depth, 1, Integer::sum) + ".";
+            } else {
+                orderedCounters.remove(depth);
+                markerText = switch (depth) {
+                    case 0 -> "\u2022";
+                    case 1 -> "\u25E6";
+                    default -> "\u25AA";
+                };
+            }
+            listBox.getChildren().add(buildListRow(markerText, lm.group(4), depth, ctxRef));
         }
-
-        flushParagraph(para, nodes, ctxRef);
-        return nodes;
+        return listBox;
     }
 
     private static int countIndentSpaces(String ws) {
@@ -238,14 +279,6 @@ public final class MarkdownBuilder {
             n += (ws.charAt(i) == '\t') ? 2 : 1;
         }
         return n;
-    }
-
-    private static void flushParagraph(StringBuilder para, List<Node> nodes, AtomicReference<RenderContext> ctxRef) {
-        if (para.length() == 0) return;
-        TextFlow tf = buildInlineFlow(para.toString(), ctxRef);
-        tf.getStyleClass().add("openui-md-paragraph");
-        nodes.add(tf);
-        para.setLength(0);
     }
 
     private static HBox buildListRow(String bullet, String itemText, int depth, AtomicReference<RenderContext> ctxRef) {
