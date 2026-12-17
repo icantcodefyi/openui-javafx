@@ -463,7 +463,8 @@ final class FuzzRunner {
                 boolean typedHere = key != null && value != null && deepContains(value, typed);
                 expects.put(path, new Expect(path, expected, step, guard(text, path), counts,
                         typedHere ? key : null, typedHere ? typed : null, at(queuedHost, path),
-                        target != null ? componentKey(target) : null, new java.lang.ref.WeakReference<>(typedNode)));
+                        target != null ? componentKey(target) : null,
+                        new java.lang.ref.WeakReference<>(typedNode != null ? typedNode : target)));
             }
             if (key != null) anchored.removeIf(a -> a.key.equals(key));
             if (key != null && changed.isEmpty() && typed != null && !typed.isEmpty() && streaming) {
@@ -591,6 +592,13 @@ final class FuzzRunner {
                     // completing value literal may replace: "v" set by the host becomes an unset "v2".
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if ((Object) renamedItem(actual, e) instanceof Map<?, ?> renamed) {
+                    // A choice toggled while its name literal streamed keeps its state under the completed
+                    // name, which its control now carries. The next item may stream in under the old,
+                    // still incomplete name: "" becomes "v0", and a new item "" follows with its default.
+                    it.remove();
+                    moved.add(new Expect(e.path, renamed, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
                 } else if (itemsRemoved(actual, e.value)) {
                     // A redefinition that drops items drops their entries; the items it kept hold the user's values.
@@ -795,6 +803,32 @@ final class FuzzRunner {
         /** Whether actual holds expected's value for each of the given items. */
         static Object inner(Object value) {
             return value instanceof Map<?, ?> m && m.containsKey("value") ? m.get("value") : value;
+        }
+
+        /**
+         * The user's group value with the toggled item under the name its control carries now, when
+         * that name completes the old one and actual holds the user's value there; otherwise null.
+         */
+        Map<?, ?> renamedItem(Object actual, Expect e) {
+            if (e.typed != null || !((Object) e.typedNode.get() instanceof Node control) || control instanceof TextInputControl
+                    || !attached(control) || !(control.getUserData() instanceof String name)) return null;
+            if (!(inner(e.value) instanceof Map<?, ?> expected) || !(inner(actual) instanceof Map<?, ?> now)
+                    || expected.containsKey(name) || !now.containsKey(name)) return null;
+            var items = new LinkedHashMap<String, Object>();
+            String old = null;
+            for (var entry : expected.entrySet()) {
+                String item = String.valueOf(entry.getKey());
+                if (old == null && name.startsWith(item) && same(now.get(name), entry.getValue())) {
+                    old = item;
+                    items.put(name, entry.getValue());
+                } else items.put(item, entry.getValue());
+            }
+            if (old == null) return null;
+            Map<?, ?> value = e.value instanceof Map<?, ?> m && m.containsKey("value") ? Map.of("value", items) : items;
+            if (!covers(actual, value)) return null;
+            var toggles = userToggled.get(String.join("/", e.path));
+            if (toggles != null && toggles.containsKey(old)) toggles.put(name, toggles.remove(old));
+            return value;
         }
 
         /** Whether actual is expected without some of its items, and keeps the value of every item it still has. */

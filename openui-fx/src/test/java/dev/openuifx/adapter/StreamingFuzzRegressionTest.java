@@ -266,4 +266,52 @@ class StreamingFuzzRegressionTest {
                 push("\", \"te"),
                 flush());
     }
+
+    /** A range DatePicker redefined as "single" dropped focus while the user typed into its end date. */
+    @Test void rangeToSingleKeepsFocusInPicker() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"f\", Buttons([]), [FormControl(\"D\", d)])])\nd = DatePicker(\"d\", \"range\")\nd = DatePicker(\"d\""),
+                flush(),
+                type(1, 0, 0, "a"),
+                push(", \"single\")\n"),
+                flush());
+    }
+
+    /**
+     * A checkbox toggled while its name literal streamed keeps its value under the completed name,
+     * while the next item streams in under the old, empty name. This guards the fuzzer's check:
+     * the renderer was right, and the check took the new item for the toggled one.
+     */
+    @Test void toggledItemKeepsValueUnderCompletedName() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"f\", Buttons([]), [FormControl(\"L\", CheckBoxGroup(\"g\", [CheckBoxItem(\"A\", \"\", \""),
+                flush(),
+                toggle(0),
+                push("v0\"), CheckBoxItem(\"B\", \"\", \""),
+                flush());
+    }
+
+    /** A second, still streaming OptionCards on the same field had no type yet and narrowed the user's list to one value. */
+    @Test void streamingCardsOnSameFieldKeepMultipleSelection() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([OptionCards(\"n\", \"multiple\", [OptionCard(\"v0\", \"A\")]), Text"),
+                flush(),
+                toggle(0),
+                push("Content(\"x\"), OptionCards(\"n\", n"),
+                flush());
+    }
+
+    /**
+     * A second group whose name literal was still open with the same text made the first group's
+     * complete name provisional, and getState() showed the host's value instead of the user's toggle.
+     */
+    @Test void sameNameStreamingLaterLeavesCompleteFieldAlone() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"A\", CheckBoxGroup(\"g\", [CheckBoxItem(\"a\", \"\", \"v0\")])), Text"),
+                setState(map("f", map("g", map("value", map("v0", false))))),
+                flush(),
+                toggle(0),
+                push("Content(\"x\"), FormControl(\"B\", CheckBoxGroup(\"g"),
+                flush());
+    }
 }
