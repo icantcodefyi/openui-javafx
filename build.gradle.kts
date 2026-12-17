@@ -3,7 +3,7 @@ plugins {
 }
 allprojects {
     group = "com.github.icantcodefyi.openui-javafx"
-    version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0")
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.3.0-SNAPSHOT")
     repositories { mavenCentral() }
 }
 
