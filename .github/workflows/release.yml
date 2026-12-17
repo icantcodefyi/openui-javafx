@@ -45,10 +45,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Install JavaFX display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgtk-3-0t64
       - name: Collect Playground and platform JavaFX jars
         shell: bash
-        run: ./gradlew :examples:installDist
-      - name: Build and archive native app image
+        run: ./gradlew :examples:installDist -PreleaseVersion="$GITHUB_REF_NAME"
+      - name: Build, smoke test and archive native app image
         shell: python {0}
         env:
           TARGET: ${{ matrix.target }}
@@ -80,28 +85,34 @@ jobs:
           for jar in jars.glob("javafx-*.jar"):
               jar.rename(jars / "javafx" / jar.name)
           main_jar, = jars.glob("examples-*.jar")
+          version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          # macOS requires a positive major version even for 0.x tags.
+          app_version = os.environ["GITHUB_RUN_NUMBER"] if sys.platform == "darwin" and version.startswith("0.") else version
           subprocess.run([
               "jpackage", "--type", "app-image", "--dest", "images", "--name", name,
               "--input", jars, "--icon", icon, "--main-jar", main_jar.name,
               "--main-class", "dev.openuifx.examples.Playground",
               "--java-options", "--module-path=$APPDIR/javafx",
               "--java-options", "--add-modules=javafx.controls",
-              # macOS requires a positive first version number, even for v0.x tags.
-              "--app-version", os.environ["GITHUB_RUN_NUMBER"],
+              "--app-version", app_version,
           ], check=True)
+
+          windows = sys.platform == "win32"
+          app = Path("images") / (name + ".app" if sys.platform == "darwin" else name)
+          if sys.platform == "darwin":
+              launcher = app / "Contents/MacOS" / name
+          elif windows:
+              launcher = app / (name + ".exe")
+          else:
+              launcher = app / "bin" / name
+          display = ["xvfb-run", "-a"] if sys.platform == "linux" else []
+          subprocess.run([*display, launcher, "--smoke"], check=True, timeout=90)
 
           Path("release").mkdir()
           archive = "release/openui-fx-playground-" + os.environ["TARGET"]
           if sys.platform == "darwin":
-              app = Path("images") / (name + ".app")
-              if not os.access(app / "Contents/MacOS" / name, os.X_OK):
-                  raise RuntimeError("Missing macOS launcher")
               subprocess.run(["ditto", "-c", "-k", "--keepParent", app, archive + ".zip"], check=True)
           else:
-              windows = sys.platform == "win32"
-              launcher = name + ".exe" if windows else "bin/" + name
-              if not (Path("images") / name / launcher).is_file():
-                  raise RuntimeError("Missing launcher")
               shutil.make_archive(archive, "zip" if windows else "gztar", "images", name)
       - uses: actions/upload-artifact@v4
         with:

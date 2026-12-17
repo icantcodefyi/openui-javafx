@@ -28,7 +28,33 @@ In **Gallery**, search for `BarChart` to see a component beside its source. Swit
 
 ## Embed a view
 
-From another project, add `https://jitpack.io` as a repository and depend on `com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.1.0`; [docs/getting-started.md](docs/getting-started.md) has the Gradle and Maven files and a 40-line app (`./gradlew :examples-hello:run`). Inside this repository, add `implementation(project(":openui-fx-components"))` and enable the `javafx.controls` module. The components module brings in the core renderer. This example runs in a JavaFX application's `start` method.
+In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`.
+
+```kotlin
+plugins {
+    application
+    id("org.openjfx.javafxplugin") version "0.1.0"
+}
+
+repositories {
+    mavenCentral()
+    maven("https://jitpack.io") {
+        content { includeGroup("com.github.icantcodefyi.openui-javafx") }
+    }
+}
+
+java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
+javafx { version = "21.0.6"; modules("javafx.controls") }
+
+val openuiVersion = "v0.1.0"
+dependencies {
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
+}
+
+application { mainClass.set("HelloStream") }
+```
+
+Save this as `src/main/java/HelloStream.java` and run `./gradlew run`. See [Getting started](docs/getting-started.md) for Maven instructions.
 
 ```java
 import dev.openuifx.OpenUIView;
@@ -81,6 +107,17 @@ Call `view.setDark(true)` on the FX thread to switch to Graphite. The [core guid
 The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/components/ComponentBehaviorTest.java) calls `view.flush()` after each chunk on the FX thread to make the intermediate frames observable. The label reads `He` before the closing quote. It changes to `Hello` as the form appears. The next chunk supplies the City field. The test checks that `finish()` keeps that field mounted.
 
 ## Verification
+
+Run `./gradlew :examples:run --args=--smoke` to replay Cloud operations offline, check the shift log controls and exit. A successful run prints `SMOKE OK`. Release builds repeat this check with the packaged launcher before archiving.
+
+The independent [consumer-check](consumer-check/) project uses the same dependency coordinates with a local test version. From the repository root, run
+
+```sh
+./gradlew publishToMavenLocal -PreleaseVersion=consumer-test
+./gradlew -p consumer-check build run
+```
+
+It streams two chunks into an offscreen scene and checks the resulting label. On Linux without a display, prefix each JavaFX run with `xvfb-run -a`. CI uses Xvfb on Ubuntu and the native desktop on macOS and Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">

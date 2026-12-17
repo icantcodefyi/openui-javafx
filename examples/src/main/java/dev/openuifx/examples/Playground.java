@@ -5,6 +5,7 @@ import dev.openuifx.api.ToolProvider;
 import dev.openuifx.monid.MonidToolProvider;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -96,7 +97,7 @@ public final class Playground extends Application {
     private long nextTick, demoHoldUntil;
     private boolean pendingMountHighlight;
 
-    Playground() {
+    public Playground() {
         this(MonidToolProvider.fromEnv().orElse(null));
     }
 
@@ -153,7 +154,30 @@ public final class Playground extends Application {
         stage.setMinWidth(960);
         stage.setMinHeight(620);
         stage.show();
-        timer.start();
+        if (rawArgs.contains("--smoke")) {
+            smoke();
+            Platform.runLater(stage::close);
+        } else {
+            timer.start();
+        }
+    }
+
+    private void smoke() {
+        // Replay the seeded chunks without waiting for the transport clock.
+        while (cursor < source.length()) advance(chunkEnd(cursor));
+        root.applyCss();
+        root.layout();
+        if (view.getScene() != root.getScene() || view.isStreaming()
+                || !view.getErrors().isEmpty() || view.lookup(".openui-placeholder") != null) {
+            throw new IllegalStateException("Incomplete Cloud operations replay: " + view.getErrors());
+        }
+        if (!(view.lookup(".text-field") instanceof TextField note)
+                || !note.getText().contains("noon deployment")
+                || view.lookupAll(".button").stream().noneMatch(node ->
+                    node instanceof Button button && "Log handover".equals(button.getText()))) {
+            throw new IllegalStateException("Missing shift log controls");
+        }
+        System.out.println("SMOKE OK");
     }
 
     @Override public void stop() {
