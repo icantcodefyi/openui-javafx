@@ -243,6 +243,8 @@ public final class TableComponents {
                 AccessibilitySupport.setAccessibleText(grid, streaming ? "Table awaiting columns" : "Empty table");
                 grid.getColumnConstraints().clear();
                 HBox empty = emptyRow(state, streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]");
+                // Reserve the header band until the first Col resolves.
+                GridPane.setMargin(empty, streaming ? new Insets(33, 0, 0, 0) : null);
                 GridPane.setConstraints(empty, 0, 0, 1, 1);
                 children.add(empty);
                 ComponentSupport.reconcileNodes(grid.getChildren(), children);
@@ -284,6 +286,7 @@ public final class TableComponents {
             while (state.cells.size() > pageRows) state.cells.remove(state.cells.size() - 1);
             if (totalRows == 0) {
                 HBox empty = emptyRow(state, streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]");
+                GridPane.setMargin(empty, null);
                 GridPane.setConstraints(empty, 0, 1, cols.size(), 1);
                 children.add(empty);
             } else {

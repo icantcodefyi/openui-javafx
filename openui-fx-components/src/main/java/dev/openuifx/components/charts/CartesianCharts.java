@@ -397,6 +397,14 @@ public final class CartesianCharts {
         }
     }
 
+    private static double plotHeight(UINode node, RenderContext ctx, boolean empty) {
+        double height = ComponentSupport.num(node.props(), "height", 0);
+        // A partial numeric argument (e.g. 1, 19, 190) must not collapse the axes.
+        if (height > 0 && (!ctx.isStreaming() || height >= 100)) return height;
+        // Split the difference between the 190px minimum and 260px default.
+        return empty ? 225 : 260;
+    }
+
     // ── BarChart ─────────────────────────────────────────────────────────────
 
     public static final class BarChartComponent implements FxComponent {
@@ -442,9 +450,11 @@ public final class CartesianCharts {
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
             boolean isEmpty = !data.hasSamples();
 
+            double plotHeight = plotHeight(node, ctx, isEmpty);
+            empty.setPrefHeight(plotHeight);
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
-                populateCategoryNumberChart(chart, data, variant, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
+                populateCategoryNumberChart(chart, data, variant, xl, yl, plotHeight, ctx);
             }
             ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, xl, yl, "BAR PLOT"));
             String desc = ChartDataSupport.describe2D(
@@ -495,9 +505,11 @@ public final class CartesianCharts {
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
             boolean isEmpty = !data.hasSamples();
 
+            double plotHeight = plotHeight(node, ctx, isEmpty);
+            empty.setPrefHeight(plotHeight);
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
-                populateCategoryNumberChart(chart, data, variant.name(), xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
+                populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
             }
             ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, xl, yl, "LINE TRACE"));
             String desc = ChartDataSupport.describe2D(
@@ -547,9 +559,11 @@ public final class CartesianCharts {
             String yl = ComponentSupport.strOrNull(node.props(), "yLabel");
             boolean isEmpty = !data.hasSamples();
 
+            double plotHeight = plotHeight(node, ctx, isEmpty);
+            empty.setPrefHeight(plotHeight);
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
-                populateCategoryNumberChart(chart, data, variant.name(), xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
+                populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
             }
             ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
             String desc = ChartDataSupport.describe2D(

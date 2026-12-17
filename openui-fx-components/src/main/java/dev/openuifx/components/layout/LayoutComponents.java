@@ -104,6 +104,17 @@ public final class LayoutComponents {
         List<Node> rendered = new ArrayList<>(children.size());
         for (UINode child : children) {
             Node n = ctx.render(child);
+            // Unresolved children are omitted, but inline ids retain the source
+            // ordinal. Reserve one field and action row before a trailing status.
+            if (n instanceof Label && child.type().equals("TextContent") && pane instanceof ViewportVBox
+                    && pane.getStyleClass().contains("openui-card-inner")) {
+                boolean pending = ctx.isStreaming() && child == children.get(children.size() - 1)
+                        && child.key().endsWith("." + children.size());
+                if (pending != n.getStyleClass().contains("openui-pending-slot")) {
+                    ComponentSupport.setStyleFlag(n, "openui-pending-slot", pending);
+                    VBox.setMargin(n, pending ? new Insets(106 + gap, 0, 0, 0) : null);
+                }
+            }
             if (n != null) rendered.add(n);
         }
 
@@ -230,6 +241,8 @@ public final class LayoutComponents {
         String activeValue;
         boolean userInteracted;
         boolean streaming;
+        VBox root;
+        ScrollPane preview;
         Map<String, Integer> prevSizes;
         final FlowPane bar = new FlowPane(4, 4);
         final VBox body = new VBox(10);
@@ -243,6 +256,7 @@ public final class LayoutComponents {
             VBox root = new VBox(10);
             root.getStyleClass().add("openui-tabs");
             TabsState state = new TabsState();
+            state.root = root;
             state.bar.getStyleClass().add("openui-tabs-bar");
             state.bar.setAlignment(Pos.CENTER_LEFT);
             state.bar.setAccessibleRoleDescription("tab list");
@@ -269,6 +283,7 @@ public final class LayoutComponents {
             state.lastCtx = ctx;
 
             if (items.isEmpty()) {
+                releasePreview(state);
                 state.bar.getChildren().clear();
                 state.body.getChildren().clear();
                 return true;
@@ -292,6 +307,20 @@ public final class LayoutComponents {
                     }
                 }
                 if (state.prevSizes != null && ctx.isStreaming() && candidate != null) {
+                    // Auto-follow is temporary. Keep the measured default panel's
+                    // footprint, allowing taller previews to scroll until selected.
+                    if (!candidate.equals(state.activeValue) && state.preview == null && state.body.getHeight() > 0) {
+                        double height = state.body.getHeight();
+                        state.root.getChildren().remove(state.body);
+                        state.preview = new ScrollPane(state.body);
+                        state.preview.getStyleClass().add("openui-tab-preview");
+                        state.preview.setFitToWidth(true);
+                        state.preview.setFocusTraversable(false);
+                        state.preview.setMinHeight(height);
+                        state.preview.setPrefHeight(height);
+                        state.preview.setMaxHeight(height);
+                        state.root.getChildren().add(state.preview);
+                    }
                     state.activeValue = candidate;
                 }
                 state.prevSizes = nextSizes;
@@ -315,7 +344,15 @@ public final class LayoutComponents {
             return true;
         }
 
+        private void releasePreview(TabsState state) {
+            if (state.preview == null) return;
+            state.preview.setContent(null);
+            state.root.getChildren().set(1, state.body);
+            state.preview = null;
+        }
+
         private void renderTabs(TabsState state) {
+            if (!state.streaming || state.userInteracted) releasePreview(state);
             int count = state.lastItems.size();
             var barChildren = state.bar.getChildren();
             UINode activeItem = null;

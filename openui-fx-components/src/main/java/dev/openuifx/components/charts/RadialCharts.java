@@ -65,7 +65,7 @@ public final class RadialCharts {
             VBox body = new VBox(6, holder, legend);
             body.setAlignment(Pos.CENTER);
 
-            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(260);
             Label caption = ChartDataSupport.buildCaption(box);
 
             box.getChildren().addAll(body, empty, caption);
@@ -219,7 +219,7 @@ public final class RadialCharts {
             box.getStyleClass().add("openui-chart-container");
             box.setAlignment(Pos.CENTER);
 
-            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(250);
             Label caption = ChartDataSupport.buildCaption(box);
             box.getChildren().addAll(empty, caption);
             box.getProperties().put("openui.pie.empty", empty);
@@ -397,7 +397,7 @@ public final class RadialCharts {
             VBox body = new VBox(8, new ScaleToWidthPane(canvas), legend);
             body.setAlignment(Pos.CENTER);
 
-            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(220);
             Label caption = ChartDataSupport.buildCaption(box);
 
             box.getChildren().addAll(body, empty, caption);

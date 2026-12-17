@@ -16,6 +16,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.Region;
 
 import java.util.List;
 import java.util.Locale;
@@ -79,6 +80,8 @@ public final class FormComponents {
             if (btns != null) {
                 Node rendered = ctx.render(btns);
                 ComponentSupport.reconcileNodes(buttonsSlot.getChildren(), rendered != null ? List.of(rendered) : List.of());
+                // A Buttons call can arrive one chunk before its first Button.
+                buttonsSlot.setMinHeight(ctx.isStreaming() ? 35 : Region.USE_COMPUTED_SIZE);
                 buttonsSlot.setVisible(rendered != null);
                 buttonsSlot.setManaged(rendered != null);
             } else {

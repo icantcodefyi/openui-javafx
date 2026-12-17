@@ -46,7 +46,7 @@ public final class ScatterCharts {
             chart.setAnimated(false);
             chart.setPrefHeight(260);
             chart.getStyleClass().add("openui-chart");
-            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
+            StackPane empty = ChartDataSupport.buildEmptyPlaceholder(260);
             Label caption = ChartDataSupport.buildCaption(box);
 
             box.getChildren().addAll(chart, empty, caption);

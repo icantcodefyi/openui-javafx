@@ -317,7 +317,7 @@ public final class ChartDataSupport {
         box.getStyleClass().add("openui-chart-empty");
         box.setFocusTraversable(false);
         box.setMinHeight(48);
-        box.setPrefHeight(Math.min(80, height));
+        box.setPrefHeight(height);
         lbl.setWrapText(true);
         box.setMaxWidth(Double.MAX_VALUE);
         box.getProperties().put("openui.empty.label", lbl);

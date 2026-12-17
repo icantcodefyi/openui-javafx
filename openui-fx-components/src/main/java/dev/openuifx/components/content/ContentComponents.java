@@ -400,6 +400,13 @@ public final class ContentComponents {
         frame.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         AccessibilitySupport.setAccessibleText(frame, accessibleAlt);
 
+        // Keep the same bounding box through download, error and decode.
+        // ImageView preserves the intrinsic aspect ratio inside this box.
+        if (maxHeight > 0) {
+            frame.setMinHeight(maxHeight);
+            frame.setPrefHeight(maxHeight);
+            frame.setMaxHeight(maxHeight);
+        }
         boolean streaming = ctx.isStreaming();
         boolean truncated = ctx.isTruncated(src);
         Object prevSrc = frame.getProperties().get("openui.img.src");
@@ -433,13 +440,11 @@ public final class ContentComponents {
         if (maxHeight < 80) placeholder.setPadding(Insets.EMPTY);
 
         if (img == null) {
-            frame.setMinHeight(Math.min(120, maxHeight));
             AccessibilitySupport.setAccessibleHelp(frame, streaming ? "Image loading" : "Image unavailable");
             frame.getChildren().setAll(placeholder);
             return;
         }
 
-        frame.setMinHeight(Region.USE_COMPUTED_SIZE);
         ImageView view = new ImageView(img);
         view.setPreserveRatio(true);
         view.setSmooth(true);
