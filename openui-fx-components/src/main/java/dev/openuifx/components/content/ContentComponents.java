@@ -34,6 +34,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
@@ -681,6 +683,28 @@ public final class ContentComponents {
     // ── 20. CodeBlock ────────────────────────────────────────────────────────
 
     public static final class CodeBlockComponent implements FxComponent {
+        private static void highlight(TextFlow body, String language, String code) {
+            var children = body.getChildren();
+            var tokens = CodeTokenizer.tokenize(language, code);
+            List<Text> appended = new ArrayList<>();
+            // Keep existing runs attached, including an unfinished token growing at the end.
+            for (int i = 0; i < tokens.size(); i++) {
+                var token = tokens.get(i);
+                String style = "openui-code-" + token.kind();
+                if (i >= children.size()) {
+                    Text text = new Text(token.text());
+                    text.getStyleClass().add(style);
+                    appended.add(text);
+                } else {
+                    Text text = (Text) children.get(i);
+                    if (!text.getText().equals(token.text())) text.setText(token.text());
+                    if (!text.getStyleClass().contains(style)) text.getStyleClass().setAll(style);
+                }
+            }
+            if (!appended.isEmpty()) children.addAll(appended);
+            if (children.size() > tokens.size()) children.remove(tokens.size(), children.size());
+        }
+
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(0);
@@ -692,12 +716,10 @@ public final class ContentComponents {
             AccessibilitySupport.markDecorative(spacer);
             HBox.setHgrow(spacer, Priority.ALWAYS);
 
-            Label codeLbl = new Label();
-            codeLbl.getStyleClass().add("openui-codeblock-text");
-            codeLbl.setWrapText(true);
-            codeLbl.setAlignment(Pos.TOP_LEFT);
-            codeLbl.setMinHeight(Region.USE_PREF_SIZE);
-            codeLbl.setMaxWidth(Double.MAX_VALUE);
+            TextFlow body = new TextFlow();
+            body.getStyleClass().add("openui-codeblock-text");
+            body.setMinHeight(Region.USE_PREF_SIZE);
+            body.setMaxWidth(Double.MAX_VALUE);
 
             Button copyBtn = new Button("Copy");
             copyBtn.getStyleClass().add("openui-codeblock-copy");
@@ -705,7 +727,7 @@ public final class ContentComponents {
             copyBtn.setOnAction(e -> {
                 try {
                     ClipboardContent cc = new ClipboardContent();
-                    cc.putString(codeLbl.getText());
+                    cc.putString(body.getAccessibleText());
                     Clipboard.getSystemClipboard().setContent(cc);
                     copyBtn.setText("Copied!");
                     PauseTransition pt = new PauseTransition(Duration.seconds(1.5));
@@ -720,9 +742,9 @@ public final class ContentComponents {
             header.getStyleClass().add("openui-codeblock-header");
             header.setAlignment(Pos.CENTER_LEFT);
 
-            box.getChildren().addAll(header, codeLbl);
+            box.getChildren().addAll(header, body);
             box.getProperties().put("openui.code.lang", langLbl);
-            box.getProperties().put("openui.code.body", codeLbl);
+            box.getProperties().put("openui.code.body", body);
             box.getProperties().put("openui.code.copy", copyBtn);
             update(box, node, ctx);
             return box;
@@ -732,18 +754,21 @@ public final class ContentComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             Label langLbl = (Label) box.getProperties().get("openui.code.lang");
-            Label codeLbl = (Label) box.getProperties().get("openui.code.body");
+            TextFlow body = (TextFlow) box.getProperties().get("openui.code.body");
             Button copyBtn = (Button) box.getProperties().get("openui.code.copy");
-            if (langLbl == null || codeLbl == null) return false;
+            if (langLbl == null || body == null) return false;
             String lang = ComponentSupport.str(node.props(), "language", "text");
             String code = ComponentSupport.str(node.props(), "codeString", "");
-            langLbl.setText(lang.toUpperCase());
+            String heading = lang.toUpperCase(Locale.ROOT);
+            boolean languageChanged = !heading.equals(langLbl.getText());
+            ComponentSupport.setText(langLbl, heading);
             AccessibilitySupport.setAccessibleText(langLbl, lang);
-            if (!Objects.equals(codeLbl.getText(), code)) {
-                codeLbl.setText(code);
+            if (languageChanged || !code.equals(body.getAccessibleText())) {
+                highlight(body, lang, code);
+                body.setAccessibleText(code);
             }
-            codeLbl.setAccessibleRole(AccessibleRole.TEXT);
-            codeLbl.setAccessibleRoleDescription(lang + " code block");
+            body.setAccessibleRole(AccessibleRole.TEXT);
+            body.setAccessibleRoleDescription(lang + " code block");
             if (copyBtn != null) {
                 AccessibilitySupport.setAccessibleText(copyBtn, "Copy " + lang + " code");
             }

@@ -174,6 +174,73 @@ class StreamingFormTest {
         });
     }
 
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void replacingFocusedInputPreservesSelectionAcrossPulses(boolean mask) throws InterruptedException {
+        show("root = Stack([Input(\"other\"), Input(\"x\",\"Name\",\"" + (mask ? "" : "pa"), ".openui-input");
+        runOnFxAndWait(() -> {
+            control = view.lookupAll(selector).stream().filter(n -> n != control).findFirst().orElseThrow();
+            control.requestFocus();
+            var old = (TextInputControl) control;
+            assertEquals(!mask, old instanceof PasswordField);
+            old.replaceSelection("Ada");
+            old.selectRange(3, 1);
+            for (char c : ((mask ? "password" : "th") + "\")])").toCharArray()) {
+                view.push(String.valueOf(c));
+                view.flush();
+            }
+            view.applyCss();
+            view.layout();
+            assertNull(old.getScene());
+            control = view.lookupAll(selector).stream()
+                    .filter(n -> "Name".equals(((TextInputControl) n).getPromptText())).findFirst().orElseThrow();
+        });
+        Thread.sleep(180);
+        runOnFxAndWait(() -> {
+            var field = (TextInputControl) control;
+            assertSame(field, stage.getScene().getFocusOwner());
+            assertEquals(mask, field instanceof PasswordField);
+            assertEquals("Ada", field.getText());
+            assertEquals(3, field.getAnchor());
+            assertEquals(1, field.getCaretPosition());
+        });
+    }
+
+    @Test void passwordTypeArrivingInOneChunkKeepsCaretAndFocus() {
+        show("root = Stack([Input(\"secret\", \"Enter secret\"", ".openui-input");
+        runOnFxAndWait(() -> {
+            type("myPass");
+            assertTrue(control.lookupAll(".text").stream().anyMatch(n ->
+                    n instanceof javafx.scene.text.Text text && "••••••".equals(text.getText())));
+            assertNull(control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            view.push(", \"password\")])");
+            view.finish();
+            view.flush();
+            view.applyCss();
+            view.layout();
+            control = assertInstanceOf(PasswordField.class, view.lookup(selector));
+            assertFocus();
+            var password = (PasswordField) control;
+            assertEquals("myPass", password.getText());
+            assertEquals(6, password.getCaretPosition());
+        });
+    }
+
+    @Test void ambiguousPhonePrefixMasksUntilResolvedWithoutReplacingField() {
+        show("root = Stack([Input(\"tel\", \"Phone\", \"p", ".openui-input");
+        runOnFxAndWait(() -> {
+            assertFalse(control instanceof PasswordField);
+            type("123");
+            var field = (TextInputControl) control;
+            field.selectRange(1, 3);
+            assertTrue(field.lookupAll(".text").stream().anyMatch(n ->
+                    n instanceof javafx.scene.text.Text text && "•••".equals(text.getText())));
+            finish("hone\")])");
+            assertEquals("23", field.getSelectedText());
+            assertTrue(field.lookupAll(".text").stream().anyMatch(n ->
+                    n instanceof javafx.scene.text.Text text && "123".equals(text.getText())));
+        });
+    }
+
     @Test void passwordPrefixMasksTypingAndPreservesSelection() {
         String prefix = "root = Stack([Input(\"pw\",\"Enter\",\"pass";
         String suffix = "word\")])";

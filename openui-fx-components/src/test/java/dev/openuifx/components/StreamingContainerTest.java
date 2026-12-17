@@ -47,6 +47,29 @@ class StreamingContainerTest {
         if (expected == 1) assertInstanceOf(VBox.class, previous);
     }
 
+    @Test void longActionLabelsWrapWithoutEllipsis() {
+        runOnFxAndWait(() -> {
+            String label = "Confirm the reservation and proceed to payment";
+            for (int width : List.of(240, 320, 640)) {
+                for (String container : List.of("Stack", "Buttons")) {
+                    OpenUIView view = view();
+                    new Scene(view, width, 320);
+                    view.setText("root = " + container + "([Button(\"" + label + "\")])");
+                    view.flush();
+                    view.applyCss();
+                    view.layout();
+                    Button button = (Button) view.lookup(".openui-btn");
+                    var text = (javafx.scene.text.Text) button.lookup(".text");
+                    assertEquals(label, button.getAccessibleText());
+                    assertEquals(label, text.getText(), container + width);
+                    assertTrue(button.getWidth() <= width, container + width + " " + button.getBoundsInParent() + " parent " + button.getParent().getLayoutBounds());
+                    assertEquals(width < 640, button.getHeight() > button.prefHeight(-1) + 2,
+                            container + width + " " + button.getBoundsInParent());
+                }
+            }
+        });
+    }
+
     @Test void narrowButtonsWrapAtPreferredWidthInSourceOrder() {
         runOnFxAndWait(() -> {
             OpenUIView view = view();

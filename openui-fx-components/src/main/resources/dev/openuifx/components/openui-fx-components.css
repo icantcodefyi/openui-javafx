@@ -671,10 +671,16 @@
 .openui-codeblock-text {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 12px;
-    -fx-text-fill: -oui-code-fg;
     -fx-padding: 10 14 12 14;
-    -fx-alignment: top-left;
 }
+.openui-code-plain { -fx-fill: -oui-code-fg; }
+.openui-code-keyword { -fx-fill: derive(-oui-accent, 55%); }
+.openui-code-string { -fx-fill: derive(-oui-success, 85%); }
+.openui-code-number { -fx-fill: derive(-oui-info, 90%); }
+.openui-dark .openui-code-string, .openui-fx.dark .openui-code-string { -fx-fill: -oui-success; }
+.openui-dark .openui-code-number, .openui-fx.dark .openui-code-number { -fx-fill: -oui-info; }
+.openui-code-comment { -fx-fill: -oui-code-muted; }
+.openui-code-punctuation { -fx-fill: derive(-oui-code-muted, 35%); }
 
 /* Images — drafted plate frames */
 .openui-image-frame {
