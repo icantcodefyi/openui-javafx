@@ -8,6 +8,16 @@ Interactive native JavaFX playground for streaming, inspecting, and testing Open
 ./gradlew :examples:run
 ```
 
+## Paste & stream
+
+Try your own OpenUI Lang. Click **Paste & stream** in the sidebar or press **`⌘4`** (`Ctrl+4`), then type or paste into the source pane. It starts with a small example.
+
+- **Render** draws the whole program at once.
+- **Stream** feeds it to the renderer in chunks, the way a model sends it. Pick the chunk size (1 to 256 characters) and the rate (20 to 3200 characters per second). You can change both while it runs.
+- **Stop** keeps the partial view. **Restart** streams again from the start.
+
+Diagnostics appear under the source with line numbers. Click one to select its line. No API key is needed.
+
 ## Presentation mode (60-second demo reel)
 
 Hides sidebar and toolbar chrome, locks speed to `1×`, and automatically plays demo sheets `01 → 06` with a brief hold between sheets for clean screen recording:
@@ -28,13 +38,15 @@ You can also toggle presentation mode at any time inside the app with **`⌘P`**
 | --- | --- |
 | `Space` | Play / pause replay |
 | `.` | Step one chunk |
-| `⌘R` / `Ctrl+R` | Restart active sheet |
+| `⌘R` / `Ctrl+R` | Restart active sheet or pasted stream |
 | `⌘[` / `⌘]` | Previous / next sheet or component |
 | `⌘P` / `Ctrl+P` | Toggle presentation mode (`01 → 06`) |
-| `⌘1` / `⌘2` / `⌘3` | Switch Replay / Gallery / Live |
+| `⌘1` / `⌘2` / `⌘3` / `⌘4` | Switch Replay / Gallery / Live / Paste & stream |
+| `⌘Enter` / `Ctrl+Enter` | Render pasted source |
+| `⇧⌘Enter` / `Ctrl+Shift+Enter` | Stream or stop pasted source |
 | `⌘K` / `Ctrl+K` | Search 82 components |
 | `⌘D` / `Ctrl+D` | Toggle Paper / Graphite theme |
-| `Esc` | Close settings or exit presentation mode |
+| `Esc` | Close settings, exit presentation mode or stop a pasted stream |
 
 ## Live LLM mode
 

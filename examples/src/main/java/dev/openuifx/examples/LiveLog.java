@@ -339,16 +339,6 @@ final class LiveLog {
         }
     }
 
-    private static String clean(String raw) {
-        String text = raw.stripLeading();
-        if (text.startsWith("```")) {
-            int newline = text.indexOf('\n');
-            if (newline < 0) return "";
-            text = text.substring(newline + 1);
-        }
-        return text.replaceFirst("`{1,3}\\s*$", "").stripTrailing();
-    }
-
     private HBox errorBox(String message) {
         var error = label(message, "error");
         error.setWrapText(true);
@@ -358,10 +348,8 @@ final class LiveLog {
     /** Multiple SSE events may arrive in one FX pulse. Reconcile their combined text once. */
     void drain(boolean finish) {
         if (!dirty && !finish) return;
-        String next = clean(raw.toString());
-        String delta = next.startsWith(source) ? next.substring(source.length())
-                : next.length() > source.length() ? next.substring(source.length()) : "";
-        app.receive(delta, next, finish);
+        String next = Fences.clean(raw.toString(), finish);
+        app.receive(next.substring(source.length()), next, finish);
         source = next;
         dirty = false;
     }

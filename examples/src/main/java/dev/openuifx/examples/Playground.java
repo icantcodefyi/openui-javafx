@@ -25,7 +25,7 @@ import static dev.openuifx.examples.SheetUI.*;
 
 /** Native Playground. The same scene is used by the desktop launcher and Screenshots. */
 public final class Playground extends Application {
-    enum Mode { REPLAY, GALLERY, LIVE }
+    enum Mode { REPLAY, GALLERY, LIVE, PASTE }
     record Demo(String name, String file) {
         String source() {
             try (var in = Objects.requireNonNull(Playground.class.getResourceAsStream("demos/" + file + ".openui"))) {
@@ -45,7 +45,7 @@ public final class Playground extends Application {
             new Demo("Workstations", "06-product-catalog"),
             new Demo("Live data via Monid", "07-monid-live-data"));
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
-    private static final String MOD = System.getProperty("os.name").startsWith("Mac") ? "⌘" : "Ctrl+";
+    static final String MOD = System.getProperty("os.name").startsWith("Mac") ? "⌘" : "Ctrl+";
     private static final long DEMO_HOLD_NANOS = 2_400_000_000L;
 
     private final BorderPane root = style(new BorderPane(), "sheet");
@@ -83,6 +83,13 @@ public final class Playground extends Application {
     private final Random chunks = new Random(42);
     private final TapePosition position = new TapePosition(this::seek);
     private final LiveLog live;
+    private final PasteBench bench = new PasteBench(this, this::toggleTape);
+    private final VBox pasteGuide = style(new VBox(5,
+            label("CONTROLS", "micro", "muted"),
+            keymapRow(MOD + "↵", "Render"),
+            keymapRow("⇧" + MOD + "↵", "Stream / stop"),
+            keymapRow(MOD + "R", "Restart stream"),
+            keymapRow("Esc", "Stop")), "sidebar-guide");
     private final AnimationTimer timer = new AnimationTimer() {
         @Override public void handle(long now) { pulse(now); }
     };
@@ -177,6 +184,13 @@ public final class Playground extends Application {
                     node instanceof Button button && "Log handover".equals(button.getText()))) {
             throw new IllegalStateException("Missing shift log controls");
         }
+        switchMode(Mode.PASTE);
+        root.applyCss();
+        root.layout();
+        if (view.getScene() != root.getScene() || !view.getErrors().isEmpty()
+                || view.lookup(".openui-placeholder") != null) {
+            throw new IllegalStateException("Incomplete Paste & stream example: " + view.getErrors());
+        }
         System.out.println("SMOKE OK");
     }
 
@@ -201,6 +215,7 @@ public final class Playground extends Application {
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), width < 1180);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("playground.css")).toExternalForm());
         tape.prefWidthProperty().bind(scene.widthProperty().multiply(.30));
+        ((Region) bench.pane()).prefWidthProperty().bind(scene.widthProperty().multiply(.34));
         scene.widthProperty().addListener((o, old, w) -> updateResponsive(w.doubleValue(), scene.getHeight()));
         scene.heightProperty().addListener((o, old, h) -> updateResponsive(scene.getWidth(), h.doubleValue()));
         updateResponsive(width, height);
@@ -217,6 +232,7 @@ public final class Playground extends Application {
                 case REPLAY -> "Replay";
                 case GALLERY -> "Gallery";
                 case LIVE -> "Live";
+                case PASTE -> "Paste & stream";
             };
             String sc = MOD + (m.ordinal() + 1);
             Button b = navButton(name, sc, name + " · " + sc, () -> switchMode(m), "nav", "mode-nav");
@@ -298,16 +314,28 @@ public final class Playground extends Application {
         if (e.getCode() == KeyCode.ESCAPE) {
             if (plot.closeSettings()) { e.consume(); return; }
             if (presenting) { exitPresentation(); e.consume(); return; }
+            if (mode == Mode.PASTE && bench.streaming()) { bench.stop(); e.consume(); return; }
         }
         if (e.isShortcutDown()) {
             switch (e.getCode()) {
                 case DIGIT1 -> { if (presenting) exitPresentation(); switchMode(Mode.REPLAY); }
                 case DIGIT2 -> { if (presenting) exitPresentation(); switchMode(Mode.GALLERY); }
                 case DIGIT3 -> { if (presenting) exitPresentation(); switchMode(Mode.LIVE); }
+                case DIGIT4 -> { if (presenting) exitPresentation(); switchMode(Mode.PASTE); }
+                case ENTER -> {
+                    if (mode != Mode.PASTE) return;
+                    if (!e.isShiftDown()) bench.render();
+                    else if (bench.streaming()) bench.stop();
+                    else bench.stream();
+                }
                 case D -> theme();
                 case K -> find();
                 case P -> togglePresentation();
-                case R -> { if (mode == Mode.REPLAY) restart(); else return; }
+                case R -> {
+                    if (mode == Mode.REPLAY) restart();
+                    else if (mode == Mode.PASTE) bench.stream();
+                    else return;
+                }
                 case OPEN_BRACKET -> { if (!stepSheet(-1)) return; }
                 case CLOSE_BRACKET -> { if (!stepSheet(1)) return; }
                 default -> { return; }
@@ -350,6 +378,9 @@ public final class Playground extends Application {
         controlsGuide.setVisible(tall);
         controlsGuide.setManaged(tall);
         live.setGuideVisible(tall);
+        pasteGuide.setVisible(tall);
+        pasteGuide.setManaged(tall);
+        bench.compact(compact);
     }
 
     void togglePresentation() {
@@ -399,12 +430,15 @@ public final class Playground extends Application {
 
     private void toggleTape() {
         boolean open = root.getRight() == null;
-        root.setRight(open ? tape : null);
+        root.setRight(open ? sourcePane() : null);
         showSource.setManaged(!open);
         showSource.setVisible(!open);
     }
 
-    private void toolbar(Node... items) {
+    private Node sourcePane() { return mode == Mode.PASTE ? bench.pane() : tape; }
+    private SourceTape activeTape() { return mode == Mode.PASTE ? bench.tape() : tape; }
+
+    void toolbar(Node... items) {
         var bar = style(row(6, items), "toolbar");
         if (!presenting) {
             bar.getChildren().add(showSource);
@@ -431,8 +465,10 @@ public final class Playground extends Application {
         plot.closeSettings();
         plot.clearHighlight();
         dismissNotice();
-        if (mode == next && mode == Mode.LIVE) return;
+        if (mode == next && (mode == Mode.LIVE || mode == Mode.PASTE)) return;
+        if (mode == Mode.PASTE && next != mode) bench.leave();
         mode = next;
+        if (root.getRight() != null) root.setRight(sourcePane());
         find.setVisible(mode != Mode.GALLERY);
         find.setManaged(find.isVisible());
         modes.forEach((m, b) -> b.pseudoClassStateChanged(ACTIVE, next == m));
@@ -463,7 +499,57 @@ public final class Playground extends Application {
                 center.setBottom(live.composer());
                 live.show();
             }
+            case PASTE -> {
+                if (root.getRight() == null) toggleTape();
+                index.getChildren().addAll(label("YOUR PROGRAM", "micro", "section"),
+                        style(wrapped("Paste OpenUI Lang on the right. Render it at once, or stream it "
+                                + "as a model would."), "inset"), gap(), pasteGuide);
+                bench.show();
+            }
         }
+    }
+
+    private static Label wrapped(String text) {
+        var label = label(text, "muted", "guide-copy");
+        label.setWrapText(true);
+        label.setMaxWidth(224);
+        return label;
+    }
+
+    void dock(Node bar) {
+        bottomDock.getChildren().setAll(noticeBar, bar);
+        center.setBottom(bottomDock);
+    }
+
+    OpenUIView pasteView(String source, String pace) {
+        plot.clearHighlight();
+        dismissNotice();
+        strip.clear();
+        plot.content.getChildren().setAll(begin(source));
+        plot.paper.setVvalue(0);
+        strip.title("BENCH", "PASTE & STREAM", pace);
+        return view;
+    }
+
+    void pasteEmpty(String pace) {
+        meter = null;
+        plot.clearHighlight();
+        dismissNotice();
+        strip.clear();
+        strip.title("BENCH", "PASTE & STREAM", pace);
+        plot.content.getChildren().setAll(style(new VBox(10,
+                label("00  /  EMPTY SHEET", "micro", "muted"),
+                label("Paste a program to plot it", "heading"),
+                label("Or restore the example above the editor.", "muted")), "empty"));
+    }
+
+    void pasteTitle(String pace) {
+        if (mode == Mode.PASTE) strip.title("BENCH", "PASTE & STREAM", pace);
+    }
+
+    void pausePaste() {
+        if (meter != null) meter.pause();
+        plot.clearHighlight();
     }
 
     private void buildReplayToolbar() {
@@ -507,14 +593,14 @@ public final class Playground extends Application {
         pendingMountHighlight = false;
         meter = new StreamMeter((id, node) -> pendingMountHighlight = true);
         view = meter.view();
-        if (mode == Mode.REPLAY) view.setToolProvider(tools);
+        if (mode == Mode.REPLAY || mode == Mode.PASTE) view.setToolProvider(tools);
         view.setDark(dark);
         view.setAssistantListener((message, context, fields) -> {
             String text = message + (fields == null || fields.isEmpty() ? "" : "   " + fields);
             showNotice(text);
         });
         view.setUrlOpener(url -> getHostServices().showDocument(url));
-        tape.show("", true);
+        activeTape().show("", true);
         meter.start(replay);
         return view;
     }
@@ -539,6 +625,7 @@ public final class Playground extends Application {
 
     void pulse(long now) {
         if (mode == Mode.LIVE) live.drain(false);
+        if (mode == Mode.PASTE) bench.tick(now);
         if (mode == Mode.REPLAY && !paused) {
             if (cursor < source.length() && now >= nextTick) {
                 long period = (long) (50_000_000 / speed);
@@ -559,7 +646,7 @@ public final class Playground extends Application {
                 }
             }
         }
-        strip.refresh(meter, mode != Mode.GALLERY);
+        strip.refresh(meter, timed());
     }
 
     private int chunkEnd(int start) {
@@ -653,11 +740,16 @@ public final class Playground extends Application {
 
     void receive(String delta, String text, boolean finish) {
         if (!delta.isEmpty()) view.push(delta);
+        reflect(delta, text, finish);
+    }
+
+    /** Commits the frame and updates the instruments for a delta the view already holds. */
+    void reflect(String delta, String text, boolean finish) {
         if (finish) view.finish();
         view.flush();
         meter.read(delta, text, finish);
-        tape.show(text, !finish);
-        strip.refresh(meter, mode != Mode.GALLERY);
+        activeTape().show(text, !finish);
+        strip.refresh(meter, timed());
         if (finish) {
             plot.clearHighlight();
         } else {
@@ -665,9 +757,13 @@ public final class Playground extends Application {
         }
     }
 
+    private boolean timed() {
+        return mode != Mode.GALLERY && (mode != Mode.PASTE || bench.timed());
+    }
+
     private void syncPlotHighlight() {
         if (meter == null || mode == Mode.GALLERY) return;
-        String activeId = tape.activeStatement();
+        String activeId = activeTape().activeStatement();
         if (activeId == null || activeId.isEmpty()) activeId = meter.lastTouchedStatement();
         Node target = meter.nodeForStatement(activeId);
         if (target != null && activeId != null && !activeId.isEmpty()) {
@@ -682,8 +778,8 @@ public final class Playground extends Application {
     void measuredLayout() {
         if (meter != null) {
             meter.layout(view);
-            strip.refresh(meter, mode != Mode.GALLERY);
-            if (mode == Mode.REPLAY && cursor < source.length()) {
+            strip.refresh(meter, timed());
+            if (mode == Mode.REPLAY && cursor < source.length() || mode == Mode.PASTE && bench.streaming()) {
                 syncPlotHighlight();
             }
         }
