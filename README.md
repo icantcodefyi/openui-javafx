@@ -14,7 +14,7 @@ OpenUI/FX renders streaming [OpenUI Lang](https://github.com/thesysdev/openui) a
 
 ## Run the Playground
 
-[Download v0.4.1](https://github.com/icantcodefyi/openui-javafx/releases/tag/v0.4.1) for macOS (Apple silicon), Windows x64 or Linux x64. The [releases page](https://github.com/icantcodefyi/openui-javafx/releases) lists all builds.
+[Download v0.4.2](https://github.com/icantcodefyi/openui-javafx/releases/tag/v0.4.2) for macOS (Apple silicon), Windows x64 or Linux x64. The [releases page](https://github.com/icantcodefyi/openui-javafx/releases) lists all builds.
 
 To run from source, use JDK 17 and a desktop session. Gradle downloads JavaFX 21.0.6 and the parser on the first build.
 
@@ -61,7 +61,7 @@ For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 495 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 541 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -97,7 +97,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
-val openuiVersion = "v0.4.1"
+val openuiVersion = "v0.4.2"
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
 }
@@ -157,7 +157,7 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Component snapshots need a desktop toolkit.
 
-**495 tests passed locally** across `openui-fx` (220), `openui-fx-components` (223), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). Set `MONID_API_KEY` for one more live test. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**541 tests passed locally** across `openui-fx` (230), `openui-fx-components` (259), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). Set `MONID_API_KEY` for one more live test. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 ### Conformance fixtures
 
