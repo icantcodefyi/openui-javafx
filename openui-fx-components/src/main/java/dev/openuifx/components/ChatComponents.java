@@ -1,6 +1,7 @@
 package dev.openuifx.components;
 
 import dev.openuifx.ChatLibrary;
+import dev.openuifx.OpenUIView;
 import dev.openuifx.api.*;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.MarkdownBuilder;
@@ -18,10 +19,36 @@ import java.util.Set;
 
 import static dev.openuifx.components.support.ComponentSupport.*;
 
-/** Native renderers for the Card-rooted OpenUI chat catalog. */
+/**
+ * JavaFX renderers for the chat catalog, where every reply has a {@code Card} root.
+ *
+ * <pre>{@code
+ * OpenUIView chat = ChatComponents.createView();
+ * chat.setAssistantListener((message, context, form) -> sendToModel(message));
+ * // System prompt for the model: ChatLibrary.prompt()
+ * }</pre>
+ */
 public final class ChatComponents {
     private ChatComponents() {}
 
+    /**
+     * Creates a view that parses the chat library and renders it with these components.
+     * Same as {@code new OpenUIView(ChatLibrary.load(), createRegistry())}.
+     *
+     * @return a new, empty view; call it on the JavaFX application thread
+     * @since 0.4.5
+     */
+    public static OpenUIView createView() {
+        return new OpenUIView(ChatLibrary.load(), createRegistry());
+    }
+
+    /**
+     * Returns a new registry with the 84 chat components: 80 shared with the standard
+     * registry, without {@code Stack} and {@code Modal}, plus the chat card, text, sections
+     * and follow-ups.
+     *
+     * @return a registry the caller may extend
+     */
     public static ComponentRegistry createRegistry() {
         var standard = StandardComponents.createRegistry();
         var chat = new ComponentRegistry();

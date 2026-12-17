@@ -302,6 +302,8 @@ String prompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet
 
 Override a renderer by registering it under an existing name before creating the view. For a new name, use `spec.extend().add("StatusReadout", definition).build()` with an OpenUI component definition. Use the extended spec for both `prompt()` and `library()`.
 
+The [custom components guide](docs/custom-components.md) builds a tested rating widget, and the [architecture guide](docs/architecture.md) explains how text becomes controls and where to change what.
+
 ```java
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;

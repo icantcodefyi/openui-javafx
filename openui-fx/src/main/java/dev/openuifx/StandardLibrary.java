@@ -8,7 +8,15 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
-/** The immutable 82-component React UI catalog. JavaFX renderers are registered separately. */
+/**
+ * The standard catalog of 82 components, shared by the system prompt and the parser.
+ * Render it with {@code StandardComponents.createRegistry()} from {@code openui-fx-components}.
+ *
+ * <pre>{@code
+ * OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+ * String systemPrompt = StandardLibrary.prompt();
+ * }</pre>
+ */
 public final class StandardLibrary {
     private StandardLibrary() {}
 
@@ -17,8 +25,25 @@ public final class StandardLibrary {
         static final Library LIBRARY = Program.library(JSON);
     }
 
+    /**
+     * Returns the parsed library, shared and immutable.
+     *
+     * @return the standard library
+     */
     public static Library load() { return Catalog.LIBRARY; }
+
+    /**
+     * Returns the library as JSON. Extend it with {@code LibrarySpec.fromJson(spec()).extend()}.
+     *
+     * @return the spec JSON
+     */
     public static String spec() { return Catalog.JSON; }
+
+    /**
+     * Returns the system prompt that teaches a model this library.
+     *
+     * @return the prompt text
+     */
     public static String prompt() { return resource("prompt.txt"); }
 
     static String resource(String name) {

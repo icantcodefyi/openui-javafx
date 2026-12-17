@@ -4,7 +4,15 @@ import com.openui.lang.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/** Writes evaluated elements or lang-core JSON element trees (including expression nodes). */
+/**
+ * Writes OpenUI Lang source from an evaluated element or a lang-core JSON element tree.
+ * A JSON tree keeps expressions and action calls. An evaluated element has lost them.
+ *
+ * <pre>{@code
+ * String source = OpenUISerializer.serialize(spec.library(), root);
+ * view.setText(source);
+ * }</pre>
+ */
 public final class OpenUISerializer {
     private final Library library;
     private final Map<String, String> statements = new LinkedHashMap<>();
@@ -21,12 +29,25 @@ public final class OpenUISerializer {
         if (actions != null) calls.addAll(actions.getKeys());
     }
 
-    /** Writes the root first, then named descendants in dependency order. */
+    /**
+     * Writes the root first, then named descendants in dependency order.
+     *
+     * @param library the library that defines the components
+     * @param root    an evaluated element or a JSON element tree
+     * @return OpenUI Lang source
+     */
     public static String serialize(Library library, OpenUIValue root) {
         return serialize(library, root, OpenUIObject.Companion.getEmpty());
     }
 
-    /** Appends non-null state declarations. Evaluated values cannot recover the original expressions. */
+    /**
+     * Writes the program and appends a declaration for each non-null state value.
+     *
+     * @param library the library that defines the components
+     * @param root    an evaluated element or a JSON element tree
+     * @param state   values keyed by {@code $name}
+     * @return OpenUI Lang source
+     */
     public static String serialize(Library library, OpenUIValue root, OpenUIObject state) {
         var writer = new OpenUISerializer(library);
         String expression = writer.element(root, true);

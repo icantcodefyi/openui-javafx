@@ -14,6 +14,15 @@ dependencies {
     // Monocle 17 runs on JDK 17. The 21 artifact requires a newer JVM.
     testRuntimeOnly("org.testfx:openjfx-monocle:17.0.10")
 }
+tasks.javadoc {
+    // The reference covers the host and component APIs. The adapter package is internal.
+    exclude("dev/openuifx/adapter/**")
+    // Every public type and member in the reference needs a comment.
+    with(options as StandardJavadocDocletOptions) {
+        addBooleanOption("Xdoclint:all,-missing", false)
+        addBooleanOption("Xdoclint:all", true)
+    }
+}
 tasks.test {
     useJUnitPlatform()
     inputs.file(rootProject.file("docs/monid.md"))

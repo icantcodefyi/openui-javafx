@@ -1,5 +1,7 @@
 package dev.openuifx.components;
 
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.components.buttons.ButtonComponents;
 import dev.openuifx.components.cards.CardComponents;
@@ -16,11 +18,21 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Entry point for the complete 82-component OpenUI Standard Library for native JavaFX.
+ * JavaFX renderers for all 82 components of the OpenUI standard library.
  *
+ * <p>Most apps need one line:
  * <pre>{@code
- * ComponentRegistry registry = StandardComponents.registerAll(new ComponentRegistry());
- * scene.getStylesheets().add(StandardComponents.stylesheetUrl());
+ * OpenUIView view = StandardComponents.createView();
+ * stage.setScene(new Scene(view, 640, 480));
+ * view.push(chunk);   // from any thread, once per model delta
+ * view.finish();
+ * }</pre>
+ *
+ * <p>To replace or add a renderer, start from {@link #createRegistry()}:
+ * <pre>{@code
+ * ComponentRegistry registry = StandardComponents.createRegistry();
+ * registry.register("Rating", new RatingComponent());
+ * OpenUIView view = new OpenUIView(spec.library(), registry);
  * }</pre>
  */
 public final class StandardComponents {
@@ -87,6 +99,17 @@ public final class StandardComponents {
      */
     public static ComponentRegistry createRegistry() {
         return registerAll(new ComponentRegistry());
+    }
+
+    /**
+     * Creates a view that parses the standard library and renders it with these components.
+     * Same as {@code new OpenUIView(StandardLibrary.load(), createRegistry())}.
+     *
+     * @return a new, empty view; call it on the JavaFX application thread
+     * @since 0.4.5
+     */
+    public static OpenUIView createView() {
+        return new OpenUIView(StandardLibrary.load(), createRegistry());
     }
 
     /**
