@@ -1,5 +1,30 @@
+import javax.inject.Inject
+
 plugins {
     id("org.openjfx.javafxplugin") version "0.1.0" apply false
+}
+
+/**
+ * JavaFX loads {@code name.bss} in place of {@code name.css} when both are on the classpath.
+ * Shipping JavaFX's own binary form saves parsing the stylesheet text in the first scene.
+ */
+abstract class BinaryStylesheets @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val stylesheets: ConfigurableFileCollection
+    @get:Classpath abstract val javafx: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun compile() {
+        stylesheets.asFileTree.visit {
+            if (isDirectory) return@visit
+            val target = output.file(relativePath.pathString.removeSuffix(".css") + ".bss").get().asFile
+            target.parentFile.mkdirs()
+            exec.javaexec {
+                classpath = javafx
+                mainClass.set("com.sun.javafx.css.parser.Css2Bin")
+                args(file.absolutePath, target.absolutePath)
+            }
+        }
+    }
 }
 allprojects {
     group = "com.github.icantcodefyi.openui-javafx"
@@ -11,6 +36,13 @@ subprojects {
     tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 
     plugins.withId("java-library") {
+        val binaryCss = tasks.register<BinaryStylesheets>("binaryStylesheets") {
+            description = "Compile the stylesheets to the binary form JavaFX prefers"
+            stylesheets.from(fileTree("src/main/resources") { include("**/*.css") })
+            javafx.from(configurations.named("runtimeClasspath").map { it.filter { jar -> jar.name.startsWith("javafx-") } })
+            output.set(layout.buildDirectory.dir("generated/binary-css"))
+        }
+        extensions.configure<SourceSetContainer> { named("main") { resources.srcDir(binaryCss) } }
         apply(plugin = "maven-publish")
         extensions.configure<JavaPluginExtension> {
             withSourcesJar()

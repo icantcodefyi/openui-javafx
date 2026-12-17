@@ -230,6 +230,8 @@ At 5,000 statements, a separate single-JVM run measured **8.378 ms** through lay
 
 Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` to measure time through layout and the software snapshot. Use `--args=5000` for the larger report.
 
+After the language rules pass in `50f5a21`, a [profile-guided pass](docs/benchmarks.md#profile-guided-pass-on-3678700) cut 2,000-statement core p95 from 6.111 to 3.373 ms and ready p95 from 7.523 to 4.761 ms, measured in the same session. `./gradlew -q :benchmarks:coldStart` times fresh JVMs to the first frame, and `./gradlew -q :benchmarks:memoryPerView` reports retained heap per view.
+
 `./gradlew :benchmarks:run` measures parsing, evaluation and reconciliation per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push.
 
 ## Check the packaged app and dependencies

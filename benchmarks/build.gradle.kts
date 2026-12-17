@@ -67,3 +67,21 @@ tasks.register<JavaExec>("firstInteraction") {
     mainClass.set("dev.openuifx.benchmarks.InteractionBenchmark")
     javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
 }
+
+tasks.register<JavaExec>("coldStart") {
+    group = "benchmark"
+    description = "Time fresh JVMs from process start to the first software-rendered demo frame"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.openuifx.benchmarks.ColdStartBenchmark")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    maxHeapSize = "2g"
+}
+
+tasks.register<JavaExec>("memoryPerView") {
+    group = "benchmark"
+    description = "Measure retained Java heap per rendered view for each demo"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.openuifx.benchmarks.MemoryBenchmark")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    maxHeapSize = "2g"
+}

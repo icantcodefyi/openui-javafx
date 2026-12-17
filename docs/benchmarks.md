@@ -1,5 +1,91 @@
 # Token to frame on JavaFX
 
+## Profile-guided pass on `3678700`
+
+This pass profiled the renderer at `3678700` with Java Flight Recorder, fixed the largest costs and compared the result against the unmodified jars. Behaviour is unchanged. The full build passes, the smoke run passes and the differential summaries match the documented counts.
+
+All numbers come from an Apple M4 Pro with 12 logical processors and 24 GiB RAM, macOS 27.3 (`aarch64`), Homebrew OpenJDK 17.0.19+0, JavaFX 21.0.6, Monocle 17.0.10 in headless mode, Prism software rendering and a 2 GiB maximum heap. Both versions ran from prebuilt jars with the same JVM flags. Runs alternated with the baseline first. Other builds and fuzz runs shared the machine, with load averages between 4 and 7, so treat small differences as noise.
+
+### Hotspots
+
+Profiles used 1 ms execution sampling and dense allocation sampling on the JavaFX thread.
+
+| Workload | Finding | Evidence |
+| --- | --- | --- |
+| 2,000-statement fleet | `LanguageRules.apply` ran on every push | 48.7% of 2,379 FX-thread samples |
+| 2,000-statement fleet | Bare-call regular expression inside it | 52.8% of the samples in `apply` |
+| 2,000-statement fleet | Preprocessing, tokenizing, splitting and parsing the whole source again on each push whenever the source held `[` and an unresolved name | About 25% of FX-thread time and about 49% of FX-thread allocation |
+| 2,000-statement fleet | `SidewaysScroller.computePrefHeight` measured the table grid again for every height query | About 8% of FX-thread samples. A scroll pane asks for minimum and preferred height at two widths, with and without its vertical bar, and JavaFX caches only width-independent heights |
+| 5,000-child unfinished expression | Detaching about 4,990 labels on the second push, one list change per node, with a linear `contains` per insert | JavaFX scene and stylesheet bookkeeping cost about 16 µs per detached node |
+| Cold start | Parsing the component stylesheet text | 63.5 ms for text CSS and 20.7 ms for JavaFX binary CSS, loading the stylesheet alone in a fresh JVM |
+| Memory per view | Per-node JavaFX overhead dominates. Each `ViewportVBox` also kept seven identity maps at default capacity | Heap histogram |
+| Markdown streaming | `MarkdownBuilder.update` costs 0.07–0.09 ms per append. The remaining time is the forced `applyCss` in the test | No change made |
+
+`3678700` was slower on the fleet than the focused comparison below because `50f5a21` added the language rules pass. Those results came from another session with a different load, so do not compare them directly with this section.
+
+### Changes
+
+- `LanguageRules` scans for bare builtin calls and the trailing `$name` reference without regular expressions. A unit test checks the scanners against the original expressions on 20,000 random inputs.
+- `LanguageRules` keeps the rows and parsed statements of the previous prefix on the calling thread. On the next push it tokenizes again only from the start of the previous last row, and only when the text before that row is unchanged. It parses only new or changed rows and reuses a rewritten statement while every definition it looked up has the same presence. A finished parse releases the memo. A test compares the memo with a fresh pass on every prefix of every conformance fixture and demo, including interleaved programs.
+- `SidewaysScroller` remembers its height for the last two widths until the next `requestLayout`, like the size cache in `Parent`.
+- `ViewportVBox` remembers attached child heights at probe widths in the same way. It removes and inserts contiguous runs of children with one list change each, checks survivor order with an identity set, stops the search for the last focusable child at the first one, and creates its identity maps small.
+- Every library module compiles its stylesheets to JavaFX binary CSS with `Css2Bin` at build time. JavaFX loads `name.bss` in place of `name.css` when both exist. The text files still ship.
+
+### Fleet, 2,000 statements
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` in three fresh JVMs per version. Each cell is the median of the three runs. Times are milliseconds.
+
+| Renderer | Core p50 | Core p95 | CSS + layout p50 | CSS + layout p95 | Ready p50 | Ready p95 | Snapshot p95 | Total p95 | KiB/push | First content p50 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before (`3678700`) | 3.513 | 6.111 | 1.201 | 2.647 | 4.944 | 7.523 | 7.306 | 13.426 | 7589.0 | 32.479 |
+| After | 1.995 | 3.373 | 0.884 | 1.726 | 3.079 | 4.761 | 7.302 | 10.800 | 5230.7 | 32.292 |
+
+Core p95 fell 45%, ready p95 fell 37% and FX-thread allocation fell 31%. The ranges do not overlap. Ready p95 was 7.575, 7.484 and 7.523 ms before and 5.087, 4.573 and 4.761 ms after. Reuse held at 98.91%. Snapshot time and first content did not change. In a profile after the change, FX-thread samples for the same workload fell from 2,379 to 1,206. Most of the remaining language rules cost is the lazy `getMeta` build and the second `buildResult`, which the library does not let a caller skip. `Parser.collectQueryDeps` alone accounts for 17.6% of FX-thread allocation.
+
+### Large unfinished expression
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args=--unfinished` in eight fresh JVMs per version. The table gives medians. Times are milliseconds.
+
+| Renderer | First render | p50 | p95 | Max update |
+| --- | ---: | ---: | ---: | ---: |
+| Before (`3678700`) | 863.6 | 3.56 | 9.36 | 160.0 |
+| After | 876.5 | 3.20 | 8.39 | 131.1 |
+
+The first render and the percentiles overlap between versions. The largest update, which is the push that detaches the offscreen labels, fell in seven of eight paired runs. The harness calls `applyCss()` on the scene root, which forces style updates on every attached node, so it overstates CSS cost compared with a normal pulse.
+
+### Live heap
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args=--heap` in five fresh JVMs per version. The median increase from the blank stage to a finished 2,000-statement document was 64.86 MiB before and 64.21 MiB after.
+
+### Cold start
+
+Run `./gradlew -q :benchmarks:coldStart --args="9 01-ops-dashboard"`. The parent JVM starts nine child JVMs with the same flags and classpath. Each child measures from process start to the first software-rendered frame of the demo in a 960 × 720 scene. The table gives the mean of two nine-JVM medians per version in milliseconds.
+
+| Renderer | JVM to main | Toolkit | Library | Registry | View | Parse + mount | CSS | Layout | Paint | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before (`3678700`) | 37.0 | 70.0 | 28.5 | 39.2 | 109.5 | 94.6 | 60.1 | 36.6 | 64.2 | 543.0 |
+| After | 36.5 | 69.6 | 28.4 | 38.9 | 94.5 | 98.0 | 64.5 | 36.8 | 64.7 | 536.0 |
+
+Binary stylesheets save about 15 ms in View, where the scene first loads the stylesheets. About half of that returns in Parse + mount and CSS, because inline `setStyle` values still load and warm up the CSS parser. Total time fell about 1%, and the ranges overlap. Totals ranged 536.6–561.1 ms before and 522.4–556.0 ms after. Font loading is about 27 ms of Registry. It must finish before the first CSS pass.
+
+### Memory per view
+
+Run `./gradlew -q :benchmarks:memoryPerView`. On a shown stage the benchmark mounts ten views of each program in a scroll pane, applies CSS, lays out and paints them. It then reports retained Java heap after GC divided by ten. Each cell is the median of three runs in KiB.
+
+| Program | Before (`3678700`) | After |
+| --- | ---: | ---: |
+| Empty view | 77.2 | 74.1 |
+| 01-ops-dashboard | 1197.3 | 1188.4 |
+| 02-flight-booking | 1229.7 | 1223.8 |
+| 03-trip-itinerary | 1255.7 | 1248.8 |
+| 04-analytics-report | 1558.8 | 1551.8 |
+| 05-settings-panel | 825.1 | 819.2 |
+| 06-product-catalog | 1078.4 | 1072.5 |
+| 07-monid-live-data | 1386.4 | 1372.0 |
+| fleet-200 | 7306.9 | 7243.0 |
+
+The saving is 3 KiB for an empty view and 0.4–1% for the programs. Most of the remaining heap is JavaFX node state. About nine decorative `Line` nodes per card come from the drafting overlay. Removing them would change the gallery pixels that the snapshot tests compare, so they stay.
+
 ## Large unfinished expression
 
 Run `./gradlew -q :benchmarks:tokenToFrame --args=--unfinished`. A 960 × 720 scene hosts the view directly. The initial push opens a Stack with 5,000 complete `TextContent("x")` children and one unfinished string. The next 100 pushes each add one character and include flush, CSS and layout. These times exclude snapshots and the initial render from the percentiles.

@@ -5,6 +5,7 @@ import com.openui.lang.OpenUIArray;
 import dev.openuifx.StandardLibrary;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,6 +27,28 @@ class LanguageRulesTest {
         assertEquals(List.of("type-mismatch"), referenced.errors.stream().map(e -> e.get("code")).toList());
         var runtime = new Canonical(Fixtures.LIBRARY.parse("$n = 5\nroot = Stack([Text(@Upper($n))])"));
         assertEquals(List.of("runtime-error"), runtime.errors.stream().map(e -> e.get("code")).toList());
+    }
+
+    @Test void bareCallScanMatchesRegularExpression() {
+        var names = com.openui.lang.Builtins.INSTANCE.getCALLS().keySet().stream()
+                .filter(n -> !n.equals("Action")).toList();
+        var regex = java.util.regex.Pattern.compile("(?<![@\\w])(?:" + String.join("|", names) + ")\\s*\\(");
+        var samples = new ArrayList<>(List.of("", "(", "Sum(", " Sum (", "@Sum(", "xSum(", "Sum_(", "SumX(",
+                "a = Sum\n\t(", "\"Count (\"", "Action(", "@Each(", "Each\u000B(", "Each\u00a0(", "_Sum(",
+                "9Sum(", "(Sum)(", "Sum((", "root = Stack([Count(1)])", "Ma x(", "x(Max  ("));
+        var random = new Random(7);
+        String alphabet = "SumEachxCo@_ (\n\t9";
+        for (int i = 0; i < 20_000; i++) {
+            var text = new StringBuilder();
+            int length = random.nextInt(14);
+            for (int j = 0; j < length; j++) {
+                text.append(random.nextInt(4) == 0 ? names.get(random.nextInt(names.size()))
+                        : String.valueOf(alphabet.charAt(random.nextInt(alphabet.length()))));
+            }
+            samples.add(text.toString());
+        }
+        for (String sample : samples)
+            assertEquals(regex.matcher(sample).find(), LanguageRules.hasBareCall(sample), sample);
     }
 
     @Test void bareBuiltinLosesArguments() {
@@ -116,6 +139,94 @@ class LanguageRulesTest {
             var fresh = library.stream().push(program.text(), false);
             assertEquals(fresh.evaluateRoot(ctx), program.result().evaluateRoot(ctx));
             assertEquals(fresh.getMeta(), program.result().getMeta());
+        }
+    }
+
+    @Test void stateTailMatchesRegularExpression() {
+        var regex = java.util.regex.Pattern.compile("\\$\\w+$");
+        var random = new Random(11);
+        String alphabet = "$ab_9 \n\r\u0085\u2028(";
+        var samples = new ArrayList<>(List.of("", "$", "$a", "x = $a", "$a\n", "$a\r\n", "$a\n\n", "$a\r",
+                "$a \n", "$$a", "a$b$c", "$a\u2029", "$a\n\r"));
+        for (int i = 0; i < 20_000; i++) {
+            var text = new StringBuilder();
+            for (int j = random.nextInt(9); j > 0; j--) text.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            samples.add(text.toString());
+        }
+        for (String sample : samples) {
+            var matcher = regex.matcher(sample);
+            var tail = LanguageRules.stateTail(sample);
+            if (matcher.find()) {
+                assertNotNull(tail, sample);
+                assertEquals(matcher.start(), tail.start(), sample);
+                assertEquals(matcher.group(), tail.name(), sample);
+            } else assertNull(tail, sample);
+        }
+    }
+
+    /** Every prefix of every fixture, interleaved with unrelated programs, against a fresh full pass. */
+    @Test void memoMatchesFullPassOnEveryPrefix() throws Exception {
+        var cases = new ArrayList<Map.Entry<String, com.openui.lang.Library>>();
+        for (var dir : Fixtures.folders().toList()) {
+            if (Files.exists(dir.resolve("input.oui")) || Files.exists(dir.resolve("chunks.json")))
+                cases.add(Map.entry(Fixtures.source(dir), Fixtures.LIBRARY));
+        }
+        var standard = Catalog.forRenderer(StandardLibrary.load());
+        for (var demo : StreamingTortureTest.demoFiles()) cases.add(Map.entry(Files.readString(demo), standard));
+        for (String edge : List.of(
+                "root = Stack([a, b, c])\na = 1 ? 2\n : 3\nb = TextContent(\"x\")\r\nc = Each([1, 2], \"a\", a)\n",
+                "```openui\nroot = Stack([t, u])\n// note\nt = TextContent(\"a\")\nt = TextContent(\"b\")\n```\nu = 1",
+                "root = Stack([x, y])\n  x = Count([1, y])\ny = Steps({steps: [\"a\", null]})\ntrue = 1\nz = $v\n$v = 2"))
+            cases.add(Map.entry(edge, standard));
+        assertTrue(cases.size() > 60);
+        var memo = new LanguageRules.Memo();
+        var context = new EvaluationContext();
+        List<com.openui.lang.RawStmt> previous = List.of();
+        int reused = 0;
+        for (int c = 0; c < cases.size(); c++) {
+            String source = cases.get(c).getKey();
+            var library = cases.get(c).getValue();
+            var parser = library.stream();
+            for (int k = 1; k <= source.length(); k++) {
+                String prefix = source.substring(0, k);
+                var original = parser.push(source.substring(k - 1, k), false);
+                String closed = com.openui.lang.Statements.INSTANCE.autoClose(
+                        com.openui.lang.ParserPreprocess.INSTANCE.preprocess(prefix)).text;
+                var rows = memo.rows(closed);
+                assertRows(com.openui.lang.Statements.INSTANCE.split(com.openui.lang.Lexer.INSTANCE.tokenize(closed)),
+                        rows, prefix);
+                for (int r = 0; r < Math.min(rows.size(), previous.size()); r++) if (rows.get(r) == previous.get(r)) reused++;
+                previous = rows;
+                var expected = LanguageRules.apply(new LanguageRules.Memo(), library, prefix, original, true);
+                var actual = LanguageRules.apply(memo, library, prefix, original, true);
+                assertEquals(expected.getMeta(), actual.getMeta(), prefix);
+                // Action ASTs compare by identity, so compare the JSON form.
+                assertEquals(String.valueOf(expected.evaluateRoot(context)), String.valueOf(actual.evaluateRoot(context)), prefix);
+                if (k % 53 == 0) {
+                    String other = cases.get((c + 1) % cases.size()).getKey();
+                    LanguageRules.apply(memo, library, other, library.parse(other), false);
+                }
+            }
+            var expected = LanguageRules.apply(new LanguageRules.Memo(), library, source, library.parse(source), false);
+            var actual = LanguageRules.apply(memo, library, source, library.parse(source), false);
+            assertEquals(expected.getMeta(), actual.getMeta(), source);
+            assertEquals(String.valueOf(expected.evaluateRoot(context)), String.valueOf(actual.evaluateRoot(context)), source);
+        }
+        assertTrue(reused > 10_000, "reused rows " + reused);
+    }
+
+    private static void assertRows(List<com.openui.lang.RawStmt> expected, List<com.openui.lang.RawStmt> actual, String where) {
+        assertEquals(expected.size(), actual.size(), where);
+        for (int i = 0; i < expected.size(); i++) {
+            var a = expected.get(i);
+            var b = actual.get(i);
+            assertEquals(List.of(a.id, a.idKind, a.start, a.end), List.of(b.id, b.idKind, b.start, b.end), where);
+            assertEquals(a.tokens.getSize(), b.tokens.getSize(), where);
+            for (int t = 0; t < a.tokens.getSize(); t++) {
+                assertEquals(a.tokens.kind(t), b.tokens.kind(t), where);
+                assertEquals(a.tokens.value(t), b.tokens.value(t), where);
+                assertEquals(a.tokens.start(t), b.tokens.start(t), where);
+            }
         }
     }
 }
