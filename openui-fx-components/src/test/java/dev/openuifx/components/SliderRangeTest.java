@@ -227,6 +227,35 @@ class SliderRangeTest {
         });
     }
 
+    /** Ports react-ui 0.20.5 Slider.test.tsx: rules apply to each number of the value. */
+    @Test
+    void sliderRulesCheckEachNumberOfTheValue() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            assertEquals(1, submitSlider("[40]", "{numeric: true}"), "numeric accepts a slider that has a value");
+            assertEquals(0, submitSlider("[20, 80]", "{max: 50}"), "the upper number breaks max");
+            assertEquals(1, submitSlider("[20, 80]", "{max: 100}"), "both numbers meet max");
+            assertEquals(0, submitSlider("[60, 80]", "{min: 70}"), "the lower number breaks min");
+        });
+    }
+
+    private int submitSlider(String value, String rules) {
+        OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+        List<Object> events = new ArrayList<>();
+        view.setAssistantListener((msg, ctxObj, formState) -> events.add(msg));
+        new Scene(view, 600, 400);
+        view.setText("$price = " + value + "\n"
+                + "root = Form(\"filters\", btns, [priceField])\n"
+                + "priceField = FormControl(\"Price\", Slider(\"price\", \"continuous\", 0, 100, 1, [0], \"Price\", "
+                + rules + ", $price))\n"
+                + "btns = Buttons([Button(\"Submit\", Action([@ToAssistant(\"Submit\")]), \"primary\")])\n");
+        view.flush();
+        Button submit = findFirst(view, Button.class);
+        assertNotNull(submit);
+        submit.fire();
+        view.flush();
+        return events.size();
+    }
+
     @Test
     void singleModeAndMalformedSliderInputsDegradeSafely() {
         FxTestSupport.runOnFxAndWait(() -> {

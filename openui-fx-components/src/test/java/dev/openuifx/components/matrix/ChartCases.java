@@ -107,6 +107,17 @@ final class ChartCases {
             accessibleContains(n, v.equals("stacked") ? "Stacked bar chart" : "Bar chart");
             assertTrue(n instanceof javafx.scene.layout.VBox box && box.getChildren().contains(c));
         });
+        bar.prop("stackGroups")
+                .with("series", "[Series(\"Desktop\", [11, 4]), Series(\"Android\", [10, 5]), Series(\"iOS\", [9, 6])]")
+                .is("{Android: \"mobile\", iOS: \"mobile\"}", (n, r) -> {
+                    var c = (CartesianCharts.GroupedBarChart) n.getProperties().get("openui.bar.chart");
+                    assertEquals(List.of(List.of(0), List.of(1, 2)), c.slots());
+                    assertEquals(List.of(11.0, 4.0), yValues(c, 0));
+                })
+                .is("default", "null", (n, r) -> {
+                    var c = (CartesianCharts.GroupedBarChart) n.getProperties().get("openui.bar.chart");
+                    assertEquals(3, c.slots().size());
+                });
 
         var line = categoryChart("LineChart", "openui.line.chart", "Line chart");
         line.enums("variant", v -> (n, r) -> {

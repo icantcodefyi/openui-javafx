@@ -385,7 +385,7 @@ root = Stack([EditableTable("roster", [
 
 Vertical bars; use for comparing values across categories with one or more series
 
-`BarChart(labels: string[], series: Series[], variant?: "grouped" | "stacked", xLabel?: string, yLabel?: string, height?: number)`
+`BarChart(labels: string[], series: Series[], variant?: "grouped" | "stacked", xLabel?: string, yLabel?: string, height?: number, stackGroups?: Record<string, string>)`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="components/BarChart-dark.png">
@@ -413,6 +413,7 @@ south = Series("South", [5, 11, 8, 12, 6])
 | `xLabel` (optional) | `string` | ✓ | `BarChart.xLabel`, 2 values |
 | `yLabel` (optional) | `string` | ✓ | `BarChart.yLabel`, 2 values |
 | `height` (optional) | `number` | ✓ | `BarChart.height`, 2 values |
+| `stackGroups` (optional) | `Record<string, string>` | ✓ | `BarChart.stackGroups`, 2 values |
 
 ### LineChart
 
@@ -959,7 +960,7 @@ root = Stack([CheckBoxGroup("kit", [
 | `name` | `string` | ✓ | `CheckBoxGroup.name`, 2 values |
 | `items` | `CheckBoxItem[]` | ✓ | `CheckBoxGroup.items`, 2 values |
 | `rules` (optional) | `object` | ✓ | `CheckBoxGroup.rules`, 2 values |
-| `value` (optional) | `object` | ✓ | `CheckBoxGroup.value`, 2 values |
+| `value` (optional) | `Record<string, boolean>` | ✓ | `CheckBoxGroup.value`, 2 values |
 
 ### CheckBoxItem
 
@@ -1041,7 +1042,7 @@ root = Stack([SwitchGroup("log", [
 | `name` | `string` | ✓ | `SwitchGroup.name`, 2 values |
 | `items` | `SwitchItem[]` | ✓ | `SwitchGroup.items`, 2 values |
 | `variant` (optional) | `"clear" \| "card" \| "sunk"` | ✓ | `SwitchGroup.variant`, 3 values |
-| `value` (optional) | `object` | ✓ | `SwitchGroup.value`, 2 values |
+| `value` (optional) | `Record<string, boolean>` | ✓ | `SwitchGroup.value`, 2 values |
 
 ### SwitchItem
 
@@ -2151,4 +2152,4 @@ Shown in the [SectionBlock](#sectionblock-chat-library) example.
 
 The chat library adds 14 props across 6 components; 14 supported.
 
-331 props across 82 components; 331 supported.
+332 props across 82 components; 332 supported.

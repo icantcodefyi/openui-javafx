@@ -6,6 +6,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -46,6 +47,8 @@ public final class MarkdownBuilder {
 
     private static final Pattern RULE_PATTERN = Pattern.compile("^(-{3,}|\\*{3,}|_{3,})$");
     private static final Pattern LIST_LINE_PATTERN = Pattern.compile("^([ \\t]*)([-*+]|(\\d+)\\.)\\s+(.*)$");
+    /** A GFM task list marker: {@code [ ]}, {@code [x]} or {@code [X]}, whitespace, then content. */
+    private static final Pattern TASK_PATTERN = Pattern.compile("^\\[([ \\txX])][ \\t]+(?=\\S)");
     private static final Pattern TABLE_SEP_CELL = Pattern.compile("^:?-{3,}:?$");
 
     private enum InlineStyle { BOLD, ITALIC, STRIKE }
@@ -301,10 +304,22 @@ public final class MarkdownBuilder {
         if ("\u2022".equals(bullet) || "\u25E6".equals(bullet) || "\u25AA".equals(bullet)) {
             marker.setAccessibleText("");
         }
+        // TextContent parses GFM upstream, where a task item keeps its bullet and gains a disabled checkbox.
+        Matcher task = TASK_PATTERN.matcher(itemText);
+        CheckBox box = null;
+        if (task.find()) {
+            itemText = itemText.substring(task.end());
+            box = new CheckBox();
+            box.setSelected(!task.group(1).isBlank());
+            box.setDisable(true);
+            box.setFocusTraversable(false);
+            box.getStyleClass().add("openui-md-task");
+            box.setAccessibleText(stripInlineSyntax(itemText));
+        }
         TextFlow content = buildInlineFlow(itemText, ctxRef);
         content.getStyleClass().add("openui-md-list-item");
         HBox.setHgrow(content, Priority.ALWAYS);
-        HBox row = new HBox(6, marker, content);
+        HBox row = box == null ? new HBox(6, marker, content) : new HBox(6, marker, box, content);
         row.setPadding(new Insets(0, 0, 0, 6 + depth * 18));
         row.getProperties().put("openui.md.list.depth", depth);
         return row;

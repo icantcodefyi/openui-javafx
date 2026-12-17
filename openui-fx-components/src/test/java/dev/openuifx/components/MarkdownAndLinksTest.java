@@ -11,6 +11,7 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
@@ -201,6 +202,35 @@ class MarkdownAndLinksTest {
             assertNotNull(bad);
             assertDoesNotThrow(bad::fire);
             assertTrue(ctx.openedUrls.isEmpty());
+        });
+    }
+
+    /** TextContent parses GFM upstream: a task item keeps its bullet and shows a disabled checkbox. */
+    @Test
+    void gfmTaskListItemsRenderAsDisabledCheckBoxes() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            Node rendered = ctx.render(new UINode("TextContent", "tasks", MapProps.of("text", String.join("\n",
+                    "- [x] Ship **schema**",
+                    "- [ ] Write docs",
+                    "  - [X] nested",
+                    "1. [ ] ordered",
+                    "- [x]",
+                    "- [y] not a task",
+                    "- plain"))));
+            List<CheckBox> boxes = findAll(rendered, CheckBox.class);
+            assertEquals(List.of(true, false, true, false), boxes.stream().map(CheckBox::isSelected).toList());
+            for (CheckBox box : boxes) {
+                assertTrue(box.isDisabled());
+                assertFalse(box.isFocusTraversable());
+            }
+            assertEquals("Ship schema", boxes.get(0).getAccessibleText());
+            HBox first = (HBox) boxes.get(0).getParent();
+            assertEquals("\u2022", ((Label) first.getChildren().get(0)).getText(), "the bullet stays");
+            String firstText = findAll(first, Text.class).stream().map(Text::getText).reduce("", String::concat);
+            assertFalse(firstText.contains("[x]"));
+            String all = findAll(rendered, Text.class).stream().map(Text::getText).reduce("", String::concat);
+            assertTrue(all.contains("[x]") && all.contains("[y] not a task"), "markers without content stay text");
         });
     }
 

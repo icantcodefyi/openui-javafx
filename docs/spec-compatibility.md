@@ -62,3 +62,24 @@ The adapter discards balanced argument tokens, removes unresolved direct array r
 §1.3 says an exponent marker with no digits after it, as in `1e` or `1E-`, is not a usable number, but gives it no value. Both 1.3.0 lexers read it as JavaScript's `+"1e"`, which is NaN. A stream cut at `root = TextContent("Total " + 1e` therefore shows `Total NaN` until the exponent's digits arrive, in TypeScript as in OPENUI/FX, and a batch parse of the same text gives the same. The finished stream equals the batch parse. [IncompleteExponentTest](../openui-fx/src/test/java/dev/openuifx/adapter/IncompleteExponentTest.java) pins the reference's output.
 
 Where the Kotlin runtime's public API differs from the TypeScript one, such as mutation results, the ported upstream tests use the Java equivalent. The [lang-core test inventory](upstream-tests/lang-core.md#port-conventions) lists those conventions.
+
+## Component library
+
+The bundled [standard catalog, chat catalog and prompts](../openui-fx/README.md#reproduce-the-libraries) are generated from `@openuidev/react-ui` 0.20.6 and match its output byte for byte. [ComponentPropMatrixTest](../openui-fx-components/src/test/java/dev/openuifx/components/matrix/ComponentPropMatrixTest.java) renders every prop of all 82 standard components and the chat additions. These React behaviors from 0.20.4 to 0.20.6 have JavaFX tests:
+
+- `BarChart` `stackGroups` puts series with the same stack ID in one bar in grouped mode, with positive values stacked up and negative values down from zero. A stacked or `null` variant follows React. See [StackGroupsAndMissingValuesTest](../openui-fx-components/src/test/java/dev/openuifx/components/charts/StackGroupsAndMissingValuesTest.java).
+- A missing chart value is never drawn as 0. Line and area paths break at the gap, a radar series draws an open line with its fill wedged from the centre, and a bar is left out. A literal 0 still plots. The same test covers this.
+- `Slider` rules check each number of the value and report the first that fails, so `{max: 50}` rejects `[20, 80]` and `{numeric: true}` accepts `[40]`. See [SliderRangeTest](../openui-fx-components/src/test/java/dev/openuifx/components/SliderRangeTest.java).
+- `TextContent` renders GFM task list items with their bullet and a disabled checkbox. See [MarkdownAndLinksTest](../openui-fx-components/src/test/java/dev/openuifx/components/MarkdownAndLinksTest.java).
+
+### Known differences from react-ui 0.20.6
+
+| Area | React reference | OPENUI/FX |
+| --- | --- | --- |
+| Field validation timing | `Input` and `TextArea` validate on blur. `Select`, `RadioGroup`, `CheckBoxGroup`, `Slider`, `DatePicker`, `Chips` and `OptionCards` validate when a value is committed. | Every field validates when a submitting action runs. Editing a field clears its error. Rules and messages are the same. |
+| `MarkDownRenderer` syntax | Parses CommonMark without `remark-gfm`, so pipe tables, `~~strikethrough~~` and task lists stay literal text. | Parses the same Markdown subset as `TextContent`, including those three. |
+| `TextContent` math | `$$…$$` renders with KaTeX through `remark-math` and `rehype-katex`. | Shows the source text. |
+| `TextContent` line breaks | `remark-breaks` turns a single newline inside a paragraph into a line break. | Joins the lines of a paragraph with a space. |
+| Line and area dots | No dots by default. Only a point between two gaps gets a dot, plus a dot that follows the hover. | A marker at every point that has a value. |
+| Chart hover | A tooltip lists each series at the hovered category and says `No data` for a missing value. | No hover tooltip. Bars show their value inside when it fits, and every chart describes its values to screen readers, leaving out missing ones. |
+| Value axis labels | Large values are abbreviated, as in `12K`. Since 0.20.4 small decimals take their precision from the tick spacing. | JavaFX `NumberAxis` labels. They also take decimals from the tick unit, so small decimals do not repeat, but large values are not abbreviated. |

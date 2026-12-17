@@ -105,10 +105,26 @@ final class Fields implements FormScope {
         errors.clear();
         if (name == null) return true;
         registered.forEach((key, field) -> {
-            var error = RuleValidationKt.validateRules(Objects.requireNonNullElse(current(key), NIL), field.rules);
+            var value = Objects.requireNonNullElse(current(key), NIL);
+            var error = field.type.equals("slider") ? sliderError(value, field.rules)
+                    : RuleValidationKt.validateRules(value, field.rules);
             if (error != null) errors.put(key, error);
         });
         return errors.isEmpty();
+    }
+
+    /**
+     * Rules are written for one number, so react-ui 0.20.5 checks each number of a slider value
+     * and reports the first that fails. An empty value is checked as a missing one.
+     */
+    static String sliderError(OpenUIValue value, List<ParsedRule> rules) {
+        if (!(value instanceof OpenUIArray array)) return RuleValidationKt.validateRules(value, rules);
+        if (array.getItems().isEmpty()) return RuleValidationKt.validateRules(NIL, rules);
+        for (OpenUIValue item : array.getItems()) {
+            var error = RuleValidationKt.validateRules(item, rules);
+            if (error != null) return error;
+        }
+        return null;
     }
 
     Map<String, Object> payload() {
