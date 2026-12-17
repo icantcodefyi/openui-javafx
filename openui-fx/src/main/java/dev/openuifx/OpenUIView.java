@@ -20,6 +20,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Native, pulse-paced OpenUI surface. Construct and configure on the FX thread.
@@ -189,6 +190,8 @@ public final class OpenUIView extends VBox {
 
     public void setAssistantListener(AssistantListener callback) { assistant = callback; }
     public void setUrlOpener(Consumer<String> callback) { urlOpener = callback; }
+    /** Optional predicate controlling which URLs may be opened by @OpenUrl and Markdown links (default: http/https with host). */
+    public void setUrlPolicy(Predicate<String> policy) { session.urlPolicy(policy); }
     public void setActionListener(Consumer<ActionEvent> callback) { listener = callback; }
     public void setActionHandler(String name, Consumer<Map<String, Object>> callback) {
         if (callback == null) actions.remove(name);
