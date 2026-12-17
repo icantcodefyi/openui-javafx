@@ -11,6 +11,8 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
 
+import java.util.Arrays;
+
 /**
  * Holds wide content, such as a table, so that it scrolls sideways in its own region
  * instead of widening the surface around it. Content that fits is stretched to the
@@ -25,6 +27,10 @@ public final class SidewaysScroller extends Region {
     private final ScrollBar bar = new ScrollBar();
     private final Rectangle clip = new Rectangle();
     private final javafx.beans.value.ChangeListener<Node> focusListener = (obs, old, focused) -> reveal(focused);
+    // Height for the last two widths asked. A scroll pane probes with and without its vertical
+    // bar, and every probe asks for both minimum and preferred height. Like the size cache of
+    // Parent, this lasts until the next requestLayout, which any change below this region sends.
+    private final double[] heightFor = {Double.NaN, 0, Double.NaN, 0};
 
     public SidewaysScroller(Region body) {
         this.body = body;
@@ -97,7 +103,25 @@ public final class SidewaysScroller extends Region {
     }
 
     @Override
+    public void requestLayout() {
+        // Parent's constructor can request layout before the fields above exist.
+        if (heightFor != null) Arrays.fill(heightFor, Double.NaN);
+        super.requestLayout();
+    }
+
+    @Override
     protected double computePrefHeight(double width) {
+        if (width == heightFor[0]) return heightFor[1];
+        if (width == heightFor[2]) return heightFor[3];
+        double height = measureHeight(width);
+        heightFor[2] = heightFor[0];
+        heightFor[3] = heightFor[1];
+        heightFor[0] = width;
+        heightFor[1] = height;
+        return height;
+    }
+
+    private double measureHeight(double width) {
         double min = body.minWidth(-1);
         boolean overflows = width >= 0 && min > width + 0.5;
         double height = body.prefHeight(overflows ? min : width);

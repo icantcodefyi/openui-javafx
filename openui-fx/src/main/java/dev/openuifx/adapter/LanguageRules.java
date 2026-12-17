@@ -3,39 +3,52 @@ package dev.openuifx.adapter;
 import com.openui.lang.*;
 
 import java.util.*;
-import java.util.regex.Pattern;
 
 /** Corrections before Kotlin 1.3 lowers statements, while lexical scope and argument boundaries exist. */
 final class LanguageRules {
-    private static final Pattern BARE = Pattern.compile("(?<![@\\w])(?:"
-            + String.join("|", Builtins.INSTANCE.getCALLS().keySet().stream().filter(n -> !n.equals("Action")).toList()) + ")\\s*\\(");
-    private static final Pattern STATE_TAIL = Pattern.compile("\\$\\w+$");
+    private static final String[] BARE = Builtins.INSTANCE.getCALLS().keySet().stream()
+            .filter(n -> !n.equals("Action")).toArray(String[]::new);
+    // Streaming applies the rules to every growing prefix. Content checks decide every reuse,
+    // so a thread that alternates between unrelated programs only loses the speedup.
+    private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
     private final Map<String, Statement> definitions;
+    private final List<String> lookups = new ArrayList<>();
     private boolean changed;
     private int variable;
 
     private LanguageRules(Map<String, Statement> definitions) { this.definitions = definitions; }
 
     static ParseResult apply(Library library, String source, ParseResult original, boolean streaming) {
-        boolean bare = BARE.matcher(source).find();
+        var memo = MEMO.get();
+        try {
+            return apply(memo, library, source, original, streaming);
+        } finally {
+            // A finished document is not extended again, so do not keep its rows alive.
+            if (!streaming) memo.clear();
+        }
+    }
+
+    static ParseResult apply(Memo memo, Library library, String source, ParseResult original, boolean streaming) {
+        boolean bare = hasBareCall(source);
         if (!bare && !source.contains("steps") && !source.contains("@Each")
                 && (!source.contains("[") || original.getMeta().getUnresolved().isEmpty())) return original;
         var closed = Statements.INSTANCE.autoClose(ParserPreprocess.INSTANCE.preprocess(source));
-        var rows = Statements.INSTANCE.split(Lexer.INSTANCE.tokenize(closed.text));
+        var rows = memo.rows(closed.text);
+        var entries = new LinkedHashMap<String, Memo.Entry>();
         var statements = new LinkedHashMap<String, Statement>();
         boolean removed = false;
         for (var row : rows) {
             // An unfinished redefinition does not own the live statement until finish (§4).
             if (streaming && closed.wasIncomplete && row == rows.get(rows.size() - 1)
                     && statements.containsKey(row.id)) continue;
-            var clean = bare ? discardArguments(row) : row;
-            removed |= clean != row;
-            statements.put(row.id, Parser.INSTANCE.parseStatement(clean));
+            var entry = memo.parsed(row, bare);
+            removed |= entry.removed;
+            entries.put(row.id, entry);
+            statements.put(row.id, entry.statement);
         }
         var rules = new LanguageRules(statements);
         var rewritten = new LinkedHashMap<String, Statement>();
-        statements.forEach((id, s) -> rewritten.put(id, new Statement(s.kind, id,
-                rules.visit(s.expr, Map.of()), s.tooDeep)));
+        entries.forEach((id, entry) -> rewritten.put(id, rules.rewrite(id, entry)));
         if (!removed && !rules.changed) return original;
         var meta = original.getMeta();
         // Keep unresolved names even when their array slots were omitted. Discarded arguments
@@ -43,17 +56,91 @@ final class LanguageRules {
         var before = removed ? Parser.INSTANCE.buildResult(statements, meta.getIncomplete(),
                 meta.getStatementCount(), library, null).meta : meta;
         PartialRef partial = null;
-        if (streaming && !rows.isEmpty()) {
-            var tail = STATE_TAIL.matcher(source);
-            if (tail.find() && !Pattern.compile(Pattern.quote(tail.group()) + "(?!\\w)")
-                    .matcher(source.substring(0, tail.start())).find())
-                partial = new PartialRef(tail.group(), Set.of(rewritten.get(rows.get(rows.size() - 1).id)));
-        }
+        var tail = streaming && !rows.isEmpty() ? stateTail(source) : null;
+        if (tail != null && !occursBefore(source, tail.name(), tail.start()))
+            partial = new PartialRef(tail.name(), Set.of(rewritten.get(rows.get(rows.size() - 1).id)));
         var after = Parser.INSTANCE.buildResult(rewritten, meta.getIncomplete(), meta.getStatementCount(), library, partial);
         var corrected = new Meta(meta.getIncomplete(), before.getUnresolved(), after.meta.getOrphaned(),
                 meta.getStatementCount(), after.meta.getErrors());
         return new ParseResult(library, () -> new com.openui.lang.Program(library, after.root, after.rootExpression,
                 corrected, after.stateDeclarations, after.queryStatements, after.mutationStatements));
+    }
+
+    /** The statement with the rules applied. Reuses the last rewrite when every definition it looked up is unchanged. */
+    private Statement rewrite(String id, Memo.Entry entry) {
+        if (entry.rewritten != null && entry.lookups(definitions)) {
+            changed |= entry.changed;
+            return entry.rewritten;
+        }
+        boolean changedBefore = changed;
+        int renamed = variable;
+        changed = false;
+        lookups.clear();
+        var s = entry.statement;
+        var statement = new Statement(s.kind, id, visit(s.expr, Map.of()), s.tooDeep);
+        // Renamed Each bindings are numbered across statements, so only rename-free rewrites are kept.
+        entry.remember(variable == renamed ? statement : null, changed, lookups, definitions);
+        changed |= changedBefore;
+        return statement;
+    }
+
+    private boolean defined(String name) {
+        lookups.add(name);
+        return definitions.containsKey(name);
+    }
+
+    /** A trailing {@code $name} as {@code \$\w+$} finds it, before at most one final line terminator. */
+    record StateTail(int start, String name) {}
+
+    static StateTail stateTail(String source) {
+        int end = source.length();
+        if (source.endsWith("\r\n")) end -= 2;
+        else if (end > 0 && isLineTerminator(source.charAt(end - 1))) end--;
+        int start = end;
+        while (start > 0 && isWord(source.charAt(start - 1))) start--;
+        if (start == end || start == 0 || source.charAt(start - 1) != '$') return null;
+        return new StateTail(start - 1, source.substring(start - 1, end));
+    }
+
+    private static boolean isLineTerminator(char c) {
+        return c == '\n' || c == '\r' || c == '\u0085' || c == '\u2028' || c == '\u2029';
+    }
+
+    /** Whether {@code name} occurs in {@code source} before {@code limit} and is not followed there by a word character. */
+    private static boolean occursBefore(String source, String name, int limit) {
+        for (int at = source.indexOf(name); at >= 0 && at + name.length() <= limit; at = source.indexOf(name, at + 1)) {
+            int next = at + name.length();
+            if (next == limit || !isWord(source.charAt(next))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether a builtin name not preceded by {@code @} or a word character is followed by
+     * optional whitespace and an opening parenthesis. Same matches as the regular expression
+     * {@code (?<![@\w])(?:Count|...)\s*\(}, but it only inspects the word before each
+     * parenthesis instead of trying every name at every offset of the streamed source.
+     */
+    static boolean hasBareCall(String source) {
+        for (int paren = source.indexOf('('); paren >= 0; paren = source.indexOf('(', paren + 1)) {
+            int end = paren;
+            while (end > 0 && isSpace(source.charAt(end - 1))) end--;
+            int start = end;
+            while (start > 0 && isWord(source.charAt(start - 1))) start--;
+            if (start == end || start > 0 && source.charAt(start - 1) == '@') continue;
+            for (String name : BARE) {
+                if (name.length() == end - start && source.startsWith(name, start)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWord(char c) {
+        return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_';
+    }
+
+    private static boolean isSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
     }
 
     private static RawStmt discardArguments(RawStmt row) {
@@ -89,7 +176,7 @@ final class LanguageRules {
                     args[0] = visit(args[0], scope);
                     var inner = new HashMap<>(scope);
                     // A NUL cannot occur in a source identifier. Only the template sees this binding.
-                    String local = scope.containsKey(name) || definitions.containsKey(name) ? "\0each" + variable++ : name;
+                    String local = scope.containsKey(name) || defined(name) ? "\0each" + variable++ : name;
                     inner.put(name, local);
                     args[1] = new AstNode.Str(local);
                     args[2] = visit(args[2], inner);
@@ -103,7 +190,7 @@ final class LanguageRules {
             var items = new ArrayList<AstNode>();
             for (var item : array.getElements()) {
                 if (item instanceof AstNode.Ref ref && !scope.containsKey(ref.getName())
-                        && !definitions.containsKey(ref.getName())) changed = true;
+                        && !defined(ref.getName())) changed = true;
                 else items.add(visit(item, scope));
             }
             return new AstNode.Arr(items.toArray(AstNode[]::new), false);
@@ -164,5 +251,96 @@ final class LanguageRules {
             return Values.of(map);
         }
         return null;
+    }
+
+    /**
+     * Rows and statements from the previous call on one thread. Statement boundaries before the
+     * last row cannot move when text is appended: a row starts at its name, so the lexer restarts
+     * there in the same state and later text only extends the final row.
+     */
+    static final class Memo {
+        private String text = "";
+        private List<RawStmt> rows = List.of();
+        private Map<RawStmt, Entry> entries = new IdentityHashMap<>();
+
+        void clear() {
+            text = "";
+            rows = List.of();
+            entries = new IdentityHashMap<>();
+        }
+
+        /** Same rows as splitting the tokens of all of {@code closed}, reusing those before the previous last row. */
+        List<RawStmt> rows(String closed) {
+            int keep = rows.size() - 1;
+            int from = keep > 0 ? rows.get(keep).start : 0;
+            if (keep <= 0 || from > closed.length() || !closed.regionMatches(0, text, 0, from)) {
+                keep = 0;
+                from = 0;
+            }
+            var tail = Lexer.INSTANCE.tokenize(from == 0 ? closed : closed.substring(from));
+            if (from > 0) {
+                var shifted = new TokenList(tail.getSize());
+                for (int i = 0; i < tail.getSize(); i++) {
+                    int start = tail.start(i);
+                    shifted.add(tail.kind(i), tail.value(i), start < 0 ? start : start + from);
+                }
+                tail = shifted;
+            }
+            var next = new ArrayList<RawStmt>(keep + 8);
+            next.addAll(rows.subList(0, keep));
+            next.addAll(Statements.INSTANCE.split(tail));
+            var kept = new IdentityHashMap<RawStmt, Entry>(next.size() * 2);
+            for (var row : next.subList(0, keep)) {
+                var entry = entries.get(row);
+                if (entry != null) kept.put(row, entry);
+            }
+            text = closed;
+            rows = next;
+            entries = kept;
+            return next;
+        }
+
+        /** The parsed statement for a row returned by the last {@link #rows} call. */
+        Entry parsed(RawStmt row, boolean bare) {
+            var entry = entries.get(row);
+            if (entry == null || entry.bare != bare) {
+                var clean = bare ? discardArguments(row) : row;
+                entry = new Entry(Parser.INSTANCE.parseStatement(clean), bare, clean != row);
+                entries.put(row, entry);
+            }
+            return entry;
+        }
+
+        static final class Entry {
+            final Statement statement;
+            final boolean bare;
+            final boolean removed;
+            private Statement rewritten;
+            private boolean changed;
+            private String[] names;
+            private boolean[] defined;
+
+            private Entry(Statement statement, boolean bare, boolean removed) {
+                this.statement = statement;
+                this.bare = bare;
+                this.removed = removed;
+            }
+
+            /** Whether every definition the last rewrite looked up still has the same presence. */
+            boolean lookups(Map<String, Statement> definitions) {
+                for (int i = 0; i < names.length; i++) {
+                    if (definitions.containsKey(names[i]) != defined[i]) return false;
+                }
+                return true;
+            }
+
+            void remember(Statement rewritten, boolean changed, List<String> lookups, Map<String, Statement> definitions) {
+                this.rewritten = rewritten;
+                this.changed = changed;
+                names = lookups.toArray(String[]::new);
+                defined = new boolean[names.length];
+                for (int i = 0; i < names.length; i++) defined[i] = definitions.containsKey(names[i]);
+            }
+        }
     }
 }

@@ -46,13 +46,18 @@ public final class ViewportVBox extends VBox {
     private static final double OVERSCAN_PX = 160.0;
     private static final double DEFAULT_ESTIMATED_HEIGHT = 80.0;
 
+    // Most columns are small card bodies, so start every map small. They grow on demand.
+    private static final int SMALL = 4;
     private final List<Node> logicalChildren = new ArrayList<>();
-    private final IdentityHashMap<Node, Double> cachedHeights = new IdentityHashMap<>();
-    private final IdentityHashMap<Node, Integer> heightGenerations = new IdentityHashMap<>();
-    private final IdentityHashMap<Node, Boolean> cachedFocusable = new IdentityHashMap<>();
-    private final Set<Node> attachedSet = Collections.newSetFromMap(new IdentityHashMap<>());
-    private final Set<Node> hiddenForMeasure = Collections.newSetFromMap(new IdentityHashMap<>());
-    private final Set<Node> focusKeepAlive = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final IdentityHashMap<Node, Double> cachedHeights = new IdentityHashMap<>(SMALL);
+    private final IdentityHashMap<Node, Integer> heightGenerations = new IdentityHashMap<>(SMALL);
+    private final IdentityHashMap<Node, Boolean> cachedFocusable = new IdentityHashMap<>(SMALL);
+    private final Set<Node> attachedSet = Collections.newSetFromMap(new IdentityHashMap<>(SMALL));
+    private final Set<Node> hiddenForMeasure = Collections.newSetFromMap(new IdentityHashMap<>(SMALL));
+    private final Set<Node> focusKeepAlive = Collections.newSetFromMap(new IdentityHashMap<>(SMALL));
+    // Attached heights at widths other than the measured one, such as a scroll pane probing
+    // without its vertical bar. They last until the next requestLayout, like Parent's size cache.
+    private final IdentityHashMap<Node, double[]> probedHeights = new IdentityHashMap<>(SMALL);
 
     private boolean virtualizing;
     private boolean allowVirtualize = true;
@@ -384,18 +389,19 @@ public final class ViewportVBox extends VBox {
     private void updateFocusKeepAlive(Node focused) {
         focusKeepAlive.clear();
         int n = logicalChildren.size();
-        for (int i = 0; i < n; i++) {
-            Node c = logicalChildren.get(i);
-            if (isLogicalChildFocusable(c)) {
-                focusKeepAlive.add(c);
-                break;
-            }
+        int first = -1;
+        for (int i = 0; i < n && first < 0; i++) {
+            if (isLogicalChildFocusable(logicalChildren.get(i))) first = i;
         }
-        for (int i = n - 1; i >= 0; i--) {
-            Node c = logicalChildren.get(i);
-            if (isLogicalChildFocusable(c)) {
-                focusKeepAlive.add(c);
-                break;
+        if (first >= 0) {
+            focusKeepAlive.add(logicalChildren.get(first));
+            // The last focusable child is at or after the first one.
+            for (int i = n - 1; i > first; i--) {
+                Node c = logicalChildren.get(i);
+                if (isLogicalChildFocusable(c)) {
+                    focusKeepAlive.add(c);
+                    break;
+                }
             }
         }
         if (focused != null) {
@@ -595,26 +601,37 @@ public final class ViewportVBox extends VBox {
             if (identical) return false;
         }
 
-        // Remove departing nodes first (back-to-front to minimize array shifts).
+        // Remove departing nodes back to front, one change per contiguous run.
         for (int i = kids.size() - 1; i >= 0; i--) {
-            if (!attachedSet.contains(kids.get(i))) {
-                kids.remove(i);
+            if (attachedSet.contains(kids.get(i))) continue;
+            int end = i + 1;
+            while (i > 0 && !attachedSet.contains(kids.get(i - 1))) i--;
+            kids.remove(i, end);
+        }
+
+        Set<Node> present = Collections.newSetFromMap(new IdentityHashMap<>(kids.size() * 2));
+        present.addAll(kids);
+        int survivor = 0;
+        for (int i = 0; i < desiredSize; i++) {
+            Node want = desired.get(i);
+            if (!present.contains(want)) continue;
+            if (kids.get(survivor++) != want) {
+                // Relative order of surviving children changed: reset cleanly.
+                kids.setAll(desired);
+                return true;
             }
         }
 
-        // Insert entering nodes at their exact logical positions.
-        for (int i = 0; i < desiredSize; i++) {
-            Node want = desired.get(i);
-            if (i >= kids.size()) {
-                kids.add(want);
-            } else if (kids.get(i) != want) {
-                if (kids.contains(want)) {
-                    // Relative order of surviving children changed: reset cleanly.
-                    kids.setAll(desired);
-                    return true;
-                }
-                kids.add(i, want);
+        // Insert entering nodes at their exact logical positions, one change per contiguous run.
+        for (int i = 0; i < desiredSize; ) {
+            if (i < kids.size() && kids.get(i) == desired.get(i)) {
+                i++;
+                continue;
             }
+            int end = i + 1;
+            while (end < desiredSize && !present.contains(desired.get(end))) end++;
+            kids.addAll(i, desired.subList(i, end));
+            i = end;
         }
         return true;
     }
@@ -643,6 +660,27 @@ public final class ViewportVBox extends VBox {
         if (hiddenForMeasure.remove(node) && node.isManaged()) {
             node.setVisible(true);
         }
+    }
+
+    @Override
+    public void requestLayout() {
+        // Parent's constructor can request layout before the fields above exist.
+        // IdentityHashMap.clear walks the whole table, and children request layout often.
+        if (probedHeights != null && !probedHeights.isEmpty()) probedHeights.clear();
+        super.requestLayout();
+    }
+
+    private double probeChildHeight(Node child, double availW) {
+        double[] probe = probedHeights.get(child);
+        if (probe == null) probedHeights.put(child, probe = new double[]{Double.NaN, 0, Double.NaN, 0});
+        if (probe[0] == availW) return probe[1];
+        if (probe[2] == availW) return probe[3];
+        double height = measureChildHeight(child, availW);
+        probe[2] = probe[0];
+        probe[3] = probe[1];
+        probe[0] = availW;
+        probe[1] = height;
+        return height;
     }
 
     private double measureChildHeight(Node child, double availW) {
@@ -702,7 +740,7 @@ public final class ViewportVBox extends VBox {
                 if (cached != null && !(c instanceof Parent p && p.isNeedsLayout())) {
                     h = cached;
                 } else {
-                    h = measureChildHeight(c, availW);
+                    h = probeChildHeight(c, availW);
                     if (matchesMeasured) {
                         cachedHeights.put(c, h);
                         heightGenerations.put(c, widthGeneration);
