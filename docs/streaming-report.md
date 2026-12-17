@@ -121,15 +121,19 @@ When a case fails, the shrinker removes steps and characters while the same kind
 ./gradlew :openui-fx:test --tests '*StreamingFuzzTest' -Pfuzz.only=2001216,2003708 --rerun
 ```
 
-Case `n` of a run uses seed `fuzz.seed + n`. `-Pfuzz.shrinkBudget` limits the replays spent shrinking one failure (600 by default), and `-Pfuzz.stallMs` sets the time after which a flush counts as stalled. `-Pfuzz.trace=true` prints every step with the state after it. A long run shrinks three failures of each kind and lists the other failing seeds. The totals go to `build/reports/fuzz.json`, and each shrunk repro is appended to `build/reports/fuzz-repros.txt`.
+Case `n` of a run uses seed `fuzz.seed + n`. `-Pfuzz.shrinkBudget` limits the replays spent shrinking one failure (600 by default), and `-Pfuzz.stallMs` sets the time after which a flush counts as stalled. `-Pfuzz.trace=true` prints every step with the state after it. A long run shrinks three failures of each kind and lists the other failing seeds. The totals go to `build/reports/fuzz.json`, and each shrunk repro is appended to `build/reports/fuzz-repros.txt`. A run with `fuzz.minutes` or `fuzz.iterations` gets a 2 GB test heap from the build.
 
 ### Cases run
 
 The first long run started from seed 2000000 and ran the code before the fixes below. In 25 minutes it ran 6,811 cases: 8,350,292 steps, 3,426,740 flushes and 1,454,987 user events. 4,768 programs were generated, 1,623 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. 47 cases failed, from 38 distinct seeds. An earlier run of this kind ran out of memory after about 13 minutes. The cause was entrance animations that never finished while the timer was paused, each keeping its view alive. The runner now stops every running animation when a case ends, and heap use stays flat.
 
-A second long run started from seed 3000000 and ran the code before fixes 12 and 13. It ran out of memory after 22 minutes, so it wrote no totals, but it had already printed 40 failing seeds. Most were listener failures that came from a check that was too strict, and seed 3000870 found bug 13. With the final code and checks, 35 of those 40 seeds pass. The memory use of long runs still needs work: the test JVM has Gradle's default heap, and a run longer than about 20 minutes can exhaust it.
+A second long run started from seed 3000000 and ran the code before fixes 12 and 13. It ran out of memory after 22 minutes, so it wrote no totals, but it had already printed 40 failing seeds. Most were listener failures that came from a check that was too strict, and seed 3000870 found bug 13. With the final code and checks, 35 of those 40 seeds pass. That run had Gradle's default test heap. Long runs now get 2 GB, and both 10-minute runs below finished with it. No run past 20 minutes has been tried since.
 
-The last run started from seed 4000000 and ran the final code for 10 minutes. It ran 4,365 cases: 5,274,559 steps, 2,183,297 flushes and 930,141 user events. 3,053 programs were generated, 1,040 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Three cases failed. Seed 4000271 was a fault in the test fixture library: its input did not move a draft to a binding that streamed in after the typing, as the standard fields do. The fixture is fixed. The other two seeds are listed below as open.
+A run from seed 4000000 ran the code after fix 13 for 10 minutes. It ran 4,365 cases: 5,274,559 steps, 2,183,297 flushes and 930,141 user events. 3,053 programs were generated, 1,040 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Three cases failed. Seed 4000271 was a fault in the test fixture library: its input did not move a draft to a binding that streamed in after the typing, as the standard fields do. The fixture is fixed. The other two seeds, 4004350 and 4004051, now pass: see below.
+
+The next work replayed the eight seeds that were still open and resolved all of them: three were renderer bugs (14 to 16), and the rest came from checks that were wrong, described below. A 10-minute run from seed 5000000 then ran 4,668 cases: 5,758,475 steps, 2,364,163 flushes and 1,016,695 user events. 3,269 programs were generated, 1,105 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Six cases failed, and every one shrank to 10 steps or fewer. Seed 5004134 found bug 17. Seeds 5000029 and 5003865 were table edits whose column or row the program dropped, which the checks now accept as they accept a dropped field. Seeds 5000090, 5000237 and 5004430 came from a check rule added in this same round: it let a tab switch reveal a host value without a user edit, but it also matched a click that closed a modal. The rule now covers tab and accordion steps only.
+
+The last run started from seed 6000000 and ran that code for 10 minutes. It ran 5,467 cases: 6,599,149 steps, 2,735,413 flushes and 1,157,155 user events. 3,830 programs were generated, 1,292 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Four cases failed. Seed 6004376 was a check that judged a click by its label alone: a complete `@Each` button showed the label of a truncated `Button` literal in a statement that nothing rendered. The check now also requires the button to come from the statement that holds the open call. Seed 6001612 was the fixture library again: its input kept typed text after a newer host value replaced it in the state, and it now skips only the echo of its own edit, as the standard fields do. The other two seeds are listed below as open. All 18 seeds from the runs from 5000000 and 6000000 and from the earlier open list were replayed on the final code, and 16 pass.
 
 ### Bugs found and fixed
 
@@ -148,16 +152,25 @@ Each fix has a test in `StreamingFuzzRegressionTest`. Every one of these tests f
 11. A field whose value was a complete literal counted as provisional while an unrelated literal with the same text streamed at the end of the response.
 12. A response that ended between a button's label and its action, as in `Button("Delete", `, sent the label to the assistant when clicked. The button now counts as missing its action.
 13. An input threw a `NullPointerException` from JavaFX CSS when it unmasked, after its type streamed past a possible `password`, if styles had already been applied. The skin is now swapped in one step instead of being set to null in between.
+14. A range DatePicker that a redefinition made `"single"` dropped focus while the user typed into its end date. The end picker left the scene with focus. Focus now moves to the start picker (seed 3001471).
+15. A second `OptionCards` or `Chips` on the same field, whose type had not streamed in yet, narrowed the user's multiple choice to one value. Only a control whose own type turns from `"multiple"` to `"single"` narrows the value now (seed 3006798).
+16. A complete field name counted as provisional again when a later call of the same component streamed an open literal with the same text, as in a second `CheckBoxGroup("phone2`. The user's toggle left `getState()`. A name seen complete now stays complete for its control while the stream only grows (seed 2004131).
+17. A range DatePicker that became single kept only its start date, so an end date the user picked alone was lost. It now keeps the end date when there is no start date (seed 5004134).
 
 Most failures in the long runs came from the checks being too strict, not from the renderer. For example, a newer host write correctly replaces a draft, a redefinition can drop a field, and a choice group that moves to its binding keeps only the items the user toggled. Each of these rules is now part of the checks, and each has a comment in `FuzzRunner`.
 
-The following seeds still fail. They are open, and the checks were not weakened to hide them:
+Six of the eight seeds that were open before came, at least in part, from checks that were wrong. Each corrected rule has a comment in `FuzzRunner` and a test in `StreamingFuzzRegressionTest` that fails with the old check:
 
-- Seeds 3000899 and 4004350: a checkbox item whose value is the empty string `""` while the value literal streams. The user's toggle of that item is reported under another key once the item list completes.
-- Seed 3001471: a DatePicker loses focus while the user types into it, when its redefinition changes the mode from `"range"` to `"single"`. The picker is remounted as a different control.
-- Seed 3002081: two modals open in the same `setState` stack in a different order than in a fresh render of the final program.
-- Seed 3003494: a user edit changes `getState()` without notifying the state listener. Its shortest repro still has 269 steps.
-- Seeds 3006798, 2004131 and 4004051: a user value, or text typed into a field whose name is still streaming, is lost after a long run of edits. Seeds 3006798 and 4004051 shrink to 297 and 619 steps. Seed 2004131 was replayed without shrinking. The cause is not known yet.
+- Seeds 3000899 and 4004350: a checkbox toggled while its name literal streamed keeps its value under the completed name, `""` becoming `"v0"`, while the next item streams in under the old empty name. The check took the new item for the toggled one. It now follows the name the toggled control carries.
+- Seed 3006798, once bug 15 was fixed: OptionCards whose own redefinition makes them `"single"` keep the user's last choice, as a range picker made single keeps a date.
+- Seed 4004051: unparsed text in a DatePicker editor goes when the editor commits on losing focus, and a host value that waited for the commit shows. The check judged the text by where focus was at the next flush, and focus had come back by then.
+- Seed 3003494: a tab switch mounted a text area whose binding still streamed, which hides its draft until the binding completes. The host's older value showed meanwhile, and the check counted that as a user edit that must notify the listener. The draft reaches the binding once its name completes.
+- Seed 3002081: each modal is its own window, and windows stack in the order they open. The check's fresh render opens modals from state declarations before those its copied state opens, so two open modals could stack differently with the same content. The check now compares the open modal windows without their stacking order.
+
+The eight seeds that this list held before (3000899, 4004350, 3001471, 3002081, 3003494, 3006798, 2004131 and 4004051) now pass. The following seeds still fail. They are open, and the checks were not weakened to hide them:
+
+- Seed 6001256: the state listener fires without a user edit. Its shortest repro has 62 steps.
+- Seed 6004810: a value the user typed into a field is lost. Its shortest repro has 129 steps and ends with the field's entry gone from `getState()`.
 
 Replay any of them with `-Pfuzz.only=<seed>`.
 
@@ -167,7 +180,7 @@ Replay any of them with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build ran 1,273 tests across `openui-fx` (641), `openui-fx-components` (573), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 2,566 tests across `openui-fx` (658), `openui-fx-components` (1,849), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build
