@@ -35,24 +35,26 @@ class ProgramConformanceTest {
                 new Canonical(program.result());
             }
             program.finish();
-            check(expected, new Canonical(program.result()));
+            check(expected, program.text(), new Canonical(program.result()));
         }
         program.set(source(dir));
         if (Files.exists(dir.resolve("patch.oui"))) {
             program.patch(text(dir, "patch.oui"));
-            var ids = Pattern.compile("(?m)^(\\$?\\w+)\\s*=(?!=)").matcher(program.text())
-                    .results().map(r -> r.group(1)).toList();
-            assertEquals(expected.get("statements"), ids);
         }
         var actual = new Canonical(program.result());
-        check(expected, actual);
+        check(expected, program.text(), actual);
         if (dir.toString().contains("-roundtrip-")) {
             var serialized = actual.serialize();
             assertEquals(expected.get("root"), new Canonical(LIBRARY.parse(serialized)).root, serialized);
         }
     }
 
-    private void check(Map<String, Object> expected, Canonical actual) {
+    static void check(Map<String, Object> expected, String source, Canonical actual) {
+        if (expected.containsKey("statements")) {
+            var ids = Pattern.compile("(?m)^(\\$?\\w+)\\s*=(?!=)").matcher(source)
+                    .results().map(r -> r.group(1)).toList();
+            assertEquals(expected.get("statements"), ids);
+        }
         var meta = actual.result.getMeta();
         assertEquals(expected.get("root"), actual.root, "root");
         assertEquals(expected.get("incomplete"), meta.getIncomplete(), "incomplete");
@@ -66,7 +68,7 @@ class ProgramConformanceTest {
         if (expected.containsKey("errorObjects")) claim(rows(expected.get("errorObjects")), actual.errors);
     }
 
-    private void claim(List<Map<String, Object>> expected, List<Map<String, Object>> actual) {
+    private static void claim(List<Map<String, Object>> expected, List<Map<String, Object>> actual) {
         var pool = new ArrayList<>(actual);
         expected.stream().sorted(Comparator.comparingInt(e -> -e.size())).forEach(e ->
             assertTrue(pool.remove(pool.stream().filter(a -> matches(e, a)).findFirst().orElse(null)),

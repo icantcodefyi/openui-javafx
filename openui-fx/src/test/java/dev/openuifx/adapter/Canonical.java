@@ -39,7 +39,7 @@ final class Canonical {
         errors.add(fields);
     }
 
-    private Object summarize(OpenUIValue value) {
+    Object summarize(OpenUIValue value) {
         if (value instanceof OpenUIElement e) {
             Map<String, Object> props = dict(summarize(e.getProps()));
             props.values().removeIf(Objects::isNull);

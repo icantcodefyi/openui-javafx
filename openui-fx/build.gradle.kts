@@ -15,6 +15,14 @@ dependencies {
 }
 tasks.test {
     useJUnitPlatform()
+    inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples/demos"))
+    val prefixReport = rootProject.layout.buildDirectory.file("reports/prefix-streaming.json")
+    outputs.file(prefixReport)
+    systemProperty("prefixReport", prefixReport.get().asFile)
+    addTestOutputListener { _, event ->
+        if (event.message.startsWith("Prefix streaming:")) logger.lifecycle(event.message.trimEnd())
+    }
+
     systemProperty("glass.platform", "Monocle")
     systemProperty("monocle.platform", "Headless")
     systemProperty("prism.order", "sw")

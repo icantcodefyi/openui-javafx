@@ -49,7 +49,7 @@ class StreamingTortureTest {
         throw new IllegalStateException("Cannot locate demos directory from " + Path.of("").toAbsolutePath());
     }
 
-    private static List<Path> demoFiles() throws IOException {
+    static List<Path> demoFiles() throws IOException {
         try (var stream = Files.list(DEMOS_DIR)) {
             List<Path> files = stream
                     .filter(p -> p.getFileName().toString().endsWith(".openui"))
@@ -1160,39 +1160,29 @@ class StreamingTortureTest {
         return Snapshot.capture(view);
     }
 
-    private record Snapshot(String tree, List<String> errors, Map<String, Object> state, String text) {
+    record Snapshot(Tree tree, List<String> errors, Map<String, Object> state, String text) {
         static Snapshot capture(OpenUIView view) {
-            StringBuilder sb = new StringBuilder();
-            describeNode(view, 0, sb);
+            Tree tree = Tree.capture(view);
             List<String> errs = view.getErrors().stream()
                     .map(e -> e.getSource().getWire() + ":" + e.getCode().getWire()
                             + ":" + Objects.toString(e.getStatementId(), "")
                             + ":" + Objects.toString(e.getComponent(), ""))
                     .sorted()
                     .toList();
-            return new Snapshot(sb.toString(), errs, new LinkedHashMap<>(view.getState()), view.getText());
+            return new Snapshot(tree, errs, new LinkedHashMap<>(view.getState()), view.getText());
         }
+    }
 
-        private static void describeNode(Node node, int depth, StringBuilder out) {
-            out.append("  ".repeat(depth))
-                    .append(node.getClass().getSimpleName());
-            Object type = node.getProperties().get("test.type");
-            if (type != null) out.append('[').append(type).append(']');
-            if (node.getId() != null) out.append('#').append(node.getId());
-            if (node instanceof Labeled l && l.getText() != null) {
-                out.append(" text=").append(l.getText());
-            } else if (node instanceof TextInputControl t) {
-                out.append(" value=").append(t.getText());
-            }
-            Object summary = node.getProperties().get("test.summary");
-            if (summary != null) out.append(" ").append(summary);
-            out.append('\n');
-            // Do not descend into internal Control skins (e.g. LabeledText) so mounted and unmounted trees compare equal.
-            if (node instanceof Parent p && !(node instanceof Control)) {
-                for (Node child : p.getChildrenUnmodifiable()) {
-                    describeNode(child, depth + 1, out);
-                }
-            }
+    record Tree(String kind, String type, String key, String id, String text, Object props, List<Tree> children) {
+        static Tree capture(Node node) {
+            var tags = node.getProperties();
+            String text = node instanceof Labeled label ? label.getText()
+                    : node instanceof TextInputControl input ? input.getText() : null;
+            // Ignore control skins so mounted and unmounted trees compare equal.
+            List<Tree> children = node instanceof Parent p && !(node instanceof Control)
+                    ? p.getChildrenUnmodifiable().stream().map(Tree::capture).toList() : List.of();
+            return new Tree(node.getClass().getSimpleName(), (String) tags.get("test.type"),
+                    (String) tags.get("test.key"), node.getId(), text, tags.get("test.summary"), children);
         }
     }
 
@@ -1244,6 +1234,7 @@ class StreamingTortureTest {
 
     private static void tag(Node node, UINode ui) {
         node.getProperties().put("test.type", ui.type());
+        node.getProperties().put("test.key", ui.key());
         int hash = ui.key().lastIndexOf('#');
         if (hash >= 0) node.setId(ui.key().substring(hash + 1));
     }
@@ -1260,8 +1251,18 @@ class StreamingTortureTest {
         }
     }
 
-    /** Generic container renderer that visits every UINode / List<UINode> prop and records scalar props. */
-    private static final class GenericRenderer implements FxComponent {
+    /** Keep child positions in the props, including mixed arrays and nulls. */
+    static final class GenericRenderer implements FxComponent {
+        record Child(String key) {}
+
+        // Action ASTs use reference equality. Compare their wire representation across parses.
+        record Action(Values.Plan plan) {
+            @Override public boolean equals(Object other) {
+                return other instanceof Action a && plan.value().toJson().equals(a.plan.value().toJson());
+            }
+            @Override public int hashCode() { return plan.value().toJson().hashCode(); }
+        }
+
         @Override
         public Node create(UINode ui, RenderContext ctx) {
             VBox box = new VBox();
@@ -1274,32 +1275,30 @@ class StreamingTortureTest {
         public boolean update(Node existing, UINode ui, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             List<Node> rendered = new ArrayList<>();
-            StringBuilder summary = new StringBuilder();
-            Props props = ui.props();
-            for (String name : props.names()) {
-                Object raw = props.raw(name);
-                if (raw instanceof UINode child) {
-                    Node n = ctx.render(child);
-                    if (n != null) rendered.add(n);
-                } else if (raw instanceof List<?> list) {
-                    boolean hasUi = false;
-                    for (Object item : list) {
-                        if (item instanceof UINode child) {
-                            hasUi = true;
-                            Node n = ctx.render(child);
-                            if (n != null) rendered.add(n);
-                        }
-                    }
-                    if (!hasUi && !list.isEmpty()) {
-                        summary.append(name).append('=').append(list).append(';');
-                    }
-                } else if (raw != null) {
-                    summary.append(name).append('=').append(raw).append(';');
-                }
+            var summary = new LinkedHashMap<String, Object>();
+            for (String name : ui.props().names()) {
+                Object raw = ui.props().raw(name);
+                if (raw != null) summary.put(name, capture(raw, ctx, rendered));
             }
-            box.getProperties().put("test.summary", summary.toString());
+            box.getProperties().put("test.summary", summary);
             syncChildren(box.getChildren(), rendered);
             return true;
+        }
+
+        private Object capture(Object value, RenderContext ctx, List<Node> rendered) {
+            if (value instanceof Values.Plan plan) return new Action(plan);
+            if (value instanceof UINode child) {
+                rendered.add(ctx.render(child));
+                return new Child(child.key());
+            }
+            if (value instanceof List<?> list)
+                return list.stream().map(item -> capture(item, ctx, rendered)).toList();
+            if (value instanceof Map<?, ?> map) {
+                var fields = new LinkedHashMap<String, Object>();
+                map.forEach((key, item) -> fields.put((String) key, capture(item, ctx, rendered)));
+                return fields;
+            }
+            return value;
         }
     }
 
