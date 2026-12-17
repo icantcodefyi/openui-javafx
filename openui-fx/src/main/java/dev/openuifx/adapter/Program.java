@@ -95,11 +95,43 @@ public final class Program {
     boolean truncated(OpenUIActionPlanValue plan) { return unsafePlans.contains(plan); }
     boolean truncated(String value) { return truncated.contains(value); }
 
+    private OpenUIElement openInput;
+    OpenUIElement openInput() { return openInput; }
+
+    // OpenUIElement.partial applies to the whole evaluation. Mark just the open
+    // Input so references and identical sibling fields resolve independently.
+    private void probeInput(OpenUIElement root, EvaluationContext context) {
+        if (text.lastIndexOf("Input") < 0) return;
+        String source = text();
+        var tokens = Lexer.INSTANCE.tokenize(source);
+        int depth = 0;
+        for (int i = tokens.getSize() - 1; i > 0; i--) {
+            if (tokens.kind(i) == TokenKind.RParen) depth++;
+            if (tokens.kind(i) != TokenKind.LParen) continue;
+            if (depth > 0) {
+                depth--;
+                continue;
+            }
+            int name = i - 1;
+            while (name >= 0 && tokens.kind(name) == TokenKind.Newline) name--;
+            if (name >= 0 && tokens.kind(name) == TokenKind.Type && tokens.text(name).equals("Input")) {
+                String marked = source.substring(0, tokens.start(name)) + "Input(\"" + marker + "\")";
+                probe(root, context, library.parse(marked));
+            }
+            return;
+        }
+    }
+
     void trackTruncation(OpenUIElement root, EvaluationContext context) {
         truncated.clear();
         unsafePlans.clear();
         missingActions.clear();
-        if (streaming || root == null) return;
+        openInput = null;
+        if (root == null) return;
+        if (streaming) {
+            if (result.getMeta().getIncomplete()) probeInput(root, context);
+            return;
+        }
         if (actionProbe != null) probe(root, context, actionProbe);
         if (!result.getMeta().getIncomplete()) return;
 
@@ -146,6 +178,10 @@ public final class Program {
                 } else if (!step.equals(a.getSteps().get(i))) unsafePlans.add(a);
             }
         } else if (original instanceof OpenUIElement a && marked instanceof OpenUIElement b) {
+            if (streaming && b.getProps().get("name") instanceof OpenUIValue.Str name && marker.equals(name.getValue())) {
+                openInput = a;
+                return;
+            }
             if (!(a.getProps().get("action") instanceof OpenUIActionPlanValue)
                     && b.getProps().get("action") instanceof OpenUIActionPlanValue) missingActions.add(a);
             collect(a.getProps(), b.getProps(), marker, seen);

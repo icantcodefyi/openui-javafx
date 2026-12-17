@@ -698,10 +698,15 @@ public final class TableComponents {
 
         private void updateCell(EditableTableState state, EditableCell cell, int row) {
             EditCol col = state.columns.get(cell.column);
-            boolean newEditor = !col.type().equalsIgnoreCase(cell.type);
+            String type = col.type().toLowerCase(Locale.ROOT);
+            String kind = switch (type) {
+                case "select", "date-single", "number", "url" -> type;
+                default -> "text";
+            };
+            boolean newEditor = !kind.equals(cell.type);
             if (newEditor) {
-                cell.type = col.type();
-                Node editor = buildEditor(col, state, cell, next -> {
+                cell.type = kind;
+                Node editor = buildEditor(state, cell, next -> {
                     if (cell.syncing) return;
                     cell.dirty = true;
                     cell.values.set(cell.column, next);
@@ -781,8 +786,8 @@ public final class TableComponents {
             button.setDisable(!allowed || state.lastCtx.isStreaming());
         }
 
-        private Node buildEditor(EditCol col, EditableTableState state, EditableCell cell, Consumer<Object> onChange) {
-            return switch (col.type().toLowerCase(Locale.ROOT)) {
+        private Node buildEditor(EditableTableState state, EditableCell cell, Consumer<Object> onChange) {
+            return switch (cell.type) {
                 case "select" -> {
                     ComboBox<SelectOpt> cb = new ComboBox<>();
                     cb.getStyleClass().add("openui-select");

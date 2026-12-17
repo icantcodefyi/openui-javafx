@@ -889,4 +889,126 @@ class StreamingFormTest {
             assertEquals("b", ((Map<?, ?>) form.get("plan")).get("value"));
         });
     }
+
+    @Test void onlyOpenSiblingIsMasked() {
+        show("root = Stack([Input(\"first\"), Input(\"second\"", ".openui-input");
+        runOnFxAndWait(() -> {
+            var inputs = view.lookupAll(selector).stream().toList();
+            assertNotNull(inputs.get(0).queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            assertNull(inputs.get(1).queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            view.push(", null, \"pass\")])");
+            view.flush();
+            assertNotNull(view.lookupAll(selector).stream().toList().get(1).queryAccessibleAttribute(AccessibleAttribute.TEXT));
+        });
+    }
+
+    @Test void passportNameIsReadableWhileNextStatementStreams() {
+        show("""
+                root = Stack([traveler, more])
+                traveler = Form("flight", Buttons([]), [name])
+                name = FormControl("Name on passport", Input("passenger"))
+                """, ".openui-input");
+        runOnFxAndWait(() -> {
+            type("Maya Chen");
+            view.push("more = TextContent(\"Still streaming...");
+            view.flush();
+            assertFocus();
+            assertNotNull(control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            assertTrue(control.lookupAll(".text").stream().anyMatch(n ->
+                    n instanceof javafx.scene.text.Text text && "Maya Chen".equals(text.getText())));
+        });
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"MarkDownRenderer", "TextContent"})
+    void linkedBadge(String component) {
+        runOnFxAndWait(() -> {
+            var registry = component.equals("TextContent")
+                    ? dev.openuifx.components.ChatComponents.createRegistry() : StandardComponents.createRegistry();
+            view = new OpenUIView(component.equals("TextContent") ? dev.openuifx.ChatLibrary.load() : StandardLibrary.load(), registry);
+            view.setText("root = Card([md])\nmd = " + component + "(\"[![Build Status](https://example.com/badge.png)](https://example.com/ci)\")");
+            view.flush();
+            var link = assertInstanceOf(javafx.scene.control.Hyperlink.class, view.lookup(".hyperlink"));
+            assertEquals("Build Status", link.getGraphic().lookup(".label").getAccessibleText());
+        });
+    }
+
+    @ParameterizedTest @ValueSource(strings = {
+            "$ok = false\nm1 = Mutation(\"delete_db\", {all: true})\nroot = Stack([b])\nb = Button(\"Go\", Action([@Set($ok, true), @Run(m1",
+            "u = \"https://example.com\"\nroot = Stack([b])\nb = Button(\"Go\", @OpenUrl(u",
+            "root = Stack([b])\nb = Button(\"Order\", Action([@ToAssistant(\"Place order\", {qty: 10",
+            "$n = 0\nroot = Stack([b])\nb = Button(\"Pay\", Action([@Set($n, 10",
+            "$a = 1\n$b = 2\nroot = Stack([b])\nb = Button(\"Reset\", Action([@Reset($a",
+            "root = Stack([b])\nb = Button(\"Go\", Action([@OpenUrl(\"https://example.com/a\"), @Set($a, 1 +",
+            "root = Stack([b])\nb = Button(\"Delete all\", @Run(del"
+    })
+    void incompleteActionIsAtomic(String source) {
+        runOnFxAndWait(() -> {
+            view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setActionListener(event -> fail());
+            view.setAssistantListener((message, context, form) -> fail());
+            view.setUrlOpener(url -> fail());
+            view.push(source);
+            view.finish();
+            view.flush();
+            var before = view.getState();
+            ((Button) view.lookup(".button")).fire();
+            view.flush();
+            assertEquals(before, view.getState());
+            assertTrue(view.getErrors().stream().anyMatch(e -> e.getCode().name().equals("RuntimeError")));
+        });
+    }
+
+    @Test void completingTextColumnKeepsEditor() {
+        show("root = EditableTable(\"items\", cols, [{id: \"r1\", values: [\"Widget\"]}])\n"
+                + "cols = [{key: \"name\", header: \"Name\", type: \"te", ".openui-input");
+        runOnFxAndWait(() -> {
+            var editor = (TextInputControl) control;
+            editor.positionCaret(2);
+            finish("xt\"}]");
+            assertEquals(2, editor.getCaretPosition());
+        });
+    }
+
+    @Test void previewFinishesLoadingWithGallery() {
+        show("root = Stack([ImageGallery([{src: \"\", alt: \"Photo\"}])", ".openui-image-frame");
+        runOnFxAndWait(() -> {
+            control.getParent().executeAccessibleAction(AccessibleAction.FIRE);
+            var preview = javafx.stage.Window.getWindows().stream()
+                    .filter(w -> w instanceof Stage s && s.getOwner() == stage).findFirst().orElseThrow();
+            view.push("])");
+            view.finish();
+            view.flush();
+            var frame = preview.getScene().lookup(".openui-image-frame");
+            assertEquals(false, frame.getProperties().get("openui.img.streaming"));
+        });
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void editedSliderAcquiresUpperBound(boolean split) {
+        show("root = Form(\"f\", Buttons([]), [FormControl(\"Budget\", Slider(\"budget\", \"continuous\", 0, 1000, 10, [200", ".slider");
+        runOnFxAndWait(() -> {
+            ((Slider) control).setValue(300);
+            if (split) {
+                view.push(", 8");
+                view.flush();
+                view.push("00]))])");
+            } else view.push(", 800]))])");
+            view.finish();
+            view.flush();
+            assertNotNull(view.lookup(".openui-range-thumb-low"));
+            var form = assertInstanceOf(Map.class, view.getState().get("f"));
+            assertEquals(List.of(300.0, 800.0), assertInstanceOf(Map.class, form.get("budget")).get("value"));
+        });
+    }
+
+    @Test void rangeBecomingSingleStoresFromDate() {
+        show("root = DatePicker(\"day\", \"range\")", ".openui-datepicker");
+        runOnFxAndWait(() -> {
+            ((DatePicker) control).setValue(LocalDate.parse("2026-03-12"));
+            view.push("\nroot = DatePicker(\"day\", \"single\")");
+            view.finish();
+            view.flush();
+            assertEquals("2026-03-12", fieldValue("day"));
+        });
+    }
 }

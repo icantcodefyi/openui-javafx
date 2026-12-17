@@ -708,7 +708,7 @@ public final class MarkdownBuilder {
         if (hasNestedSyntax) {
             link = new Hyperlink();
             List<Node> innerNodes = new ArrayList<>();
-            parseInline(rawLabel, EnumSet.copyOf(outerStyles), innerNodes, null);
+            parseInline(rawLabel, EnumSet.copyOf(outerStyles), innerNodes, ctxRef);
             HBox graphic = new HBox(2);
             graphic.setAlignment(Pos.BASELINE_LEFT);
             for (Node n : innerNodes) {

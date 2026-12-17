@@ -562,7 +562,10 @@ public final class ContentComponents {
                 if (idx == pool.size()) pool.add(new GalleryTile(ctx));
                 GalleryTile slot = pool.get(idx);
                 slot.ctx = ctx;
-                if (slot.preview != null) BoundedDialog.applyTheme(slot.preview, ctx);
+                if (slot.preview != null) {
+                    BoundedDialog.applyTheme(slot.preview, ctx);
+                    updateImageFrame(slot.previewFrame, src, effectiveAlt, 560, 380, ctx);
+                }
                 slot.src = src;
                 slot.title = effectiveAlt;
                 slot.details = details;
@@ -598,6 +601,7 @@ public final class ContentComponents {
             String title = "";
             String details = "";
             StackPane preview;
+            StackPane previewFrame;
 
             GalleryTile(RenderContext ctx) {
                 this.ctx = ctx;
@@ -648,7 +652,8 @@ public final class ContentComponents {
             HBox header = new HBox(8, headerLbl, closeBtn);
             header.setAlignment(Pos.CENTER_LEFT);
 
-            VBox body = new VBox(10, buildImageFrame(src, title, 560, 380, ctx));
+            slot.previewFrame = buildImageFrame(src, title, 560, 380, ctx);
+            VBox body = new VBox(10, slot.previewFrame);
             if (!details.isEmpty()) {
                 Label d = new Label(details);
                 d.getStyleClass().add("openui-image-caption");
@@ -673,6 +678,7 @@ public final class ContentComponents {
             stage.setOnHidden(e -> {
                 owner.sceneProperty().removeListener(detachListener);
                 slot.preview = null;
+                slot.previewFrame = null;
             });
             stage.setScene(modalScene);
             stage.show();

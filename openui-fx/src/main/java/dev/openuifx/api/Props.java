@@ -5,6 +5,8 @@ import java.util.Map;
 
 /** Read-only view of a component's evaluated props. Missing or null props return null / empty. */
 public interface Props {
+    /** Whether this Input call is still open at the streaming tail. */
+    default boolean isOpenInput() { return false; }
     boolean has(String name);
     String string(String name);
     Double number(String name);
