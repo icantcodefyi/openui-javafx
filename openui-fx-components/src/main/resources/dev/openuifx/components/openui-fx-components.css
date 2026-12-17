@@ -335,11 +335,11 @@
     -fx-padding: 0;
 }
 
+/* Holds the place of a child that waits on a later statement. Static: no shimmer, nothing to reduce. */
 .openui-pending-slot {
-    -fx-border-color: -oui-border transparent transparent transparent;
-    -fx-border-width: 1 0 0 0;
-    -fx-border-insets: -106 0 0 0;
-    -fx-border-style: segments(4, 3);
+    -fx-background-color: -oui-surface-sunk;
+    -fx-background-radius: 4;
+    -fx-opacity: 0.6;
 }
 
 .openui-tab-content {

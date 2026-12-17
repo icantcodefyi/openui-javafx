@@ -6,6 +6,7 @@ import javafx.scene.Node;
 import javafx.scene.control.TextInputControl;
 
 import java.net.URI;
+import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
@@ -90,6 +91,20 @@ public interface RenderContext {
      * @param part   distinguishes several editors in one component
      */
     default void trackSelection(TextInputControl editor, String part) {}
+
+    /**
+     * While streaming, returns the entries of the children slot {@code slot} of {@code node} that wait
+     * on statements the stream has not defined yet, in source order. A container can hold their places
+     * so content that arrives later does not push its siblings. Empty when nothing waits and after the
+     * stream finishes.
+     *
+     * @param node the container node
+     * @param slot the children slot name
+     * @return the waiting entries, possibly empty
+     */
+    default List<PendingSlot> pendingSlots(UINode node, String slot) {
+        return dev.openuifx.adapter.PendingSlots.find(this, node, slot);
+    }
 
     /**
      * Returns the revision of the last {@code setState} from the host. Parser and control

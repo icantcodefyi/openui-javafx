@@ -93,7 +93,7 @@ All fixes are in `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` with reg
 
 ## How to reproduce
 
-The build passed 890 tests across `openui-fx` (538), `openui-fx-components` (300), `examples` (45), `openui-fx-monid` (6) and `examples-hello` (1). One live Monid test was skipped without `MONID_API_KEY`.
+The build passed 1,234 tests across `openui-fx` (609), `openui-fx-components` (573), `examples` (45), `openui-fx-monid` (6) and `examples-hello` (1). One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

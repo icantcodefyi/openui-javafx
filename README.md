@@ -61,7 +61,7 @@ For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 890 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 1,234 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -86,10 +86,9 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 ## Embed a view
 
-Generate the system prompt and parser from the same library. On the JavaFX thread, pass a method reference such as `client::stream` to `Model.render`. The client should send the system prompt with the user request, call `onChunk` for each text delta and call `onDone` at the end.
+Send the model the prompt of the library the view parses. `StandardLibrary.prompt()` is the full standard prompt, including its examples and the extra rules for forms, state resets and query refreshes. `LibrarySpec.prompt()` generates the syntax, signature and action sections without those examples and rules. Use it for a [custom library](#custom-components) and pass your own `examples` and `additionalRules` in its options. On the JavaFX thread, pass a method reference such as `client::stream` to `Model.render`. The client should send the system prompt with the user request, call `onChunk` for each text delta and call `onDone` at the end.
 
 ```java
-import dev.openuifx.LibrarySpec;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
@@ -99,9 +98,8 @@ interface Model {
     void stream(String systemPrompt, String request, Consumer<String> onChunk, Runnable onDone);
 
     static OpenUIView render(Model model, String request) {
-        var spec = LibrarySpec.fromJson(StandardLibrary.spec());
-        var view = new OpenUIView(spec.library(), StandardComponents.createRegistry());
-        model.stream(spec.prompt(), request, view::push, view::finish);
+        var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        model.stream(StandardLibrary.prompt(), request, view::push, view::finish);
         return view;
     }
 }
@@ -116,7 +114,7 @@ For chat replies, use the [chat library](#standard-components). If a reply has e
 <details>
 <summary>Standalone Gradle project and complete Java example</summary>
 
-In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. This example uses the current tag, `v0.4.4`.
+In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. The example uses `v0.4.4`.
 
 ```kotlin
 plugins {
@@ -196,7 +194,7 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**890 tests passed locally** across `openui-fx` (538), `openui-fx-components` (300), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**1,234 tests passed locally** across `openui-fx` (609), `openui-fx-components` (573), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -300,7 +298,7 @@ String prompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet
 
 ## Custom components
 
-Override a renderer by registering it under an existing name before creating the view. For a new name, use `spec.extend().add("StatusReadout", definition).build()` with an OpenUI component definition. Use the extended spec for both `prompt()` and `library()`.
+Override a renderer by registering it under an existing name before creating the view. For a new name, use `spec.extend().add("StatusReadout", definition, "Stack.children", "Card.children").build()` with an OpenUI component definition. The targets after the definition name the slots that may hold the component. Without targets, no slot accepts it. Use the extended spec for both `prompt()` and `library()`. The [getting started guide](docs/getting-started.md#generate-a-prompt-for-a-custom-library) shows a complete definition.
 
 The [custom components guide](docs/custom-components.md) builds a tested rating widget, and the [architecture guide](docs/architecture.md) explains how text becomes controls and where to change what.
 

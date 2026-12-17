@@ -3,6 +3,7 @@ package dev.openuifx.components;
 import dev.openuifx.ChatLibrary;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.api.*;
+import dev.openuifx.components.layout.LayoutComponents;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.support.ViewportVBox;
@@ -103,8 +104,9 @@ public final class ChatComponents {
             var card = (VBox) existing;
             var content = (ViewportVBox) card.getChildren().get(0);
             var sources = (VBox) card.getChildren().get(1);
-            content.setLogicalChildren(node.props().children("children").stream()
-                    .map(ctx::render).filter(java.util.Objects::nonNull).toList());
+            var rendered = node.props().children("children").stream()
+                    .map(ctx::render).filter(java.util.Objects::nonNull).toList();
+            content.setLogicalChildren(LayoutComponents.holdPendingSlots(content, node, "children", rendered, ctx));
             int count = 0;
             for (Object entry : node.props().list("sources")) {
                 if (!(entry instanceof Map<?, ?> source)) continue;
@@ -127,8 +129,12 @@ public final class ChatComponents {
             sources.getChildren().remove(count + 1, sources.getChildren().size());
             sources.setManaged(count > 0);
             sources.setVisible(count > 0);
-            for (Node child : content.lookupAll(".openui-md-citation")) {
-                if (child instanceof Label cite) connectCitation(cite, sources);
+            // Walk the logical children: the column detaches rows outside the viewport, and a lookup on the
+            // column itself would only reach the attached ones.
+            for (Node row : content.getLogicalChildren()) {
+                for (Node child : row.lookupAll(".openui-md-citation")) {
+                    if (child instanceof Label cite) connectCitation(cite, sources);
+                }
             }
             return true;
         }

@@ -79,6 +79,8 @@ class ProductionPrefixTest {
             Key key = (Key) node.getProperties().get(Key.class);
             if (key != null) assertNull(nodes.put(key, node), () -> "Duplicate " + key);
             if (!node.isVisible()) return;
+            // A held place for a child that waits on a later statement exists only while streaming.
+            if (node.getStyleClass().contains("openui-pending-slot")) return;
             var value = new ArrayList<>();
             if (key != null) value.add(key);
             if (node.getProperties().get("test.items") instanceof List<?> items) {

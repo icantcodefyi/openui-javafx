@@ -104,11 +104,11 @@ public final class ContentComponents {
                 overlay.setVisible(showChrome);
             }
 
-            if (!LayoutComponents.updateFlexContainer(inner, node.props(), ctx, "column", "m")) {
+            if (!LayoutComponents.updateFlexContainer(inner, node, ctx, "column", "m")) {
                 Pane nextInner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
                 nextInner.getStyleClass().add("openui-card-inner");
                 nextInner.setMaxWidth(Double.MAX_VALUE);
-                LayoutComponents.updateFlexContainer(nextInner, node.props(), ctx, "column", "m");
+                LayoutComponents.updateFlexContainer(nextInner, node, ctx, "column", "m");
                 frame.getProperties().put("openui.card.inner", nextInner);
                 frame.getChildren().setAll(nextInner, overlay);
                 inner = nextInner;
