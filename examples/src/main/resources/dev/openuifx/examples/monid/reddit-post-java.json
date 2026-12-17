@@ -1,0 +1,24 @@
+{
+  "provider": "sft",
+  "endpoint": "/free/reddit/post",
+  "status": "COMPLETED",
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "output": {
+    "id": "1xyvfyr",
+    "url": "https://www.reddit.com/r/java/comments/1xyvfyr/java_rce_cve2026114938/",
+    "author": {
+      "handle": "philipwhiuk",
+      "displayName": null
+    },
+    "title": "Java RCE CVE-2026-114938",
+    "subreddit": "java",
+    "text": null,
+    "likes": 277,
+    "comments": 89,
+    "postedAt": "2026-11-17T20:34:05.261Z",
+    "thumbnailUrl": "https://external-preview.redd.it/jB5VlNnc2K2TD8ghdZ1-C4d5vbdBHAQAitvf4sve0V8.jpeg?width=140&height=73&auto=webp&s=3956be504fb6e19b9a399c182110e6c87a03e1df",
+    "upvoteRatio": 0.9825783972125436
+  }
+}

@@ -331,6 +331,153 @@ class PlaygroundDemosTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void monidReplayDemoStreamsPopulatesAndRequeriesOnSubredditChange() throws Exception {
+        String resource = "/dev/openuifx/examples/demos/07-monid-live-data.openui";
+        String source;
+        try (InputStream in = Playground.class.getResourceAsStream(resource)) {
+            assertNotNull(in, "Missing resource " + resource);
+            source = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        AtomicReference<OpenUIView> rendered = new AtomicReference<>();
+        onFx(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            rendered.set(view);
+            view.setToolProvider(new DemoTools());
+            new Scene(view, 900, 960);
+            int step = 37;
+            for (int i = 0; i < source.length(); i += step) {
+                view.push(source.substring(i, Math.min(source.length(), i + step)));
+                view.flush();
+            }
+            view.finish();
+            view.flush();
+            assertFalse(view.getChildren().isEmpty());
+            assertNoUnknownComponents(view, resource);
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+        });
+        // Query completions post to the next FX turn.
+        onFx(() -> {
+            OpenUIView view = rendered.get();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+            Map<String, Object> posts = (Map<String, Object>) view.getQueryStatus().get("posts");
+            assertEquals("java", posts.get("subreddit"));
+            assertEquals(8, ((java.util.List<?>) posts.get("rows")).size());
+            Map<String, Object> videos = (Map<String, Object>) view.getQueryStatus().get("videos");
+            assertEquals(6, ((java.util.List<?>) videos.get("rows")).size());
+
+            view.applyCss();
+            assertTrue(view.lookupAll(".label").stream().filter(Label.class::isInstance).map(Label.class::cast)
+                    .anyMatch(l -> l.getText().contains("Java RCE CVE-2026-114938")));
+
+            // Switch Select to r/kotlin and verify Query re-runs
+            ComboBox<?> select = view.lookupAll(".combo-box").stream()
+                    .filter(ComboBox.class::isInstance).map(ComboBox.class::cast)
+                    .findFirst().orElseThrow();
+            select.getSelectionModel().select(1);
+            view.flush();
+        });
+        onFx(() -> {
+            OpenUIView view = rendered.get();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+            Map<String, Object> posts = (Map<String, Object>) view.getQueryStatus().get("posts");
+            assertEquals("kotlin", posts.get("subreddit"));
+            assertTrue(view.lookupAll(".label").stream().filter(Label.class::isInstance).map(Label.class::cast)
+                    .anyMatch(l -> l.getText().contains("Kotlin Coroutines: Full 4-Hour Course")));
+        });
+    }
+
+    @Test
+    void liveModeShowsMonidBadgeAppendsPromptAndExecutesQuery() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var requests = new CopyOnWriteArrayList<String>();
+        server.createContext("/v1/chat/completions", exchange -> {
+            try (exchange) {
+                requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                String stream = """
+                        data: {"choices":[{"delta":{"content":"root = Stack([tbl])\\n"}}]}
+
+                        data: {"choices":[{"delta":{"content":"posts = Query(\\"reddit_top\\", {subreddit: \\"java\\"}, {rows: []})\\n"}}]}
+
+                        data: {"choices":[{"delta":{"content":"tbl = Table([Col(\\"Title\\", posts.rows.title)])"}}]}
+
+                        data: [DONE]
+
+                        """;
+                byte[] bytes = stream.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        server.start();
+        var scene = new AtomicReference<Scene>();
+        var done = new java.util.concurrent.LinkedBlockingQueue<String>();
+        try {
+            // Without Monid provider: badge must be hidden
+            onFx(() -> {
+                Playground plain = new Playground(null);
+                Scene s = plain.scene();
+                plain.switchMode(Playground.Mode.LIVE);
+                s.snapshot(null);
+                boolean badgeVisible = s.getRoot().lookupAll(".micro").stream()
+                        .filter(Label.class::isInstance).map(Label.class::cast)
+                        .anyMatch(l -> "[ MONID ]".equals(l.getText()) && l.isVisible());
+                assertFalse(badgeVisible, "MONID badge should be hidden when no provider is configured");
+            });
+
+            // With Monid provider: badge visible, system prompt appended, Query resolves live
+            onFx(() -> {
+                Playground app = new Playground(new DemoTools());
+                Scene s = app.scene();
+                scene.set(s);
+                app.switchMode(Playground.Mode.LIVE);
+                s.snapshot(null);
+                boolean badgeVisible = s.getRoot().lookupAll(".micro").stream()
+                        .filter(Label.class::isInstance).map(Label.class::cast)
+                        .anyMatch(l -> "[ MONID ]".equals(l.getText()) && l.isVisible());
+                assertTrue(badgeVisible, "MONID badge should be visible when Monid provider is active");
+
+                click(s, "Settings");
+                s.getRoot().lookupAll(".fields .entry").stream().map(TextField.class::cast)
+                        .filter(f -> "Base URL".equals(f.getAccessibleText())).findFirst().orElseThrow()
+                        .setText("http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+                click(s, "Done");
+                Button send = button(s, "Send");
+                send.textProperty().addListener((o, old, value) -> {
+                    if ("Send".equals(value)) done.add(value);
+                });
+                ((TextField) s.lookup(".prompt")).setText("Show top r/java posts");
+                send.fire();
+            });
+            assertNotNull(done.poll(5, TimeUnit.SECONDS));
+            assertEquals(1, requests.size());
+            assertTrue(requests.get(0).contains("reddit_top"), "System prompt should include Monid tools");
+            assertTrue(requests.get(0).contains("youtube_search"), "System prompt should include youtube_search");
+            // Let the Query completion run on the FX thread and flush
+            onFx(() -> {
+                OpenUIView view = (OpenUIView) scene.get().lookup(".openui-fx");
+                assertNotNull(view);
+                view.flush();
+            });
+            onFx(() -> {
+                OpenUIView view = (OpenUIView) scene.get().lookup(".openui-fx");
+                view.flush();
+                view.applyCss();
+                assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+                assertTrue(view.lookupAll(".label").stream().filter(Label.class::isInstance).map(Label.class::cast)
+                        .anyMatch(l -> l.getText().contains("Java RCE CVE-2026-114938")),
+                        "Live OpenUIView should display normalized Monid Query results");
+            });
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void sseDeltaExtractorParsesEscapedChunks() {
         String sse = "{\"choices\":[{\"delta\":{\"content\":\"root = Stack([\\\"hi\\\"])\\n\"}}]}";
         assertEquals("root = Stack([\"hi\"])\n", OpenAICompatibleSseClient.extractDeltaContent(sse));

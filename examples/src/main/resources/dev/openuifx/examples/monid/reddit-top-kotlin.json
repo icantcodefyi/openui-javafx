@@ -1,0 +1,133 @@
+{
+  "provider": "sft",
+  "endpoint": "/free/reddit/subreddit-posts",
+  "status": "COMPLETED",
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "output": {
+    "subreddit": "kotlin",
+    "posts": [
+      {
+        "id": "1xzctdj",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1xzctdj/kotlin_coroutines_full_4hour_course/",
+        "author": {
+          "handle": "nabeel527",
+          "displayName": null
+        },
+        "title": "Kotlin Coroutines: Full 4-Hour Course",
+        "subreddit": "Kotlin",
+        "text": null,
+        "likes": 122,
+        "comments": 11,
+        "postedAt": "2026-11-18T11:22:52.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yb446m",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1yb446m/value_classes_in_kotlin_250_and_beyond/",
+        "author": {
+          "handle": "serras",
+          "displayName": null
+        },
+        "title": "Value classes in Kotlin 2.5.0 and beyond",
+        "subreddit": "Kotlin",
+        "text": null,
+        "likes": 93,
+        "comments": 21,
+        "postedAt": "2026-12-02T17:04:25.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1ygtvis",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1ygtvis/swift_export_is_in_beta_kotlin_250_shared_kotlin/",
+        "author": {
+          "handle": "ekaterina-petrova",
+          "displayName": null
+        },
+        "title": "Swift export is in Beta (Kotlin 2.5.0): shared Kotlin code as a Swift API, no Objective-C layer",
+        "subreddit": "Kotlin",
+        "text": null,
+        "likes": 88,
+        "comments": 8,
+        "postedAt": "2026-12-09T16:16:19.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yclrn0",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1yclrn0/koog_is_officially_dead/",
+        "author": {
+          "handle": "ThanosFisherman",
+          "displayName": null
+        },
+        "title": "Koog is officially dead",
+        "subreddit": "Kotlin",
+        "text": "And it's being replaced by Spring AI agent.\n\nhttps://blog.jetbrains.com/kotlin/2026/12/what-spring-ai-agent-means-for-koog-users/",
+        "likes": 57,
+        "comments": 53,
+        "postedAt": "2026-12-04T11:21:06.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1ylectx",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1ylectx/kotlin_multiplatform_went_from_2_to_20_of/",
+        "author": {
+          "handle": "piskariov",
+          "displayName": null
+        },
+        "title": "Kotlin Multiplatform went from ~2% to ~20% of JetBrains survey respondents in six years. How much of that is real adoption vs. audience bias?",
+        "subreddit": "Kotlin",
+        "text": "I compared JetBrains Developer Ecosystem survey results from 2020 to 2026. Among respondents selecting at least one cross-platform mobile framework, our weighted calculations put Kotlin Multiplatform at about 2% in 2020 and about 20% in 2026. Important caveats: these are survey selections, not market share; respondents can select multiple frameworks. JetBrains makes Kotlin, and the sample and answer options changed between waves. This isn't a study tracking individual developers. KMP isn't listed in 42matters' public top 20, so we don't have a comparable count there — missing doesn't mean zero. Two questions for people shipping KMP: Are you sharing only business logic, or Compose Multiplatform UI too? Would a store-detection tool even see your app as \"KMP\"? Source: JetBrains Developer Ecosystem raw data, 2020–2026. Calculations and wider comparison: https://sharpnado.com/state-of-cross-platform-mobile-2026/",
+        "likes": 39,
+        "comments": 16,
+        "postedAt": "2026-12-15T11:44:46.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yb24c6",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1yb24c6/nucleus_30_is_out/",
+        "author": {
+          "handle": "Terrible-Falcon-917",
+          "displayName": null
+        },
+        "title": "Nucleus 3.0 is out !",
+        "subreddit": "Kotlin",
+        "text": null,
+        "likes": 36,
+        "comments": 1,
+        "postedAt": "2026-12-02T15:51:44.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1y154hx",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1y154hx/working_on_yalın_a_rustbased_json_parser_for/",
+        "author": {
+          "handle": "kral_katili",
+          "displayName": null
+        },
+        "title": "Working on Yalın, a Rust-based JSON parser for Kotlin/Android",
+        "subreddit": "Kotlin",
+        "text": null,
+        "likes": 36,
+        "comments": 19,
+        "postedAt": "2026-11-20T14:39:25.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1ycmi6p",
+        "url": "https://www.reddit.com/r/Kotlin/comments/1ycmi6p/compose_multiplatform_turns_5_what_have_you_built/",
+        "author": {
+          "handle": "katia-energizer-jb",
+          "displayName": null
+        },
+        "title": "Compose Multiplatform turns 5. What have you built with it?",
+        "subreddit": "Kotlin",
+        "text": "Hi! I’m Kate from the Kotlin team. Compose Multiplatform turns five this month. Back in 2022, we were developing an iOS prototype for Compose Multiplatform in the open. We called its iOS source set uikitMain, but developers spotted the work before we’d announced it. One team had already used the prototype to build the official Droidcon app for iOS. We’d love to see what you’ve built since then. Is there a screen, app, or experiment you’re proud of? Share a screenshot, demo, or repo link and tell us what you’re especially happy with. If you used an AI coding agent along the way, we’re curious what it helped with and where you stepped in.",
+        "likes": 31,
+        "comments": 11,
+        "postedAt": "2026-12-04T12:04:13.000Z",
+        "thumbnailUrl": null
+      }
+    ]
+  }
+}

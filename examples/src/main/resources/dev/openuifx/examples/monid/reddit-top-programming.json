@@ -1,0 +1,133 @@
+{
+  "provider": "sft",
+  "endpoint": "/free/reddit/subreddit-posts",
+  "status": "COMPLETED",
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "output": {
+    "subreddit": "programming",
+    "posts": [
+      {
+        "id": "1yhngr8",
+        "url": "https://www.reddit.com/r/programming/comments/1yhngr8/github_sponsors_took_a_1000_fee_on_a_1000_donation/",
+        "author": {
+          "handle": "suitable_character",
+          "displayName": null
+        },
+        "title": "GitHub Sponsors took a $1,000 fee on a $1,000 donation",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 2731,
+        "comments": 206,
+        "postedAt": "2026-12-10T16:53:14.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yigme9",
+        "url": "https://www.reddit.com/r/programming/comments/1yigme9/a_statement_from_cryptography_researchers/",
+        "author": {
+          "handle": "the_gnarts",
+          "displayName": null
+        },
+        "title": "A Statement from Cryptography Researchers",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 1036,
+        "comments": 114,
+        "postedAt": "2026-12-11T17:05:20.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yhjrc8",
+        "url": "https://www.reddit.com/r/programming/comments/1yhjrc8/researchers_escaped_a_rented_gpu_container_in/",
+        "author": {
+          "handle": "Pale_Fly_2673",
+          "displayName": null
+        },
+        "title": "Researchers escaped a rented GPU container in Runpod and gained access to 164 TB of cross-tenant data",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 715,
+        "comments": 26,
+        "postedAt": "2026-12-10T14:16:38.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1ylujlu",
+        "url": "https://www.reddit.com/r/programming/comments/1ylujlu/how_a_13byte_addition_to_our_logs_increased_the/",
+        "author": {
+          "handle": "Cool-Click1253",
+          "displayName": null
+        },
+        "title": "How a 13-byte addition to our logs increased the size of our gzipped log archive by 85%",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 454,
+        "comments": 68,
+        "postedAt": "2026-12-15T23:27:15.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1ymlw7g",
+        "url": "https://www.reddit.com/r/programming/comments/1ymlw7g/new_linux_dirty_wrap_exploit_lets_unprivileged/",
+        "author": {
+          "handle": "CircumspectCapybara",
+          "displayName": null
+        },
+        "title": "New Linux 'Dirty Wrap' Exploit Lets Unprivileged Users Gain Root Across Major Distributions",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 372,
+        "comments": 40,
+        "postedAt": "2026-12-16T22:00:33.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yigdnm",
+        "url": "https://www.reddit.com/r/programming/comments/1yigdnm/the_x8664_levels_do_not_match_the_hardware/",
+        "author": {
+          "handle": "self",
+          "displayName": null
+        },
+        "title": "The x86-64 levels do not match the hardware",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 273,
+        "comments": 100,
+        "postedAt": "2026-12-11T16:56:04.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1ykozru",
+        "url": "https://www.reddit.com/r/programming/comments/1ykozru/free_pascal_v324_is_released/",
+        "author": {
+          "handle": "mariuz",
+          "displayName": null
+        },
+        "title": "Free Pascal v3.2.4 is released",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 234,
+        "comments": 34,
+        "postedAt": "2026-12-14T14:59:55.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yi7ijp",
+        "url": "https://www.reddit.com/r/programming/comments/1yi7ijp/a_10x_faster_hebrew_date_algorithm/",
+        "author": {
+          "handle": "benjoffe",
+          "displayName": null
+        },
+        "title": "A 10x faster Hebrew Date algorithm",
+        "subreddit": "programming",
+        "text": null,
+        "likes": 201,
+        "comments": 27,
+        "postedAt": "2026-12-11T09:34:11.000Z",
+        "thumbnailUrl": null
+      }
+    ]
+  }
+}

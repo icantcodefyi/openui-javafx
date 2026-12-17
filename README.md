@@ -22,7 +22,7 @@ cd openui-javafx
 ./gradlew :examples:run
 ```
 
-In **Replay**, pause *Cloud operations* and press **Step**. Watch the source advance on the right as the chart fills in. When the replay finishes, select **Request path** to inspect the table above. There are six bundled programs, including a [flight booking form](docs/02-flight-booking.png) and a [Kyoto itinerary](docs/03-trip-itinerary.png).
+In **Replay**, pause *Cloud operations* and press **Step**. Watch the source advance on the right as the chart fills in. When the replay finishes, select **Request path** to inspect the table above. There are seven bundled programs, including a [flight booking form](docs/02-flight-booking.png), a [Kyoto itinerary](docs/03-trip-itinerary.png) and an offline [Monid live-data sheet](docs/monid.md).
 
 In **Gallery**, search for `BarChart` to see a component beside its source. Switch between Paper and Graphite to check the same data in both themes. **Live** connects to a streaming endpoint [configured below](#live-mode).
 
@@ -90,16 +90,17 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **283 tests** with no failures or skips. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **298 tests** with no failures (plus 1 live Monid integration test that runs when `MONID_API_KEY` is set, for **299 passed** and 0 skipped). The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
-| `openui-fx` | 174 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 1 prefix equivalence test, 11 runtime tests and a 30-test streaming torture suite (every byte-boundary split of all six demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
-| `openui-fx-components` | 97 | 82 render samples, 2 registry and resource checks, 9 behavior tests and 4 visual and font checks |
-| `examples` | 11 | Playground demos |
+| `openui-fx` | 176 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 1 prefix equivalence test, 11 runtime tests and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
+| `openui-fx-components` | 102 | 82 render samples, 2 registry and resource checks, 9 behavior tests, 5 accessibility checks and 4 visual and font checks |
+| `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
+| `examples` | 13 | Playground demos, offline Monid replay with live subreddit switching, Live Monid wiring, gallery, transport and SSE client |
 | `examples-hello` | 1 | The 40-line hello app renders without placeholders |
 
-Across 58 Level 1 programs and six demos, the [prefix test](openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checked every character and found **15,429 of 15,468** rendered trees matched a fresh one-shot render. The 39 exceptions were nine pending redefinitions (rule 7) and 30 deferred unknown-component notices. All 64 final trees matched after `finish()`.
+Across 58 Level 1 programs and seven demos, the [prefix test](openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checked every character and found **17,247 of 17,286** rendered trees matched a fresh one-shot render. The 39 exceptions were nine pending redefinitions (rule 7) and 30 deferred unknown-component notices. All 65 final trees matched after `finish()`.
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples on a laid-out scene graph: **39/39 focusable controls named, 19/19 images and charts described** (`openui-fx-components/build/reports/accessibility.json`).
 
@@ -137,6 +138,15 @@ For example, with a local Ollama server and `llama3.1` installed, run
 
 ```sh
 OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_MODEL=llama3.1 ./gradlew :examples:run
+```
+
+## Monid
+
+`openui-fx-monid` wires OpenUI Lang `Query()` directly to the [Monid](https://monid.ai) tool gateway so a model's streaming layout fills native JavaFX tables and charts with live data. Curated free `sft` tools (`reddit_top`, `reddit_post`, `reddit_comments`, `reddit_search`, `youtube_search`, `youtube_video`) normalize provider payloads into flat rows with an in-memory cache, per-call `maxCost` cap, timeout and clear `429` error handling. In Playground **Live** mode, setting `MONID_API_KEY` automatically registers `MonidToolProvider`, displays a `[ MONID ]` status tag and appends the tool catalog to the system prompt; sheet **07 · Live data via Monid** replays recorded fixtures offline without a key. See [docs/monid.md](docs/monid.md) for the full tool list and configuration options.
+
+```java
+MonidToolProvider.fromEnv().ifPresent(view::setToolProvider);
+String prompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet();
 ```
 
 ## Custom components

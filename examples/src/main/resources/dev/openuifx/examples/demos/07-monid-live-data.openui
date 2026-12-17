@@ -1,0 +1,60 @@
+root = Stack([header, controls, chartCard, postsCard, videosCard], "column", "m")
+
+$sub = "java"
+posts = Query("reddit_top",
+  {subreddit: $sub, sort: "top", limit: 8},
+  {subreddit: "java", count: 0, rows: []})
+videos = Query("youtube_search",
+  {query: "java 21 virtual threads", limit: 6},
+  {query: "java 21 virtual threads", count: 0, rows: []})
+
+header = CardHeader(
+  "Live data via Monid",
+  "Query(\"reddit_top\")  /  r/" + $sub + "  /  Native JavaFX")
+
+controls = Card([
+  InlineHeader("Subreddit feed",
+    "Switch subreddit to re-run Query(\"reddit_top\") through Monid"),
+  Form("monidFeed", feedActions, [subControl])
+])
+subControl = FormControl("Subreddit",
+  Select("subreddit", [
+    SelectItem("java", "r/java"),
+    SelectItem("kotlin", "r/kotlin"),
+    SelectItem("programming", "r/programming")
+  ], "Choose subreddit", null, $sub))
+feedActions = Buttons([
+  Button("Refresh feed", Action([@Run(posts)]))
+])
+
+chartCard = Card([
+  InlineHeader("Upvotes by post",
+    "Top discussions in r/" + $sub),
+  BarChart(
+    posts.rows.shortTitle,
+    [Series("Upvotes", posts.rows.upvotes)],
+    "grouped", "Post", "Upvotes", 230)
+])
+
+postsCard = Card([
+  InlineHeader("Top posts in r/" + $sub,
+    "Normalized rows from Monid /free/reddit/subreddit-posts"),
+  Table([
+    Col("Title", posts.rows.title),
+    Col("Author", posts.rows.author),
+    Col("Upvotes", posts.rows.upvotes, "number"),
+    Col("Comments", posts.rows.comments, "number"),
+    Col("Date", posts.rows.date)
+  ])
+])
+
+videosCard = Card([
+  InlineHeader("YouTube talks · Java 21 virtual threads",
+    "Normalized rows from Monid /free/youtube/search"),
+  Table([
+    Col("Title", videos.rows.title),
+    Col("Channel", videos.rows.channel),
+    Col("Views", videos.rows.views, "number"),
+    Col("Duration", videos.rows.duration)
+  ])
+])

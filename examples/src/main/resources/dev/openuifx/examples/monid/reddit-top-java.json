@@ -1,0 +1,133 @@
+{
+  "provider": "sft",
+  "endpoint": "/free/reddit/subreddit-posts",
+  "status": "COMPLETED",
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "output": {
+    "subreddit": "java",
+    "posts": [
+      {
+        "id": "1xyvfyr",
+        "url": "https://www.reddit.com/r/java/comments/1xyvfyr/java_rce_cve2026114938/",
+        "author": {
+          "handle": "philipwhiuk",
+          "displayName": null
+        },
+        "title": "Java RCE CVE-2026-114938",
+        "subreddit": "java",
+        "text": null,
+        "likes": 277,
+        "comments": 89,
+        "postedAt": "2026-11-17T20:34:05.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1y93fdl",
+        "url": "https://www.reddit.com/r/java/comments/1y93fdl/jetbrains_ides_now_use_gpu_rendering_by_default/",
+        "author": {
+          "handle": "lazystone",
+          "displayName": null
+        },
+        "title": "JetBrains IDEs now use GPU rendering by default on Wayland",
+        "subreddit": "java",
+        "text": null,
+        "likes": 215,
+        "comments": 35,
+        "postedAt": "2026-11-30T08:58:38.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1y60fms",
+        "url": "https://www.reddit.com/r/java/comments/1y60fms/quarkus_40_released/",
+        "author": {
+          "handle": "henk53",
+          "displayName": null
+        },
+        "title": "Quarkus 4.0 released!",
+        "subreddit": "java",
+        "text": null,
+        "likes": 176,
+        "comments": 7,
+        "postedAt": "2026-11-26T12:50:31.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yc3mjb",
+        "url": "https://www.reddit.com/r/java/comments/1yc3mjb/jdk_28_rampdown_begins_features_frozen/",
+        "author": {
+          "handle": "Joram2",
+          "displayName": null
+        },
+        "title": "JDK 28 Rampdown Begins! Features frozen!",
+        "subreddit": "java",
+        "text": null,
+        "likes": 140,
+        "comments": 98,
+        "postedAt": "2026-12-03T19:52:48.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1xywnrw",
+        "url": "https://www.reddit.com/r/java/comments/1xywnrw/calif_discloses_java4shell_flaw_in_openjdks/",
+        "author": {
+          "handle": "ryanmerket",
+          "displayName": null
+        },
+        "title": "Calif discloses Java4Shell flaw in OpenJDK's Base64 decoder",
+        "subreddit": "java",
+        "text": null,
+        "likes": 128,
+        "comments": 13,
+        "postedAt": "2026-11-17T21:22:11.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1y1v2yj",
+        "url": "https://www.reddit.com/r/java/comments/1y1v2yj/evolving_the_java_language_an_inside_perspective/",
+        "author": {
+          "handle": "daviddel",
+          "displayName": null
+        },
+        "title": "Evolving the Java Language: An Inside Perspective",
+        "subreddit": "java",
+        "text": null,
+        "likes": 125,
+        "comments": 36,
+        "postedAt": "2026-11-21T11:39:29.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1y1a18v",
+        "url": "https://www.reddit.com/r/java/comments/1y1a18v/telltale_signs_of_vibecoding_in_java/",
+        "author": {
+          "handle": "Aulodia",
+          "displayName": null
+        },
+        "title": "Telltale signs of Vibecoding in Java?",
+        "subreddit": "java",
+        "text": "Someone recently flagged one of my mods as being \"obviously vibecoded\" (which it wasn't), so I appealed the decision. just out of curiosity, what exactly are the signs people are seeing when accusing code of being vibecoded?",
+        "likes": 107,
+        "comments": 168,
+        "postedAt": "2026-11-20T17:53:20.000Z",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "1yhtl9m",
+        "url": "https://www.reddit.com/r/java/comments/1yhtl9m/new_eclipse_202612_is_out/",
+        "author": {
+          "handle": "Least-Ad5986",
+          "displayName": null
+        },
+        "title": "New Eclipse 2026-12 is out",
+        "subreddit": "java",
+        "text": null,
+        "likes": 103,
+        "comments": 33,
+        "postedAt": "2026-12-10T21:05:47.000Z",
+        "thumbnailUrl": null
+      }
+    ]
+  }
+}

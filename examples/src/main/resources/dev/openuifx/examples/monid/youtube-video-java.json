@@ -1,0 +1,28 @@
+{
+  "provider": "sft",
+  "endpoint": "/free/youtube/video",
+  "status": "COMPLETED",
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "output": {
+    "id": "0NtIcbSsjBc",
+    "url": "https://www.youtube.com/watch?v=0NtIcbSsjBc",
+    "author": {
+      "handle": "ByteMonk",
+      "displayName": "ByteMonk"
+    },
+    "title": "Java Threads vs Virtual Threads | Why This Changes Everything",
+    "channel": {
+      "id": "UCzCsyvyrq38R6TnztEzOmgg",
+      "name": "ByteMonk"
+    },
+    "text": "In this video, we compare Java threads vs virtual threads, breaking down how they work, why virtual threads are more scalable.\n\nJava threads are the foundation of concurrency in the JVM — but the traditional model doesn’t scale well for I/O-heavy applications.\nThat’s where **virtual threads**  change the game. \n\n✅ How platform threads map to OS threads  \n✅ Why virtual threads scale to millions of concurrent tasks  \n✅ How Java's new scheduling model works under the hood  \n✅ Use cases, trade-offs, and real-world best practices  \n✅ When to use platform vs virtual threads (and avoid costly mistakes)\n\nWhether you’re building web servers, backend APIs, or multithreaded services — understanding **Java threads vs virtual threads** will make your code faster, simpler, and easier to scale.\n\n#JavaThreads #VirtualThreads #JavaConcurrency #ProjectLoom #SystemDesign #BackendEngineering #Multithreading #JVMInternals #ScalableJava\n\n\nhttps://www.linkedin.com/in/bytemonk/\n\n⏳ Timestamps \n0:00 – Intro: W…",
+    "likes": 3004,
+    "comments": 82,
+    "views": 92025,
+    "durationSeconds": 482,
+    "postedAt": "2025-05-31T10:00:01.000Z",
+    "thumbnailUrl": "https://i.ytimg.com/vi/0NtIcbSsjBc/maxresdefault.jpg"
+  }
+}

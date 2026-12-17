@@ -1,6 +1,8 @@
 package dev.openuifx.examples;
 
 import dev.openuifx.OpenUIView;
+import dev.openuifx.api.ToolProvider;
+import dev.openuifx.monid.MonidToolProvider;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Circle;
@@ -22,6 +24,7 @@ final class LiveLog {
     };
 
     private final Playground app;
+    private final ToolProvider monidProvider;
     private final OpenAICompatibleSseClient client = new OpenAICompatibleSseClient();
     private final List<OpenAICompatibleSseClient.Message> history = new ArrayList<>();
     private final List<OpenUIView> views = new ArrayList<>();
@@ -33,6 +36,7 @@ final class LiveLog {
     private final Label hostLabel = label("", "micro");
     private final Label modelLabel = label("", "muted");
     private final Label keyBadge = label("", "micro");
+    private final Label monidBadge = label("[ MONID ]", "micro", "ok-text");
     private final Circle statusDot = style(new Circle(3), "status-dot", "idle-dot");
     private final Label status = label("", "micro", "muted");
     private final Button send = style(button("Send", "Send prompt", this::submit), "primary");
@@ -47,7 +51,20 @@ final class LiveLog {
     private int generation;
 
     LiveLog(Playground app) {
+        this(app, MonidToolProvider.fromEnv().orElse(null));
+    }
+
+    LiveLog(Playground app, ToolProvider monidProvider) {
         this.app = app;
+        this.monidProvider = monidProvider;
+        boolean monidActive = monidProvider != null;
+        monidBadge.setVisible(monidActive);
+        monidBadge.setManaged(monidActive);
+        monidBadge.setMinWidth(Region.USE_PREF_SIZE);
+        if (monidActive) {
+            monidBadge.setTooltip(new Tooltip("Monid live tools active · "
+                    + String.join(", ", MonidToolProvider.toolNames())));
+        }
         this.clearBtn = button("Clear", "Clear the session log", () -> {
             cancel();
             views.clear();
@@ -187,6 +204,7 @@ final class LiveLog {
 
     Button settingsButton() { return settingsBtn; }
     Button clearButton() { return clearBtn; }
+    Label monidBadge() { return monidBadge; }
 
     HBox composer() {
         return style(row(8, label(">", "micro", "signal"), expand(input), send), "composer");
@@ -270,6 +288,7 @@ final class LiveLog {
         source = "";
         app.liveTitle("LIVE", model.getText().strip().toUpperCase(), source);
         var view = app.liveView();
+        if (monidProvider != null) view.setToolProvider(monidProvider);
         views.add(view);
         view.setAssistantListener(this::followUp);
         var text = label(prompt, "log-prompt");
@@ -284,7 +303,9 @@ final class LiveLog {
         raw.setLength(0);
         dirty = false;
         try {
+            String extraPrompt = monidProvider != null ? MonidToolProvider.systemPromptSnippet() : "";
             request = client.streamCompletion(url, key.getText().strip(), model.getText().strip(), messages,
+                    extraPrompt,
                     delta -> {
                         if (generation != token) return;
                         raw.append(delta);

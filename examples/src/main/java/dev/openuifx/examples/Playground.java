@@ -1,6 +1,8 @@
 package dev.openuifx.examples;
 
 import dev.openuifx.OpenUIView;
+import dev.openuifx.api.ToolProvider;
+import dev.openuifx.monid.MonidToolProvider;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.css.PseudoClass;
@@ -39,7 +41,8 @@ public final class Playground extends Application {
             new Demo("Kyoto itinerary", "03-trip-itinerary"),
             new Demo("Revenue report", "04-analytics-report"),
             new Demo("Access policy", "05-settings-panel"),
-            new Demo("Workstations", "06-product-catalog"));
+            new Demo("Workstations", "06-product-catalog"),
+            new Demo("Live data via Monid", "07-monid-live-data"));
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
     private static final String MOD = System.getProperty("os.name").startsWith("Mac") ? "⌘" : "Ctrl+";
     private static final long DEMO_HOLD_NANOS = 2_400_000_000L;
@@ -63,7 +66,7 @@ public final class Playground extends Application {
     private final Button play = style(button("Pause", "Play or pause · Space", this::toggle), "primary", "transport-btn");
     private final Button step = style(button("Step", "Pause and advance one chunk · .", this::step), "transport-btn");
     private final Button restartBtn = style(button("Restart", "Restart sheet · " + MOD + "R", this::restart), "transport-btn");
-    private final Button presentBtn = style(button("Present", "Presentation reel 01→06 · " + MOD + "P", this::togglePresentation), "transport-btn");
+    private final Button presentBtn = style(button("Present", "Presentation reel 01→07 · " + MOD + "P", this::togglePresentation), "transport-btn");
     private final Button showSource = button("Source", "Show source inspector", this::toggleTape);
     private final MenuButton speeds = style(new MenuButton("1×"), "speed");
     private final TextField search = style(new TextField(), "entry");
@@ -78,7 +81,7 @@ public final class Playground extends Application {
     private final DemoTools tools = new DemoTools();
     private final Random chunks = new Random(42);
     private final TapePosition position = new TapePosition(this::seek);
-    private final LiveLog live = new LiveLog(this);
+    private final LiveLog live;
     private final AnimationTimer timer = new AnimationTimer() {
         @Override public void handle(long now) { pulse(now); }
     };
@@ -94,6 +97,11 @@ public final class Playground extends Application {
     private boolean pendingMountHighlight;
 
     Playground() {
+        this(MonidToolProvider.fromEnv().orElse(null));
+    }
+
+    Playground(ToolProvider liveMonidProvider) {
+        this.live = new LiveLog(this, liveMonidProvider);
         transportBar = style(row(12, label("TAPE", "micro"), expand(position), progress), "transport");
         noticeBar.setVisible(false);
         noticeBar.setManaged(false);
@@ -427,7 +435,7 @@ public final class Playground extends Application {
             }
             case LIVE -> {
                 index.getChildren().addAll(label("CONNECTION", "micro", "section"), expand(live.connection()));
-                toolbar(label("Session log", "heading"), gap(), live.clearButton(), live.settingsButton());
+                toolbar(label("Session log", "heading"), live.monidBadge(), gap(), live.clearButton(), live.settingsButton());
                 center.setBottom(live.composer());
                 live.show();
             }
