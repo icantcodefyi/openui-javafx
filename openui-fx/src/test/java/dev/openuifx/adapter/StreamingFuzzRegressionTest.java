@@ -449,4 +449,33 @@ class StreamingFuzzRegressionTest {
                 type(5, 0, 0, "a"),
                 flush());
     }
+
+    /**
+     * A complete button from @Each data showed the same label as a truncated Button literal in an
+     * unreferenced statement, and its action rightly ran. This guards the fuzzer's check, which
+     * judged the click by label alone.
+     */
+    @Test void dataButtonSharingTruncatedLabelMayFire() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1,\n  Accordion([AccordionItem(\"a8\", \"s5\", [Stack(@Each($items9, \"it\", Button(it.name, @ToAssistant(it.name))))])])], \"s4\", \"m\")\n$items9 = [{name: \"s3\"}, {name: \"root = Stack([])\"}]\nf3 = Form(\"s1\", Buttons([b7, Button(\"root = Stack([])\", @ToAssis"),
+                finish(),
+                flush(),
+                click(7, true));
+    }
+
+    /**
+     * The fixture library's input kept its typed text after a newer host value replaced it in the
+     * state. It now skips only the echo of its own edit, as the standard fields do.
+     */
+    @Test void fixtureInputTakesNewerHostValue() throws Exception {
+        FuzzRunner.replay(FuzzLib.FIXTURES,
+                push("root = Stack([a, b, t])\na = Input(\"a\", @Up"),
+                setState(map("$fuzz", "Rocket \ud83d\ude80 launch")),
+                push("($unset))\n"),
+                flush(),
+                type(1, 1, 0, "a"),
+                setState(map("$fuzz", "\"\"", "a", map("value", "\"\""))),
+                finish(),
+                flush());
+    }
 }

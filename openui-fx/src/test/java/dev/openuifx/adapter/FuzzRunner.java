@@ -111,7 +111,7 @@ final class FuzzRunner {
         final Map<String, Object> queuedHost = new LinkedHashMap<>();
         boolean userEditPending, datePending, hiddenEdits, passive = true, finished, compared, firstFlush = true;
         int asyncPending, step, flushes, events;
-        String clickedLabel;
+        String clickedLabel, clickedKey;
         boolean clicking;
         Violation violation;
 
@@ -368,8 +368,9 @@ final class FuzzRunner {
                 if (button == null) return;
                 if (c.focus()) button.requestFocus();
                 clickedLabel = button.getText();
+                clickedKey = componentKey(button);
                 clicking = true;
-                try { button.fire(); } finally { clicking = false; clickedLabel = null; }
+                try { button.fire(); } finally { clicking = false; clickedLabel = null; clickedKey = null; }
                 if (!streaming) {
                     asyncPending = 3;
                     clickResets.add(Map.entry(step, resetTargets(view.getText())));
@@ -1149,6 +1150,20 @@ final class FuzzRunner {
             }
         }
 
+        /**
+         * Whether a component key can belong to the statement holding the given offset. A key names
+         * each statement on its path ("root#root.children[ref1]#f3.buttons..."). A button from data, as
+         * in @Each(..., Button(it.name, ...)), can show the text of a truncated literal elsewhere.
+         */
+        static boolean renderedFrom(String key, String text, int offset) {
+            if (key == null) return true;
+            var statement = FuzzSource.statements(text).stream().filter(s -> s.start() <= offset && offset < s.end()).findFirst();
+            if (statement.isEmpty()) return true;
+            for (String segment : key.split("#"))
+                if (segment.split("[.\\[]", 2)[0].equals(statement.get().name())) return true;
+            return false;
+        }
+
         /** How many calls of a type have the given first string argument, finished or not. */
         static int callsNamed(String text, String type, String label) {
             var m = java.util.regex.Pattern.compile(type + "\\(\\s*(\"(?:[^\"\\\\]|\\\\.)*\"?)").matcher(text);
@@ -1169,7 +1184,8 @@ final class FuzzRunner {
                     // An action followed by another argument is complete: only a later argument such as the variant was cut.
                     boolean actionComplete = call.args().size() > 2 && (call.args().get(1).strip().startsWith("@")
                             || call.args().get(1).strip().startsWith("Action("));
-                    if (call.type().equals("Button") && !actionComplete && clickedLabel.equals(FuzzSource.stringArg(call.args().get(0)))) {
+                    if (call.type().equals("Button") && !actionComplete && clickedLabel.equals(FuzzSource.stringArg(call.args().get(0)))
+                            && renderedFrom(clickedKey, text, call.start())) {
                         fail(ACTION, "button " + FuzzStep.quote(clickedLabel) + " fired " + event.type()
                                 + " although its call is unterminated: " + FuzzStep.quote(text.substring(call.start())));
                         return;
