@@ -8,7 +8,6 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /** Single-owner incremental parser. Only the live tail uses pending-statement semantics. */
 public final class Program {
@@ -18,6 +17,8 @@ public final class Program {
     private StreamParser parser;
     private boolean streaming;
     private ParseResult result;
+    private final String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
+    private ParseResult actionProbe;
 
     public Program(Library library) {
         this.library = library;
@@ -31,6 +32,7 @@ public final class Program {
     void push(String delta) {
         if (!streaming) {
             parser = library.stream();
+            actionProbe = null;
             text.setLength(0);
             streaming = true;
         }
@@ -54,6 +56,8 @@ public final class Program {
         text.setLength(0);
         text.append(source);
         result = library.parse(source);
+        String marked = ActionSource.probe(source, result.getMeta(), marker);
+        actionProbe = marked == null ? null : library.parse(marked);
     }
 
     void patch(String patch) {
@@ -91,20 +95,15 @@ public final class Program {
     boolean truncated(OpenUIActionPlanValue plan) { return unsafePlans.contains(plan); }
     boolean truncated(String value) { return truncated.contains(value); }
 
-    private static final Pattern ACTION_TAIL = Pattern.compile("@[A-Za-z0-9_]*+(?:\\s*+\\(\\s*+)?([)\\]\\s]*)$");
-
     void trackTruncation(OpenUIElement root, EvaluationContext context) {
         truncated.clear();
         unsafePlans.clear();
         missingActions.clear();
         if (streaming || root == null) return;
-        boolean unknownCall = result.getMeta().getErrors().stream()
-                .anyMatch(error -> error.getCode() == OpenUIErrorCode.UnknownFunction);
-        if (!result.getMeta().getIncomplete() && !unknownCall) return;
+        if (actionProbe != null) probe(root, context, actionProbe);
+        if (!result.getMeta().getIncomplete()) return;
 
-        // Probe only the source tail. Inside a literal the suffix becomes part of
-        // that expression (even an empty concatenand), otherwise it is an identifier.
-        String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
+        // An unfinished literal can also reach an action through a reference.
         String tail = text().stripTrailing();
         // A pending escape (including a partial Unicode escape) must not eat the marker.
         String source = tail + "0000" + marker;
@@ -112,20 +111,11 @@ public final class Program {
         int last = tokens.getSize() - 1;
         while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
         if (last < 0) return;
-        if (tokens.kind(last) != TokenKind.Str || !tokens.valueString(last).endsWith(marker)) {
-            // A dangling @name evaluates to null or disappears from Action([...]).
-            // Substitute a real step to locate just the affected slot or sequence.
-            var call = ACTION_TAIL.matcher(tail);
-            if (!call.find()) return;
-            String closing = call.group(1);
-            if (!closing.isBlank()) {
-                if (!unknownCall) return;
-                closing = closing.stripLeading().substring(1);
-            }
-            source = tail.substring(0, call.start()) + "@ToAssistant(\"" + marker + "\")" + closing;
-        }
+        if (tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker))
+            probe(root, context, library.parse(source));
+    }
 
-        var probe = library.parse(source);
+    private void probe(OpenUIElement root, EvaluationContext context, ParseResult probe) {
         var state = new Store();
         state.initialize(context.getState(), Values.EMPTY);
         for (String key : probe.getStateDeclarations().getKeys()) {

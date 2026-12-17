@@ -48,7 +48,7 @@ Observations:
 
 - With 16-character chunks across the six demos bundled at `32fea46`, p50 flush latency is 0.076-0.219 ms and p95 is 0.199-0.378 ms (under 2.3% of a 16.67 ms 60 Hz frame budget).
 - On `synthetic-large` (200 statements, 100-row table), p50 stays at 0.574-0.661 ms and p95 at 0.737-2.135 ms across chunk sizes; max flush latency stays at or below 6.467 ms.
-- Reconciler reuse is 96.6-97.9% at 16-char chunks on the demos and 99.6-99.9% on `synthetic-large`.
+- Reconciler reuse is 96.6-97.9% at 16-char chunks on the demos and 98.6-99.9% across all chunk sizes on `synthetic-large`.
 - The first root is ready to draw after 0.080-0.634 ms (chunks 1-5 depending on chunk size and root statement length).
 - Note that in live execution, `OpenUIView` coalesces all `push()` calls arriving between JavaFX pulses into a single flush per 60 Hz frame, reducing total flushes and total allocation relative to this uncoalesced per-chunk stress test.
 

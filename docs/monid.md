@@ -36,9 +36,10 @@ $sub = "java"
 posts = Query("reddit_top", {subreddit: $sub, limit: 8}, {subreddit: "java", count: 0, rows: []})
 chart = BarChart(posts.rows.shortTitle, [Series("Upvotes", posts.rows.upvotes)], "grouped", "Post", "Upvotes")
 tbl = Table([Col("Title", posts.rows.title), Col("Author", posts.rows.author), Col("Upvotes", posts.rows.upvotes, "number")])
+root = Stack([chart, tbl])
 ```
 
-`OpenUIView` renders the shell immediately with the default `rows: []`, invokes `MonidToolProvider` off the FX thread, and reconciles the `BarChart` and `Table` in place when Monid responds. Changing `$sub` through a `Select` re-runs the `Query` automatically.
+`OpenUIView` renders the shell immediately with the default `rows: []` and invokes `MonidToolProvider` on the FX thread. The provider starts an asynchronous HTTP request. The view reconciles the `BarChart` and `Table` in place when Monid responds. Changing `$sub` through a `Select` re-runs the `Query` automatically.
 
 ## Curated tools
 

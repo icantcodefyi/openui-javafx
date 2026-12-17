@@ -4,15 +4,19 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
 import dev.openuifx.components.support.ComponentSupport;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static dev.openuifx.adapter.FxHarness.fx;
 import static org.junit.jupiter.api.Assertions.*;
@@ -62,6 +66,7 @@ class ProgramTailTest {
 
     private static OpenUIView finished(String source) {
         var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        new Scene(view);
         view.push(source);
         view.flush();
         view.finish();
@@ -99,8 +104,57 @@ class ProgramTailTest {
         });
     }
 
+    @Test void incompleteExpressionsSkipEveryStep() throws Exception {
+        fx(() -> {
+            String prefix = "root = Button(\"Go\", Action([@ToAssistant(\"First\"), ";
+            for (String tail : List.of("@OpenUrl(\"https://example.com\" +",
+                    "@OpenUrl(\"https://example.com\"", "@OpenUrl(\"https://example.com\" +)]))",
+                    "@ToAssistant(\"Next\", {ids: [1, 2", "@ToAssistant(\"Next\", {id: 1",
+                    "@ToAssistant(\"Next\"),", "@ToAssistant(\"Next\")]", "@OpenUr(\"https://example.com\")]))"))
+                assertSkipped(prefix + tail);
+            assertSkipped("root = Button(\"Go\", @OpenUrl(\"https://example.com\" +");
+            assertSkipped("root = Button(\"Go\", send)\nsend = Action([@ToAssistant(\"First\"),");
+        });
+    }
+
+    @Test void explicitInvalidActionsNeverSendTheLabel() throws Exception {
+        fx(() -> {
+            assertSkipped("root = Button(\"Go\", @OpenUr(\"https://example.com");
+            assertSkipped("root = Button(\"Go\", @OpenUr(\"https://example.com\"))");
+            assertSkipped("root = Button(\"Go\", null)");
+        });
+    }
+
+    @Test void completeActionDoesNotRequireClosingTheButton() throws Exception {
+        fx(() -> {
+            var view = finished("root = Button(\"Go\", @ToAssistant(\"Done\")");
+            var sent = new ArrayList<String>();
+            view.setActionListener(event -> sent.add(event.humanFriendlyMessage()));
+            ((Button) view.lookup(".button")).fire();
+            assertEquals(List.of("Done"), sent);
+        });
+    }
+
+    @Test void monidQuickStartMountsBothViews() throws Exception {
+        String doc = Files.readString(Path.of("../docs/monid.md"));
+        String source = doc.split("```openui", 2)[1].split("```", 2)[0];
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            new Scene(view);
+            view.setToolProvider((name, args) -> new CompletableFuture<>());
+            view.push(source);
+            view.flush();
+            view.finish();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty(), view.getErrors()::toString);
+            assertNotNull(view.lookup(".openui-chart-container"));
+            assertNotNull(view.lookup(".openui-table-wrapper"));
+        });
+    }
+
     private static void assertSkipped(String source) {
         var view = finished(source);
+        view.setUrlOpener(url -> fail(source + " opened " + url));
         view.setActionListener(event -> fail(source + " dispatched " + event));
         ((Button) view.lookup(".button")).fire();
         view.flush();

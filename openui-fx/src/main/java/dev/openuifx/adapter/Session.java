@@ -195,11 +195,12 @@ public final class Session {
 
     void dispatch(ActionRef action, String label, Fields fields, Props props) {
         if (streaming() || result() == null) return;
-        boolean missing = action == null && props instanceof Values.Properties p && program.missingAction(p.element());
+        boolean missing = action == null && props instanceof Values.Properties p
+                && (p.element().getProps().getKeys().contains("action") || program.missingAction(p.element()));
         if (missing || (action == null && truncated(label))
                 || action instanceof Plan candidate && program.truncated(candidate.value())) {
             actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
-                    "Action skipped because of an incomplete action or unterminated string",
+                    "Action skipped because of an incomplete or invalid action or unterminated string",
                     null, null, null, null, null, null));
             changed();
             return;
