@@ -142,9 +142,9 @@ Generated from [the mapping](../../tools/upstream-tests/renderers.jsonl) against
 | --- | ---: | ---: | ---: | ---: | ---: |
 ${summary}
 
-Each case title states the behavior under test. Shared JUnit methods group equivalent behaviors across frameworks. Ported means the JavaFX equivalent runs under Monocle. Covered points to existing tests. Deviations have executable comparisons for the FX contract. They include renderer lifecycle differences and one Kotlin 1.3.0 catalog difference across two cases. Library.fromJson accepts an unknown root name where createLibrary throws. This is an accounting of the four suites, not a claim that all web assertions pass in JavaFX.
+Each case title states the behavior under test. Shared JUnit methods group equivalent behaviors across frameworks. Ported means the JavaFX equivalent runs under Monocle. Covered points to existing tests. Not applicable marks framework behavior with no FX equivalent, including React devtools events, compile-time TypeScript checks and script payload validation.
 
-The ports use the fixture component registry, production controls for component defaults, reset for absent messages, native properties for callbacks and host-composed controls for query feedback. The FX field payload includes component type metadata. A failed first mount shows a diagnostic placeholder. FX calls update even when a node is unchanged.
+The ports use the fixture component registry, production controls for component defaults, reset for absent messages, native properties for callbacks and host-composed controls for query feedback. Stored-message tests check the extracted program and mounted content. FX ignores metadata and scripts. Unbound field snapshots store only the value. Submissions include component type metadata. A failed first mount shows a diagnostic placeholder. A failed update retains the last good node until a fresh instance succeeds.
 
 ## Reproduce
 

@@ -344,7 +344,7 @@ class StreamingFormTest {
             view.flush();
             finish("");
             assertEquals("London", ((TextInputControl) control).getText());
-            assertEquals(Map.of("f", Map.of("city", Map.of("componentType", "input", "value", "London"))),
+            assertEquals(Map.of("f", Map.of("city", Map.of("value", "London"))),
                     view.getState());
         });
     }

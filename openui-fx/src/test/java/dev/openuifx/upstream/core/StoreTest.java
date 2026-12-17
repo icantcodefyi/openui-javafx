@@ -8,7 +8,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StoreTest extends CoreProbe {
-    StoreTest() { super("{\"root\":\"Col\",\"schema\":{\"$defs\":{}}}"); }
+    StoreTest() { super("{\"schema\":{\"$defs\":{}}}"); }
 
     private static final OpenUIObject EMPTY = OpenUIObject.Companion.getEmpty();
     private final Store store = new Store();

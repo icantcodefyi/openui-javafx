@@ -51,10 +51,14 @@ final class StreamMeter {
 
             @Override public boolean update(Node existing, UINode node, RenderContext ctx) {
                 if (!component.update(existing, node, ctx)) return false;
+                skipped(existing, node);
+                return true;
+            }
+
+            @Override public void skipped(Node existing, UINode node) {
                 reused++;
                 if (root(node)) passes++;
                 trackNode(node.key(), existing, false);
-                return true;
             }
         }));
         return new OpenUIView(StandardLibrary.load(), registry);

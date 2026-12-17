@@ -174,7 +174,9 @@ view.addStateListener(save);
 // When the host stops observing, call view.removeStateListener(save).
 ```
 
-You can call `setState` after the view has rendered. It queues an update for the next frame. Each supplied key replaces its entire value, including a named form. Other keys stay unchanged. In tests, call `view.flush()` on the FX thread before checking a bound field. Restored edits override defaults until changed or reset by `@Reset`. Listeners receive one immutable snapshot per changed frame on the FX thread, including defaults and `@Set` updates.
+You can call `setState` after the view has rendered. It queues an update for the next frame. Each supplied key replaces its entire value, including a named form. Other keys stay unchanged. In tests, call `view.flush()` on the FX thread before checking a bound field. Restored `$` bindings override defaults until edited or reset by `@Reset`. Restored form entries apply again when the program’s state declarations change. Whitespace-only edits leave current form values alone.
+
+Listeners receive one immutable snapshot on the FX thread when an edit or action such as `@Set` or `@Reset` changes state in a frame. Defaults, `setState` restores and clearing the view are silent. Read `getState()` for the initial values. An unbound field stores `{"value":"Paris"}`. The renderer adds `componentType` when submitting a registered field.
 
 ### Detect an unusable reply
 

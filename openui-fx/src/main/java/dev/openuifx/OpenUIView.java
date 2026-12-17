@@ -158,6 +158,7 @@ public final class OpenUIView extends VBox {
         }
         work.forEach(Runnable::run);
         Node root = session.render();
+        boolean edited = session.takeEdit();
         var problems = session.errors();
         if (root != content) {
             if (content != null) getChildren().remove(content);
@@ -192,8 +193,9 @@ public final class OpenUIView extends VBox {
         streaming.set(session.streaming());
         if (!stateListeners.isEmpty()) {
             var snapshot = StreamingEdits.snapshot(session);
-            if (!snapshot.equals(lastState)) {
-                lastState = snapshot;
+            boolean notify = edited && !snapshot.equals(lastState);
+            lastState = snapshot;
+            if (notify) {
                 var previous = publishingState;
                 publishingState = snapshot;
                 try {
@@ -270,7 +272,7 @@ public final class OpenUIView extends VBox {
     public String getText() { return session.text(); }
     public Map<String, Object> getState() { return StreamingEdits.snapshot(session); }
     /**
-     * Queue a top-level merge of JSON values as user edits. Use getState() keys, including
+     * Queue a top-level merge of restored JSON values. Use getState() keys, including
      * the $ prefix. A named form replaces its entire object. May be called on any thread.
      * During streaming, synchronously echoing a listener snapshot without intervening
      * submissions leaves provisional defaults pristine.
@@ -287,7 +289,7 @@ public final class OpenUIView extends VBox {
         submit(StreamingEdits.hostUpdate(session, values));
     }
 
-    /** Receive immutable snapshots on the FX thread once per changed frame, including defaults. */
+    /** Receive immutable snapshots on the FX thread for edits and actions. Defaults and restores are silent. */
     public void addStateListener(Consumer<Map<String, Object>> callback) {
         Objects.requireNonNull(callback);
         if (stateListeners.isEmpty()) lastState = getState();

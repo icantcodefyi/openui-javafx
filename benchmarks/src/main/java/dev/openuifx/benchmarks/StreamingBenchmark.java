@@ -254,6 +254,11 @@ public final class StreamingBenchmark {
                 }
 
                 @Override
+                public void skipped(Node existing, UINode node) {
+                    counters.updates.incrementAndGet();
+                }
+
+                @Override
                 public boolean update(Node existing, UINode node, RenderContext ctx) {
                     boolean reused = delegate.update(existing, node, ctx);
                     if (reused) counters.updates.incrementAndGet();

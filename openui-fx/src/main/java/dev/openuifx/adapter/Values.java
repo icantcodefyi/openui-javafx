@@ -134,6 +134,38 @@ final class Values {
         }
 
         OpenUIElement element() { return element; }
+        // A shared DAG may have exponentially many paths. On large inputs prefer
+        // an ordinary update over an unbounded recursive equality check.
+        private int comparisons;
+
+        boolean sameInputs(Properties other) {
+            comparisons = 64;
+            return isOpenInput() == other.isOpenInput()
+                    && same(element.getProps(), other.element.getProps(), other.openCall);
+        }
+
+        private boolean same(OpenUIValue a, OpenUIValue b, OpenUIElement nextOpen) {
+            if (--comparisons < 0) return false;
+            if (a instanceof OpenUIElement x) {
+                return b instanceof OpenUIElement y && (x == openCall) == (y == nextOpen)
+                        && x.getTypeName().equals(y.getTypeName())
+                        && Objects.equals(identity(x), identity(y))
+                        && same(x.getProps(), y.getProps(), nextOpen);
+            }
+            if (a instanceof OpenUIObject x) {
+                if (!(b instanceof OpenUIObject y) || !x.getKeys().equals(y.getKeys())) return false;
+                for (String key : x.getKeys()) if (!same(x.get(key), y.get(key), nextOpen)) return false;
+                return true;
+            }
+            if (a instanceof OpenUIArray x) {
+                if (!(b instanceof OpenUIArray y) || x.getItems().size() != y.getItems().size()) return false;
+                for (int i = 0; i < x.getItems().size(); i++)
+                    if (!same(x.getItems().get(i), y.getItems().get(i), nextOpen)) return false;
+                return true;
+            }
+            return Objects.equals(a, b);
+        }
+
         public boolean isOpenInput() { return element == openCall; }
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
