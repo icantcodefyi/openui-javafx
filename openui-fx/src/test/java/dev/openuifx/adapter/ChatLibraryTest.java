@@ -44,7 +44,7 @@ class ChatLibraryTest {
         return view;
     }
 
-    @Test void catalogAndPromptMatchReactUi0203() throws Exception {
+    @Test void catalogAndPromptMatchReactUi0206() throws Exception {
         var names = new HashSet<>(StandardLibrary.load().getComponentNames());
         names.removeAll(Set.of("Stack", "Modal"));
         names.addAll(Set.of("SectionBlock", "SectionItem", "FollowUpBlock", "FollowUpItem"));
@@ -54,7 +54,7 @@ class ChatLibraryTest {
         String prompt = ChatLibrary.prompt();
         for (String name : names) assertTrue(prompt.contains(name + "("), name);
         // SHA-256 of openuiChatLibrary.prompt(openuiChatPromptOptions), without a trailing newline.
-        assertEquals("6afd74690522bcd91cf5ad0965b5f088326bac1a030fcdd4154ae36048bef43c",
+        assertEquals("b83dfa13f9417fbdd26dcd28764746805c452bc2ad7953f0309de3c4ccb0ff19",
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(prompt.getBytes(StandardCharsets.UTF_8))));
     }
 

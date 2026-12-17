@@ -138,7 +138,9 @@ final class Spec {
                 String item = schema.get("items") instanceof OpenUIObject items ? describe(items) : "any";
                 yield (item.contains(" | ") ? "(" + item + ")" : item) + "[]";
             }
-            case "object" -> "object";
+            case "object" -> schema.get("additionalProperties") instanceof OpenUIObject values
+                    && schema.get("properties") == null
+                    ? "Record<string, " + describe(values) + ">" : "object";
             default -> type;
         };
     }

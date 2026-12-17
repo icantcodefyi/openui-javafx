@@ -185,21 +185,47 @@ public final class RadialCharts {
                 Color color = ComponentSupport.paletteColor(ctx, si);
                 double[] xs = new double[n];
                 double[] ys = new double[n];
+                boolean[] present = new boolean[n];
                 for (int i = 0; i < n; i++) {
-                    double val = (i < s.values().size() && s.values().get(i) != null) ? s.values().get(i) : 0.0;
+                    Double raw = i < s.values().size() ? s.values().get(i) : null;
+                    present[i] = raw != null && Double.isFinite(raw);
+                    double val = present[i] ? raw : 0.0;
                     double frac = Math.max(0.0, Math.min(1.0, val / maxVal));
                     double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
                     xs[i] = cx + Math.cos(angle) * (radius * frac);
                     ys[i] = cy + Math.sin(angle) * (radius * frac);
                 }
-                gc.setFill(color.deriveColor(0, 1, 1, 0.13));
-                gc.fillPolygon(xs, ys, n);
                 gc.setStroke(color);
                 gc.setLineWidth(1.5);
-                gc.strokePolygon(xs, ys, n);
+                List<int[]> runs = presentRuns(present);
+                if (runs == null) {
+                    gc.setFill(color.deriveColor(0, 1, 1, 0.13));
+                    gc.fillPolygon(xs, ys, n);
+                    gc.strokePolygon(xs, ys, n);
+                } else {
+                    // A missing axis is a gap, as upstream draws it: each run of present axes is an
+                    // open line with its fill wedged from the centre, and no point sits at zero.
+                    for (int[] run : runs) {
+                        if (run.length < 2) continue;
+                        double[] rx = new double[run.length];
+                        double[] ry = new double[run.length];
+                        double[] fx = new double[run.length + 1];
+                        double[] fy = new double[run.length + 1];
+                        fx[0] = cx;
+                        fy[0] = cy;
+                        for (int k = 0; k < run.length; k++) {
+                            rx[k] = fx[k + 1] = xs[run[k]];
+                            ry[k] = fy[k + 1] = ys[run[k]];
+                        }
+                        gc.setFill(color.deriveColor(0, 1, 1, 0.13));
+                        gc.fillPolygon(fx, fy, fx.length);
+                        gc.strokePolyline(rx, ry, rx.length);
+                    }
+                }
 
                 double sq = 6.0;
                 for (int i = 0; i < n; i++) {
+                    if (!present[i]) continue;
                     gc.setFill(surfaceColor);
                     gc.fillRect(xs[i] - sq / 2.0, ys[i] - sq / 2.0, sq, sq);
                     gc.setStroke(color);
@@ -208,6 +234,35 @@ public final class RadialCharts {
                 }
             }
         }
+    }
+
+    /**
+     * Runs of present axes in drawing order, or null when every axis has a value. Like upstream's
+     * radarPresentRuns, it starts after the first missing axis so no run wraps around.
+     */
+    static List<int[]> presentRuns(boolean[] present) {
+        int n = present.length;
+        int firstMissing = -1;
+        for (int i = 0; i < n; i++) {
+            if (!present[i]) {
+                firstMissing = i;
+                break;
+            }
+        }
+        if (firstMissing < 0) return null;
+        List<int[]> runs = new ArrayList<>();
+        List<Integer> run = new ArrayList<>();
+        for (int step = 1; step <= n; step++) {
+            int i = (firstMissing + step) % n;
+            if (present[i]) {
+                run.add(i);
+            } else if (!run.isEmpty()) {
+                runs.add(run.stream().mapToInt(Integer::intValue).toArray());
+                run.clear();
+            }
+        }
+        if (!run.isEmpty()) runs.add(run.stream().mapToInt(Integer::intValue).toArray());
+        return runs;
     }
 
     // ── PieChart (FX PieChart + Canvas for donut/semiCircular) ───────────────
