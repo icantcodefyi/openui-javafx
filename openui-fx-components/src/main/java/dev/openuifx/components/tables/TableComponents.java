@@ -242,9 +242,11 @@ public final class TableComponents {
                         ColDef col = cols.get(ci);
                         Object cell = ri < col.data().size() ? col.data().get(ri) : null;
                         boolean isNum = "number".equalsIgnoreCase(col.type());
+                        boolean isAction = "action".equalsIgnoreCase(col.type());
 
-                        HBox cellWrap = new HBox();
+                        HBox cellWrap = new HBox(6);
                         cellWrap.getStyleClass().add("openui-table-row");
+                        if (isAction) cellWrap.getStyleClass().add("openui-table-cell-action");
                         if (isLastRow) cellWrap.getStyleClass().add("openui-table-row-last");
                         cellWrap.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
 
@@ -253,7 +255,21 @@ public final class TableComponents {
                             page = null;
                         if (cell instanceof UINode uiCell && state.lastCtx != null) {
                             Node rendered = state.lastCtx.render(uiCell);
-                            if (rendered != null) cellWrap.getChildren().add(rendered);
+                            if (rendered != null) {
+                                if (isAction && rendered instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
+                                cellWrap.getChildren().add(rendered);
+                            }
+                        } else if (cell instanceof List<?> cellList && state.lastCtx != null
+                                && cellList.stream().anyMatch(UINode.class::isInstance)) {
+                            for (Object item : cellList) {
+                                if (item instanceof UINode uiCell) {
+                                    Node rendered = state.lastCtx.render(uiCell);
+                                    if (rendered != null) {
+                                        if (rendered instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
+                                        cellWrap.getChildren().add(rendered);
+                                    }
+                                }
+                            }
                         } else {
                             String text = formatCell(cell, col.type());
                             Label l = new Label(text);
@@ -424,6 +440,9 @@ public final class TableComponents {
 
             state.lastCtx = ctx;
             state.name = ComponentSupport.str(node.props(), "name", "editable-table");
+            ComponentSupport.registerFormField(node.props(), state.name, ctx);
+            state.addRowBtn.setDisable(ctx != null && ctx.isStreaming());
+            state.saveBtn.setDisable(ctx != null && ctx.isStreaming());
             String readableName = AccessibilitySupport.humanizeName(state.name);
             AccessibilitySupport.setAccessibleText(state.addRowBtn,
                     readableName.isBlank() ? "Add row" : "Add row to " + readableName);
@@ -494,6 +513,9 @@ public final class TableComponents {
                 ColumnConstraints cc = new ColumnConstraints();
                 cc.setHgrow(Priority.ALWAYS);
                 cc.setMinWidth(col.width() != null ? col.width() : 100);
+                if (col.width() != null && col.width() > 0) {
+                    cc.setPrefWidth(col.width());
+                }
                 cc.setFillWidth(true);
                 grid.getColumnConstraints().add(cc);
 
@@ -525,7 +547,7 @@ public final class TableComponents {
                     Object rawCell = vals.get(c);
                     String currentVal = formatEditableValue(rawCell, col.type());
 
-                    Node editor = buildEditor(col, rowIdx, colIdx, currentVal, nextVal -> {
+                    Node editor = buildEditor(col, rowIdx, colIdx, currentVal, state, nextVal -> {
                         state.userEdited = true;
                         vals.set(colIdx, nextVal);
                         syncToForm(state);
@@ -555,7 +577,8 @@ public final class TableComponents {
             return String.valueOf(raw);
         }
 
-        private Node buildEditor(EditCol col, int rowIdx, int colIdx, String initial, java.util.function.Consumer<Object> onChange) {
+        private Node buildEditor(EditCol col, int rowIdx, int colIdx, String initial,
+                                 EditableTableState state, java.util.function.Consumer<Object> onChange) {
             String colName = AccessibilitySupport.firstNonBlank(
                     col.header(), AccessibilitySupport.humanizeName(col.key()), "Column " + (colIdx + 1));
             String cellName = colName + ", row " + (rowIdx + 1);
@@ -609,6 +632,43 @@ public final class TableComponents {
                         onChange.accept(d != null ? d : n);
                     });
                     yield tf;
+                }
+                case "url" -> {
+                    TextField tf = new TextField(initial);
+                    tf.getStyleClass().addAll("openui-input", "openui-input-url");
+                    tf.setPromptText("https://...");
+                    AccessibilitySupport.setAccessibleText(tf, cellName);
+                    AccessibilitySupport.setAccessibleHelp(tf, "URL");
+                    HBox.setHgrow(tf, Priority.ALWAYS);
+
+                    Button openBtn = new Button();
+                    openBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-extra-small", "openui-url-open-btn");
+                    Node linkIcon = IconGlyphs.createIcon("external-link", null, 13);
+                    AccessibilitySupport.markDecorative(linkIcon);
+                    openBtn.setGraphic(linkIcon);
+                    AccessibilitySupport.setAccessibleText(openBtn, "Open URL for " + cellName);
+
+                    Runnable syncUrlState = () -> {
+                        String val = tf.getText() == null ? "" : tf.getText().trim();
+                        boolean allowed = !val.isEmpty() && state.lastCtx != null && state.lastCtx.allowsUrl(val);
+                        ComponentSupport.setStyleFlag(tf, "openui-input-error", !val.isEmpty() && !allowed);
+                        openBtn.setDisable(!allowed || (state.lastCtx != null && state.lastCtx.isStreaming()));
+                    };
+                    syncUrlState.run();
+                    tf.textProperty().addListener((obs, o, n) -> {
+                        syncUrlState.run();
+                        onChange.accept(n);
+                    });
+                    openBtn.setOnAction(e -> {
+                        String val = tf.getText() == null ? "" : tf.getText().trim();
+                        if (state.lastCtx != null && !state.lastCtx.isStreaming() && state.lastCtx.allowsUrl(val)) {
+                            state.lastCtx.openUrl(val);
+                        }
+                    });
+
+                    HBox urlBox = new HBox(4, tf, openBtn);
+                    urlBox.setAlignment(Pos.CENTER_LEFT);
+                    yield urlBox;
                 }
                 default -> {
                     TextField tf = new TextField(initial);

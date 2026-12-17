@@ -200,7 +200,7 @@ public final class ContentComponents {
     public static final class MarkDownRendererComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = MarkdownBuilder.create(ComponentSupport.str(node.props(), "textMarkdown", ""));
+            VBox box = MarkdownBuilder.create(ComponentSupport.str(node.props(), "textMarkdown", ""), ctx);
             update(box, node, ctx);
             return box;
         }
@@ -208,7 +208,7 @@ public final class ContentComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
-            MarkdownBuilder.update(box, ComponentSupport.str(node.props(), "textMarkdown", ""));
+            MarkdownBuilder.update(box, ComponentSupport.str(node.props(), "textMarkdown", ""), ctx);
             String variant = ComponentSupport.str(node.props(), "variant", "clear");
             ComponentSupport.setVariantClass(box, "openui-markdown-", variant, "clear", "card", "sunk");
             return true;
@@ -237,7 +237,7 @@ public final class ContentComponents {
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
 
-            VBox desc = MarkdownBuilder.create("");
+            VBox desc = MarkdownBuilder.create("", ctx);
             desc.getStyleClass().add("openui-callout-desc");
 
             VBox body = new VBox(3, title, desc);
@@ -288,7 +288,7 @@ public final class ContentComponents {
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
             AccessibilitySupport.setAccessibleText(title, t);
-            MarkdownBuilder.update(desc, ComponentSupport.str(node.props(), "description", ""));
+            MarkdownBuilder.update(desc, ComponentSupport.str(node.props(), "description", ""), ctx);
 
             // Reactive visible binding + 3s auto-dismiss
             Binding visBinding = node.props().binding("visible");
@@ -325,7 +325,7 @@ public final class ContentComponents {
             Label title = new Label();
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
-            VBox desc = MarkdownBuilder.create("");
+            VBox desc = MarkdownBuilder.create("", ctx);
             Label severity = new Label();
             severity.getStyleClass().add("openui-notice-key");
             severity.setMinWidth(Region.USE_PREF_SIZE);
@@ -362,7 +362,7 @@ public final class ContentComponents {
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
             AccessibilitySupport.setAccessibleText(title, t);
-            MarkdownBuilder.update(desc, d);
+            MarkdownBuilder.update(desc, d, ctx);
             desc.setManaged(!d.isEmpty());
             desc.setVisible(!d.isEmpty());
             return true;
@@ -526,8 +526,12 @@ public final class ContentComponents {
                 String details = ComponentSupport.mapStr(m, "details", "");
                 String effectiveAlt = AccessibilitySupport.firstNonBlank(alt, details, "Gallery image " + (idx + 1));
 
-                VBox tile = new VBox(6);
+                AccessibilitySupport.AccessibleVBox tile = new AccessibilitySupport.AccessibleVBox(6);
                 tile.setMaxWidth(Double.MAX_VALUE);
+                tile.setFocusTraversable(true);
+                tile.setAccessibleRole(AccessibleRole.BUTTON);
+                AccessibilitySupport.setAccessibleText(tile, effectiveAlt);
+                AccessibilitySupport.setAccessibleHelp(tile, details.isEmpty() ? "Open image preview" : details);
                 StackPane frame = buildImageFrame(src, effectiveAlt, 240, 140);
                 frame.setMaxWidth(Double.MAX_VALUE);
                 tile.getChildren().add(frame);
@@ -543,10 +547,59 @@ public final class ContentComponents {
                     d.setWrapText(true);
                     tile.getChildren().add(d);
                 }
+                Runnable openPreview = () -> openGalleryPreview(tile, src, effectiveAlt, details, ctx);
+                tile.setOnMouseClicked(e -> openPreview.run());
+                tile.setOnFire(openPreview);
                 tiles.add(tile);
             }
             grid.getChildren().setAll(tiles);
             return true;
+        }
+
+        private static void openGalleryPreview(Node owner, String src, String title, String details, RenderContext ctx) {
+            javafx.scene.Scene ownerScene = owner.getScene();
+            if (ownerScene == null || ownerScene.getWindow() == null) return;
+            javafx.stage.Stage stage = new javafx.stage.Stage();
+            stage.initOwner(ownerScene.getWindow());
+            stage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            stage.setTitle(title);
+
+            VBox sheet = new VBox(10);
+            sheet.getStyleClass().add("openui-modal-sheet");
+            sheet.setPrefWidth(600);
+
+            Label headerLbl = new Label(title);
+            headerLbl.getStyleClass().add("openui-modal-title");
+            HBox.setHgrow(headerLbl, Priority.ALWAYS);
+            Button closeBtn = new Button();
+            closeBtn.getStyleClass().addAll("openui-btn", "openui-btn-tertiary", "openui-icon-btn");
+            Node closeIcon = IconGlyphs.createIcon("x", null, 16);
+            AccessibilitySupport.markDecorative(closeIcon);
+            closeBtn.setGraphic(closeIcon);
+            closeBtn.setAccessibleText("Close preview");
+            closeBtn.setOnAction(e -> stage.close());
+            HBox header = new HBox(8, headerLbl, closeBtn);
+            header.setAlignment(Pos.CENTER_LEFT);
+
+            StackPane preview = buildImageFrame(src, title, 560, 380);
+            sheet.getChildren().addAll(header, preview);
+            if (!details.isEmpty()) {
+                Label d = new Label(details);
+                d.getStyleClass().add("openui-image-caption");
+                d.setWrapText(true);
+                sheet.getChildren().add(d);
+            }
+            StackPane wrapper = new StackPane(sheet);
+            wrapper.getStyleClass().add("openui-root");
+            if (ComponentSupport.isDark(ctx)) wrapper.getStyleClass().add("openui-dark");
+            wrapper.setPadding(new Insets(16));
+            javafx.scene.Scene modalScene = new javafx.scene.Scene(wrapper);
+            modalScene.getStylesheets().addAll(ownerScene.getStylesheets());
+            modalScene.setOnKeyPressed(ke -> {
+                if (ke.getCode() == javafx.scene.input.KeyCode.ESCAPE) stage.close();
+            });
+            stage.setScene(modalScene);
+            stage.show();
         }
     }
 

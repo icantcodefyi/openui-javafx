@@ -586,7 +586,7 @@ public final class LayoutComponents {
                     titleLbl.getStyleClass().add("openui-step-title");
                     titleLbl.setWrapText(true);
 
-                    mdBox = MarkdownBuilder.create("");
+                    mdBox = MarkdownBuilder.create("", ctx);
                     content = new VBox(4, titleLbl);
                     content.getStyleClass().add("openui-step-details");
                     HBox.setHgrow(content, Priority.ALWAYS);
@@ -618,7 +618,7 @@ public final class LayoutComponents {
                     ComponentSupport.reconcileNodes(content.getChildren(),
                             rendered != null ? List.of(titleLbl, rendered) : List.of(titleLbl));
                 } else if (rawDetails != null) {
-                    MarkdownBuilder.update(mdBox, String.valueOf(rawDetails));
+                    MarkdownBuilder.update(mdBox, String.valueOf(rawDetails), ctx);
                     ComponentSupport.reconcileNodes(content.getChildren(), List.of(titleLbl, mdBox));
                 } else {
                     ComponentSupport.reconcileNodes(content.getChildren(), List.of(titleLbl));
@@ -647,7 +647,7 @@ public final class LayoutComponents {
             Label t = new Label(title);
             t.getStyleClass().add("openui-step-title");
             AccessibilitySupport.markHeading(t, title, 0);
-            VBox d = MarkdownBuilder.create(ComponentSupport.str(node.props(), "details"));
+            VBox d = MarkdownBuilder.create(ComponentSupport.str(node.props(), "details"), ctx);
             box.getChildren().setAll(t, d);
             return true;
         }
@@ -778,8 +778,16 @@ public final class LayoutComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Separator sep)) return false;
             String orient = ComponentSupport.str(node.props(), "orientation", "horizontal");
-            sep.setOrientation("vertical".equalsIgnoreCase(orient) ? Orientation.VERTICAL : Orientation.HORIZONTAL);
-            AccessibilitySupport.markDecorative(sep);
+            boolean vertical = "vertical".equalsIgnoreCase(orient);
+            sep.setOrientation(vertical ? Orientation.VERTICAL : Orientation.HORIZONTAL);
+            boolean decorative = ComponentSupport.bool(node.props(), "decorative", true);
+            if (decorative) {
+                AccessibilitySupport.markDecorative(sep);
+            } else {
+                sep.setFocusTraversable(false);
+                sep.setAccessibleRoleDescription("separator");
+                AccessibilitySupport.setAccessibleText(sep, vertical ? "Vertical separator" : "Horizontal separator");
+            }
             return true;
         }
     }
@@ -816,7 +824,7 @@ public final class LayoutComponents {
             AccessibilitySupport.markDecorative(closeIcon);
             closeBtn.setGraphic(closeIcon);
             closeBtn.setAccessibleText("Close dialog");
-            closeBtn.setOnAction(e -> closeModal(state));
+            closeBtn.setOnAction(e -> closeModal(anchor, state));
 
             HBox header = new HBox(8, state.titleLbl, closeBtn);
             header.setAlignment(Pos.CENTER_LEFT);
@@ -861,7 +869,7 @@ public final class LayoutComponents {
             if (shouldOpen && !state.showing) {
                 openModal(anchor, state, title, ctx);
             } else if (!shouldOpen && state.showing) {
-                hideModal(state);
+                hideModal(anchor, state);
             } else if (state.dialogStage != null) {
                 state.dialogStage.setTitle(title);
             }
@@ -900,11 +908,11 @@ public final class LayoutComponents {
                 modalScene.getStylesheets().addAll(ownerScene.getStylesheets());
                 modalScene.setOnKeyPressed(ke -> {
                     if (ke.getCode() == KeyCode.ESCAPE) {
-                        closeModal(state);
+                        closeModal(anchor, state);
                     }
                 });
                 stage.setScene(modalScene);
-                stage.setOnCloseRequest(e -> closeModal(state));
+                stage.setOnCloseRequest(e -> closeModal(anchor, state));
                 state.dialogStage = stage;
             }
             state.dialogStage.setTitle(title);
@@ -913,15 +921,20 @@ public final class LayoutComponents {
             }
         }
 
-        private void hideModal(ModalState state) {
+        private void hideModal(StackPane anchor, ModalState state) {
             state.showing = false;
             if (state.dialogStage != null && state.dialogStage.isShowing()) {
                 state.dialogStage.hide();
             }
+            if (anchor != null) {
+                anchor.getChildren().clear();
+                anchor.setManaged(false);
+                anchor.setVisible(false);
+            }
         }
 
-        private void closeModal(ModalState state) {
-            hideModal(state);
+        private void closeModal(StackPane anchor, ModalState state) {
+            hideModal(anchor, state);
             if (state.openBinding != null && state.lastCtx != null) {
                 state.lastCtx.write(state.openBinding, false);
             }

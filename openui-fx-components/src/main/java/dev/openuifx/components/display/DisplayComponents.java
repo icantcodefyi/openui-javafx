@@ -97,31 +97,71 @@ public final class DisplayComponents {
             ComponentSupport.setVariantClass(tag, "openui-tag-", variant,
                     "neutral", "info", "success", "warning", "danger");
 
+            UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
+            Label open;
+            Circle dot;
+            StackPane iconSlot;
             Label lbl;
+            Label close;
             if (tag.getProperties().get("openui.tag.lbl") instanceof Label existingLbl) {
+                open = (Label) tag.getProperties().get("openui.tag.open");
+                dot = (Circle) tag.getProperties().get("openui.tag.dot");
+                iconSlot = (StackPane) tag.getProperties().get("openui.tag.iconSlot");
                 lbl = existingLbl;
+                close = (Label) tag.getProperties().get("openui.tag.close");
             } else {
-                Label open = new Label("[");
+                open = new Label("[");
                 open.getStyleClass().add("openui-tag-bracket");
                 open.setFocusTraversable(false);
                 open.setAccessibleText("");
 
-                Circle dot = new Circle(2.75);
+                dot = new Circle(2.75);
                 dot.getStyleClass().add("openui-tag-dot");
                 AccessibilitySupport.markDecorative(dot);
+
+                iconSlot = new StackPane();
+                AccessibilitySupport.markDecorative(iconSlot);
 
                 lbl = new Label();
                 lbl.getStyleClass().add("openui-tag-label");
                 lbl.setMinWidth(Region.USE_PREF_SIZE);
 
-                Label close = new Label("]");
+                close = new Label("]");
                 close.getStyleClass().add("openui-tag-bracket");
                 close.setFocusTraversable(false);
                 close.setAccessibleText("");
 
                 tag.getChildren().setAll(open, dot, lbl, close);
+                tag.getProperties().put("openui.tag.open", open);
+                tag.getProperties().put("openui.tag.dot", dot);
+                tag.getProperties().put("openui.tag.iconSlot", iconSlot);
                 tag.getProperties().put("openui.tag.lbl", lbl);
+                tag.getProperties().put("openui.tag.close", close);
             }
+
+            if (iconNode != null) {
+                double iconPx = switch (size.toLowerCase(Locale.ROOT)) {
+                    case "sm" -> 11;
+                    case "lg" -> 13;
+                    default -> 12;
+                };
+                Node renderedIcon = ctx.render(iconNode);
+                if (renderedIcon instanceof StackPane sp) {
+                    IconGlyphs.updateIcon(sp,
+                            ComponentSupport.str(iconNode.props(), "name", ""),
+                            ComponentSupport.strOrNull(iconNode.props(), "category"),
+                            iconPx);
+                }
+                if (renderedIcon != null) {
+                    AccessibilitySupport.markDecorative(renderedIcon);
+                    ComponentSupport.reconcileNodes(iconSlot.getChildren(), List.of(renderedIcon));
+                    ComponentSupport.reconcileNodes(tag.getChildren(), List.of(open, iconSlot, lbl, close));
+                }
+            } else {
+                if (!iconSlot.getChildren().isEmpty()) iconSlot.getChildren().clear();
+                ComponentSupport.reconcileNodes(tag.getChildren(), List.of(open, dot, lbl, close));
+            }
+
             String upper = text.toUpperCase(Locale.ROOT);
             if (!upper.equals(lbl.getText())) lbl.setText(upper);
             AccessibilitySupport.setAccessibleText(lbl, text);
