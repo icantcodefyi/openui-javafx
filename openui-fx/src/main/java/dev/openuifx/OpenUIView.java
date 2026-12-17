@@ -48,6 +48,7 @@ public final class OpenUIView extends VBox {
     private final List<Consumer<String>> urlOpeners = new ArrayList<>();
     private final List<Consumer<ActionEvent>> actionListeners = new ArrayList<>();
     private final List<Consumer<Map<String, Object>>> stateListeners = new ArrayList<>();
+    private Map<String, Object> publishingState;
     private Map<String, Object> lastState = Map.of();
     private AssistantListener assistant;
     private Consumer<String> urlOpener;
@@ -193,7 +194,13 @@ public final class OpenUIView extends VBox {
             var snapshot = StreamingEdits.snapshot(session);
             if (!snapshot.equals(lastState)) {
                 lastState = snapshot;
-                for (var callback : List.copyOf(stateListeners)) callback.accept(snapshot);
+                var previous = publishingState;
+                publishingState = snapshot;
+                try {
+                    for (var callback : List.copyOf(stateListeners)) callback.accept(snapshot);
+                } finally {
+                    publishingState = previous;
+                }
             }
         }
     }
@@ -265,8 +272,18 @@ public final class OpenUIView extends VBox {
     /**
      * Queue a top-level merge of JSON values as user edits. Use getState() keys, including
      * the $ prefix. A named form replaces its entire object. May be called on any thread.
+     * During streaming, synchronously echoing a listener snapshot without intervening
+     * submissions leaves provisional defaults pristine.
      */
     public void setState(Map<String, ?> values) {
+        // A host echoing this frame back synchronously has made no edit. Marking
+        // provisional defaults as edited would freeze incomplete declarations.
+        if (Platform.isFxApplicationThread() && publishingState != null && isStreaming()
+                && publishingState.equals(values)) {
+            synchronized (lock) {
+                if (commands.isEmpty() && !hasDelta) return;
+            }
+        }
         submit(StreamingEdits.hostUpdate(session, values));
     }
 
