@@ -100,8 +100,12 @@ public final class ChatComponents {
             sources.getChildren().remove(count + 1, sources.getChildren().size());
             sources.setManaged(count > 0);
             sources.setVisible(count > 0);
-            for (Node child : content.lookupAll(".openui-md-citation")) {
-                if (child instanceof Label cite) connectCitation(cite, sources);
+            // Walk the logical children: the column detaches rows outside the viewport, and a lookup on the
+            // column itself would only reach the attached ones.
+            for (Node row : content.getLogicalChildren()) {
+                for (Node child : row.lookupAll(".openui-md-citation")) {
+                    if (child instanceof Label cite) connectCitation(cite, sources);
+                }
             }
             return true;
         }
