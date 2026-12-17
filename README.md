@@ -14,7 +14,7 @@ OPENUI/FX turns a stream of [OpenUI Lang](https://github.com/thesysdev/openui) i
 
 ## Run the Playground
 
-Prebuilt Playground apps for macOS (Apple silicon), Windows and Linux are attached to each [release](https://github.com/icantcodefyi/openui-javafx/releases). To run from source, use a JDK 17 installation and a desktop session. The Gradle wrapper downloads JavaFX 21.0.6 and the parser on the first build. Replay and Gallery run without an API key.
+Look for prebuilt Playground archives for macOS (Apple silicon), Windows x64 and Linux x64 on the [releases page](https://github.com/icantcodefyi/openui-javafx/releases). To run from source, use a JDK 17 installation and a desktop session. The Gradle wrapper downloads JavaFX 21.0.6 and the parser on the first build. Replay and Gallery run without an API key.
 
 ```sh
 git clone https://github.com/icantcodefyi/openui-javafx.git
@@ -131,7 +131,7 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **458 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **459**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **458 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **459**. The [CI workflow](.github/workflows/ci.yml) reports JUnit results by task. Linux also runs the two geometry tests under Monocle and, as a non-blocking check, under Xvfb with Openbox. The summary counts each execution separately.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
@@ -160,6 +160,8 @@ On an Apple M4 Pro, [p95 per streamed push](docs/benchmarks.md) for a 200-statem
 The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [upstream revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 uses test renderers on a JavaFX stage to check clicks, typing, state, host events and tool calls.
 
 The [parser adapter notes](openui-fx/README.md#compatibility-with-openui-lang-130) explain why the renderer parses the accumulated source again at stream end and how it handles lists of actions with `com.openui:openui-lang:1.3.0`.
+
+See the [spec compatibility matrix](docs/spec-compatibility.md) for fixture coverage, reference comparisons and known deviations.
 
 ## Standard components
 
