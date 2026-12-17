@@ -93,10 +93,10 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 | Level 1, including 58 programs and one 19-vector validation case | 59 | 0 | 0 |
 | Level 2, nine action and three state interactions | 12 | 0 | 0 |
 | Streaming, including every split of all 58 programs | 61 | 0 | 0 |
-| Runtime and host integration, including action sequences across patches, content and cycle diagnostics, truncated actions, the embedding API, the chat library and correction messages | 51 | 0 | 0 |
+| Runtime and host integration, including action sequences across patches, content and cycle diagnostics, truncated actions, the embedding API, the chat library and correction messages | 55 | 0 | 0 |
 | Known deviations of the pinned parser | 4 | 0 | 0 |
-| Streaming torture suite, prefix equivalence, TypeScript comparison, keyboard, render limits and error boundaries | 43 | 0 | 0 |
-| **Total** | **230** | **0** | **0** |
+| Streaming torture suite, prefix equivalence, TypeScript comparison, keyboard, render limits, layout flips and error boundaries | 54 | 0 | 0 |
+| **Total** | **245** | **0** | **0** |
 
 Streaming tests evaluate intermediate frames at every two-chunk boundary, one character at a time and with four seeded random chunk patterns. Editing cases use the merged program. Additional mounted checks cover end-of-stream redefinition, background coalescing, focus, caret, selection, scroll and edits across patches.
 

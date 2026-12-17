@@ -8,8 +8,8 @@ Add the module alongside `openui-fx-components`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.2")
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-monid:v0.4.2")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.3")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-monid:v0.4.3")
 }
 ```
 
