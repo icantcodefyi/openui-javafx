@@ -416,12 +416,26 @@ public final class ComponentSupport {
      */
     public static void patchTextInput(TextInputControl control, String nextValue) {
         String safe = nextValue == null ? "" : nextValue;
-        if (Objects.equals(control.getText(), safe)) return;
+        // A control filters what it shows: setting text it already shows would only move the selection.
+        if (Objects.equals(control.getText(), shownText(control, safe))) return;
         int caret = control.getCaretPosition();
         control.setText(safe);
         if (caret >= 0 && caret <= safe.length()) {
             control.positionCaret(caret);
         }
+    }
+
+    /** The text a control keeps for value: a TextField drops line breaks, tabs and other control characters. */
+    static String shownText(TextInputControl control, String value) {
+        boolean singleLine = !(control instanceof javafx.scene.control.TextArea);
+        StringBuilder text = null;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean dropped = c == 0x7F || c < 0x20 && (singleLine || c != '\n' && c != '\t');
+            if (dropped && text == null) text = new StringBuilder(value.substring(0, i));
+            else if (!dropped && text != null) text.append(c);
+        }
+        return text == null ? value : text.toString();
     }
 
     public static void setStyleFlag(Node node, String styleClass, boolean active) {

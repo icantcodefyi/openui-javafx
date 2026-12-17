@@ -1,0 +1,269 @@
+package dev.openuifx.adapter;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+
+import static dev.openuifx.adapter.FuzzStep.*;
+
+/**
+ * Minimized traces found by {@link StreamingFuzzTest}, one per bug. Each replays the shrunk
+ * program, chunks and events and checks every invariant after every flush. See docs/streaming-report.md.
+ */
+class StreamingFuzzRegressionTest {
+    /** Typing a non-date into a DatePicker editor threw DateTimeParseException when focus moved on. */
+    @Test void invalidDateTextDoesNotThrowOnBlur() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("root = Card([Form(\"f\", Buttons([]), [FormControl(\"x\", Input(\"a\")), FormControl(\"d\", in19)])])\n"
+                        + "in19 = DatePicker(\"d\", \"range\", null, $d3)\n"),
+                finish(),
+                flush(),
+                type(1, 2, 0, "a"),
+                focus(0),
+                flush());
+    }
+
+    /** A setState issued before the user typed was applied at the next flush and replaced the newer edit. */
+    @Test void earlierHostUpdateKeepsLaterUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("root = Card([s1, Form(\"s1\", bs7, [FormControl(\"s0\", TextArea(\"4\", n, 4,, $s1))c6]),1])\nbs7= Buttons(["),
+                flush(),
+                setState(map("$s1", null)),
+                type(3, 3, 4, "é"),
+                flush());
+    }
+
+    /** After a host merge of a whole group, the next toggle brought back a sibling's pre-merge value. */
+    @Test void toggleAfterHostMergeKeepsMergedSiblings() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1,\n  s3,\n  Form(\"s4\", Buttons([b30, b31, Button(\"s3\", @Run(m22))]), [fc26,\n"
+                        + "  FormControl(\"s2\", SwitchGroup(\"s1\", [SwitchItem(\"s0\", \" \", \"v0\", true), SwitchItem(\"s7\", \"s6\", \"v1\", true),"
+                        + " SwitchItem(\"s5\", \"s4\", \"v2\", false)], \"s3\")),\n  FormControl(\"s2\", in29)]),\n"
+                        + "  Form(\"s1\", Buttons([Button(\"s0\", Action([@R"),
+                flush(),
+                toggle(5),
+                setState(map("s4", map("s1", map("value", map("v0", true, "v1", true, "v2", true))))),
+                flush(),
+                toggle(3),
+                flush());
+    }
+
+    @Test void checkboxAfterHostMergeKeepsMergedSiblings() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Card([fdate2\"s7\"Quote \\\"s6\", SwitchGroup(\"s5\", [SwitchItem(\"s4\"\"s3\", \"v0\", true),"
+                        + " SwitchItem(\"s2\", \"s1\", \"v1\", false)], \"s0\")),\n  fc6,\n  fc8])\n"),
+                flush(),
+                toggle(3),
+                setState(map("s5", map("value", map("v0", true, "v1", true)))),
+                flush(),
+                toggle(4),
+                flush());
+    }
+
+    /**
+     * Text typed before a binding arrived moved to the binding while its name was still
+     * streaming, and the state listener announced the empty state as a user edit.
+     */
+    @Test void streamingBindingNameDoesNotAnnounceEmptyState() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"s4\", Buttons([b4, Button(\"s3\"))]), [Fo3 = Input(\"s2\", \"s1\", \"p"),
+                flush(),
+                type(0, 3, 1, "a"),
+                flush(),
+                push("assword\", null, $s"),
+                flush());
+    }
+
+    /** A component assigned to a $variable leaked UINode objects through getState(). */
+    @Test void componentValuedStateStaysJson() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push(" \"sy\"])\n$m3 = { = FormControl(\"s0\", DatePicker(\"a"),
+                flush(),
+                focus(4),
+                flush());
+    }
+
+    /** A host update to a form, issued before the user typed into one of its fields, replaced that field at the flush. */
+    @Test void earlierHostFormUpdateKeepsLaterFieldEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"A\", Input(\"a\")), FormControl(\"B\", Input(\"b\"))])\n"),
+                finish(),
+                flush(),
+                type(0, 0, 0, "first"),
+                flush(),
+                setState(map("f", map("a", map("value", "host-a"), "b", map("value", "host-b")))),
+                type(1, 0, 0, "mine"),
+                flush());
+    }
+
+    /** The same for a field outside any form, whose state is {value: ...}: the host replaced the newer typing. */
+    @Test void earlierHostUpdateKeepsLaterStandaloneFieldEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Input(\"s\")])\n"),
+                finish(),
+                flush(),
+                type(0, 0, 0, "first"),
+                flush(),
+                setState(map("s", map("value", "host"))),
+                type(0, 1, 0, "a"),
+                flush());
+    }
+
+    /** A streamed date replaced the text being typed into the DatePicker editor. */
+    @Test void streamedDateWaitsForTypedDraft() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([DatePicker(\"d\", \"single\", null, $d)])\n$d = \"2026-05-0"),
+                flush(),
+                type(0, 0, 0, "2027-01-0"),
+                push("5\"\n"),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /**
+     * An EditableTable text cell holding a line break never matched its TextField, which drops
+     * the break, so every update reset the text and the caret.
+     */
+    @Test void lineBreakCellKeepsSelection() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("root = Card([EditableTable(\"t\", [{type: \"text\", key: \"a\", header: \"A\"}, {type: \"text\", key: \"b\", header: \"B\"}],"
+                        + " [{id: \"r1\", values: [\"Line\\nbreak\", \"x\"]}]), TextContent($z)])\n"),
+                flush(),
+                select(0, 2, 4),
+                push("$z = \"q\"\n"),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /**
+     * A switch group in a tab shown again kept the pending edit but forgot which items the user
+     * had toggled, so the next toggle reset the earlier one to its default.
+     */
+    @Test void remountedGroupKeepsEarlierToggle() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Tabs([TabItem(\"a\", \"A\", [Form(\"f\", Buttons([]), [FormControl(\"L\", SwitchGroup(\"g\","
+                        + " [SwitchItem(\"x\", \"\", \"v0\", false), SwitchItem(\"y\", \"\", \"v1\", false)]))])]),"
+                        + " TabItem(\"b\", \"B\", [TextContent(\"b\")])])\n"),
+                flush(),
+                toggle(1),
+                flush(),
+                tab(1, false),
+                flush(),
+                tab(0, false),
+                flush(),
+                toggle(0),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /** The same after a host value for the group: an item the user set back to false stays false. */
+    @Test void remountedGroupKeepsToggleAgainstHostValue() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Tabs([TabItem(\"a\", \"A\", [Form(\"f\", Buttons([]), [FormControl(\"L\", SwitchGroup(\"g\","
+                        + " [SwitchItem(\"x\", \"\", \"v0\", false), SwitchItem(\"y\", \"\", \"v1\", false)]))])]),"
+                        + " TabItem(\"b\", \"B\", [TextContent(\"b\")])])\n"),
+                flush(),
+                setState(map("f", map("g", map("value", map("v0", true, "v1", true))))),
+                flush(),
+                toggle(0),
+                flush(),
+                tab(1, false),
+                flush(),
+                tab(0, false),
+                flush(),
+                toggle(1),
+                flush());
+    }
+
+    /**
+     * A complete field counted as still streaming whenever the text ended with its name, as in an
+     * unrelated Slider("pass4 that had just begun. Its edit left getState().
+     */
+    @Test void unrelatedOpenLiteralLeavesCompleteFieldAlone() throws Exception {
+        for (String name : new String[]{"pass4", "s4"}) {
+            FuzzRunner.replay(FuzzLib.STANDARD,
+                    push("root = Stack([s1])\nin5 = CheckBoxGroup(\"" + name + "\", [CheckBoxItem(\"s3\", \"s2\", \"v0\", true)])\n"
+                            + "f2 = Form(\"s7\", Buttons([]), [FormControl(\"s1\", in5)])\ns1 = Card([f2])\n"),
+                    flush(),
+                    toggle(0),
+                    push(" Slider(\"pass4"),
+                    flush());
+        }
+    }
+
+    /** A host value that is not a date left a stale date in the DatePicker after finish. */
+    @Test void malformedDateStateClearsPicker() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Tabs([tab2]1, \"s4\"), fc14])])\n$d0 = \"2026-09-15\"\nfc14 = FormControl(\"s2\", in13)\n"),
+                flush(),
+                setState(map("$d0", "100% done")),
+                push("in13 = DatePicker(\"s1\", \"s0\", {required: true}, $d0)\n"),
+                finish());
+    }
+
+    /** A response that ended between a button's label and its action sent the label to the assistant. */
+    @Test void buttonCutBeforeItsActionStaysInert() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("s1 = Stack([Buttons([Button(\"s0\", "),
+                finish(),
+                flush(),
+                click(2, false));
+    }
+
+    /** A host setState for a $variable two groups share replaced a toggle made after the call. */
+    @Test void earlierHostUpdateKeepsLaterGroupToggle() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([SwitchGroup(\"g\", [SwitchItem(\"a\", \"A\", \"v0\"), SwitchItem(\"b\", \"B\", \"v1\"), SwitchItem(\"c\", \"C\", \"v2\")], null, $m),\n"
+                        + "  SwitchGroup(\"h\", [SwitchItem(\"a\", \"A\", \"v0\"), SwitchItem(\"b\", \"B\", \"v1\")], null, $m)])\n"),
+                flush(),
+                toggle(3),
+                setState(map("$m", map("v0", false, "v1", false))),
+                toggle(2),
+                flush());
+    }
+
+    /** A range DatePicker kept a picked date after a later host write set its field to a non-date. */
+    @Test void rangeDateClearsForMalformedHostValue() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"D\", DatePicker(\"d\", \"range\"))])\n"),
+                flush(),
+                pick(0, 71),
+                setState(map("f", map("d", map("value", "soon")))),
+                finish());
+    }
+
+    /** A host value that an Input shows as its current text, once line breaks are dropped, moved the selection. */
+    @Test void lineBreakInputValueKeepsSelection() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Input(\"s\", \"\", null, null, $s)])\n"),
+                flush(),
+                type(0, 0, 0, "Line\nbreak"),
+                select(0, 1, 3),
+                setState(map("$s", "Line\nbreak")),
+                flush());
+    }
+
+    /** A draft typed while its binding streamed replaced a later choice in another control bound to the same $variable. */
+    @Test void earlierDraftKeepsLaterChoiceOnSharedBinding() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Select(\"s\", [SelectItem(\"v0\", \"V\")], null, null, $x), Input(\"t\", null, null, null,"),
+                flush(),
+                type(0, 2, 0, "a"),
+                choose(0, 0),
+                push(" $x)])\n"),
+                flush());
+    }
+
+    /** Unmasking an Input once its type streamed past "p" threw a NullPointerException from CSS after styles were applied. */
+    @Test void unmaskingStyledInputDoesNotThrow() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$open = true\nroot = Stack([Button(\"b\"), Modal(\"m\", $open, [Form(\"f\", Buttons([]), [FormControl(\"c\", Input(\"s\", \"x"),
+                flush(),
+                click(0, false),
+                push("\", \"te"),
+                flush());
+    }
+}

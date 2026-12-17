@@ -71,13 +71,18 @@ final class Fields implements FormScope {
             return;
         }
         var wrapped = of(Map.of("value", of(value)));
-        if (name == null) session.write(field, wrapped, false);
-        else {
+        if (name == null) {
+            session.write(field, wrapped, false);
+            // A standalone field is stored as {value: ...}. Its value is the part the user wrote,
+            // so a host update issued before this edit does not replace it (see StreamingEdits.hostUpdate).
+            session.edits.userWrite(field, "value");
+        } else {
             var fields = new LinkedHashMap<String, Object>(map(values()));
             if (session.streaming()) provisional.put(field, wrapped);
             else provisional.remove(field);
             fields.put(field, wrapped);
             session.write(name, of(fields), false);
+            session.edits.userWrite(name, field);
         }
     }
 
