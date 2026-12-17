@@ -372,28 +372,44 @@ public final class ContentComponents {
     // ── 17. Image ────────────────────────────────────────────────────────────
 
     public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight) {
+        return buildImageFrame(src, alt, prefWidth, maxHeight, null);
+    }
+
+    public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
         StackPane frame = new StackPane();
         frame.getStyleClass().add("openui-image-frame");
         frame.setAlignment(Pos.CENTER);
-        updateImageFrame(frame, src, alt, prefWidth, maxHeight);
+        updateImageFrame(frame, src, alt, prefWidth, maxHeight, ctx);
         return frame;
     }
 
     public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight) {
+        updateImageFrame(frame, src, alt, prefWidth, maxHeight, null);
+    }
+
+    public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
         String accessibleAlt = AccessibilitySupport.firstNonBlank(alt, "Image");
         frame.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         AccessibilitySupport.setAccessibleText(frame, accessibleAlt);
 
+        boolean streaming = ctx != null && ctx.isStreaming();
         Object prevSrc = frame.getProperties().get("openui.img.src");
         Object prevAlt = frame.getProperties().get("openui.img.alt");
-        if (Objects.equals(prevSrc, src) && Objects.equals(prevAlt, alt) && !frame.getChildren().isEmpty()) {
+        Object prevStreaming = frame.getProperties().get("openui.img.streaming");
+        if (Objects.equals(prevSrc, src) && Objects.equals(prevAlt, alt)
+                && Objects.equals(prevStreaming, streaming) && !frame.getChildren().isEmpty()) {
             return;
         }
         frame.getProperties().put("openui.img.src", src);
         frame.getProperties().put("openui.img.alt", alt);
+        frame.getProperties().put("openui.img.streaming", streaming);
 
-        Image img = ComponentSupport.loadImageAsync(src);
-        Label status = new Label(img == null ? "[ NO IMAGE ]" : "[ LOADING ]");
+        if (streaming && Boolean.TRUE.equals(prevStreaming) && !frame.getChildren().isEmpty()) {
+            return;
+        }
+
+        Image img = streaming ? null : ComponentSupport.loadImageAsync(src, ctx);
+        Label status = new Label(streaming ? "[ LOADING ]" : (img == null ? "[ NO IMAGE ]" : "[ LOADING ]"));
         status.setWrapText(true);
         status.getStyleClass().add("openui-image-caption");
         status.setFocusTraversable(false);
@@ -407,7 +423,7 @@ public final class ContentComponents {
 
         if (img == null) {
             frame.setMinHeight(Math.min(120, maxHeight));
-            AccessibilitySupport.setAccessibleHelp(frame, "Image unavailable");
+            AccessibilitySupport.setAccessibleHelp(frame, streaming ? "Image loading" : "Image unavailable");
             frame.getChildren().setAll(placeholder);
             return;
         }
@@ -453,7 +469,7 @@ public final class ContentComponents {
             return buildImageFrame(
                     ComponentSupport.str(node.props(), "src", ""),
                     ComponentSupport.str(node.props(), "alt", ""),
-                    320, 220
+                    320, 220, ctx
             );
         }
 
@@ -463,7 +479,7 @@ public final class ContentComponents {
             updateImageFrame(frame,
                     ComponentSupport.str(node.props(), "src", ""),
                     ComponentSupport.str(node.props(), "alt", ""),
-                    320, 220);
+                    320, 220, ctx);
             return true;
         }
     }
@@ -474,11 +490,9 @@ public final class ContentComponents {
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(6);
-            StackPane frame = buildImageFrame(
-                    ComponentSupport.str(node.props(), "src", ""),
-                    ComponentSupport.str(node.props(), "alt", ""),
-                    480, 300
-            );
+            StackPane frame = new StackPane();
+            frame.getStyleClass().add("openui-image-frame");
+            frame.setAlignment(Pos.CENTER);
             Label caption = new Label();
             caption.getStyleClass().add("openui-image-caption");
             caption.setWrapText(true);
@@ -494,7 +508,7 @@ public final class ContentComponents {
             Label caption = (Label) box.getChildren().get(1);
             String src = ComponentSupport.str(node.props(), "src", "");
             String alt = ComponentSupport.str(node.props(), "alt", "");
-            updateImageFrame(frame, src, alt, 480, 300);
+            updateImageFrame(frame, src, alt, 480, 300, ctx);
             caption.setText(alt);
             caption.setManaged(!alt.isEmpty());
             caption.setVisible(!alt.isEmpty());
@@ -532,7 +546,7 @@ public final class ContentComponents {
                 tile.setAccessibleRole(AccessibleRole.BUTTON);
                 AccessibilitySupport.setAccessibleText(tile, effectiveAlt);
                 AccessibilitySupport.setAccessibleHelp(tile, details.isEmpty() ? "Open image preview" : details);
-                StackPane frame = buildImageFrame(src, effectiveAlt, 240, 140);
+                StackPane frame = buildImageFrame(src, effectiveAlt, 240, 140, ctx);
                 frame.setMaxWidth(Double.MAX_VALUE);
                 tile.getChildren().add(frame);
                 if (!alt.isEmpty()) {
@@ -581,7 +595,7 @@ public final class ContentComponents {
             HBox header = new HBox(8, headerLbl, closeBtn);
             header.setAlignment(Pos.CENTER_LEFT);
 
-            StackPane preview = buildImageFrame(src, title, 560, 380);
+            StackPane preview = buildImageFrame(src, title, 560, 380, ctx);
             sheet.getChildren().addAll(header, preview);
             if (!details.isEmpty()) {
                 Label d = new Label(details);
@@ -590,14 +604,21 @@ public final class ContentComponents {
                 sheet.getChildren().add(d);
             }
             StackPane wrapper = new StackPane(sheet);
-            wrapper.getStyleClass().add("openui-root");
-            if (ComponentSupport.isDark(ctx)) wrapper.getStyleClass().add("openui-dark");
+            wrapper.getStyleClass().addAll("openui-fx", "openui-root");
+            if (ComponentSupport.isDark(ctx)) {
+                wrapper.getStyleClass().addAll("dark", "openui-dark");
+            }
             wrapper.setPadding(new Insets(16));
             javafx.scene.Scene modalScene = new javafx.scene.Scene(wrapper);
-            modalScene.getStylesheets().addAll(ownerScene.getStylesheets());
+            modalScene.getStylesheets().addAll(ComponentSupport.collectStylesheets(owner));
             modalScene.setOnKeyPressed(ke -> {
                 if (ke.getCode() == javafx.scene.input.KeyCode.ESCAPE) stage.close();
             });
+            javafx.beans.value.ChangeListener<javafx.scene.Scene> detachListener = (obs, oldS, newS) -> {
+                if (newS == null && stage.isShowing()) stage.close();
+            };
+            owner.sceneProperty().addListener(detachListener);
+            stage.setOnHidden(e -> owner.sceneProperty().removeListener(detachListener));
             stage.setScene(modalScene);
             stage.show();
         }

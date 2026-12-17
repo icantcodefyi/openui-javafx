@@ -11,6 +11,7 @@ import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.support.ViewportVBox;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -794,12 +795,15 @@ public final class LayoutComponents {
 
     private static final class ModalState {
         Stage dialogStage;
+        StackPane dialogWrapper;
         final VBox sheet = new VBox(14);
         final Label titleLbl = new Label();
         final VBox contentBox = new VBox(12);
         Binding openBinding;
         RenderContext lastCtx;
+        String lastTitle = "";
         boolean showing;
+        ChangeListener<Window> windowListener;
     }
 
     public static final class ModalComponent implements FxComponent {
@@ -830,6 +834,9 @@ public final class LayoutComponents {
             AccessibilitySupport.markDecorative(sep);
             state.sheet.getChildren().addAll(header, sep, state.contentBox);
 
+            state.windowListener = (obs, oldWin, newWin) -> onWindowChanged(anchor, state, newWin);
+            anchor.sceneProperty().addListener((obs, oldScene, newScene) -> onSceneChanged(anchor, state, oldScene, newScene));
+
             anchor.getProperties().put("openui.modal.state", state);
             update(anchor, node, ctx);
             return anchor;
@@ -843,6 +850,7 @@ public final class LayoutComponents {
             state.lastCtx = ctx;
             state.openBinding = node.props().binding("open");
             String title = ComponentSupport.str(node.props(), "title", "");
+            state.lastTitle = title;
             state.titleLbl.setText(title);
             AccessibilitySupport.markHeading(state.titleLbl, title, 0);
             AccessibilitySupport.setAccessibleText(state.sheet, AccessibilitySupport.firstNonBlank(title, "Dialog"));
@@ -861,25 +869,83 @@ public final class LayoutComponents {
                     ctx
             );
 
+            syncModalThemeAndStyles(anchor, state, ctx);
+
             Object openVal = state.openBinding != null ? ctx.read(state.openBinding) : node.props().raw("open");
             boolean shouldOpen = ComponentSupport.isTruthy(openVal);
 
-            if (shouldOpen && !state.showing) {
-                openModal(anchor, state, title, ctx);
-            } else if (!shouldOpen && state.showing) {
+            if (shouldOpen) {
+                if (!state.showing || (hasWindow(anchor) && (state.dialogStage == null || !state.dialogStage.isShowing()))) {
+                    openModal(anchor, state, title, ctx);
+                } else if (state.dialogStage != null) {
+                    state.dialogStage.setTitle(title);
+                }
+            } else if (state.showing
+                    || (state.dialogStage != null && state.dialogStage.isShowing())
+                    || !anchor.getChildren().isEmpty()) {
                 hideModal(anchor, state);
-            } else if (state.dialogStage != null) {
-                state.dialogStage.setTitle(title);
             }
             return true;
         }
 
+        private static boolean hasWindow(StackPane anchor) {
+            Scene scene = anchor.getScene();
+            return scene != null && scene.getWindow() != null;
+        }
+
+        private void onSceneChanged(StackPane anchor, ModalState state, Scene oldScene, Scene newScene) {
+            if (oldScene != null) {
+                oldScene.windowProperty().removeListener(state.windowListener);
+            }
+            if (newScene == null) {
+                disposeDialogStage(state);
+                return;
+            }
+            newScene.windowProperty().addListener(state.windowListener);
+            onWindowChanged(anchor, state, newScene.getWindow());
+        }
+
+        private void onWindowChanged(StackPane anchor, ModalState state, Window newWindow) {
+            if (newWindow == null) {
+                disposeDialogStage(state);
+                return;
+            }
+            if (state.showing) {
+                openModal(anchor, state, state.lastTitle, state.lastCtx);
+            }
+        }
+
+        private void syncModalThemeAndStyles(StackPane anchor, ModalState state, RenderContext ctx) {
+            if (state.dialogWrapper != null) {
+                boolean dark = ComponentSupport.isDark(ctx);
+                ComponentSupport.setStyleFlag(state.dialogWrapper, "openui-dark", dark);
+                ComponentSupport.setStyleFlag(state.dialogWrapper, "dark", dark);
+            }
+            if (state.dialogStage != null && state.dialogStage.getScene() != null && anchor.getScene() != null) {
+                List<String> sheets = ComponentSupport.collectStylesheets(anchor);
+                var modalSheets = state.dialogStage.getScene().getStylesheets();
+                if (!modalSheets.equals(sheets)) {
+                    modalSheets.setAll(sheets);
+                }
+            }
+        }
+
         private void openModal(StackPane anchor, ModalState state, String title, RenderContext ctx) {
             state.showing = true;
+            state.lastTitle = title;
             Scene ownerScene = anchor.getScene();
-            if (ownerScene == null) {
-                // Headless / test environment without window: render inline inside anchor
-                anchor.getChildren().setAll(state.sheet);
+            Window ownerWindow = ownerScene != null ? ownerScene.getWindow() : null;
+            if (ownerScene == null || ownerWindow == null) {
+                // Truly headless / not yet attached to a window: render inline inside anchor until a window appears
+                if (state.dialogStage != null && state.dialogStage.isShowing()) {
+                    state.dialogStage.hide();
+                }
+                if (state.dialogWrapper != null) {
+                    state.dialogWrapper.getChildren().remove(state.sheet);
+                }
+                if (!anchor.getChildren().contains(state.sheet)) {
+                    anchor.getChildren().setAll(state.sheet);
+                }
                 anchor.setManaged(true);
                 anchor.setVisible(true);
                 return;
@@ -888,22 +954,18 @@ public final class LayoutComponents {
             anchor.setVisible(false);
             anchor.getChildren().clear();
 
+            if (state.dialogStage != null && state.dialogStage.getOwner() != ownerWindow) {
+                disposeDialogStage(state);
+            }
             if (state.dialogStage == null) {
                 Stage stage = new Stage();
-                Window ownerWindow = ownerScene.getWindow();
-                if (ownerWindow != null) {
-                    stage.initOwner(ownerWindow);
-                    stage.initModality(Modality.WINDOW_MODAL);
-                }
+                stage.initOwner(ownerWindow);
+                stage.initModality(Modality.WINDOW_MODAL);
                 StackPane wrapper = new StackPane(state.sheet);
-                wrapper.getStyleClass().add("openui-root");
-                if (ComponentSupport.isDark(ctx)) {
-                    wrapper.getStyleClass().add("openui-dark");
-                }
+                wrapper.getStyleClass().addAll("openui-fx", "openui-root");
                 wrapper.setPadding(new Insets(16));
 
                 Scene modalScene = new Scene(wrapper);
-                modalScene.getStylesheets().addAll(ownerScene.getStylesheets());
                 modalScene.setOnKeyPressed(ke -> {
                     if (ke.getCode() == KeyCode.ESCAPE) {
                         closeModal(anchor, state);
@@ -912,10 +974,27 @@ public final class LayoutComponents {
                 stage.setScene(modalScene);
                 stage.setOnCloseRequest(e -> closeModal(anchor, state));
                 state.dialogStage = stage;
+                state.dialogWrapper = wrapper;
+            } else if (state.dialogWrapper != null && !state.dialogWrapper.getChildren().contains(state.sheet)) {
+                state.dialogWrapper.getChildren().setAll(state.sheet);
             }
+            syncModalThemeAndStyles(anchor, state, ctx);
             state.dialogStage.setTitle(title);
             if (!state.dialogStage.isShowing()) {
                 state.dialogStage.show();
+            }
+        }
+
+        private void disposeDialogStage(ModalState state) {
+            if (state.dialogStage != null) {
+                if (state.dialogStage.isShowing()) {
+                    state.dialogStage.close();
+                }
+                state.dialogStage = null;
+            }
+            if (state.dialogWrapper != null) {
+                state.dialogWrapper.getChildren().clear();
+                state.dialogWrapper = null;
             }
         }
 
