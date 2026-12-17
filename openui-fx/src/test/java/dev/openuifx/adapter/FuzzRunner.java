@@ -559,9 +559,9 @@ final class FuzzRunner {
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
                 } else if (droppedColumns(actual, e)) {
-                    // A table whose program lost columns, while streaming or at finish(), shows no cell for
-                    // them. Like a dropped field, the user's cell goes with its column, and the row keeps the
-                    // program's value there.
+                    // A table whose program lost columns or rows, while streaming or at finish(), shows no cell
+                    // for them. Like a dropped field, the user's cell goes with its column or row, and a kept row
+                    // holds the program's value there. Every cell the table still shows keeps the user's value.
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
@@ -813,28 +813,47 @@ final class FuzzRunner {
                     && range.get("to") == null;
         }
 
-        /** Rows with the same ids, where every cell that differs lies past the columns the table renders now. */
+        /**
+         * The user's table value, less the rows and columns that a rendered table of the same name no
+         * longer has. The program owns its rows, including deletions of rows the user edited.
+         */
         boolean droppedColumns(Object actual, Expect e) {
-            if (!(inner(actual) instanceof List<?> rows) || !(inner(e.value) instanceof List<?> mine) || rows.size() != mine.size()) return false;
+            if (!(inner(actual) instanceof List<?> rows) || !(inner(e.value) instanceof List<?> mine)) return false;
             String field = e.path.get(e.path.size() - 1);
-            int columns = -1;
             for (var entry : rendered.entrySet()) {
                 var ui = entry.getValue();
-                if (ui.type().equals("EditableTable") && field.equals(ui.props().string("name")) && attached(entry.getKey()))
-                    columns = ui.props().list("columns").size();
+                if (!ui.type().equals("EditableTable") || !field.equals(ui.props().string("name")) || !attached(entry.getKey())) continue;
+                var ids = new HashSet<Object>();
+                for (Object row : ui.props().list("data")) if (row instanceof Map<?, ?> m) ids.add(normal(m.get("id")));
+                if (shrank(rows, mine, ui.props().list("columns").size(), ids)) return true;
             }
-            if (columns < 0) return false;
+            return false;
+        }
+
+        static boolean shrank(List<?> rows, List<?> mine, int columns, Set<Object> ids) {
+            var byId = new HashMap<Object, Map<?, ?>>();
+            for (Object row : rows) {
+                if (!(row instanceof Map<?, ?> a)) return false;
+                byId.put(normal(a.get("id")), a);
+            }
             boolean differs = false;
-            for (int r = 0; r < mine.size(); r++) {
-                if (!(rows.get(r) instanceof Map<?, ?> a) || !(mine.get(r) instanceof Map<?, ?> m) || !same(a.get("id"), m.get("id"))
-                        || !(a.get("values") instanceof List<?> va) || !(m.get("values") instanceof List<?> vm)) return false;
+            for (Object row : mine) {
+                if (!(row instanceof Map<?, ?> m) || !(m.get("values") instanceof List<?> vm)) return false;
+                var a = byId.remove(normal(m.get("id")));
+                if (a == null) {
+                    // A deleted row: the program no longer has it.
+                    if (ids.contains(normal(m.get("id")))) return false;
+                    differs = true;
+                    continue;
+                }
+                if (!(a.get("values") instanceof List<?> va)) return false;
                 for (int c = 0; c < Math.max(va.size(), vm.size()); c++) {
                     if (same(c < va.size() ? va.get(c) : null, c < vm.size() ? vm.get(c) : null)) continue;
                     if (c < columns) return false;
                     differs = true;
                 }
             }
-            return differs;
+            return differs && byId.isEmpty();
         }
 
         /** The user's range narrowed to one date, and the picker the user edited is no longer a range. */

@@ -436,4 +436,17 @@ class StreamingFuzzRegressionTest {
                 finish(),
                 flush());
     }
+
+    /**
+     * A partial row parsed while streaming is gone from the later program, and the user's edit of
+     * it goes with it: the program owns its rows. This guards the fuzzer's check.
+     */
+    @Test void deletedRowTakesItsEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1, s3, s28], \"s6\",(\"s5\", But(\"s4\", AcAssistant(\"ro\"), @Reset($s1)])),\n  b13,\"re\", , \"s3\")])\ns3 = Card([f@ToAssistant(it.name)) = EditableTable(\"s2\", [\"k\"er: \"N\"}], [{id:: [\"{b"),
+                flush(),
+                push("ens)\", -30]}])\nControl(\"\u65e5\u672c6\", , \"s0\"), "),
+                type(5, 0, 0, "a"),
+                flush());
+    }
 }
