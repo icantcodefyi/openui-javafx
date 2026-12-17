@@ -1,5 +1,6 @@
 package dev.openuifx.components.support;
 
+import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Bounds;
@@ -53,6 +54,7 @@ public final class ViewportVBox extends VBox {
     private boolean allowVirtualize = true;
     private boolean syncingChildren;
     private boolean inLayout;
+    private boolean cullScheduled;
     private int widthGeneration;
     private double measuredWidth = -1;
     private double lastVpWidth = -1;
@@ -581,6 +583,19 @@ public final class ViewportVBox extends VBox {
         return true;
     }
 
+    // Children finish their own layout after layoutChildren returns. Detach measured
+    // rows on the next turn even if the user never scrolls the initial viewport.
+    private void scheduleCull() {
+        if (cullScheduled || hiddenForMeasure.isEmpty() || getScene() == null) return;
+        cullScheduled = true;
+        Platform.runLater(() -> {
+            cullScheduled = false;
+            if (virtualizing && getScene() != null && !hiddenForMeasure.isEmpty()) {
+                syncAttachedChildren(false);
+            }
+        });
+    }
+
     private void hideForMeasure(Node node) {
         if (node.isVisible()) {
             node.setVisible(false);
@@ -775,6 +790,7 @@ public final class ViewportVBox extends VBox {
             }
         } finally {
             inLayout = false;
+            scheduleCull();
         }
     }
 }

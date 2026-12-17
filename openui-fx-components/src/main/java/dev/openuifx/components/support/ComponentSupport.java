@@ -406,7 +406,6 @@ public final class ComponentSupport {
     public static void patchTextInput(TextInputControl control, String nextValue) {
         String safe = nextValue == null ? "" : nextValue;
         if (Objects.equals(control.getText(), safe)) return;
-        if (control.isFocused()) return;
         int caret = control.getCaretPosition();
         control.setText(safe);
         if (caret >= 0 && caret <= safe.length()) {
