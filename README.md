@@ -25,6 +25,37 @@ cd openui-javafx && ./gradlew :examples:run
 
 Open **Replay** and choose the [flight booking form](docs/02-flight-booking.png). No API key is required. See [Playground modes](#playground-modes) for more ways to try it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/playground-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/playground-light.png">
+  <img alt="The Playground shows San Francisco to Tokyo fares, a traveler form and the OpenUI Lang source for both" src="docs/media/playground-light.png" width="880">
+</picture>
+
+## What it looks like in code
+
+This shorter version shows three fares and asks for the passenger’s name.
+
+```openui
+root = Stack([heading, chart, traveler])
+heading = CardHeader("San Francisco to Tokyo", "One way in USD")
+chart = BarChart(["5 Nov", "6 Nov", "7 Nov"], [fares])
+fares = Series("USD", [940, 890, 915])
+traveler = Form("flight", Buttons([]), [name])
+name = FormControl("Name on passport", Input("passenger"))
+```
+
+With the [dependency installed](docs/getting-started.md), pass the source above as a Java string named `program`. Run this on the JavaFX thread in `start(Stage stage)`.
+
+```java
+var view = new OpenUIView(StandardLibrary.load(),
+        StandardComponents.createRegistry());
+stage.setScene(new Scene(view, 640, 480));
+stage.show();
+view.setText(program);
+```
+
+For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk. Call `view.finish()` once at the end.
+
 ## Coverage and limits
 
 <picture>
@@ -39,21 +70,7 @@ The fixtures cover a subset of the written rules. For example, nested loops that
 
 ## Embed a view
 
-With the [Gradle or Maven dependency](docs/getting-started.md) installed, create a view on the JavaFX thread and add it to your scene.
-
-```java
-var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-stage.setScene(new Scene(view, 640, 360));
-stage.show();
-
-view.push("root = Stack([hdr, frm])\n");
-view.push("hdr = TextContent(\"He");
-view.push("llo\")\nfrm = Form(\"f\", Buttons([]), [f1])\n");
-view.push("f1 = FormControl(\"City\", Input(\"city\"))\n");
-view.finish();
-```
-
-These calls share a pulse when run together. For a live response, pass each incoming chunk to `push` and call `finish` at the end. Both methods accept calls from any thread. Use `setText` for a complete program, `applyPatch` for an edit and `reset` to clear a session.
+You can call `push`, `finish` and `setText` from any thread. Use `applyPatch` for an edit and `reset` to clear the session.
 
 Call `view.setDark(true)` on the FX thread to switch to Graphite. The [core guide](openui-fx/README.md) shows how to connect actions, tools and URL handlers and read `errorsProperty()` and `streamingProperty()`.
 
@@ -126,7 +143,7 @@ public class HelloStream extends Application {
   <img alt="The same JavaFX label shows He before the closing quote and Hello after the next chunk" src="docs/svg/streaming.svg" width="880">
 </picture>
 
-The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/components/ComponentBehaviorTest.java) calls `view.flush()` on the FX thread after each chunk in the example above. The label shows `He` before the closing quote arrives. It changes to `Hello` as the form appears. The next chunk adds the City field, which stays in place after `finish()`.
+The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/components/ComponentBehaviorTest.java) calls `view.flush()` on the FX thread after each chunk in the standalone Java example. The label shows `He` before the closing quote arrives. It changes to `Hello` as the form appears. The next chunk adds the City field, which stays in place after `finish()`.
 
 1. `OpenUIView` buffers incoming chunks. An on-demand `AnimationTimer` drains the queue on the FX thread.
 2. `StreamParser` reads the partial program. `Session` evaluates props, bindings and form fields into a tree keyed by statement identity and location.
@@ -138,37 +155,21 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 [![CI](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml/badge.svg)](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml)
 
-Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
+Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Component snapshots need a desktop toolkit.
 
-The local run passed **495 tests** with no failures. Setting `MONID_API_KEY` enables one additional live integration test. The [CI workflow](.github/workflows/ci.yml) reports JUnit results by task. Linux also runs the two geometry tests under Monocle and, as a non-blocking check, under Xvfb with Openbox. The summary counts each execution separately.
-
-| Module | Passed | What the tests cover |
-| --- | ---: | --- |
-| `openui-fx` | 220 | Conformance, streaming, TypeScript comparisons, keyboard input, actions, parser deviations, error handling, embedding, the chat library and correction messages |
-| `openui-fx-components` | 223 | All 82 standard and 4 chat component samples, registry coverage, focus, Markdown, forms, dialogs, charts, image policy, layout, accessibility and snapshots |
-| `openui-fx-monid` | 6 | Requests, authentication, errors, caching, response normalization and the prompt snippet |
-| `examples` | 45 | Playground demos, pasted programs, streaming events, code fences, diagnostics and narrow layouts |
-| `examples-hello` | 1 | The example renders without placeholders |
+**495 tests passed locally** across `openui-fx` (220), `openui-fx-components` (223), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). Set `MONID_API_KEY` for one more live test. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 ### Conformance fixtures
 
-The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [upstream revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 uses test renderers on a JavaFX stage to check clicks, typing, state, host events and tool calls.
-
-The [parser adapter notes](openui-fx/README.md#compatibility-with-openui-lang-130) explain why the renderer parses the accumulated source again at stream end and how it handles lists of actions with `com.openui:openui-lang:1.3.0`.
-
-A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures. See the [spec compatibility matrix](docs/spec-compatibility.md) for fixture coverage, reference comparisons and known deviations.
+The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 checks interactions, state, host events and tools on a JavaFX stage. A [weekly run](.github/workflows/upstream.yml) checks the latest fixtures. See the [compatibility matrix](docs/spec-compatibility.md) and [parser notes](openui-fx/README.md#compatibility-with-openui-lang-130).
 
 ### Streaming verification
 
-The default build checks every prefix of **58 Level 1 programs and all seven Playground demos**. The three suites write `upstream-diff.json`, `prefix-production.json` and `typing-during-streaming.json` under `build/reports/`.
+All **17,286 prefixes** of the 58 programs and seven demos matched the TypeScript reference. The widget test checked node identity 89,634 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
-- [Upstream comparison](openui-fx/src/test/java/dev/openuifx/adapter/UpstreamDiffTest.java) matched **17,286 of 17,286** streaming states against TypeScript `@openuidev/lang-core` 1.3.0. Each comparison covers the evaluated root, declared state, structural diagnostics, unresolved names and incomplete and streaming flags. The [compressed corpus and regeneration instructions](tools/upstream-diff/) keep Node out of the Gradle build.
-- [Production widgets](openui-fx/src/test/java/dev/openuifx/adapter/ProductionPrefixTest.java) compared **17,286 prefixes** and made **89,634 identity checks** on surviving nodes, including the final renders. It compares real controls, text, input values, selections, table cells and chart data with a fresh render. Of those prefixes, 9,895 matched directly and 5,884 more matched after opening the streaming view’s tab or accordion section in the fresh view. The test independently verifies which section should be open. The remaining differences were 1,476 waiting messages, 30 deferred unknown-component notices and one pending redefinition. All 65 finished views matched with the same sections open.
-- [Typing during streaming](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) delivered **20 JavaFX key events** to the focused passenger field in a Monocle stage. Across **70 renders**, 59 with selected text, it verified focus, caret, selection, text, binding, control identity, cabin choice and active tab, then checked them again after `finish()`.
+The [streaming report](docs/streaming-report.md) describes the checks. Gradle writes `upstream-diff.json`, `prefix-production.json`, `prefix-streaming.json` and `typing-during-streaming.json` to the repository’s `build/reports/` directory.
 
-The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. It matched **17,247 of 17,286** one-shot trees, with nine pending redefinitions (rule 7) and 30 deferred notices. All 65 final trees matched.
-
-[AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples after layout. All **40 focusable controls** had names and all **19 images and charts** had descriptions (`openui-fx-components/build/reports/accessibility.json`).
+Across 82 samples, [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) found names for all 40 focusable controls and descriptions for all 19 images and charts. See `openui-fx-components/build/reports/accessibility.json`.
 
 ## Time per streamed push
 
@@ -211,9 +212,9 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 [StandardComponentsCoverageTest](openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`.
 
-The upstream chat library is supported too. `ChatComponents.createRegistry()` adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem` (86 components in all). `ChatLibrary.prompt()` matches the upstream chat prompt. See [getting started](docs/getting-started.md).
+`ChatComponents.createRegistry()` registers 84 components. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [getting started](docs/getting-started.md).
 
-To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:screenshots` to regenerate the Playground captures in `docs/`.
+To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:playgroundScreenshots -Pmonocle` to regenerate the two flight booking screenshots in `docs/media/`. The separate `:examples:screenshots` task renders all demos in `docs/`.
 
 ## Playground modes
 
