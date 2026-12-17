@@ -19,8 +19,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Shared utility methods for native JavaFX OpenUI components: prop extraction,
@@ -367,13 +369,35 @@ public final class ComponentSupport {
         }
     }
 
+    private static final Map<String, Map<String, String>> VARIANT_CLASS_CACHE = new ConcurrentHashMap<>();
+
+    private static String variantClassName(String prefix, String value) {
+        return VARIANT_CLASS_CACHE
+                .computeIfAbsent(prefix, k -> new ConcurrentHashMap<>())
+                .computeIfAbsent(value, v -> prefix + v);
+    }
+
     public static void setVariantClass(Node node, String prefix, String value, String... allValues) {
-        String active = value == null || value.isBlank() ? null : value.trim().toLowerCase();
+        String active = value == null || value.isBlank() ? null : value.trim().toLowerCase(Locale.ROOT);
         var classes = node.getStyleClass();
-        for (String v : allValues) {
-            if (!v.equals(active)) classes.remove(prefix + v);
+        String activeCls = active != null ? variantClassName(prefix, active) : null;
+        if (activeCls != null) {
+            boolean hasActive = false;
+            int prefixCount = 0;
+            for (int i = 0, n = classes.size(); i < n; i++) {
+                String c = classes.get(i);
+                if (c.equals(activeCls)) hasActive = true;
+                if (c.startsWith(prefix)) prefixCount++;
+            }
+            if (hasActive && prefixCount == 1) return;
         }
-        if (active != null) setStyleFlag(node, prefix + active, true);
+        for (String v : allValues) {
+            if (!v.equals(active)) {
+                String cls = variantClassName(prefix, v);
+                if (classes.contains(cls)) classes.remove(cls);
+            }
+        }
+        if (activeCls != null && !classes.contains(activeCls)) classes.add(activeCls);
     }
 
     public static void applyStreamingState(Node node, RenderContext ctx) {

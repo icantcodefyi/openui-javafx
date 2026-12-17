@@ -12,6 +12,7 @@ import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.support.PlotterMotion;
 import dev.openuifx.components.support.ResponsiveGridPane;
+import dev.openuifx.components.support.ViewportVBox;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -95,10 +96,9 @@ public final class ContentComponents {
             String variant = ComponentSupport.str(node.props(), "variant", "card").toLowerCase(Locale.ROOT);
             ComponentSupport.setVariantClass(frame, "openui-card-", variant, "card", "sunk", "clear");
             boolean showChrome = "card".equals(variant);
-            overlay.setVisible(showChrome);
-            // The corner lines participate in preferred size. Refresh their geometry
-            // even when the card's unchanged variant no longer triggers a CSS pass.
-            overlay.requestLayout();
+            if (overlay.isVisible() != showChrome) {
+                overlay.setVisible(showChrome);
+            }
 
             if (!LayoutComponents.updateFlexContainer(inner, node.props(), ctx, "column", "m")) {
                 Pane nextInner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
@@ -112,7 +112,8 @@ public final class ContentComponents {
 
             // In horizontal header cards, suppress the bottom divider on direct CardHeader children
             boolean isRow = "row".equalsIgnoreCase(ComponentSupport.str(node.props(), "direction", "column"));
-            for (Node child : inner.getChildren()) {
+            List<Node> innerChildren = inner instanceof ViewportVBox vvb ? vvb.getLogicalChildren() : inner.getChildren();
+            for (Node child : innerChildren) {
                 if (child.getStyleClass().contains("openui-card-header")) {
                     ComponentSupport.setStyleFlag(child, "openui-card-header-row", isRow);
                 }
@@ -146,13 +147,21 @@ public final class ContentComponents {
             Label subtitle = (Label) box.getChildren().get(1);
             String t = ComponentSupport.str(node.props(), "title", "");
             String s = ComponentSupport.str(node.props(), "subtitle", "");
-            title.setText(t);
-            title.setManaged(!t.isEmpty());
-            title.setVisible(!t.isEmpty());
+            if (Objects.equals(box.getProperties().get("openui.ch.t"), t)
+                    && Objects.equals(box.getProperties().get("openui.ch.s"), s)) {
+                return true;
+            }
+            box.getProperties().put("openui.ch.t", t);
+            box.getProperties().put("openui.ch.s", s);
+            if (!Objects.equals(title.getText(), t)) title.setText(t);
+            boolean hasT = !t.isEmpty();
+            if (title.isManaged() != hasT) title.setManaged(hasT);
+            if (title.isVisible() != hasT) title.setVisible(hasT);
             AccessibilitySupport.markHeading(title, t, 0);
-            subtitle.setText(s);
-            subtitle.setManaged(!s.isEmpty());
-            subtitle.setVisible(!s.isEmpty());
+            if (!Objects.equals(subtitle.getText(), s)) subtitle.setText(s);
+            boolean hasS = !s.isEmpty();
+            if (subtitle.isManaged() != hasS) subtitle.setManaged(hasS);
+            if (subtitle.isVisible() != hasS) subtitle.setVisible(hasS);
             subtitle.setAccessibleRole(AccessibleRole.TEXT);
             AccessibilitySupport.setAccessibleText(subtitle, s);
             return true;
@@ -259,9 +268,16 @@ public final class ContentComponents {
                 default -> "info";
             };
             StackPane iconSlot = (StackPane) box.getChildren().get(0);
-            Node calloutIcon = IconGlyphs.createIcon(iconName, null, 18);
-            AccessibilitySupport.markDecorative(calloutIcon);
-            iconSlot.getChildren().setAll(calloutIcon);
+            if (!Objects.equals(iconSlot.getProperties().get("openui.callout.icon"), iconName)) {
+                iconSlot.getProperties().put("openui.callout.icon", iconName);
+                if (!iconSlot.getChildren().isEmpty() && iconSlot.getChildren().get(0) instanceof StackPane existingIcon) {
+                    IconGlyphs.updateIcon(existingIcon, iconName, null, 18);
+                } else {
+                    Node calloutIcon = IconGlyphs.createIcon(iconName, null, 18);
+                    AccessibilitySupport.markDecorative(calloutIcon);
+                    iconSlot.getChildren().setAll(calloutIcon);
+                }
+            }
 
             VBox body = (VBox) box.getChildren().get(1);
             Label title = (Label) body.getChildren().get(0);
@@ -632,11 +648,19 @@ public final class ContentComponents {
             Label desc = (Label) box.getChildren().get(1);
             String h = ComponentSupport.str(node.props(), "heading", "");
             String d = ComponentSupport.str(node.props(), "description", "");
-            heading.setText(h.toUpperCase(Locale.ROOT));
+            if (Objects.equals(box.getProperties().get("openui.ih.h"), h)
+                    && Objects.equals(box.getProperties().get("openui.ih.d"), d)) {
+                return true;
+            }
+            box.getProperties().put("openui.ih.h", h);
+            box.getProperties().put("openui.ih.d", d);
+            String upper = h.toUpperCase(Locale.ROOT);
+            if (!Objects.equals(heading.getText(), upper)) heading.setText(upper);
             AccessibilitySupport.markHeading(heading, h, 0);
-            desc.setText(d);
-            desc.setManaged(!d.isEmpty());
-            desc.setVisible(!d.isEmpty());
+            if (!Objects.equals(desc.getText(), d)) desc.setText(d);
+            boolean hasD = !d.isEmpty();
+            if (desc.isManaged() != hasD) desc.setManaged(hasD);
+            if (desc.isVisible() != hasD) desc.setVisible(hasD);
             desc.setAccessibleRole(AccessibleRole.TEXT);
             AccessibilitySupport.setAccessibleText(desc, d);
             return true;

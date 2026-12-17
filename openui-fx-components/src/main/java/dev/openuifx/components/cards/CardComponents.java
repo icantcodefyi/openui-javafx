@@ -623,26 +623,45 @@ public final class CardComponents {
             String titleStr = titleNode == null ? ComponentSupport.str(node.props(), "title", "") : "";
             if (!bgSrc.isEmpty()) {
                 String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
-                kids.add(ContentComponents.buildImageFrame(bgSrc,
-                        AccessibilitySupport.firstNonBlank(bgAlt, titleStr, extractSummary(titleNode), "Card image"), 232, 110));
+                String effectiveAlt = AccessibilitySupport.firstNonBlank(bgAlt, titleStr, extractSummary(titleNode), "Card image");
+                StackPane imgFrame = (StackPane) tile.getProperties().get("openui.ctx.img");
+                if (imgFrame == null) {
+                    imgFrame = ContentComponents.buildImageFrame(bgSrc, effectiveAlt, 232, 110);
+                    tile.getProperties().put("openui.ctx.img", imgFrame);
+                } else {
+                    ContentComponents.updateImageFrame(imgFrame, bgSrc, effectiveAlt, 232, 110);
+                }
+                kids.add(imgFrame);
             }
 
             if (titleNode != null) {
                 Node tn = ctx.render(titleNode);
                 if (tn != null) kids.add(tn);
             } else if (!titleStr.isEmpty()) {
-                Label lbl = new Label(titleStr);
-                lbl.getStyleClass().add("openui-card-header-title");
-                lbl.setWrapText(true);
+                Label lbl = (Label) tile.getProperties().get("openui.ctx.titleLbl");
+                if (lbl == null) {
+                    lbl = new Label();
+                    lbl.getStyleClass().add("openui-card-header-title");
+                    lbl.setWrapText(true);
+                    tile.getProperties().put("openui.ctx.titleLbl", lbl);
+                }
+                if (!titleStr.equals(lbl.getText())) lbl.setText(titleStr);
                 AccessibilitySupport.markHeading(lbl, titleStr, 0);
                 kids.add(lbl);
             }
 
             String body = ComponentSupport.str(node.props(), "body", "");
             if (!body.isEmpty()) {
-                kids.add(MarkdownBuilder.create(body));
+                VBox md = (VBox) tile.getProperties().get("openui.ctx.md");
+                if (md == null) {
+                    md = MarkdownBuilder.create(body);
+                    tile.getProperties().put("openui.ctx.md", md);
+                } else {
+                    MarkdownBuilder.update(md, body);
+                }
+                kids.add(md);
             }
-            tile.getChildren().setAll(kids);
+            ComponentSupport.reconcileNodes(tile.getChildren(), kids);
             return true;
         }
     }

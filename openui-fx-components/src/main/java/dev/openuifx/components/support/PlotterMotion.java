@@ -47,7 +47,7 @@ public final class PlotterMotion {
         node.getProperties().put(PROP_ANIMATED, Boolean.TRUE);
 
         Platform.runLater(() -> {
-            if (!isInShowingWindow(node)) return;
+            if (!isInShowingWindow(node) || !node.isVisible()) return;
             node.setOpacity(0.0);
             FadeTransition fade = new FadeTransition(Duration.millis(120), node);
             fade.setFromValue(0.0);
@@ -75,6 +75,8 @@ public final class PlotterMotion {
         private final Line topRule = new Line();
         private boolean ruleAnimating;
         private double ruleProgress = 1.0;
+        private double lastW = -1;
+        private double lastH = -1;
 
         public DraftingOverlay() {
             setMouseTransparent(true);
@@ -82,6 +84,7 @@ public final class PlotterMotion {
             AccessibilitySupport.markDecorative(this);
             getStyleClass().add("openui-drafting-overlay");
             topRule.getStyleClass().add("openui-plotter-rule");
+            topRule.setManaged(false);
             topRule.setVisible(false);
             AccessibilitySupport.markDecorative(topRule);
             getChildren().addAll(tlH, tlV, trH, trV, blH, blV, brH, brV, topRule);
@@ -91,9 +94,15 @@ public final class PlotterMotion {
             Line l = new Line();
             l.getStyleClass().add("openui-corner-tick");
             l.setStrokeWidth(1.0);
+            l.setManaged(false);
             AccessibilitySupport.markDecorative(l);
             return l;
         }
+
+        @Override protected double computeMinWidth(double height) { return 0; }
+        @Override protected double computeMinHeight(double width) { return 0; }
+        @Override protected double computePrefWidth(double height) { return 0; }
+        @Override protected double computePrefHeight(double width) { return 0; }
 
         /**
          * Plays the 180ms left-to-right top rule draw + 120ms content fade-in once during streaming,
@@ -105,7 +114,7 @@ public final class PlotterMotion {
             getProperties().put(PROP_ANIMATED, Boolean.TRUE);
 
             Platform.runLater(() -> {
-                if (!isInShowingWindow(this)) return;
+                if (!isInShowingWindow(this) || !isVisible()) return;
                 ruleAnimating = true;
                 ruleProgress = 0.0;
                 topRule.setVisible(true);
@@ -159,23 +168,27 @@ public final class PlotterMotion {
             double h = getHeight();
             if (w < 16 || h < 16) return;
 
-            double t = Math.min(TICK_LEN, Math.min(w, h) * 0.25);
-            double x0 = 0.5;
-            double y0 = 0.5;
-            double x1 = w - 0.5;
-            double y1 = h - 0.5;
+            if (w != lastW || h != lastH) {
+                lastW = w;
+                lastH = h;
+                double t = Math.min(TICK_LEN, Math.min(w, h) * 0.25);
+                double x0 = 0.5;
+                double y0 = 0.5;
+                double x1 = w - 0.5;
+                double y1 = h - 0.5;
 
-            setLine(tlH, x0, y0, x0 + t, y0);
-            setLine(tlV, x0, y0, x0, y0 + t);
+                setLine(tlH, x0, y0, x0 + t, y0);
+                setLine(tlV, x0, y0, x0, y0 + t);
 
-            setLine(trH, x1 - t, y0, x1, y0);
-            setLine(trV, x1, y0, x1, y0 + t);
+                setLine(trH, x1 - t, y0, x1, y0);
+                setLine(trV, x1, y0, x1, y0 + t);
 
-            setLine(blH, x0, y1, x0 + t, y1);
-            setLine(blV, x0, y1 - t, x0, y1);
+                setLine(blH, x0, y1, x0 + t, y1);
+                setLine(blV, x0, y1 - t, x0, y1);
 
-            setLine(brH, x1 - t, y1, x1, y1);
-            setLine(brV, x1, y1 - t, x1, y1);
+                setLine(brH, x1 - t, y1, x1, y1);
+                setLine(brV, x1, y1 - t, x1, y1);
+            }
 
             if (ruleAnimating) {
                 updateRuleGeometry();

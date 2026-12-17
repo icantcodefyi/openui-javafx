@@ -8,6 +8,7 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.ChartDataSupport;
 import dev.openuifx.components.support.ResponsiveGridPane;
+import dev.openuifx.components.support.ViewportVBox;
 import dev.openuifx.components.testdouble.FakeRenderContext;
 import dev.openuifx.components.testdouble.FxTestSupport;
 import dev.openuifx.components.testdouble.MapProps;
@@ -375,6 +376,147 @@ class ComponentBehaviorTest {
             view.flush();
             assertSame(city, findFirst(view, TextField.class));
             assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+        });
+    }
+
+    @Test
+    void streamingCardHeightDoesNotDriftAcrossUnchangedPushes() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            var pane = new ScrollPane(view);
+            pane.setFitToWidth(true);
+            var scene = new Scene(pane, 480, 320);
+            view.push("root = Stack([c1, tail])\nc1 = Card([InlineHeader(\"Status\", \"Nominal\"), TextContent(\"All clear\")])\n");
+            view.flush();
+            pane.applyCss();
+            pane.layout();
+            scene.snapshot(null);
+            double stableHeight = view.lookup(".openui-card").getLayoutBounds().getHeight();
+            assertTrue(stableHeight > 40);
+
+            for (int i = 0; i < 10; i++) {
+                view.push("tail = TextContent(\"Update " + i + "\")\n");
+                view.flush();
+                pane.applyCss();
+                pane.layout();
+                scene.snapshot(null);
+                assertEquals(stableHeight, view.lookup(".openui-card").getLayoutBounds().getHeight(), 0.01,
+                        "Card height drifted on push " + i);
+            }
+        });
+    }
+
+    @Test
+    void viewportCullingDetachesOffscreenCardsAndPreservesScrollFocusAndInput() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            var pane = new ScrollPane(view);
+            pane.setFitToWidth(true);
+            var stage = new javafx.stage.Stage();
+            var scene = new Scene(pane, 640, 360);
+            stage.setScene(scene);
+            stage.show();
+            try {
+                StringBuilder sb = new StringBuilder();
+                sb.append("root = Stack([");
+                for (int i = 0; i < 60; i++) sb.append("c").append(i).append(", ");
+                sb.append("frm, tail], \"column\", \"m\")\n");
+                for (int i = 0; i < 60; i++) {
+                    sb.append("c").append(i).append(" = Card([InlineHeader(\"Cluster ").append(i)
+                            .append("\", \"us-east\"), TextContent(\"Healthy node ").append(i).append("\")])\n");
+                }
+                sb.append("$note = \"initial\"\n");
+                sb.append("frm = Card([Form(\"ops\", Buttons([]), [FormControl(\"Note\", Input(\"note\", \"Note\", \"text\", {}, $note))])])\n");
+
+                // Stream in chunks so offscreen cards get measured once and culled.
+                String src = sb.toString();
+                for (int pos = 0; pos < src.length(); pos += 256) {
+                    view.push(src.substring(pos, Math.min(src.length(), pos + 256)));
+                    view.flush();
+                    pane.applyCss();
+                    pane.layout();
+                    scene.snapshot(null);
+                }
+                // One more push so the last measured offscreen batch detaches.
+                view.push("tail = TextContent(\"Tail 1\")\n");
+                view.flush();
+                pane.applyCss();
+                pane.layout();
+
+                ViewportVBox stack = assertInstanceOf(ViewportVBox.class, view.getChildren().get(0));
+                assertEquals(62, stack.getLogicalChildren().size());
+                assertTrue(stack.getChildren().size() < 20,
+                        "Expected offscreen cards to be culled, got " + stack.getChildren().size());
+                assertNotNull(findLabelWithText(view, "Healthy node 0"));
+
+                // Scroll to the bottom: bottom form becomes attached and interactive.
+                pane.setVvalue(1.0);
+                pane.applyCss();
+                pane.layout();
+                scene.snapshot(null);
+                assertEquals(1.0, pane.getVvalue(), 0.01);
+                TextField input = findFirst(view, TextField.class);
+                assertNotNull(input, "Scrolling to bottom must attach the form input");
+                assertTrue(input.isVisible());
+                input.requestFocus();
+                input.setText("Operator edit");
+                input.positionCaret(8);
+                assertSame(input, scene.getFocusOwner());
+
+                // Scroll back to the top while focused and keep streaming: focus & typed text survive.
+                pane.setVvalue(0.0);
+                pane.applyCss();
+                pane.layout();
+                view.push("tail = TextContent(\"Tail 2\")\n");
+                view.finish();
+                view.flush();
+                pane.applyCss();
+                pane.layout();
+
+                assertSame(input, scene.getFocusOwner(), "Focused input must stay attached when scrolled away");
+                assertEquals("Operator edit", input.getText());
+                assertEquals(8, input.getCaretPosition());
+                assertEquals("Operator edit", view.getState().get("$note"));
+                assertNotNull(findLabelWithText(view, "Healthy node 0"));
+            } finally {
+                view.reset();
+                view.flush();
+                stage.close();
+            }
+        });
+    }
+
+    @Test
+    void lineChartUpdatesValuesInPlaceAndTableUpdatesPagerWithoutRebuildingVisiblePage() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var ctx = new FakeRenderContext(registry);
+            ctx.streaming = true;
+            var props = MapProps.of("labels", List.of("Mon", "Tue"),
+                    "series", List.of(Map.of("category", "Visits", "values", List.of(3, 5))));
+            var node = new UINode("LineChart", "chart", props);
+            var chart = (XYChart<?, ?>) ctx.render(node).lookup(".openui-chart");
+            var originalSeries = chart.getData().get(0);
+            var originalPoint = originalSeries.getData().get(0);
+            props.put("series", List.of(Map.of("category", "Visits", "values", List.of(9, 5))));
+            ctx.render(node);
+            assertSame(originalSeries, chart.getData().get(0), "LineChart should update series in place");
+            assertSame(originalPoint, chart.getData().get(0).getData().get(0), "LineChart should update point in place");
+            assertEquals(9.0, originalPoint.getYValue());
+
+            // Table streaming rows onto page 2+ must keep page 0 cell nodes intact while updating pager.
+            var data = new java.util.ArrayList<>(java.util.Collections.nCopies(11, "row"));
+            var col = new UINode("Col", "c", MapProps.of("label", "Name", "data", data));
+            var table = new UINode("Table", "table", MapProps.of("columns", List.of(col)));
+            var wrapper = ctx.render(table);
+            Label firstCell = findLabelWithText(wrapper, "row");
+            assertNotNull(firstCell);
+            assertNotNull(findLabelWithText(wrapper, "1 / 2"));
+
+            for (int i = 0; i < 15; i++) data.add("extra-" + i);
+            ctx.render(table);
+            assertSame(firstCell, findLabelWithText(wrapper, "row"),
+                    "Adding rows to later pages must not rebuild page 0 cells");
+            assertNotNull(findLabelWithText(wrapper, "1 / 3"));
         });
     }
 

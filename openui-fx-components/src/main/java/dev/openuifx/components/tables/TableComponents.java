@@ -11,6 +11,7 @@ import dev.openuifx.components.support.PlotterMotion;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
+import javafx.scene.CacheHint;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -52,10 +53,12 @@ public final class TableComponents {
 
     private record ColDef(String label, List<Object> data, String type) {}
 
-    private record Page(int index, int pages, List<ColDef> columns, boolean streaming, Locale numberLocale) {}
+    private record Page(int index, List<ColDef> columns, boolean streaming, Locale numberLocale) {}
 
     private static final class TableState {
         int currentPage = 0;
+        int lastTotalPages = -1;
+        int lastTotalRows = -1;
         List<ColDef> lastCols = List.of();
         Page rendered;
         RenderContext lastCtx;
@@ -168,8 +171,22 @@ public final class TableComponents {
                 var values = col.data().subList(Math.min(start, size), Math.min(end, size));
                 visible.add(new ColDef(col.label(), new ArrayList<>(values), col.type()));
             }
-            var page = new Page(state.currentPage, totalPages, visible, streaming, Locale.getDefault(Locale.Category.FORMAT));
-            if (page.equals(state.rendered)) return;
+            var page = new Page(state.currentPage, visible, streaming, Locale.getDefault(Locale.Category.FORMAT));
+            if (page.equals(state.rendered)) {
+                if (state.lastTotalPages != totalPages || state.lastTotalRows != totalRows) {
+                    updatePager(state, totalPages, totalRows, cols);
+                }
+                if (streaming) {
+                    if (!state.grid.isCache()) {
+                        state.grid.setCacheHint(CacheHint.SPEED);
+                        state.grid.setCache(true);
+                    }
+                } else if (state.grid.isCache()) {
+                    state.grid.setCache(false);
+                }
+                return;
+            }
+            if (state.grid.isCache()) state.grid.setCache(false);
             state.rendered = null;
 
             GridPane grid = state.grid;
@@ -263,19 +280,35 @@ public final class TableComponents {
                 }
             }
 
+            updatePager(state, totalPages, totalRows, cols);
+            state.rendered = page;
+        }
+
+        private void updatePager(TableState state, int totalPages, int totalRows, List<ColDef> cols) {
+            state.lastTotalPages = totalPages;
+            state.lastTotalRows = totalRows;
+            if (!cols.isEmpty()) {
+                List<String> colNames = new ArrayList<>(cols.size());
+                for (ColDef col : cols) {
+                    if (!col.label().isBlank()) colNames.add(col.label());
+                }
+                String colsSummary = colNames.isEmpty() ? "" : ": " + String.join(", ", colNames);
+                AccessibilitySupport.setAccessibleText(state.grid,
+                        "Table with " + cols.size() + " columns and " + totalRows + " rows" + colsSummary);
+            }
             boolean showPager = totalPages > 1;
-            state.pager.setVisible(showPager);
-            state.pager.setManaged(showPager);
+            if (state.pager.isVisible() != showPager) state.pager.setVisible(showPager);
+            if (state.pager.isManaged() != showPager) state.pager.setManaged(showPager);
             if (showPager) {
                 String pageDesc = "Page " + (state.currentPage + 1) + " of " + totalPages;
-                state.pageInfo.setText((state.currentPage + 1) + " / " + totalPages);
+                String pageText = (state.currentPage + 1) + " / " + totalPages;
+                if (!pageText.equals(state.pageInfo.getText())) state.pageInfo.setText(pageText);
                 AccessibilitySupport.setAccessibleText(state.pageInfo, pageDesc);
                 AccessibilitySupport.setAccessibleHelp(state.prevBtn, pageDesc);
                 AccessibilitySupport.setAccessibleHelp(state.nextBtn, pageDesc);
                 state.prevBtn.setDisable(state.currentPage <= 0);
                 state.nextBtn.setDisable(state.currentPage >= totalPages - 1);
             }
-            state.rendered = page;
         }
 
         private HBox emptyRow(String message) {
