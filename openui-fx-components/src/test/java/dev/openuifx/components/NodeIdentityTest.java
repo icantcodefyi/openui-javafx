@@ -151,7 +151,7 @@ class NodeIdentityTest {
                     assertSame(input, scene.getFocusOwner());
                     assertEquals("typing", input.getText());
                     assertEquals(3, input.getCaretPosition());
-                    Node banner = ancestorIn(parent, findLabel(view, "Heads up"));
+                    Node banner = ancestorIn(parent, findText(view, "Heads up"));
                     assertEquals(0, parent.getChildrenUnmodifiable().indexOf(banner), "banner renders first");
                 } finally {
                     view.reset();
@@ -467,6 +467,19 @@ class NodeIdentityTest {
             }
         }
         if (root instanceof ScrollPane sp && sp.getContent() != null) return findFirst(sp.getContent(), type);
+        return null;
+    }
+
+    /** TextContent renders markdown: find it by its accessible text, or a plain Label by its text. */
+    private static Node findText(Node root, String text) {
+        if (root instanceof Label l && text.equals(l.getText())) return l;
+        if (root.getStyleClass().contains("openui-text-content") && text.equals(root.getAccessibleText())) return root;
+        if (root instanceof javafx.scene.Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                Node found = findText(child, text);
+                if (found != null) return found;
+            }
+        }
         return null;
     }
 

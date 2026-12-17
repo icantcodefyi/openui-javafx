@@ -543,6 +543,30 @@
     -fx-text-fill: -oui-fg;
 }
 
+/* TextContent renders markdown, so its size applies to the text runs inside. */
+.openui-text-small .openui-md-text {
+    -fx-font-size: 12px;
+    -fx-fill: -oui-muted;
+}
+.openui-text-default .openui-md-text {
+    -fx-font-size: 13.5px;
+}
+.openui-text-large .openui-md-text {
+    -fx-font-size: 17px;
+}
+.openui-text-small-heavy .openui-md-text {
+    -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
+    -fx-font-size: 11px;
+}
+.openui-text-large-heavy .openui-md-text {
+    -fx-font-family: "IBM Plex Sans", sans-serif;
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+.openui-text-small .openui-md-link-text {
+    -fx-fill: -oui-link;
+}
+
 .openui-markdown-card {
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;

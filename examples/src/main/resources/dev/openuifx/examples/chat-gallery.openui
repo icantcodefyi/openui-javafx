@@ -1,0 +1,27 @@
+# Card TextContent
+root = Card([
+  TextContent("Ferry times", "large-heavy"),
+  TextContent("The first boat leaves at **06:40** and the last at 21:15 [1]."),
+  TextContent("Times change in winter.", "small")
+], [
+  {url: "https://example.com/ferries", title: "Harbour timetable", sourceName: "Port office"}
+])
+
+# SectionBlock SectionItem
+root = Card([SectionBlock([
+  SectionItem("route", "Route", [
+    TextContent("Kyoto to Osaka by the local line.")
+  ]),
+  SectionItem("cost", "Cost", [
+    TextContent("About 580 yen each way.")
+  ])
+], true)])
+
+# FollowUpBlock FollowUpItem
+root = Card([
+  TextContent("Anything else?"),
+  FollowUpBlock([
+    FollowUpItem("Show the return times"),
+    FollowUpItem("Compare with the express")
+  ])
+])

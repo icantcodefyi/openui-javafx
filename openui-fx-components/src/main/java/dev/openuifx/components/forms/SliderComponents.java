@@ -214,7 +214,7 @@ public final class SliderComponents {
                     state.slider.setShowTickMarks(discrete);
 
                     double target = !boundVals.isEmpty() ? boundVals.get(0)
-                            : (!defaultVals.isEmpty() ? defaultVals.get(0) : 50.0);
+                            : (!defaultVals.isEmpty() ? defaultVals.get(0) : min);
                     if (!state.slider.isValueChanging()) {
                         double clamped = clamp(target, min, max);
                         if (discrete) clamped = snapValue(clamped, min, max, step);

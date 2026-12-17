@@ -4,7 +4,6 @@ import dev.openuifx.OpenUIView;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
-import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 
@@ -31,8 +30,8 @@ class HelloStreamTest {
                 assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
                 assertNull(view.lookup(".openui-placeholder"));
                 assertNotNull(view.lookup(".openui-card"));
-                var label = assertInstanceOf(Label.class, view.lookup(".openui-text-content"));
-                assertEquals("Hello from JavaFX!", label.getText());
+                // TextContent renders markdown, as upstream; its accessible text is the source text.
+                assertEquals("Hello from JavaFX!", view.lookup(".openui-text-content").getAccessibleText());
             }, Platform::runLater).get(15, TimeUnit.SECONDS);
         } finally {
             Platform.exit();

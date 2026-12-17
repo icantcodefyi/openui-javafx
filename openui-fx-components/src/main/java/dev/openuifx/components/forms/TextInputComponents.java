@@ -63,6 +63,9 @@ public final class TextInputComponents {
         }
     }
 
+    /** Node property holding an Input's type hint, kept when a FormControl sets the help text. */
+    public static final String TYPE_HINT = "openui.input.typeHint";
+
     public static final class InputComponent implements FxComponent {
         // A nonempty password prefix remains sensitive even if finish implicitly closes it.
         private static String inputType(UINode node, RenderContext ctx) {
@@ -193,6 +196,7 @@ public final class TextInputComponents {
                 case "password" -> "Password";
                 default -> null;
             };
+            tf.getProperties().put(TYPE_HINT, typeHint);
             AccessibilitySupport.setAccessibleHelp(tf, AccessibilitySupport.combineHelp(typeHint, err));
             ComponentSupport.applyStreamingState(tf, ctx);
             return true;
@@ -226,7 +230,7 @@ public final class TextInputComponents {
             if (!Objects.equals(ta.getPromptText(), placeholder)) ta.setPromptText(placeholder);
 
             int rows = (int) ComponentSupport.num(node.props(), "rows", 4);
-            ta.setPrefRowCount(Math.max(2, rows));
+            ta.setPrefRowCount(Math.max(1, rows));
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(ta, "openui-input-error", err != null && !err.isBlank());

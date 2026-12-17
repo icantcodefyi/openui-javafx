@@ -248,6 +248,11 @@ public final class Session {
     }
 
     void dispatch(ActionRef action, String label, Fields fields, Props props) {
+        dispatch(action, label, fields, props, null);
+    }
+
+    /** {@code item} is a card block's per-item context, or null. */
+    void dispatch(ActionRef action, String label, Fields fields, Props props, Map<String, Object> item) {
         if (streaming() || result() == null) return;
         boolean missing = action == null && props instanceof Values.Properties p
                 && (p.element().getProps().getKeys().contains("action") || program.missingAction(p.element()));
@@ -278,7 +283,7 @@ public final class Session {
         var targets = new HashMap<String, String>();
         for (var step : steps) if (step instanceof ActionStep.Run run) targets.putIfAbsent(run.getStatementId(),
                 target(run.getStatementId()));
-        run(steps, 0, fields, null, targets);
+        run(steps, 0, fields, null, targets, item);
     }
 
     /**
@@ -287,7 +292,8 @@ public final class Session {
      * diagnostic and the steps after it still run. A running mutation that a patch removed or
      * redefined discards its result and ends the sequence, also with a diagnostic.
      */
-    private void run(List<ActionStep> steps, int start, Fields fields, String awaited, Map<String, String> targets) {
+    private void run(List<ActionStep> steps, int start, Fields fields, String awaited, Map<String, String> targets,
+                     Map<String, Object> item) {
         for (int i = start; i < steps.size(); i++) {
             var step = steps.get(i);
             if (step instanceof ActionStep.SetState set) {
@@ -315,7 +321,7 @@ public final class Session {
                     int next = i + 1;
                     long started = epoch;
                     tools.mutate(id, now, () -> {
-                        if (epoch == started) run(steps, next, fields, id, targets);
+                        if (epoch == started) run(steps, next, fields, id, targets, item);
                     }, reason -> {
                         if (epoch == started) skipped(id, reason + " while it was running",
                                 steps.size() - next, id);
@@ -325,7 +331,7 @@ public final class Session {
                 tools.invalidate(id);
                 changed();
             } else if (step instanceof ActionStep.ContinueConversation send) {
-                Object context = unwrap(send.getContext());
+                Object context = withItem(unwrap(send.getContext()), item);
                 emit("continue_conversation", send.getMessage(),
                         context == null ? Map.of() : Map.of("context", context), fields);
             } else if (step instanceof ActionStep.OpenUrl open) {
@@ -337,6 +343,53 @@ public final class Session {
                 } else emit(custom.getName(), "", params, fields);
             }
         }
+    }
+
+    /** Upstream withItemContext: the item, without empty fields, follows any existing context. */
+    private static Object withItem(Object context, Map<String, Object> item) {
+        if (item == null) return context;
+        var present = new LinkedHashMap<String, Object>();
+        item.forEach((key, value) -> { if (value != null) present.put(key, value); });
+        if (present.isEmpty()) return context;
+        String suffix = "Selected item: " + json(present);
+        if (context == null) return suffix;
+        return (context instanceof String text ? text : json(context)) + "\n" + suffix;
+    }
+
+    /** JSON.stringify for the plain values an item context holds. */
+    static String json(Object value) {
+        if (value == null) return "null";
+        if (value instanceof Boolean) return value.toString();
+        if (value instanceof Number n) {
+            double d = n.doubleValue();
+            return d == Math.rint(d) && !Double.isInfinite(d) && Math.abs(d) < 1e15
+                    ? Long.toString((long) d) : Double.toString(d);
+        }
+        if (value instanceof Map<?, ?> map) {
+            var out = new StringJoiner(",", "{", "}");
+            map.forEach((k, v) -> out.add(json(String.valueOf(k)) + ":" + json(v)));
+            return out.toString();
+        }
+        if (value instanceof Collection<?> list) {
+            var out = new StringJoiner(",", "[", "]");
+            list.forEach(v -> out.add(json(v)));
+            return out.toString();
+        }
+        var sb = new StringBuilder("\"");
+        for (char c : value.toString().toCharArray()) {
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+                    else sb.append(c);
+                }
+            }
+        }
+        return sb.append('"').toString();
     }
 
     private static String kind(String target) { return target.substring(0, target.indexOf('\n')); }

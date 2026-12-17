@@ -183,7 +183,10 @@ public final class FormComponents {
         private static void applyFormControlAccessibility(Label label, Node renderedInput, String lblText, String help) {
             if (renderedInput instanceof TextField || renderedInput instanceof TextArea || renderedInput instanceof ComboBox<?>) {
                 if (!lblText.isBlank()) AccessibilitySupport.setAccessibleText(renderedInput, lblText);
-                AccessibilitySupport.setAccessibleHelp(renderedInput, help);
+                Object typeHint = renderedInput.getProperties().get(TextInputComponents.TYPE_HINT);
+                String type = typeHint instanceof String t && !t.isBlank() ? t : null;
+                AccessibilitySupport.setAccessibleHelp(renderedInput,
+                        type == null ? help : help == null || help.isBlank() ? type : help + ". " + type);
                 label.setLabelFor(renderedInput);
             } else if (renderedInput instanceof HBox
                     && renderedInput.getProperties().get("openui.date.state") instanceof DatePickerComponents.DateState ds) {
@@ -230,7 +233,10 @@ public final class FormComponents {
                 if (!lblText.isBlank()) {
                     renderedInput.setAccessibleRoleDescription(lblText + " group");
                 }
-                AccessibilitySupport.setAccessibleHelp(renderedInput, help);
+                Object typeHint = renderedInput.getProperties().get(TextInputComponents.TYPE_HINT);
+                String type = typeHint instanceof String t && !t.isBlank() ? t : null;
+                AccessibilitySupport.setAccessibleHelp(renderedInput,
+                        type == null ? help : help == null || help.isBlank() ? type : help + ". " + type);
                 label.setLabelFor(renderedInput);
             }
         }

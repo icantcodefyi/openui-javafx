@@ -106,7 +106,7 @@ public final class LayoutComponents {
             Node n = ctx.render(child);
             // Unresolved children are omitted, but inline ids retain the source
             // ordinal. Reserve one field and action row before a trailing status.
-            if (n instanceof Label && child.type().equals("TextContent") && pane instanceof ViewportVBox
+            if (n != null && child.type().equals("TextContent") && pane instanceof ViewportVBox
                     && pane.getStyleClass().contains("openui-card-inner")) {
                 boolean pending = ctx.isStreaming() && child == children.get(children.size() - 1)
                         && child.key().endsWith("." + children.size());
@@ -745,7 +745,9 @@ public final class LayoutComponents {
 
             ScrollPane scroller = new ScrollPane(track);
             scroller.getStyleClass().add("openui-carousel-scroll");
-            scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+            // Reserve the bar's height: an AS_NEEDED bar is left out of the preferred height and
+            // clips the slides when it appears. A bar with nothing to scroll is disabled and hidden.
+            scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.ALWAYS);
             scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
             scroller.setFitToHeight(true);
             scroller.setPannable(true);

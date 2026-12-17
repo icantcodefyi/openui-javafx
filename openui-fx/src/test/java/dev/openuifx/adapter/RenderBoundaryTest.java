@@ -39,7 +39,7 @@ class RenderBoundaryTest {
             view.setText(src.toString());
             view.flush();
 
-            int leaves = count(view, n -> n instanceof Label l && "leaf".equals(l.getText()));
+            int leaves = count(view, n -> isText(n, "leaf"));
             int nodes = count(view, n -> true);
             assertTrue(leaves > 0, "The part within budget still renders");
             assertTrue(leaves <= Reconciler.NODE_BUDGET, "leaves: " + leaves);
@@ -50,10 +50,10 @@ class RenderBoundaryTest {
             assertTrue(hasError(view, "Render limit reached"), () -> "diagnostics: " + view.getErrors());
 
             // A later frame of the same document stays bounded and reuses what it mounted.
-            Node first = find(view, n -> n instanceof Label l && "leaf".equals(l.getText()));
+            Node first = find(view, n -> isText(n, "leaf"));
             view.setText(src + "\n");
             view.flush();
-            assertSame(first, find(view, n -> n instanceof Label l && "leaf".equals(l.getText())));
+            assertSame(first, find(view, n -> isText(n, "leaf")));
             assertTrue(count(view, n -> true) <= 4 * Reconciler.NODE_BUDGET);
         });
     }
@@ -111,7 +111,7 @@ class RenderBoundaryTest {
             // A shared value converts to one shared, immutable Java value.
             var outer = assertInstanceOf(List.class, state);
             assertSame(outer.get(0), outer.get(1));
-            assertTrue(count(view, n -> n instanceof Label l && "leaf".equals(l.getText())) <= Reconciler.NODE_BUDGET);
+            assertTrue(count(view, n -> isText(n, "leaf")) <= Reconciler.NODE_BUDGET);
             return took;
         });
         assertTrue(elapsed < 1_000_000_000L, "frame and conversions took " + elapsed / 1_000_000 + " ms");
@@ -194,7 +194,7 @@ class RenderBoundaryTest {
             view.setText(good);
             view.flush();
             Node card = find(view, n -> n.getStyleClass().contains("flaky"));
-            Node inner = find(view, n -> n instanceof Label l && "inside".equals(l.getText()));
+            Node inner = find(view, n -> isText(n, "inside"));
             assertNotNull(card);
             assertNotNull(inner);
 
@@ -203,7 +203,7 @@ class RenderBoundaryTest {
             view.flush();
             assertSame(card, find(view, n -> n.getStyleClass().contains("flaky")), "last good node kept");
             assertSame(card, inner.getParent(), "its subtree stays attached");
-            assertNotNull(find(view, n -> n instanceof Label l && "sibling 2".equals(l.getText())));
+            assertNotNull(find(view, n -> isText(n, "sibling 2")));
             assertNull(find(view, n -> n instanceof Label l && l.getText().startsWith("Unsupported component")));
             assertNull(find(view, n -> n instanceof Label l && l.getText().startsWith("Render error")));
             assertTrue(hasError(view, "card exploded"), () -> "diagnostics: " + view.getErrors());
@@ -213,7 +213,7 @@ class RenderBoundaryTest {
             view.setText(good);
             view.flush();
             assertNotSame(card, find(view, n -> n.getStyleClass().contains("flaky")));
-            assertSame(inner, find(view, n -> n instanceof Label l && "inside".equals(l.getText())));
+            assertSame(inner, find(view, n -> isText(n, "inside")));
             assertTrue(view.getErrors().stream().noneMatch(e -> e.getCode() == OpenUIErrorCode.RenderError));
         });
     }
@@ -257,5 +257,10 @@ class RenderBoundaryTest {
             }
         }
         return null;
+    }
+
+    /** TextContent renders markdown, so it is matched by its accessible text. */
+    private static boolean isText(Node n, String text) {
+        return n.getStyleClass().contains("openui-text-content") && text.equals(n.getAccessibleText());
     }
 }

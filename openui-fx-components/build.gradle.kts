@@ -35,6 +35,12 @@ registerGeometryTest("nativeWindowGeometryTest", false)
 
 tasks.test {
     useJUnitPlatform()
+    // GallerySweepTest and the docs check read the canonical examples from the examples module.
+    inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples")).withPropertyName("galleryExamples")
+    inputs.files(rootProject.file("docs/components.md")).withPropertyName("componentsDoc")
+    val updateDocs = providers.gradleProperty("openui.updateDocs").isPresent
+    systemProperty("openui.updateDocs", updateDocs)
+    if (updateDocs) outputs.upToDateWhen { false }
     if (headless) useMonocle()
     addTestOutputListener { _, event ->
         if (event.message.startsWith("Markdown streaming")) logger.lifecycle(event.message.trimEnd())

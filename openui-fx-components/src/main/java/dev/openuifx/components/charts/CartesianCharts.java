@@ -441,7 +441,14 @@ public final class CartesianCharts {
             if (!(existing instanceof VBox box)) return false;
             String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase(Locale.ROOT);
             XYChart<String, Number> chart = (XYChart<String, Number>) box.getProperties().get("openui.bar.chart");
-            if (chart == null || "stacked".equals(variant) != (chart instanceof StackedBarChart<?, ?>)) return false;
+            if (chart == null) return false;
+            if ("stacked".equals(variant) != (chart instanceof StackedBarChart<?, ?>)) {
+                // JavaFX has separate grouped and stacked bar charts; swap the chart, keep the node.
+                XYChart<String, Number> next = buildBarChart(variant);
+                swapChart(box, chart, next);
+                box.getProperties().put("openui.bar.chart", next);
+                chart = next;
+            }
             StackPane empty = (StackPane) box.getProperties().get("openui.bar.empty");
             Label caption = (Label) box.getProperties().get("openui.bar.caption");
 
@@ -574,20 +581,31 @@ public final class CartesianCharts {
         }
     }
 
+    /** Put {@code next} where {@code chart} was in the chart's container. */
+    private static void swapChart(VBox box, Node chart, Node next) {
+        int at = box.getChildren().indexOf(chart);
+        if (at >= 0) box.getChildren().set(at, next);
+        else box.getChildren().add(0, next);
+    }
+
     // ── HorizontalBarChart ───────────────────────────────────────────────────
 
     public static final class HorizontalBarChartComponent implements FxComponent {
-        @Override
-        public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-chart-container");
-            String variant = ComponentSupport.str(node.props(), "variant", "grouped");
+        private static XYChart<Number, String> buildChart(String variant) {
             NumberAxis xAxis = new NumberAxis();
             CategoryAxis yAxis = new CategoryAxis();
             XYChart<Number, String> chart = "stacked".equalsIgnoreCase(variant)
                     ? new StackedBarChart<>(xAxis, yAxis)
                     : new BarChart<>(xAxis, yAxis);
             configureBars(chart, yAxis);
+            return chart;
+        }
+
+        @Override
+        public Node create(UINode node, RenderContext ctx) {
+            VBox box = new VBox(8);
+            box.getStyleClass().add("openui-chart-container");
+            XYChart<Number, String> chart = buildChart(ComponentSupport.str(node.props(), "variant", "grouped"));
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
             Label caption = ChartDataSupport.buildCaption(box);
 
@@ -606,7 +624,13 @@ public final class CartesianCharts {
             if (!(existing instanceof VBox box)) return false;
             String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase(Locale.ROOT);
             XYChart<Number, String> chart = (XYChart<Number, String>) box.getProperties().get("openui.hbar.chart");
-            if (chart == null || "stacked".equals(variant) != (chart instanceof StackedBarChart<?, ?>)) return false;
+            if (chart == null) return false;
+            if ("stacked".equals(variant) != (chart instanceof StackedBarChart<?, ?>)) {
+                XYChart<Number, String> next = buildChart(variant);
+                swapChart(box, chart, next);
+                box.getProperties().put("openui.hbar.chart", next);
+                chart = next;
+            }
             StackPane empty = (StackPane) box.getProperties().get("openui.hbar.empty");
             Label caption = (Label) box.getProperties().get("openui.hbar.caption");
 

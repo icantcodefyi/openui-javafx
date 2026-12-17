@@ -180,7 +180,7 @@ public final class Screenshots {
         return root.snapshot(null, new WritableImage(1100, (int) Math.ceil(height)));
     }
 
-    private static BufferedImage toBuffered(WritableImage image) {
+    static BufferedImage toBuffered(WritableImage image) {
         int w = (int) image.getWidth(), h = (int) image.getHeight();
         BufferedImage buffered = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         PixelReader reader = image.getPixelReader();

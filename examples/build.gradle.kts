@@ -65,3 +65,25 @@ tasks.register<JavaExec>("playgroundScreenshots") {
     jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
     args(rootProject.file("docs/media").absolutePath, "--playground")
 }
+
+tasks.register<JavaExec>("componentGallery") {
+    description = "Render every component's example in both themes into docs/components with Monocle"
+    group = "documentation"
+    classpath = sourceSets["main"].runtimeClasspath + monocle
+    mainClass.set("dev.openuifx.examples.ComponentGalleryRenderer")
+    jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
+    val out = rootProject.file("docs/components")
+    args(out.absolutePath)
+    doLast {
+        // Lossless recompression when oxipng is installed; the PNGs are valid either way.
+        val oxipng = listOf("/opt/homebrew/bin/oxipng", "/usr/local/bin/oxipng", "/usr/bin/oxipng").map(::File).firstOrNull { it.canExecute() }
+        if (oxipng == null) {
+            logger.lifecycle("oxipng not found; images are not recompressed")
+        } else {
+            val pngs = out.listFiles { f -> f.name.endsWith(".png") }!!.sortedBy { it.name }.map { it.absolutePath }
+            providers.exec { commandLine(listOf(oxipng.absolutePath, "-o", "4", "--strip", "safe", "-q") + pngs) }.result.get()
+        }
+        val bytes = out.listFiles { f -> f.name.endsWith(".png") }!!.sumOf { it.length() }
+        logger.lifecycle("docs/components: %.1f MB".format(bytes / 1_048_576.0))
+    }
+}

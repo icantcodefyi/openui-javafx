@@ -138,7 +138,7 @@ class ComponentBehaviorTest {
             ));
             UINode tabs1 = new UINode("Tabs", "tabs", MapProps.of("items", List.of(tab1, tab2Empty)));
             Node node = ctx.render(tabs1);
-            assertNotNull(findLabelWithText(node, "Alpha"));
+            assertNotNull(findText(node, "Alpha"));
 
             // Tab B streams content -> auto-switches to Tab B
             UINode tab2Filled = new UINode("TabItem", "t2", MapProps.of(
@@ -148,7 +148,7 @@ class ComponentBehaviorTest {
             UINode tabs2 = new UINode("Tabs", "tabs", MapProps.of("items", List.of(tab1, tab2Filled)));
             Node same = ctx.render(tabs2);
             assertSame(node, same);
-            assertNotNull(findLabelWithText(node, "Beta"));
+            assertNotNull(findText(node, "Beta"));
         });
     }
 
@@ -229,15 +229,15 @@ class ComponentBehaviorTest {
             new Scene(view);
             view.push("root = Stack([first, second])\nfirst = TextContent(\"Hello\")\n");
             view.flush();
-            Label first = findLabelWithText(view, "Hello");
+            Node first = findText(view, "Hello");
             assertNotNull(first);
             var changes = new java.util.ArrayList<String>();
             first.sceneProperty().addListener((obs, old, value) -> changes.add("scene"));
             first.getStyleClass().addListener((javafx.beans.InvalidationListener) obs -> changes.add("style"));
             view.push("second = TextContent(\"World\")\n");
             view.flush();
-            assertSame(first, findLabelWithText(view, "Hello"));
-            assertNotNull(findLabelWithText(view, "World"));
+            assertSame(first, findText(view, "Hello"));
+            assertNotNull(findText(view, "World"));
             assertTrue(changes.isEmpty(), changes::toString);
             view.push("first = TextContent(\"Hello\", \"large\")\n");
             view.finish();
@@ -367,11 +367,11 @@ class ComponentBehaviorTest {
             view.flush();
             view.push("hdr = TextContent(\"He");
             view.flush();
-            Label label = findLabelWithText(view, "He");
+            Node label = findText(view, "He");
             assertNotNull(label);
             view.push("llo\")\nfrm = Form(\"f\", Buttons([]), [f1])\n");
             view.flush();
-            assertSame(label, findLabelWithText(view, "Hello"));
+            assertSame(label, findText(view, "Hello"));
             assertNotNull(view.lookup(".openui-form"));
             assertNull(findFirst(view, TextField.class));
             view.push("f1 = FormControl(\"City\", Input(\"city\"))\n");
@@ -604,7 +604,7 @@ class ComponentBehaviorTest {
                 assertEquals(62, stack.getLogicalChildren().size());
                 assertTrue(stack.getChildren().size() < 20,
                         "Expected offscreen cards to be culled, got " + stack.getChildren().size());
-                assertNotNull(findLabelWithText(view, "Healthy node 0"));
+                assertNotNull(findText(view, "Healthy node 0"));
 
                 // Scroll to the bottom: bottom form becomes attached and interactive.
                 pane.setVvalue(1.0);
@@ -634,7 +634,7 @@ class ComponentBehaviorTest {
                 assertEquals("Operator edit", input.getText());
                 assertEquals(8, input.getCaretPosition());
                 assertEquals("Operator edit", view.getState().get("$note"));
-                assertNotNull(findLabelWithText(view, "Healthy node 0"));
+                assertNotNull(findText(view, "Healthy node 0"));
             } finally {
                 view.reset();
                 view.flush();
@@ -682,6 +682,19 @@ class ComponentBehaviorTest {
         if (root instanceof javafx.scene.Parent p) {
             for (Node child : p.getChildrenUnmodifiable()) {
                 T found = findFirst(child, cls);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /** TextContent renders markdown: find it by its accessible text, or a plain Label by its text. */
+    private static Node findText(Node root, String text) {
+        if (root instanceof Label l && text.equals(l.getText())) return l;
+        if (root.getStyleClass().contains("openui-text-content") && text.equals(root.getAccessibleText())) return root;
+        if (root instanceof javafx.scene.Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                Node found = findText(child, text);
                 if (found != null) return found;
             }
         }

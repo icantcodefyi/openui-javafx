@@ -45,6 +45,12 @@ public interface RenderContext {
     default Binding hostTarget(Binding prefix, String field) { return prefix; }
     /** Run an action plan; form state of the enclosing Form is attached automatically. */
     void dispatch(ActionRef action);
+    /**
+     * Run a card block's action for one of its items, as upstream does on a card click. Each
+     * {@code @ToAssistant} step gets "Selected item: {json}" added to its context, and
+     * {@code label} names the item if the plan has no message of its own.
+     */
+    default void dispatch(ActionRef action, String label, java.util.Map<String, Object> item) { dispatch(action); }
     /** Send a plain user message, with the same form and streaming rules as @ToAssistant. */
     default void sendMessage(String text) {}
     /** Open an external URL through the host URL policy (same path as @OpenUrl). */

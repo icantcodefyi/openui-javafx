@@ -3,7 +3,9 @@ package dev.openuifx.examples;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -11,17 +13,29 @@ import java.util.Objects;
 final class ComponentGalleryBuilder {
     private ComponentGalleryBuilder() {}
 
+    /** One runnable example and the components it shows; the first names it. */
+    record Section(List<String> names, String source) {}
+
     static Map<String, String> snippets() {
         var entries = new LinkedHashMap<String, String>();
-        try (var stream = Objects.requireNonNull(Playground.class.getResourceAsStream("gallery.openui"))) {
+        for (Section section : sections("gallery.openui")) {
+            for (String name : section.names()) entries.put(name, section.source());
+        }
+        return entries;
+    }
+
+    /** The sections of a bundled catalog, with SAMPLE and DETAIL resolved to bundled images. */
+    static List<Section> sections(String resource) {
+        try (var stream = Objects.requireNonNull(Playground.class.getResourceAsStream(resource), resource)) {
             String catalog = new String(stream.readAllBytes(), StandardCharsets.UTF_8)
                     .replace("SAMPLE", image("ridge")).replace("DETAIL", image("summit"));
+            var sections = new ArrayList<Section>();
             for (String section : catalog.strip().split("(?m)^# ")) {
                 if (section.isEmpty()) continue;
                 String[] parts = section.split("\n", 2);
-                for (String name : parts[0].strip().split(" ")) entries.put(name, parts[1].strip());
+                sections.add(new Section(List.of(parts[0].strip().split(" ")), parts[1].strip()));
             }
-            return entries;
+            return sections;
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }

@@ -101,16 +101,15 @@ class StreamingGeometryTest {
         FxTestSupport.runOnFxAndWait(() -> {
             var view = view();
             frame(view, "root = Tabs([a,b])\na = TabItem(\"a\",\"One\",[TextContent(\"First\")])\n");
-            var first = (Label) view.lookup(".openui-text-content");
-            assertEquals("First", first.getText());
+            assertEquals("First", view.lookup(".openui-text-content").getAccessibleText());
             double height = view.lookup(".openui-tabs").getLayoutBounds().getHeight();
             frame(view, "b = TabItem(\"b\",\"Two\",[TextContent(\"Second\"), TextContent(\"More\")])\n");
-            assertEquals("Second", ((Label) view.lookup(".openui-text-content")).getText());
+            assertEquals("Second", view.lookup(".openui-text-content").getAccessibleText());
             assertNotNull(view.lookup(".openui-tab-preview"));
             assertEquals(height, view.lookup(".openui-tabs").getLayoutBounds().getHeight());
             frame(view, null);
             assertNull(view.lookup(".openui-tab-preview"));
-            assertEquals("First", ((Label) view.lookup(".openui-text-content")).getText());
+            assertEquals("First", view.lookup(".openui-text-content").getAccessibleText());
         });
     }
 

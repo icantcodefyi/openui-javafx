@@ -74,6 +74,10 @@ public final class ResponsiveGridPane extends Pane {
         }
     }
 
+    public double getHgap() {
+        return hgap;
+    }
+
     public int getFixedColumns() {
         return fixedColumns;
     }

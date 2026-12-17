@@ -2,8 +2,8 @@ package dev.openuifx.components;
 
 import dev.openuifx.ChatLibrary;
 import dev.openuifx.api.*;
+import dev.openuifx.components.content.ContentComponents;
 import dev.openuifx.components.support.AccessibilitySupport;
-import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.support.ViewportVBox;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -29,7 +29,7 @@ public final class ChatComponents {
             standard.get(name).ifPresent(component -> chat.register(name, component));
         }
         return chat.register("Card", new ChatCard())
-                .register("TextContent", new ChatText())
+                .register("TextContent", new ContentComponents.TextContentComponent())
                 .register("FollowUpBlock", new FollowUps())
                 .register("FollowUpItem", new Suggestion())
                 .register("SectionBlock", new Sections())
@@ -43,21 +43,6 @@ public final class ChatComponents {
                 event.consume();
             }
         });
-    }
-
-    private static final class ChatText implements FxComponent {
-        public Node create(UINode node, RenderContext ctx) {
-            var box = MarkdownBuilder.create("", ctx);
-            update(box, node, ctx);
-            return box;
-        }
-
-        public boolean update(Node existing, UINode node, RenderContext ctx) {
-            MarkdownBuilder.update((VBox) existing, str(node.props(), "text"), ctx);
-            setVariantClass(existing, "openui-text-", str(node.props(), "size", "default"),
-                    "small", "default", "large", "small-heavy", "large-heavy");
-            return true;
-        }
     }
 
     private static final class ChatCard implements FxComponent {

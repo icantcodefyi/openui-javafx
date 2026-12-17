@@ -174,27 +174,28 @@ public final class ContentComponents {
 
     // ── 13. TextContent ──────────────────────────────────────────────────────
 
+    /** Size tokens shared by TextContent in the standard and chat libraries. */
+    public static final String[] TEXT_SIZES = {"small", "default", "large", "small-heavy", "large-heavy"};
+
+    /** Text block. The upstream component renders its text as markdown, so this does too. */
     public static final class TextContentComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            Label label = new Label();
-            label.getStyleClass().add("openui-text-content");
-            label.setWrapText(true);
-            update(label, node, ctx);
-            return label;
+            VBox box = MarkdownBuilder.create("", ctx);
+            box.getStyleClass().add("openui-text-content");
+            update(box, node, ctx);
+            return box;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof Label label)) return false;
+            if (!(existing instanceof VBox box) || !box.getStyleClass().contains("openui-text-content")) return false;
             String text = ComponentSupport.str(node.props(), "text", "");
-            if (!Objects.equals(label.getText(), text)) {
-                label.setText(text);
-            }
-            AccessibilitySupport.setAccessibleText(label, text);
+            MarkdownBuilder.update(box, text, ctx);
+            box.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(box, text);
             String size = ComponentSupport.str(node.props(), "size", "default");
-            ComponentSupport.setVariantClass(label, "openui-text-", size,
-                    "small", "default", "large", "small-heavy", "large-heavy");
+            ComponentSupport.setVariantClass(box, "openui-text-", size, TEXT_SIZES);
             return true;
         }
     }

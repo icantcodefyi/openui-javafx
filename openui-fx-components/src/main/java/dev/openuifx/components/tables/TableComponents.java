@@ -499,6 +499,8 @@ public final class TableComponents {
             saveBtn.setOnAction(e -> {
                 syncToForm(state);
                 state.statusLbl.setText("Saved " + state.rows.size() + " rows");
+                // Upstream sends "Save Changes" with the table's rows in the form state.
+                if (state.lastCtx != null && !state.lastCtx.isStreaming()) state.lastCtx.sendMessage("Save Changes");
             });
 
             state.statusLbl.getStyleClass().add("openui-form-hint");

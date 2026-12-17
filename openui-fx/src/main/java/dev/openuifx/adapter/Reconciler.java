@@ -359,6 +359,9 @@ final class Reconciler {
             if (label == null) label = current.props().string("name");
             session.dispatch(action, label, fields, current.props());
         }
+        public void dispatch(ActionRef action, String label, Map<String, Object> item) {
+            session.dispatch(action, label, fields, current.props(), item);
+        }
         public void sendMessage(String text) { session.dispatch(null, text, fields, null); }
         public void openUrl(String url) { session.openUrl(url, fields); }
         public boolean allowsUrl(String url) { dynamic = true; return session.isAllowedUrl(url); }
