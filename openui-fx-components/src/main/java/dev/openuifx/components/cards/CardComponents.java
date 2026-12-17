@@ -446,7 +446,6 @@ public final class CardComponents {
         public Node create(UINode node, RenderContext ctx) {
             String layout = ComponentSupport.str(node.props(), "layout", "grid").toLowerCase();
             StackPane wrapper = new StackPane();
-            wrapper.getProperties().put("openui.cardblock.layout", layout);
 
             if ("carousel".equals(layout)) {
                 HBox track = new HBox(16);
@@ -473,12 +472,12 @@ public final class CardComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof StackPane wrapper)) return false;
             String layout = ComponentSupport.str(node.props(), "layout", "grid").toLowerCase();
-            if (!layout.equals(wrapper.getProperties().get("openui.cardblock.layout"))) return false;
             Pane container = (Pane) wrapper.getProperties().get("openui.cardblock.container");
             if (container == null) return false;
 
             double gap = ComponentSupport.gapPx(node.props().raw("gap"), 16);
             boolean isCarousel = container instanceof HBox;
+            if (isCarousel != "carousel".equals(layout)) return false;
             if (container instanceof ResponsiveGridPane rgp) {
                 rgp.setHgap(gap);
                 rgp.setVgap(gap);

@@ -57,6 +57,7 @@ jobs:
         with:
           name: junit-and-html-reports-${{ matrix.os }}
           path: |
+            build/reports/*.json
             */build/reports/tests/
             */build/test-results/test/*.xml
 

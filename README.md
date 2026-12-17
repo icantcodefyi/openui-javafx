@@ -127,17 +127,25 @@ It streams two chunks into an offscreen scene and checks the resulting label. On
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **305 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **306**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **308 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **309**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
-| `openui-fx` | 176 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 1 prefix equivalence test, 11 runtime tests and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
+| `openui-fx` | 179 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 2 prefix equivalence tests, 1 TypeScript comparison, 1 Monocle keyboard test, 11 runtime tests and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
 | `openui-fx-components` | 109 | 82 render samples, 2 registry and resource checks, 16 behavior tests, 5 accessibility checks and 4 visual and font checks |
 | `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
 | `examples` | 13 | Playground demos, offline Monid replay with live subreddit switching, Live Monid wiring, gallery, transport and SSE client |
 | `examples-hello` | 1 | The 40-line hello app renders without placeholders |
 
-Across 58 Level 1 programs and seven demos, the [prefix test](openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checked every character and found **17,247 of 17,286** rendered trees matched a fresh one-shot render. The 39 exceptions were nine pending redefinitions (rule 7) and 30 deferred unknown-component notices. All 65 final trees matched after `finish()`.
+### Streaming verification
+
+The default build checks every character of **58 Level 1 programs and all seven Playground demos**. The three suites below write `upstream-diff.json`, `prefix-production.json` and `typing-during-streaming.json` under `build/reports/`.
+
+- [Upstream comparison](openui-fx/src/test/java/dev/openuifx/adapter/UpstreamDiffTest.java) matched **17,286 of 17,286** streaming states against TypeScript `@openuidev/lang-core` 1.3.0. Each comparison covers the evaluated root, declared state, structural diagnostics, unresolved names and incomplete and streaming flags. The [compressed corpus and regeneration instructions](tools/upstream-diff/) keep Node out of the Gradle build.
+- [Production widgets](openui-fx/src/test/java/dev/openuifx/adapter/ProductionPrefixTest.java) compared **17,286 prefixes** and made **89,640 identity checks** on surviving nodes, including the final renders. It compares real controls, text, input values, selections, table cells and chart data with a fresh render. Of those prefixes, 9,895 matched directly and 5,884 more matched after opening the streaming view’s tab or accordion section in the fresh view. The test independently verifies which section should be open. The remaining differences were 1,476 waiting messages, 30 deferred unknown-component notices and one pending redefinition. All 65 finished views matched with the same sections open.
+- [Typing during streaming](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) delivered **20 JavaFX key events** to the focused passenger field in a Monocle stage. Across **70 renders**, 59 with selected text, it verified focus, caret, selection, text, binding, control identity, cabin choice and active tab, then checked them again after `finish()`.
+
+The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. It matched **17,247 of 17,286** one-shot trees, with nine pending redefinitions (rule 7) and 30 deferred notices. All 65 final trees matched.
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples on a laid-out scene graph: **39/39 focusable controls named, 19/19 images and charts described** (`openui-fx-components/build/reports/accessibility.json`).
 

@@ -76,8 +76,6 @@ public final class LayoutComponents {
         } else {
             pane = new ViewportVBox();
         }
-        pane.getProperties().put("openui.flex.dir", direction.toLowerCase());
-        pane.getProperties().put("openui.flex.wrap", wrap);
         return pane;
     }
 
@@ -85,10 +83,9 @@ public final class LayoutComponents {
                                               String defaultDirection, String defaultGap) {
         String direction = ComponentSupport.str(props, "direction", defaultDirection).toLowerCase();
         boolean wrap = ComponentSupport.bool(props, "wrap", false);
-        if (!Objects.equals(pane.getProperties().get("openui.flex.dir"), direction)
-                || !Objects.equals(pane.getProperties().get("openui.flex.wrap"), wrap)) {
-            return false; // orientation/wrap mode changed -> recreate cleanly
-        }
+        // A partially streamed enum can change spelling without changing the pane type.
+        if (wrap != (pane instanceof FlowPane)) return false;
+        if (!wrap && "row".equals(direction) != (pane instanceof HBox)) return false;
 
         double gap = ComponentSupport.gapPx(ComponentSupport.str(props, "gap", defaultGap), 12);
         String align = ComponentSupport.str(props, "align", "stretch");
@@ -104,6 +101,7 @@ public final class LayoutComponents {
         }
 
         if (pane instanceof FlowPane fp) {
+            fp.setOrientation("column".equals(direction) ? Orientation.VERTICAL : Orientation.HORIZONTAL);
             fp.setHgap(gap);
             fp.setVgap(gap);
             fp.setAlignment(pos);
