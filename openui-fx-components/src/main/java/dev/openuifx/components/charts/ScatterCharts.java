@@ -41,12 +41,10 @@ public final class ScatterCharts {
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
-            NumberAxis x = new NumberAxis();
-            NumberAxis y = new NumberAxis();
+            NumberAxis x = ChartFormat.numberAxis();
+            NumberAxis y = ChartFormat.numberAxis();
             x.setForceZeroInRange(false);
             y.setForceZeroInRange(false);
-            ChartFormat.installAxisFormat(x);
-            ChartFormat.installAxisFormat(y);
             ScatterChart<Number, Number> chart = new ScatterChart<>(x, y);
             chart.setAnimated(false);
             chart.setPrefHeight(260);

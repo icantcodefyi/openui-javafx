@@ -161,7 +161,6 @@ public final class CartesianCharts {
         if (!Objects.equals(yAxis.getLabel(), nextY)) yAxis.setLabel(nextY);
         xAxis.setAnimated(false);
         yAxis.setAnimated(false);
-        ChartFormat.installAxisFormat(yAxis);
 
         List<String> categories = data.labels();
         if (!Objects.equals(new ArrayList<>(xAxis.getCategories()), categories)) {
@@ -573,7 +572,7 @@ public final class CartesianCharts {
 
         private XYChart<String, Number> buildBarChart(String variant) {
             CategoryAxis x = new CategoryAxis();
-            NumberAxis y = new NumberAxis();
+            NumberAxis y = ChartFormat.numberAxis();
             XYChart<String, Number> chart = "stacked".equalsIgnoreCase(variant)
                     ? new StackedBarChart<>(x, y)
                     : new GroupedBarChart(x, y);
@@ -746,7 +745,7 @@ public final class CartesianCharts {
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
-            VariantLineChart chart = new VariantLineChart(new CategoryAxis(), new NumberAxis());
+            VariantLineChart chart = new VariantLineChart(new CategoryAxis(), ChartFormat.numberAxis());
             chart.setAnimated(false);
             chart.setCreateSymbols(true);
             chart.getStyleClass().add("openui-chart");
@@ -801,7 +800,7 @@ public final class CartesianCharts {
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(8);
             box.getStyleClass().add("openui-chart-container");
-            VariantAreaChart chart = new VariantAreaChart(new CategoryAxis(), new NumberAxis());
+            VariantAreaChart chart = new VariantAreaChart(new CategoryAxis(), ChartFormat.numberAxis());
             chart.setAnimated(false);
             chart.setCreateSymbols(true);
             chart.getStyleClass().add("openui-chart");
@@ -860,8 +859,7 @@ public final class CartesianCharts {
 
     public static final class HorizontalBarChartComponent implements FxComponent {
         private static XYChart<Number, String> buildChart(String variant) {
-            NumberAxis xAxis = new NumberAxis();
-            ChartFormat.installAxisFormat(xAxis);
+            NumberAxis xAxis = ChartFormat.numberAxis();
             CategoryAxis yAxis = new CategoryAxis();
             XYChart<Number, String> chart = "stacked".equalsIgnoreCase(variant)
                     ? new StackedBarChart<>(xAxis, yAxis)

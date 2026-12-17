@@ -1,5 +1,6 @@
 package dev.openuifx.components.support;
 
+import javafx.beans.InvalidationListener;
 import javafx.scene.chart.NumberAxis;
 import javafx.util.StringConverter;
 
@@ -51,6 +52,24 @@ public final class ChartFormat {
     }
 
     /**
+     * The precision for ticks JavaFX chose. d3 spaces ticks by 1, 2 or 5 times a power of ten,
+     * where {@link #axisPrecision} already shows every tick exactly. JavaFX also spaces them by
+     * 2.5 or 0.25, which that rule would round ({@code 7.5} to {@code 8}), so this keeps the
+     * decimals the spacing needs.
+     *
+     * @param first  the first tick
+     * @param second the second tick
+     * @return the number of decimals, or -1 to fall back to {@link #abbreviate}
+     */
+    public static int fxAxisPrecision(double first, double second) {
+        int precision = axisPrecision(first, second);
+        if (precision < 0) return precision;
+        double gap = Math.abs(second - first);
+        int needed = Math.max(0, BigDecimal.valueOf(gap).round(new java.math.MathContext(12)).stripTrailingZeros().scale());
+        return Math.max(precision, Math.min(needed, 12));
+    }
+
+    /**
      * Formats one axis label: zero and values of 1000 or more are abbreviated, and the rest take
      * the precision of the tick spacing.
      *
@@ -64,28 +83,56 @@ public final class ChartFormat {
     }
 
     /**
-     * Installs react-ui's axis label format on a number axis. The precision follows the axis's
-     * current tick unit, so it is read each time a label is made.
+     * A number axis whose labels follow react-ui: abbreviated from 1000 up, and below that with
+     * the decimals of the tick spacing.
      *
-     * @param axis the axis
+     * <p>JavaFX measures the labels to size the axis before it settles the tick spacing, so the
+     * labels are measured with the spacing of the previous layout. When the settled spacing needs
+     * a different number of decimals, the chart is laid out again to fit the wider or narrower
+     * labels.
+     *
+     * @return the axis
      */
-    public static void installAxisFormat(NumberAxis axis) {
-        if (axis.getTickLabelFormatter() instanceof AxisFormat) return;
-        axis.setTickLabelFormatter(new AxisFormat(axis));
+    public static NumberAxis numberAxis() {
+        NumberAxis axis = new NumberAxis();
+        axis.setAnimated(false);
+        axis.setTickLabelFormatter(new AxisLabels(axis));
+        int[] measured = {precision(axis)};
+        InvalidationListener relayout = o -> {
+            int now = precision(axis);
+            if (now == measured[0]) return;
+            measured[0] = now;
+            if (axis.getParent() != null) axis.getParent().requestLayout();
+        };
+        axis.lowerBoundProperty().addListener(relayout);
+        axis.tickUnitProperty().addListener(relayout);
+        // An axis places its labels again only when its length or range changes, so a left axis
+        // that only grows wider would keep labels placed for the old width. A new formatter
+        // invalidates the range.
+        axis.widthProperty().addListener(o -> {
+            if (axis.getSide() != null && axis.getSide().isVertical()) axis.setTickLabelFormatter(new AxisLabels(axis));
+        });
+        axis.heightProperty().addListener(o -> {
+            if (axis.getSide() != null && axis.getSide().isHorizontal()) axis.setTickLabelFormatter(new AxisLabels(axis));
+        });
+        return axis;
     }
 
-    private static final class AxisFormat extends StringConverter<Number> {
+    private static final class AxisLabels extends StringConverter<Number> {
         private final NumberAxis axis;
 
-        AxisFormat(NumberAxis axis) { this.axis = axis; }
+        AxisLabels(NumberAxis axis) { this.axis = axis; }
 
         @Override public String toString(Number value) {
-            if (value == null) return "";
-            double first = axis.getLowerBound();
-            return axisLabel(value.doubleValue(), axisPrecision(first, first + axis.getTickUnit()));
+            return value == null ? "" : axisLabel(value.doubleValue(), precision(axis));
         }
 
         @Override public Number fromString(String text) { throw new UnsupportedOperationException(); }
+    }
+
+    private static int precision(NumberAxis axis) {
+        double first = axis.getLowerBound();
+        return fxAxisPrecision(first, first + axis.getTickUnit());
     }
 
     /**

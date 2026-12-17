@@ -18,6 +18,7 @@ import javafx.scene.chart.XYChart;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +60,17 @@ class ChartHoverAndFormatTest {
         assertEquals(List.of("5", "10", "15", "20"), axis(5, 10, 15, 20));
         assertEquals(List.of("2.0K", "4.0K", "6.0K", "8.0K", "10K"), axis(2000, 4000, 6000, 8000, 10000));
         assertEquals(List.of("0.13"), axis(0.125));
+    }
+
+    @Test
+    void javaFxSpacingsThatD3NeverPicksKeepTheirDecimals() {
+        assertEquals(1, ChartFormat.fxAxisPrecision(0, 2.5), "7.5 must not round to 8");
+        assertEquals("7.5", ChartFormat.axisLabel(7.5, ChartFormat.fxAxisPrecision(0, 2.5)));
+        assertEquals("5.0", ChartFormat.axisLabel(5, ChartFormat.fxAxisPrecision(0, 2.5)));
+        assertEquals(2, ChartFormat.fxAxisPrecision(0, 0.25));
+        assertEquals(0, ChartFormat.fxAxisPrecision(0, 5), "a d3 spacing is unchanged");
+        assertEquals(3, ChartFormat.fxAxisPrecision(0, 0.005), "a d3 spacing is unchanged");
+        assertEquals(0, ChartFormat.fxAxisPrecision(0, 2500));
     }
 
     private static List<String> axis(double... ticks) {
@@ -173,6 +185,40 @@ class ChartHoverAndFormatTest {
 
             Point2D q2 = overCategory(chart, (CategoryAxis) chart.getXAxis(), "Q2", false);
             assertEquals("48,000", ChartHover.hover(chart, q2.getX(), q2.getY()).items().get(0).value());
+        });
+    }
+
+    @Test
+    void axisWidensWhenItsSpacingNeedsDecimals() {
+        runOnFxAndWait(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            StackPane root = new StackPane(view);
+            Scene scene = new Scene(root, 600, 10);
+            scene.getStylesheets().add(StandardComponents.stylesheetUrl());
+            view.setText("""
+                    root = BarChart(["Mon", "Tue"], [Series("Rain", [7, 18])], "grouped", "", "Rain (mm)")
+                    """);
+            view.flush();
+            root.applyCss();
+            root.layout();
+            // Taller, the axis settles on a spacing of 2.5, whose labels are wider than "20".
+            root.resize(600, 400);
+            root.layout();
+            root.layout();
+
+            XYChart<String, Number> chart = chart(view);
+            NumberAxis y = (NumberAxis) chart.getYAxis();
+            assertEquals(2.5, y.getTickUnit());
+            double labelsEnd = y.getWidth() - y.getTickLabelGap() - y.getTickLength();
+            List<Text> labels = y.getChildrenUnmodifiable().stream()
+                    .filter(Text.class::isInstance).map(Text.class::cast).toList();
+            assertTrue(labels.stream().anyMatch(t -> t.getText().equals("17.5")), "labels: " + labels);
+            for (var label : labels) {
+                if (!label.isVisible()) continue;
+                assertEquals(labelsEnd, label.getBoundsInParent().getMaxX(), 0.5, label.getText() + " ends at the tick");
+            }
+            double widest = labels.stream().mapToDouble(t -> t.getLayoutBounds().getWidth()).max().orElse(0);
+            assertTrue(widest <= labelsEnd, "labels fit the axis");
         });
     }
 
