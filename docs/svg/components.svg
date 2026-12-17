@@ -1,151 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="664" viewBox="0 0 880 664" role="img" aria-label="Catalog of 82 registered OpenUI components grouped across Layout, Content, Charts, Tables, Buttons, Data display, Forms, and Cards">
-  <title>FIG. 3 — 82/82 Standard Library Component Catalog</title>
-  <rect width="880" height="664" fill="#F3F0E8"/>
-
-  <!-- Corner registration marks -->
-  <g stroke="#5C5A54" stroke-width="1" fill="none">
-    <path d="M4 16h8M16 4v8M868 16h8M864 4v8M4 648h8M16 652v8M868 648h8M864 652v8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="735" viewBox="0 0 880 735" role="img" aria-label="All 82 standard OpenUI components grouped by family">
+  <title>All 82 standard OpenUI components grouped by family</title>
+  <rect width="880" height="735" fill="#F8F8F6"/>
+  <g font-family="Arial, Helvetica, Liberation Sans, sans-serif" fill="#1A1A18">
+    <text x="29" y="85" font-size="70" font-weight="bold" letter-spacing="-0.045em">82<tspan fill="#E0482C">/</tspan>82</text>
+    <text x="266" y="79" font-size="28" font-weight="bold">Standard components</text>
+    <text x="32" y="142" font-size="17" font-weight="bold">Layout</text>
+    <text x="185" y="142" font-size="17">Stack  ·  Tabs  ·  TabItem  ·  Accordion  ·  AccordionItem  ·  Steps  ·  StepsItem</text>
+    <text x="185" y="167" font-size="17">Carousel  ·  Separator  ·  Modal</text>
+    <text x="32" y="214" font-size="17" font-weight="bold">Content</text>
+    <text x="185" y="214" font-size="17">Card  ·  CardHeader  ·  TextContent  ·  MarkDownRenderer  ·  Callout  ·  TextCallout</text>
+    <text x="185" y="239" font-size="17">Image  ·  ImageBlock  ·  ImageGallery  ·  CodeBlock  ·  InlineHeader</text>
+    <text x="32" y="286" font-size="17" font-weight="bold">Tables</text>
+    <text x="185" y="286" font-size="17">Table  ·  Col  ·  EditableTable</text>
+    <text x="32" y="333" font-size="17" font-weight="bold">Charts</text>
+    <text x="185" y="333" font-size="17">BarChart  ·  LineChart  ·  AreaChart  ·  RadarChart  ·  HorizontalBarChart  ·  Series</text>
+    <text x="185" y="358" font-size="17">PieChart  ·  RadialChart  ·  SingleStackedBarChart  ·  Slice  ·  ScatterChart</text>
+    <text x="185" y="383" font-size="17">ScatterSeries  ·  Point</text>
+    <text x="32" y="430" font-size="17" font-weight="bold">Forms</text>
+    <text x="185" y="430" font-size="17">Form  ·  FormControl  ·  Label  ·  Input  ·  TextArea  ·  Select  ·  SelectItem  ·  DatePicker</text>
+    <text x="185" y="455" font-size="17">Slider  ·  CheckBoxGroup  ·  CheckBoxItem  ·  RadioGroup  ·  RadioItem  ·  SwitchGroup</text>
+    <text x="185" y="480" font-size="17">SwitchItem  ·  Chips  ·  ChipItem  ·  OptionCards  ·  OptionCard</text>
+    <text x="32" y="527" font-size="17" font-weight="bold">Buttons</text>
+    <text x="185" y="527" font-size="17">Button  ·  Buttons  ·  IconButton</text>
+    <text x="32" y="574" font-size="17" font-weight="bold">Data display</text>
+    <text x="185" y="574" font-size="17">TagBlock  ·  Tag  ·  Icon  ·  EntityList  ·  ListBlock  ·  ListItem</text>
+    <text x="32" y="621" font-size="17" font-weight="bold">Cards</text>
+    <text x="185" y="621" font-size="17">SnippetCardBlock  ·  SnippetCardItem  ·  OverviewCardBlock  ·  OverviewCardItem</text>
+    <text x="185" y="646" font-size="17">ContextCardBlock  ·  ContextCardItem  ·  CompositeCardBlock  ·  CompositeCardItem</text>
+    <text x="185" y="671" font-size="17">VisualCardBlock  ·  VisualCardItem  ·  Text  ·  BoldText  ·  IconText  ·  ImageText</text>
+    <text x="185" y="696" font-size="17">ImageTextLarge  ·  MetricIndicatorInline  ·  MetricIndicatorWithStrikethrough</text>
   </g>
-
-  <!-- Interior surface fills -->
-  <rect x="16" y="16" width="848" height="32" fill="#FBF9F4"/>
-  <rect x="16" y="616" width="848" height="32" fill="#FBF9F4"/>
-
-  <!-- Caption bar -->
-  <line x1="16" y1="48" x2="864" y2="48" stroke="#CFCABD" stroke-width="1"/>
-  <text x="32" y="36" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="2" fill="#1A1A18">FIG. 3 — STANDARD LIBRARY CATALOG</text>
-  <text x="848" y="36" text-anchor="end" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" letter-spacing="1.4" fill="#5C5A54">SHEET 04 · 82 / 82 COMPONENTS</text>
-
-  <!-- Center column divider & horizontal band dividers -->
-  <line x1="440" y1="48" x2="440" y2="616" stroke="#CFCABD" stroke-width="1"/>
-  <line x1="16" y1="208" x2="864" y2="208" stroke="#CFCABD" stroke-width="1"/>
-  <line x1="16" y1="400" x2="864" y2="400" stroke="#CFCABD" stroke-width="1"/>
-
-  <!-- BAND 1 LEFT: 01 / LAYOUT (10) -->
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace">
-    <text x="32" y="72" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">01 / LAYOUT</text>
-    <text x="424" y="72" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">10</text>
-    <line x1="32" y1="80" x2="424" y2="80" stroke="#1A1A18" stroke-width="1"/>
-
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="32" y="102">Stack</text>          <text x="232" y="102">Steps</text>
-      <text x="32" y="122">Tabs</text>           <text x="232" y="122">StepsItem</text>
-      <text x="32" y="142">TabItem</text>        <text x="232" y="142">Carousel</text>
-      <text x="32" y="162">Accordion</text>      <text x="232" y="162">Separator</text>
-      <text x="32" y="182">AccordionItem</text>  <text x="232" y="182">Modal</text>
-    </g>
-  </g>
-
-  <!-- BAND 1 RIGHT: 02 / CONTENT (11) -->
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace">
-    <text x="456" y="72" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">02 / CONTENT</text>
-    <text x="848" y="72" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">11</text>
-    <line x1="456" y1="80" x2="848" y2="80" stroke="#1A1A18" stroke-width="1"/>
-
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="456" y="100">Card</text>              <text x="656" y="100">Image</text>
-      <text x="456" y="118">CardHeader</text>        <text x="656" y="118">ImageBlock</text>
-      <text x="456" y="136">TextContent</text>       <text x="656" y="136">ImageGallery</text>
-      <text x="456" y="154">MarkDownRenderer</text>  <text x="656" y="154">CodeBlock</text>
-      <text x="456" y="172">Callout</text>           <text x="656" y="172">InlineHeader</text>
-      <text x="456" y="190">TextCallout</text>
-    </g>
-  </g>
-
-  <!-- BAND 2 LEFT: 03 / CHARTS (13) -->
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace">
-    <text x="32" y="232" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">03 / CHARTS</text>
-    <text x="424" y="232" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">13</text>
-    <line x1="32" y1="240" x2="424" y2="240" stroke="#1A1A18" stroke-width="1"/>
-
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="32" y="262">BarChart</text>            <text x="232" y="262">RadialChart</text>
-      <text x="32" y="282">LineChart</text>           <text x="232" y="282">SingleStackedBarChart</text>
-      <text x="32" y="302">AreaChart</text>           <text x="232" y="302">Slice</text>
-      <text x="32" y="322">RadarChart</text>          <text x="232" y="322">ScatterChart</text>
-      <text x="32" y="342">HorizontalBarChart</text>  <text x="232" y="342">ScatterSeries</text>
-      <text x="32" y="362">Series</text>              <text x="232" y="362">Point</text>
-      <text x="32" y="382">PieChart</text>
-    </g>
-  </g>
-
-  <!-- BAND 2 RIGHT: 04 / TABLES (3), 05 / BUTTONS (3), 06 / DATA DISPLAY (6) -->
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace">
-    <text x="456" y="232" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">04 / TABLES</text>
-    <text x="848" y="232" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">03</text>
-    <line x1="456" y1="240" x2="848" y2="240" stroke="#1A1A18" stroke-width="1"/>
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="456" y="260">Table</text>
-      <text x="588" y="260">Col</text>
-      <text x="720" y="260">EditableTable</text>
-    </g>
-
-    <text x="456" y="286" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">05 / BUTTONS</text>
-    <text x="848" y="286" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">03</text>
-    <line x1="456" y1="294" x2="848" y2="294" stroke="#1A1A18" stroke-width="1"/>
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="456" y="314">Button</text>
-      <text x="588" y="314">Buttons</text>
-      <text x="720" y="314">IconButton</text>
-    </g>
-
-    <text x="456" y="340" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">06 / DATA DISPLAY</text>
-    <text x="848" y="340" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">06</text>
-    <line x1="456" y1="348" x2="848" y2="348" stroke="#1A1A18" stroke-width="1"/>
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="456" y="368">TagBlock</text>    <text x="588" y="368">Tag</text>        <text x="720" y="368">Icon</text>
-      <text x="456" y="386">EntityList</text>  <text x="588" y="386">ListBlock</text>  <text x="720" y="386">ListItem</text>
-    </g>
-  </g>
-
-  <!-- BAND 3 LEFT: 07 / FORMS (19) -->
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace">
-    <text x="32" y="424" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">07 / FORMS</text>
-    <text x="424" y="424" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">19</text>
-    <line x1="32" y1="432" x2="424" y2="432" stroke="#1A1A18" stroke-width="1"/>
-
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="32" y="450">Form</text>           <text x="232" y="450">CheckBoxItem</text>
-      <text x="32" y="466">FormControl</text>    <text x="232" y="466">RadioGroup</text>
-      <text x="32" y="482">Label</text>          <text x="232" y="482">RadioItem</text>
-      <text x="32" y="498">Input</text>          <text x="232" y="498">SwitchGroup</text>
-      <text x="32" y="514">TextArea</text>       <text x="232" y="514">SwitchItem</text>
-      <text x="32" y="530">Select</text>         <text x="232" y="530">Chips</text>
-      <text x="32" y="546">SelectItem</text>     <text x="232" y="546">ChipItem</text>
-      <text x="32" y="562">DatePicker</text>     <text x="232" y="562">OptionCards</text>
-      <text x="32" y="578">Slider</text>         <text x="232" y="578">OptionCard</text>
-      <text x="32" y="594">CheckBoxGroup</text>
-    </g>
-  </g>
-
-  <!-- BAND 3 RIGHT: 08 / CARDS (17) -->
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace">
-    <text x="456" y="424" font-size="10" font-weight="600" letter-spacing="1.8" fill="#1A1A18">08 / CARDS</text>
-    <text x="848" y="424" text-anchor="end" font-size="10" font-weight="600" fill="#5C5A54">17</text>
-    <line x1="456" y1="432" x2="848" y2="432" stroke="#1A1A18" stroke-width="1"/>
-
-    <g font-size="10.5" fill="#1A1A18">
-      <text x="456" y="450">SnippetCardBlock</text>    <text x="656" y="450">VisualCardBlock</text>
-      <text x="456" y="466">SnippetCardItem</text>     <text x="656" y="466">VisualCardItem</text>
-      <text x="456" y="482">OverviewCardBlock</text>   <text x="656" y="482">Text</text>
-      <text x="456" y="498">OverviewCardItem</text>    <text x="656" y="498">BoldText</text>
-      <text x="456" y="514">ContextCardBlock</text>    <text x="656" y="514">IconText</text>
-      <text x="456" y="530">ContextCardItem</text>     <text x="656" y="530">ImageText</text>
-      <text x="456" y="546">CompositeCardBlock</text>  <text x="656" y="546">ImageTextLarge</text>
-      <text x="456" y="562">CompositeCardItem</text>   <text x="656" y="562">MetricIndicatorInline</text>
-      <text x="456" y="594">MetricIndicatorWithStrikethrough</text>
-    </g>
-  </g>
-
-  <!-- Footer bar -->
-  <line x1="16" y1="616" x2="864" y2="616" stroke="#CFCABD" stroke-width="1"/>
-  <text x="32" y="636" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" letter-spacing="1.2" fill="#5C5A54">StandardComponents.ALL_COMPONENT_NAMES  /  StandardComponentsCoverageTest</text>
-  <g font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="1.4" fill="#1A1A18">
-    <text x="760" y="636">[</text>
-    <circle cx="775" cy="632.5" r="3" fill="#E0482C"/>
-    <text x="785" y="636">82 / 82 ]</text>
-  </g>
-
-  <!-- Outer drafting frame -->
-  <rect x="16" y="16" width="848" height="632" fill="none" stroke="#CFCABD" stroke-width="1"/>
 </svg>
