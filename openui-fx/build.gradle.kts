@@ -7,6 +7,7 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 dependencies {
     api("com.openui:openui-lang:1.3.0")
+    testImplementation(project(":openui-fx-components"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -16,11 +17,19 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples/demos"))
-    val prefixReport = rootProject.layout.buildDirectory.file("reports/prefix-streaming.json")
+    inputs.file(rootProject.file("tools/upstream-diff/prefixes.jsonl.gz"))
+    val reports = rootProject.layout.buildDirectory.dir("reports")
+    systemProperty("streamReports", reports.get().asFile)
+    for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff"))
+        outputs.file(reports.map { it.file("$name.json") })
+    val prefixReport = reports.map { it.file("prefix-streaming.json") }
     outputs.file(prefixReport)
     systemProperty("prefixReport", prefixReport.get().asFile)
     addTestOutputListener { _, event ->
-        if (event.message.startsWith("Prefix streaming:")) logger.lifecycle(event.message.trimEnd())
+        if (event.message.startsWith("Prefix streaming:") || event.message.contains("states compared with upstream") ||
+            event.message.startsWith("Production prefixes") || event.message.startsWith("Typing during streaming")) {
+            logger.lifecycle(event.message.trimEnd())
+        }
     }
 
     systemProperty("glass.platform", "Monocle")

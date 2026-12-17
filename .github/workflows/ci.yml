@@ -43,5 +43,6 @@ jobs:
         with:
           name: junit-and-html-reports
           path: |
+            build/reports/*.json
             */build/reports/tests/
             */build/test-results/test/*.xml

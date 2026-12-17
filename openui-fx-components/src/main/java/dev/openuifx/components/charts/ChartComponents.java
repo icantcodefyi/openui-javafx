@@ -255,7 +255,6 @@ public final class ChartComponents {
             Label caption = ChartDataSupport.buildCaption(box);
 
             box.getChildren().addAll(chart, empty, caption);
-            box.getProperties().put("openui.bar.variant", variant.toLowerCase(Locale.ROOT));
             box.getProperties().put("openui.bar.chart", chart);
             box.getProperties().put("openui.bar.empty", empty);
             box.getProperties().put("openui.bar.caption", caption);
@@ -278,10 +277,8 @@ public final class ChartComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase(Locale.ROOT);
-            if (!Objects.equals(box.getProperties().get("openui.bar.variant"), variant)) {
-                return false;
-            }
             XYChart<String, Number> chart = (XYChart<String, Number>) box.getProperties().get("openui.bar.chart");
+            if (chart == null || "stacked".equals(variant) != (chart instanceof StackedBarChart<?, ?>)) return false;
             StackPane empty = (StackPane) box.getProperties().get("openui.bar.empty");
             Label caption = (Label) box.getProperties().get("openui.bar.caption");
 
@@ -422,7 +419,6 @@ public final class ChartComponents {
             Label caption = ChartDataSupport.buildCaption(box);
 
             box.getChildren().addAll(chart, empty, caption);
-            box.getProperties().put("openui.hbar.variant", variant.toLowerCase(Locale.ROOT));
             box.getProperties().put("openui.hbar.chart", chart);
             box.getProperties().put("openui.hbar.empty", empty);
             box.getProperties().put("openui.hbar.caption", caption);
@@ -436,10 +432,8 @@ public final class ChartComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             String variant = ComponentSupport.str(node.props(), "variant", "grouped").toLowerCase(Locale.ROOT);
-            if (!Objects.equals(box.getProperties().get("openui.hbar.variant"), variant)) {
-                return false;
-            }
             XYChart<Number, String> chart = (XYChart<Number, String>) box.getProperties().get("openui.hbar.chart");
+            if (chart == null || "stacked".equals(variant) != (chart instanceof StackedBarChart<?, ?>)) return false;
             StackPane empty = (StackPane) box.getProperties().get("openui.hbar.empty");
             Label caption = (Label) box.getProperties().get("openui.hbar.caption");
 
@@ -671,21 +665,31 @@ public final class ChartComponents {
             box.getStyleClass().add("openui-chart-container");
             box.setAlignment(Pos.CENTER);
 
-            String variant = ComponentSupport.str(node.props(), "variant", "pie").toLowerCase(Locale.ROOT);
-            String appearance = ComponentSupport.str(node.props(), "appearance", "circular").toLowerCase(Locale.ROOT);
-            boolean useNativePie = "pie".equals(variant) && "circular".equals(appearance);
-
-            box.getProperties().put("openui.pie.native", useNativePie);
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
             Label caption = ChartDataSupport.buildCaption(box);
+            box.getChildren().addAll(empty, caption);
+            box.getProperties().put("openui.pie.empty", empty);
+            box.getProperties().put("openui.pie.caption", caption);
+            update(box, node, ctx);
+            PlotterMotion.animateEntrance(box, ctx);
+            return box;
+        }
 
+        // Preserve the keyed container and caption when a donut variant arrives after the data.
+        private void installBody(VBox box, boolean useNativePie, String appearance, RenderContext ctx) {
+            Node previous = (Node) box.getProperties().remove("openui.pie.body");
+            if (previous != null) box.getChildren().remove(previous);
+            box.getProperties().remove("openui.pie.fxchart");
+            box.getProperties().remove("openui.pie.canvas");
+            box.getProperties().remove("openui.pie.legend");
+            box.getProperties().put("openui.pie.native", useNativePie);
             if (useNativePie) {
                 PieChart chart = new PieChart();
                 chart.setAnimated(false);
                 chart.setLabelsVisible(true);
                 chart.setPrefHeight(250);
                 chart.getStyleClass().add("openui-chart");
-                box.getChildren().addAll(chart, empty, caption);
+                box.getChildren().add(0, chart);
                 box.getProperties().put("openui.pie.fxchart", chart);
                 box.getProperties().put("openui.pie.body", chart);
             } else {
@@ -693,16 +697,11 @@ public final class ChartComponents {
                 FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
                 VBox body = new VBox(8, canvas, legend);
                 body.setAlignment(Pos.CENTER);
-                box.getChildren().addAll(body, empty, caption);
+                box.getChildren().add(0, body);
                 box.getProperties().put("openui.pie.canvas", canvas);
                 box.getProperties().put("openui.pie.legend", legend);
                 box.getProperties().put("openui.pie.body", body);
             }
-            box.getProperties().put("openui.pie.empty", empty);
-            box.getProperties().put("openui.pie.caption", caption);
-            update(box, node, ctx);
-            PlotterMotion.animateEntrance(box, ctx);
-            return box;
         }
 
         @Override
@@ -712,7 +711,7 @@ public final class ChartComponents {
             String appearance = ComponentSupport.str(node.props(), "appearance", "circular").toLowerCase(Locale.ROOT);
             boolean wantNative = "pie".equals(variant) && "circular".equals(appearance);
             if (!Objects.equals(box.getProperties().get("openui.pie.native"), wantNative)) {
-                return false;
+                installBody(box, wantNative, appearance, ctx);
             }
 
             Node body = (Node) box.getProperties().get("openui.pie.body");
