@@ -173,6 +173,7 @@ public final class ChatComponents {
     private static final class Sections implements FxComponent {
         public Node create(UINode node, RenderContext ctx) {
             var list = new SectionList();
+            list.addEventHandler(RenderContext.FIELD_EDIT, event -> list.interacted = true);
             list.getStyleClass().add("openui-accordion");
             update(list, node, ctx);
             return list;
@@ -180,6 +181,7 @@ public final class ChatComponents {
 
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             var list = (SectionList) existing;
+            if (panelHasFocus(list, "openui-accordion-body")) list.interacted = true;
             var items = node.props().children("sections");
             boolean foldable = !Boolean.FALSE.equals(node.props().bool("isFoldable"));
             // References have stable keys even when earlier siblings arrive late.

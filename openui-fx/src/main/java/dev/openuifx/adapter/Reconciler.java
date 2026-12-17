@@ -2,7 +2,10 @@ package dev.openuifx.adapter;
 
 import dev.openuifx.api.*;
 import com.openui.lang.OpenUIValue;
+import javafx.event.Event;
 import javafx.scene.Node;
+import javafx.scene.control.TextInputControl;
+import java.util.function.UnaryOperator;
 import javafx.scene.control.Label;
 
 import java.util.*;
@@ -26,6 +29,9 @@ final class Reconciler {
     private boolean truncated;
     private String streamSource;
     private Context active;
+    private record Editor(String path, String part) {}
+    private record Selection(String text, int anchor, int caret) {}
+    private final Map<Editor, Selection> selections = new HashMap<>();
 
     void watchHostSnapshot() {
         if (active != null) active.dynamic = true;
@@ -48,17 +54,22 @@ final class Reconciler {
         Node node = root == null ? null : render(root, page);
         var hidden = new TreeSet<>(forms.keySet());
         hidden.removeIf(key -> next.containsKey(key) && next.get(key).type.equals("Form"));
-        if (root != null && !hidden.isEmpty()) retainHiddenForms(root, hidden);
+        if (!session.streaming()) {
+            for (String path : session.edits.paths()) if (!next.containsKey(path)) hidden.add(path);
+        }
+        if (root != null && !hidden.isEmpty()) reconcileHidden(root, hidden);
         forms.keySet().removeAll(hidden);
         mounted = next;
         next = null;
         return node;
     }
 
-    // Inspect only paths leading to previously mounted forms. Expanding every
+    // Inspect only paths leading to previously mounted forms and edits. Expanding every
     // inactive sibling could visit exponentially many uses of a shared subtree.
-    private void retainHiddenForms(UINode node, NavigableSet<String> hidden) {
-        if (hidden.contains(node.key()) && node.type().equals("Form")
+    private void reconcileHidden(UINode node, NavigableSet<String> hidden) {
+        if (hidden.contains(node.key()) && !node.type().equals("Form")) {
+            session.edits.resolveHidden(session, node);
+        } else if (hidden.contains(node.key()) && forms.containsKey(node.key())
                 && Objects.equals(forms.get(node.key()).formName(), node.props().string("name"))) {
             hidden.remove(node.key());
         }
@@ -70,8 +81,8 @@ final class Reconciler {
             candidate = hidden.ceiling(path);
             if (candidate == null || !candidate.startsWith(path)) continue;
             Object child = node.props().raw(name);
-            if (child instanceof UINode ui) retainHiddenForms(ui, hidden);
-            else for (UINode ui : node.props().children(name)) retainHiddenForms(ui, hidden);
+            if (child instanceof UINode ui) reconcileHidden(ui, hidden);
+            else for (UINode ui : node.props().children(name)) reconcileHidden(ui, hidden);
         }
     }
 
@@ -275,11 +286,39 @@ final class Reconciler {
             return session.streaming();
         }
         public boolean isTruncated(String value) { dynamic = true; return session.truncated(value); }
-        public long hostRevision() { dynamic = true; return StreamingEdits.forSession(session).revision(); }
+        public void trackSelection(TextInputControl editor, String part) {
+            if (!session.streaming() && selections.isEmpty()) return;
+            var key = new Editor(current.key(), part);
+            var saved = selections.remove(key);
+            if (saved != null && saved.text.equals(editor.getText())) editor.selectRange(saved.anchor, saved.caret);
+            if (!session.streaming()) return;
+            editor.sceneProperty().addListener((obs, old, scene) -> {
+                if (scene == null && session.streaming()) {
+                    selections.put(key, new Selection(editor.getText(), editor.getAnchor(), editor.getCaretPosition()));
+                }
+            });
+        }
+        private void interaction() {
+            if (active != null || !session.streaming()) return;
+            var owner = mounted.get(current.key());
+            if (owner != null) owner.node.fireEvent(new Event(FIELD_EDIT));
+        }
+        public void deferEdit(String field, boolean provisional, Object value) {
+            interaction();
+            session.edits.defer(current.key(), fields.formName(), field, provisional, value);
+            if (!provisional) session.markEdit();
+            session.changed();
+        }
+        public Draft resolveEdit(String field, Binding binding, boolean provisional,
+                                 UnaryOperator<Object> resolve) {
+            if (session.streaming()) dynamic = true;
+            return session.edits.resolve(session, current.key(), fields.formName(), field, binding, provisional, resolve);
+        }
+        public long hostRevision() { dynamic = true; return session.edits.revision(); }
         public long nextEditSequence() { return StreamingEdits.nextSequence(); }
         public Binding hostTarget(Binding prefix, String field) {
             dynamic = true;
-            return StreamingEdits.forSession(session).hostTarget(prefix, field);
+            return session.edits.hostTarget(prefix, field);
         }
         public boolean isProvisional(String token) {
             dynamic = true;
@@ -305,8 +344,8 @@ final class Reconciler {
             errors.put(name, error);
             return error;
         }
-        public void setValue(String name, Object value) { fields.setValue(name, value); }
-        public void previewValue(String name, Object value) { fields.previewValue(name, value); }
+        public void setValue(String name, Object value) { interaction(); fields.setValue(name, value); }
+        public void previewValue(String name, Object value) { deferEdit(name, false, value); }
         public void registerField(String name, Object rules) {
             // Fields.track replays the declared registration even on a skipped visit.
             // Arbitrary registrations still need the component to run each frame.
@@ -333,6 +372,7 @@ final class Reconciler {
         }
         public void write(Binding binding, Object value) {
             if (binding == null) return;
+            interaction();
             fields.clear(current.props().string("name"));
             var assignment = current.props() instanceof Values.Properties p ? p.assignment(binding) : null;
             var next = Values.of(value);

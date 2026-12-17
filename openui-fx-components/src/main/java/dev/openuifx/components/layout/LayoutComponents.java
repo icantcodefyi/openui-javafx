@@ -257,6 +257,7 @@ public final class LayoutComponents {
             root.getStyleClass().add("openui-tabs");
             TabsState state = new TabsState();
             state.root = root;
+            state.body.addEventHandler(RenderContext.FIELD_EDIT, event -> state.userInteracted = true);
             state.bar.getStyleClass().add("openui-tabs-bar");
             state.bar.setAlignment(Pos.CENTER_LEFT);
             state.bar.setAccessibleRoleDescription("tab list");
@@ -273,6 +274,7 @@ public final class LayoutComponents {
             if (!(existing instanceof VBox root)) return false;
             Object stObj = root.getProperties().get("openui.tabs.state");
             if (!(stObj instanceof TabsState state)) return false;
+            if (ComponentSupport.panelHasFocus(root, "openui-tab-content")) state.userInteracted = true;
 
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
             if (state.userInteracted && state.streaming) {
@@ -459,7 +461,9 @@ public final class LayoutComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox root = new VBox(0);
             root.getStyleClass().add("openui-accordion");
-            root.getProperties().put("openui.accordion.state", new AccordionState(root));
+            var state = new AccordionState(root);
+            root.getProperties().put("openui.accordion.state", state);
+            root.addEventHandler(RenderContext.FIELD_EDIT, event -> state.userInteracted = true);
             update(root, node, ctx);
             return root;
         }
@@ -469,6 +473,7 @@ public final class LayoutComponents {
             if (!(existing instanceof VBox root)) return false;
             Object stObj = root.getProperties().get("openui.accordion.state");
             if (!(stObj instanceof AccordionState state)) return false;
+            if (ComponentSupport.panelHasFocus(root, "openui-accordion-body")) state.userInteracted = true;
 
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
             if (state.userInteracted && state.streaming) {

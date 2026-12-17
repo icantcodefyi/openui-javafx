@@ -38,6 +38,7 @@ public final class Session {
     private OpenUIObject declarations;
     private boolean edited;
     private boolean rendering;
+    StreamingEdits edits;
     Store store;
     Theme theme = Themes.LIGHT;
 
@@ -57,6 +58,7 @@ public final class Session {
         declarations = null;
         edited = false;
         store = new Store();
+        edits = new StreamingEdits();
         program = new Program(library);
         reconciler = new Reconciler(this, registry);
     }
@@ -153,7 +155,9 @@ public final class Session {
         errors.addAll(actionErrors);
         rendering = true;
         try {
-            return reconciler.reconcile(element == null ? null : Values.node(element, "root", library, program.openInput()));
+            Node root = reconciler.reconcile(element == null ? null : Values.node(element, "root", library, program.openInput()));
+            if (!streaming()) edits.finish(this);
+            return root;
         } finally {
             rendering = false;
         }
@@ -223,6 +227,8 @@ public final class Session {
             changed();
         }
     }
+
+    void userEdit() { edited = true; }
 
     void markEdit() {
         // Components also populate absent field defaults during reconciliation.

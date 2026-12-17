@@ -304,6 +304,7 @@ public final class OpenUIView extends VBox {
      * submissions leaves provisional defaults pristine.
      */
     public void setState(Map<String, ?> values) {
+        if (values.isEmpty()) return;
         // A host echoing this frame back synchronously has made no edit. Marking
         // provisional defaults as edited would freeze incomplete declarations.
         if (Platform.isFxApplicationThread() && publishingState != null && isStreaming()

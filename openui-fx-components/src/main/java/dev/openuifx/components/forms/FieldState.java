@@ -11,19 +11,11 @@ class FieldState {
     RenderContext lastCtx;
     String fieldName = "";
     boolean syncing;
-    private record Edit(long sequence, Object value) {}
-    private Edit pending;
     private boolean provisionalName;
     private boolean applyingEdit;
 
     final boolean hasPendingEdit() {
-        return applyingEdit || pending != null;
-    }
-
-    final void inheritEdit(FieldState previous) {
-        pending = previous.pending;
-        provisionalName = previous.provisionalName;
-        fieldName = previous.fieldName;
+        return applyingEdit;
     }
 
     final boolean acceptsName(String name) {
@@ -35,7 +27,6 @@ class FieldState {
 
     final Object updateField(Props props, RenderContext ctx) {
         String name = ComponentSupport.str(props, "name", "");
-        if (!acceptsName(name) || pending != null && pending.sequence() < ctx.hostRevision()) pending = null;
         lastProps = props;
         lastCtx = ctx;
         fieldName = name;
@@ -43,19 +34,15 @@ class FieldState {
         ComponentSupport.registerFormField(props, name, ctx);
 
         Binding binding = props.binding("value");
-        applyingEdit = pending != null;
-        if (pending != null) {
-            Object value = resolveEdit(pending.value());
-            pending = new Edit(pending.sequence(), value);
-            if (provisionalName || binding != null && ctx.isProvisional(binding.stateName())) return value;
-            if (binding != null || !ctx.isStreaming()) {
-                pending = null;
-                ComponentSupport.writeFieldValue(props, name, value, ctx);
-            }
-            return value;
+        boolean partial = binding != null && ctx.isProvisional(binding.stateName());
+        var draft = ctx.resolveEdit(name, binding, provisionalName || partial, this::resolveEdit);
+        applyingEdit = draft != null;
+        if (draft != null) {
+            if (draft.commit()) ComponentSupport.writeFieldValue(props, name, draft.value(), ctx);
+            return draft.value();
         }
         // A snapshot may already contain the full target while the parser still sees its prefix.
-        if (binding != null && ctx.isProvisional(binding.stateName())) {
+        if (partial) {
             return ctx.read(ctx.hostTarget(binding, name));
         }
         return ComponentSupport.readFieldValue(props, name, ctx);
@@ -65,10 +52,7 @@ class FieldState {
         if (syncing || lastCtx == null) return;
         Binding binding = lastProps.binding("value");
         if (lastCtx.isStreaming() && (provisionalName || binding == null || lastCtx.isProvisional(binding.stateName()))) {
-            pending = new Edit(lastCtx.nextEditSequence(), value);
-            if (!provisionalName && binding == null && lastCtx.form() != null) {
-                lastCtx.form().previewValue(fieldName, value);
-            }
+            lastCtx.deferEdit(fieldName, provisionalName || binding != null, value);
             return;
         }
         ComponentSupport.writeFieldValue(lastProps, fieldName, value, lastCtx);

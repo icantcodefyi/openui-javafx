@@ -34,6 +34,7 @@ public final class TextInputComponents {
 
     private static final class TextState extends FieldState {
         private String storeText;
+        private boolean attached;
 
         TextState(TextInputControl control) {
             control.textProperty().addListener((obs, old, text) -> {
@@ -52,6 +53,10 @@ public final class TextInputComponents {
             syncing = true;
             try {
                 ComponentSupport.patchTextInput(control, text);
+                if (!attached) {
+                    ctx.trackSelection(control, fieldName);
+                    attached = true;
+                }
             } finally {
                 syncing = false;
             }
@@ -121,10 +126,6 @@ public final class TextInputComponents {
 
             if (previous != null) tf.setText(previous.getText());
             TextState state = new TextState(tf);
-            if (previous != null) {
-                // Transfer the pending edit before resolving any newly streamed binding.
-                state.inheritEdit((TextState) previous.getProperties().get("openui.input.state"));
-            }
             tf.getProperties().put("openui.input.state", state);
 
             update(tf, node, ctx);

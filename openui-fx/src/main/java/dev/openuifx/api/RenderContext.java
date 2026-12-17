@@ -1,8 +1,12 @@
 package dev.openuifx.api;
 
+import javafx.event.Event;
+import javafx.event.EventType;
 import javafx.scene.Node;
+import javafx.scene.control.TextInputControl;
 
 import java.net.URI;
+import java.util.function.UnaryOperator;
 
 /** Services the runtime gives every component while rendering. All calls happen on the FX thread. */
 public interface RenderContext {
@@ -17,6 +21,20 @@ public interface RenderContext {
     default boolean isTruncated(String value) {
         return false;
     }
+    /** A user edit awaiting a complete field name or value binding. */
+    record Draft(Object value, boolean commit) {}
+    default void deferEdit(String field, boolean provisional, Object value) {
+        if (form() != null) form().setValue(field, value);
+    }
+    default Draft resolveEdit(String field, Binding binding, boolean provisional,
+                              UnaryOperator<Object> resolve) { return null; }
+
+    /** Bubbles through containing panels when a field is edited, even without keyboard focus. */
+    EventType<Event> FIELD_EDIT = new EventType<>("OPENUI_FIELD_EDIT");
+
+    /** Keep an editor's selection across panel remounts without retaining the editor. */
+    default void trackSelection(TextInputControl editor, String part) {}
+
     /** Revision of the last explicit host state update, excluding parser and control writes. */
     default long hostRevision() { return 0; }
     /** Order a local edit relative to queued host submissions. */

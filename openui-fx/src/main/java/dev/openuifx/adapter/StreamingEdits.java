@@ -1,28 +1,31 @@
 package dev.openuifx.adapter;
 
-import com.openui.lang.Store;
 import dev.openuifx.api.Binding;
+import dev.openuifx.api.UINode;
+import dev.openuifx.api.RenderContext.Draft;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.UnaryOperator;
 
-/**
- * FX-thread metadata for a message. A reset replaces the store, so a new message never
- * inherits a revision or a preview. Values must not retain the store or its session.
- */
+import static dev.openuifx.adapter.Values.*;
+
+/** Owned by one message. No control, render context or JavaFX node survives in a draft. */
 public final class StreamingEdits {
-    // Host submissions can precede a user edit but run later in the same FX pulse.
+    StreamingEdits() {}
+
     private static final AtomicLong sequence = new AtomicLong();
-    private static final Map<Store, StreamingEdits> edits = new WeakHashMap<>();
-    private final Map<String, Object> previews = new LinkedHashMap<>();
-    private Set<String> hostKeys = Set.of();
+    private record Key(String form, String field, String provisionalPath) {
+        String top() { return form == null ? field : form; }
+    }
+    private record Edit(long issued, Object value) {}
+    private final Map<Key, Edit> drafts = new LinkedHashMap<>();
+    private final Map<String, Key> paths = new HashMap<>();
+    private final Map<String, Long> hostWrites = new HashMap<>();
     private long revision;
 
-    private StreamingEdits() {}
-
-    static StreamingEdits forSession(Session session) {
-        return edits.computeIfAbsent(session.store, ignored -> new StreamingEdits());
-    }
+    static long nextSequence() { return sequence.incrementAndGet(); }
+    long revision() { return revision; }
 
     public static Runnable hostUpdate(Session session, Map<String, ?> values) {
         Runnable update = session.stateUpdate(values);
@@ -30,33 +33,103 @@ public final class StreamingEdits {
         long issued = nextSequence();
         return () -> {
             update.run();
-            var state = forSession(session);
+            var state = session.edits;
             state.revision = issued;
-            state.hostKeys = keys;
-            state.previews.clear();
+            keys.forEach(key -> state.hostWrites.put(key, issued));
+            state.drafts.entrySet().removeIf(e -> e.getKey().provisionalPath == null
+                    && keys.contains(e.getKey().top()) && e.getValue().issued < issued);
+            state.paths.values().removeIf(key -> !state.drafts.containsKey(key));
         };
     }
 
-    static long nextSequence() { return sequence.incrementAndGet(); }
-    long revision() { return revision; }
-
     Binding hostTarget(Binding prefix, String field) {
-        // Never display an unrelated host value just because it shares a prefix.
         String target = "$" + field;
-        return target.startsWith(prefix.stateName()) && hostKeys.contains(target) ? new Binding(target) : prefix;
+        return target.startsWith(prefix.stateName()) && hostWrites.containsKey(target) ? new Binding(target) : prefix;
     }
 
-    // Page fields have historically been visible to getState immediately. Overlay the
-    // preview until commit so a late binding never leaves a duplicate in the store.
-    void preview(String field, Object value) { previews.put(field, value); }
-    void clear(String field) { previews.remove(field); }
+    void defer(String path, String form, String field, boolean provisional, Object value) {
+        var key = new Key(form, field, provisional ? path : null);
+        paths.put(path, key);
+        drafts.put(key, new Edit(nextSequence(), unwrap(of(value))));
+    }
+
+    // A path identifies an unfinished token only until its form/name or binding is known.
+    Draft resolve(Session session, String path, String form, String field, Binding binding,
+                  boolean provisional, UnaryOperator<Object> resolve) {
+        if (drafts.isEmpty() || binding != null && !paths.containsKey(path)) return null;
+        var key = new Key(form, field, provisional ? path : null);
+        var prior = paths.getOrDefault(path, key);
+        if (!Objects.equals(prior.form, form) || !prior.field.equals(field)
+                && (prior.provisionalPath == null || !field.startsWith(prior.field))) prior = key;
+        var edit = drafts.get(prior);
+        if (edit == null) return null;
+        String target = binding == null ? key.top() : binding.stateName();
+        if (provisional && binding != null
+                && hostWrites.getOrDefault(hostTarget(binding, field).stateName(), 0L) > edit.issued) return null;
+        if (!provisional && hostWrites.getOrDefault(target, 0L) > edit.issued) {
+            drafts.remove(prior);
+            paths.remove(path);
+            return null;
+        }
+        Object value = resolve.apply(edit.value);
+        boolean commit = !provisional && (binding != null || !session.streaming());
+        if (!key.equals(prior) || commit) {
+            drafts.remove(prior);
+            paths.remove(path);
+            if (prior.provisionalPath != null || binding != null) session.userEdit();
+        }
+        if (!commit) {
+            paths.put(path, key);
+            drafts.put(key, new Edit(edit.issued, value));
+        }
+        return new Draft(value, commit);
+    }
+
+    Set<String> paths() { return paths.keySet(); }
+
+    // A binding or field name may have completed while the panel was hidden.
+    void resolveHidden(Session session, UINode node) {
+        var prior = paths.get(node.key());
+        String field = node.props().string("name");
+        if (prior == null || field == null) return;
+        var binding = node.props().binding("value");
+        if (binding == null && prior.provisionalPath == null) return;
+        var draft = resolve(session, node.key(), prior.form, field, binding, false, UnaryOperator.identity());
+        if (draft == null) return;
+        if (binding != null) session.write(binding.stateName(), of(draft.value()), false);
+        else drafts.put(new Key(prior.form, field, null), new Edit(nextSequence(), draft.value()));
+    }
+
+    // Inactive panels have no component to perform the final write.
+    void finish(Session session) {
+        if (drafts.isEmpty()) return;
+        overlay(session.state()).forEach((key, value) -> session.write(key, of(value), false));
+        drafts.clear();
+        paths.clear();
+    }
+
+    private Map<String, Object> overlay(Map<String, Object> state) {
+        var changes = new LinkedHashMap<String, Object>();
+        drafts.forEach((key, edit) -> {
+            if (key.provisionalPath != null) return;
+            var entry = unwrap(of(Map.of("value", of(edit.value))));
+            if (key.form == null) changes.put(key.field, entry);
+            else {
+                var fields = new LinkedHashMap<String, Object>();
+                if (changes.getOrDefault(key.form, state.get(key.form)) instanceof Map<?, ?> saved)
+                    saved.forEach((name, value) -> fields.put((String) name, value));
+                fields.put(key.field, entry);
+                changes.put(key.form, Collections.unmodifiableMap(fields));
+            }
+        });
+        return changes;
+    }
 
     public static Map<String, Object> snapshot(Session session) {
         var state = session.state();
-        var pending = edits.get(session.store);
-        if (pending == null || pending.previews.isEmpty() || !session.streaming()) return state;
+        if (session.edits.drafts.isEmpty()) return state;
         var result = new LinkedHashMap<>(state);
-        result.putAll(pending.previews);
+        result.putAll(session.edits.overlay(state));
         return Collections.unmodifiableMap(result);
     }
 }

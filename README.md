@@ -116,7 +116,7 @@ For chat replies, use the [chat library](#standard-components). If a reply has e
 <details>
 <summary>Standalone Gradle project and complete Java example</summary>
 
-In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. This example targets the next tag, `v0.4.4`.
+In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. This example uses the current tag, `v0.4.4`.
 
 ```kotlin
 plugins {

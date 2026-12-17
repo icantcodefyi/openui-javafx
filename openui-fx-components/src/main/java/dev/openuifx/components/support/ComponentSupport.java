@@ -57,6 +57,17 @@ public final class ComponentSupport {
 
     private ComponentSupport() {}
 
+    /** A scene can have a focus owner even when its window is in the background. */
+    public static boolean panelHasFocus(Node container, String bodyClass) {
+        if (container.getScene() == null) return false;
+        boolean inBody = false;
+        for (Node node = container.getScene().getFocusOwner(); node != null; node = node.getParent()) {
+            if (node == container) return inBody;
+            if (node.getStyleClass().contains(bodyClass)) inBody = true;
+        }
+        return false;
+    }
+
     // ── Prop extraction ──────────────────────────────────────────────────────
 
     public static String str(Props props, String name, String fallback) {

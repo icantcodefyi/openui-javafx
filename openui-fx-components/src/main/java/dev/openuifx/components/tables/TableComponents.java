@@ -571,6 +571,13 @@ public final class TableComponents {
             // Keep locally added rows at the end until the source includes their id.
             List<EditRow> previous = state.rows;
             Object snapshot = ctx == null || ctx.form() == null ? null : ctx.form().value(state.name);
+            if (ctx != null) {
+                var draft = ctx.resolveEdit(state.name, null, false, value -> value);
+                if (draft != null) {
+                    snapshot = draft.value();
+                    if (draft.commit()) ctx.form().setValue(state.name, snapshot);
+                }
+            }
             boolean replaced = !Objects.equals(snapshot, state.formSnapshot);
             if (replaced) {
                 state.formSnapshot = snapshot;
@@ -600,9 +607,11 @@ public final class TableComponents {
 
         private void syncToForm(EditableTableState state) {
             if (state.lastCtx != null && state.lastCtx.form() != null && !state.name.isBlank()) {
-                state.lastCtx.form().setValue(state.name, state.rows.stream()
-                        .map(row -> Map.of("id", row.id(), "values", new ArrayList<>(row.values()))).toList());
-                state.formSnapshot = state.lastCtx.form().value(state.name);
+                var rows = state.rows.stream()
+                        .map(row -> Map.of("id", row.id(), "values", new ArrayList<>(row.values()))).toList();
+                if (state.lastCtx.isStreaming()) state.lastCtx.deferEdit(state.name, false, rows);
+                else state.lastCtx.form().setValue(state.name, rows);
+                state.formSnapshot = rows;
             }
         }
 
@@ -764,6 +773,8 @@ public final class TableComponents {
             if (editor instanceof TextField field) {
                 // Numeric input can have significant editing state (e.g. "1.") beyond its parsed value.
                 if (patchText && !Objects.equals(field.getText(), value)) field.setText(value);
+                if (state.lastCtx != null && field.getProperties().putIfAbsent("openui.selection", true) == null)
+                    state.lastCtx.trackSelection(field, cellName);
             } else if (editor instanceof ComboBox<?> combo) {
                 ComboBox<SelectOpt> select = (ComboBox<SelectOpt>) combo;
                 if (!select.getItems().equals(col.options())) select.getItems().setAll(col.options());
