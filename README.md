@@ -114,7 +114,7 @@ For chat replies, use the [chat library](#standard-components). If a reply has e
 <details>
 <summary>Standalone Gradle project and complete Java example</summary>
 
-In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. The example uses `v0.4.4`.
+In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. The example uses `v0.4.5`.
 
 ```kotlin
 plugins {
@@ -132,7 +132,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
-val openuiVersion = "v0.4.4"
+val openuiVersion = "v0.4.5"
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
 }

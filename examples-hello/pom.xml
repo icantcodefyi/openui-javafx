@@ -10,7 +10,7 @@
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <openui.version>v0.4.4</openui.version>
+    <openui.version>v0.4.5</openui.version>
   </properties>
 
   <repositories>
