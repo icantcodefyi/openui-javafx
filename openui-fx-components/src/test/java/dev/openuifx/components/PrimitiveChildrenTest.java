@@ -139,8 +139,8 @@ class PrimitiveChildrenTest {
 
             view.push("2, TextContent(\"x\"), tr");
             view.flush();
-            // A reference still streaming in is unresolved and left out (§2.3); the column only reserves its place.
-            assertEquals(List.of("text:Hello", "text:42", "x", "pending"), texts(view));
+            // A reference still streaming in is unresolved and left out (§2.3), with no placeholder (§4 rule 5).
+            assertEquals(List.of("text:Hello", "text:42", "x"), texts(view));
             assertSame(first, children(view).get(0));
             assertSame(second, children(view).get(1));
 
