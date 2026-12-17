@@ -619,4 +619,22 @@ class StreamingFuzzRegressionTest {
                 finish(),
                 flush());
     }
+
+    /**
+     * A number cell the host set to " " kept the typed " 12.5" after the user left it, while the
+     * state and a fresh render held 12.5. react-ui saves parseFloat on blur and shows the number (seed 8001755).
+     */
+    @Test void numberCellShowsItsNumberAfterTheUserLeaves() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("t = Stack([s1, s15, Form(\"s4\"Q, $s2))])])"),
+                setState(map("$fuzz", "Ends with backslash \\")),
+                flush(),
+                push("\n$r1 = [7]\nin7 = EditableTable(\"ci\", [{ty key: \"ks)\"}, {type: \"number\"r: \"N\"}], [ [\"s2\"]}])\nm1= Mutation(\"s1\", {v$s1})\nfc8= FormControl(\"s0\", in7)\n$m2 = {v0: true}\ns1 = Form(\"q\", bs12, [, fc8, f1])\nbs12 = Buttons([But"),
+                flush(),
+                type(2, 3, 13, "é"),
+                setState(map("$fuzz", "\"\"", "$m2", map("v0", false), "$s1", null, "q", map("ci", map("value", Arrays.asList(map("values", Arrays.asList("Tab\tstop", " "), "id", "Price $12.50")))))),
+                flush(),
+                type(3, 1, 13, "12.5"),
+                finish());
+    }
 }
