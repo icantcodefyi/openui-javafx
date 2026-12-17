@@ -424,7 +424,9 @@ final class FuzzRunner {
             var changed = changes(before, after);
             // A tab or accordion switch can mount a field whose binding still streams, which hides its
             // draft until the binding completes. The host's value shows meanwhile, and is no user edit.
-            if (target == null && typedNode == null) changed.removeIf(path -> same(at(after, path), at(hostValues, path)));
+            // A click is different: its action may write the very value the host queued, and that is the user's.
+            if (s instanceof FuzzStep.Tab || s instanceof FuzzStep.Expand)
+                changed.removeIf(path -> same(at(after, path), at(hostValues, path)));
             if (!changed.isEmpty()) userEditPending = true;
             // A DatePicker commits its editor text when focus leaves, and the edit is announced then.
             if (typedNode != null && typedNode.getParent() instanceof DatePicker picker && changed.isEmpty()) {
@@ -553,6 +555,12 @@ final class FuzzRunner {
                     continue;
                 } else if (startOfRange(actual, e.value)) {
                     // A picker that became a range keeps the picked date as its start.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (singleFromRange(actual, e)) {
+                    // A range picker whose own redefinition made it single keeps the start date the user
+                    // picked, or the end date when only that was picked.
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
@@ -796,6 +804,20 @@ final class FuzzRunner {
                 return startOfRange(a.get("value"), e.get("value"));
             return expected instanceof String date && actual instanceof Map<?, ?> range && date.equals(range.get("from"))
                     && range.get("to") == null;
+        }
+
+        /** The user's range narrowed to one date, and the picker the user edited is no longer a range. */
+        boolean singleFromRange(Object actual, Expect e) {
+            if (e.owner == null || !(inner(e.value) instanceof Map<?, ?> range) || !range.containsKey("from")
+                    || !range.containsKey("to")) return false;
+            Object kept = range.get("from") != null ? range.get("from") : range.get("to");
+            if (kept == null || !same(inner(actual), kept)) return false;
+            for (var entry : rendered.entrySet()) {
+                var ui = entry.getValue();
+                if (e.owner.equals(ui.key()) && attached(entry.getKey()) && ui.type().equals("DatePicker")
+                        && !"range".equalsIgnoreCase(ui.props().string("mode"))) return true;
+            }
+            return false;
         }
 
         /**

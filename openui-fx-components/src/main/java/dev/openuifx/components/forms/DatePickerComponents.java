@@ -153,7 +153,9 @@ public final class DatePickerComponents {
                     state.edit(dates);
                     val = dates;
                 } else if (!range && val instanceof Map<?, ?> dates) {
-                    val = dates.containsKey("from") ? dates.get("from") : dates.get("start");
+                    // A range turned single keeps its start date, or the end date when only that was picked.
+                    Object from = dates.containsKey("from") ? dates.get("from") : dates.get("start");
+                    val = from != null ? from : dates.containsKey("to") ? dates.get("to") : dates.get("end");
                     state.edit(val);
                 }
             }

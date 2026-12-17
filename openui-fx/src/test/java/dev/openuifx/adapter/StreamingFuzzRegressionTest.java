@@ -396,4 +396,28 @@ class StreamingFuzzRegressionTest {
                 setState(map("$a", true, "$b", true)),
                 finish());
     }
+
+    /** A range DatePicker redefined as single dropped the end date when the user had picked only that. */
+    @Test void rangeToSingleKeepsPickedEndDate() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"f\", Buttons([]), [FormControl(\"D\", d)])])\nd = DatePicker(\"d\", \"range\")\nd = DatePicker(\"d\""),
+                flush(),
+                pick(1, 39),
+                push(")\n"),
+                flush());
+    }
+
+    /**
+     * Closing a modal writes false to its $variable, the same value a host setState queued just
+     * before. The close is still the user's edit, and the listener rightly fires. This guards the
+     * fuzzer's check, which once took the change for the host's.
+     */
+    @Test void closingModalAfterHostCloseIsUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$open = true\nroot = Stack([Modal(\"m\", $open, [TextContent(\"x\")])])\nx = Text"),
+                flush(),
+                setState(map("$open", false)),
+                click(0, false),
+                flush());
+    }
 }
