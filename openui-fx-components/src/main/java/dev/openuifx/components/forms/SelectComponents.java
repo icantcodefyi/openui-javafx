@@ -3,7 +3,6 @@ package dev.openuifx.components.forms;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
-import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
@@ -34,11 +33,7 @@ public final class SelectComponents {
         @Override public String toString() { return label; }
     }
 
-    private static final class SelectState {
-        boolean syncing;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
+    private static final class SelectState extends FieldState {
         List<SelectOption> lastOptions = List.of();
     }
 
@@ -70,8 +65,7 @@ public final class SelectComponents {
             cb.getProperties().put("openui.select.state", state);
 
             cb.valueProperty().addListener((obs, oldOpt, newOpt) -> {
-                if (state.syncing || state.lastCtx == null || newOpt == null) return;
-                ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, newOpt.value(), state.lastCtx);
+                if (newOpt != null) state.edit(newOpt.value());
             });
 
             update(cb, node, ctx);
@@ -86,10 +80,7 @@ public final class SelectComponents {
             SelectState state = (SelectState) cb.getProperties().get("openui.select.state");
             if (state == null) return false;
 
-            state.lastProps = node.props();
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(node.props(), "name", "");
-            ComponentSupport.registerFormField(node.props(), state.fieldName, ctx);
+            Object current = state.updateField(node.props(), ctx);
 
             String placeholder = ComponentSupport.str(node.props(), "placeholder", "Select...");
             if (!Objects.equals(cb.getPromptText(), placeholder)) cb.setPromptText(placeholder);
@@ -117,7 +108,6 @@ public final class SelectComponents {
                                 .findFirst().ifPresent(cb::setValue);
                     }
                 }
-                Object current = ComponentSupport.readFieldValue(node.props(), state.fieldName, ctx);
                 if (current != null && !String.valueOf(current).isEmpty()) {
                     String target = String.valueOf(current);
                     options.stream().filter(o -> o.value().equals(target))

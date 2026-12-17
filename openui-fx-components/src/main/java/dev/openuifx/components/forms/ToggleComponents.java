@@ -82,20 +82,16 @@ public final class ToggleComponents {
         }
     }
 
-    private static final class GroupState {
+    private static final class GroupState extends FieldState {
         final Map<String, Boolean> values = new LinkedHashMap<>();
         Map<ItemKey, ChoiceRow> rows = new LinkedHashMap<>();
         final ToggleGroup radios = new ToggleGroup();
         String selected;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName;
-        boolean syncing;
 
         void setChecked(String name, boolean checked) {
             if (syncing) return;
             values.put(name, checked);
-            ComponentSupport.writeFieldValue(lastProps, fieldName, new LinkedHashMap<>(values), lastCtx);
+            edit(new LinkedHashMap<>(values));
         }
     }
 
@@ -116,7 +112,7 @@ public final class ToggleComponents {
                 state.radios.selectedToggleProperty().addListener((obs, old, next) -> {
                     if (state.syncing || next == null) return;
                     state.selected = String.valueOf(next.getUserData());
-                    ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, state.selected, state.lastCtx);
+                    state.edit(state.selected);
                 });
             }
             update(box, node, ctx);
@@ -127,13 +123,9 @@ public final class ToggleComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box) || !(box.getProperties().get(kind) instanceof GroupState state)) return false;
             Props props = node.props();
-            state.lastProps = props;
-            state.lastCtx = ctx;
-            state.fieldName = ComponentSupport.str(props, "name", "");
-            ComponentSupport.registerFormField(props, state.fieldName, ctx);
+            Object current = state.updateField(props, ctx);
 
             boolean bound = props.binding("value") != null;
-            Object current = ComponentSupport.readFieldValue(props, state.fieldName, ctx);
             if (kind == Kind.RADIO) {
                 if (current != null && !String.valueOf(current).isEmpty()) {
                     state.selected = String.valueOf(current);
@@ -172,15 +164,12 @@ public final class ToggleComponents {
                 if (row == null) row = createRow(state, value);
                 next.put(key, row);
                 row.update(props, value, next.size() == items.size());
-                if (row.control instanceof RadioButton radio) {
-                    radio.setDisable(state.lastCtx.isStreaming());
-                } else {
+                if (kind != Kind.RADIO) {
                     boolean fallback = ComponentSupport.bool(props, "defaultChecked", false);
                     boolean checked = current.containsKey(value) ? ComponentSupport.isTruthy(current.get(value))
                             : bound ? fallback : state.values.getOrDefault(value, fallback);
                     state.values.put(value, checked);
                     if (row.control instanceof CheckBox check) {
-                        check.setDisable(state.lastCtx.isStreaming());
                         check.setSelected(checked);
                     } else {
                         var track = (AccessibilitySupport.AccessibleToggleSwitch) row.control;
@@ -213,15 +202,13 @@ public final class ToggleComponents {
                     RadioButton radio = new RadioButton();
                     radio.setUserData(value);
                     ChoiceRow row = new ChoiceRow(radio);
-                    row.box.setOnMouseClicked(e -> {
-                        if (!state.lastCtx.isStreaming()) radio.setSelected(true);
-                    });
+                    row.box.setOnMouseClicked(e -> radio.setSelected(true));
                     yield row;
                 }
                 case SWITCH -> {
                     var track = buildToggleSwitch();
                     Runnable toggle = () -> {
-                        if (state.lastCtx.isStreaming() || state.syncing) return;
+                        if (state.syncing) return;
                         boolean checked = !track.isChecked();
                         updateToggleVisual(track, checked);
                         state.setChecked(value, checked);
