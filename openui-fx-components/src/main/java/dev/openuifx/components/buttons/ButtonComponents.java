@@ -5,6 +5,7 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import javafx.geometry.Pos;
@@ -53,6 +54,9 @@ public final class ButtonComponents {
             String variant = ComponentSupport.str(node.props(), "variant", "primary");
             String type = ComponentSupport.str(node.props(), "type", "normal");
             String size = ComponentSupport.str(node.props(), "size", "medium");
+
+            AccessibilitySupport.setAccessibleText(btn, AccessibilitySupport.firstNonBlank(label, "Button"));
+            AccessibilitySupport.setAccessibleHelp(btn, "destructive".equalsIgnoreCase(type) ? "Destructive action" : null);
 
             ComponentSupport.setVariantClass(btn, "openui-btn-", variant, "primary", "secondary", "tertiary");
             ComponentSupport.setStyleFlag(btn, "openui-btn-destructive", "destructive".equalsIgnoreCase(type));
@@ -112,9 +116,19 @@ public final class ButtonComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Button btn)) return false;
             String name = ComponentSupport.str(node.props(), "name", "");
+            UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
+            String iconName = iconNode != null ? ComponentSupport.str(iconNode.props(), "name", "") : "";
+            String accName = AccessibilitySupport.firstNonBlank(name, AccessibilitySupport.humanizeName(iconName), "Icon button");
+            AccessibilitySupport.setAccessibleText(btn, accName);
             if (!name.isEmpty()) {
-                btn.setTooltip(new Tooltip(name));
-                btn.setAccessibleText(name);
+                Tooltip existingTip = btn.getTooltip();
+                if (existingTip == null) {
+                    btn.setTooltip(new Tooltip(name));
+                } else if (!Objects.equals(existingTip.getText(), name)) {
+                    existingTip.setText(name);
+                }
+            } else {
+                btn.setTooltip(null);
             }
 
             String variant = ComponentSupport.str(node.props(), "variant", "secondary");
@@ -125,12 +139,14 @@ public final class ButtonComponents {
             ComponentSupport.setVariantClass(btn, "openui-btn-", size, "extra-small", "small", "medium", "large");
             ComponentSupport.setStyleFlag(btn, "openui-icon-btn-circle", "circle".equalsIgnoreCase(shape));
 
-            UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
+            Node graphic;
             if (iconNode != null) {
-                btn.setGraphic(ctx.render(iconNode));
+                graphic = ctx.render(iconNode);
             } else {
-                btn.setGraphic(IconGlyphs.createIcon(name, null, IconGlyphs.sizeTokenToPx(size, 16)));
+                graphic = IconGlyphs.createIcon(name, null, IconGlyphs.sizeTokenToPx(size, 16));
             }
+            AccessibilitySupport.markDecorative(graphic);
+            btn.setGraphic(graphic);
 
             ActionRef action = node.props().action("action");
             btn.setDisable(ctx.isStreaming());

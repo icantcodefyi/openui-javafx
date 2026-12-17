@@ -190,6 +190,7 @@ public final class IconGlyphs {
     public static StackPane createIcon(String name, String category, double sizePx) {
         StackPane box = new StackPane();
         box.getStyleClass().add("openui-icon");
+        box.setFocusTraversable(false);
         updateIcon(box, name, category, sizePx);
         return box;
     }
@@ -212,7 +213,9 @@ public final class IconGlyphs {
             path.setStrokeLineCap(StrokeLineCap.ROUND);
             path.setStrokeLineJoin(StrokeLineJoin.ROUND);
             path.setStrokeWidth(2.0);
+            AccessibilitySupport.markDecorative(path);
             Group group = new Group(path);
+            AccessibilitySupport.markDecorative(group);
             box.getChildren().setAll(group);
         }
 

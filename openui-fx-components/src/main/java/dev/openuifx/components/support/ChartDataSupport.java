@@ -215,6 +215,7 @@ public final class ChartDataSupport {
             Rectangle swatch = new Rectangle(7, 7);
             swatch.setArcWidth(0);
             swatch.setArcHeight(0);
+            AccessibilitySupport.markDecorative(swatch);
             if (hollow) {
                 swatch.setFill(surface);
                 swatch.setStroke(c);
@@ -301,6 +302,7 @@ public final class ChartDataSupport {
         lbl.getStyleClass().add("openui-chart-empty-label");
         StackPane box = new StackPane(lbl);
         box.getStyleClass().add("openui-chart-empty");
+        box.setFocusTraversable(false);
         box.setMinHeight(48);
         box.setPrefHeight(Math.min(80, height));
         lbl.setWrapText(true);
@@ -357,5 +359,104 @@ public final class ChartDataSupport {
                     .append(String.format(Locale.ROOT, "%.2f", fillAlpha)).append("); ");
         }
         chart.setStyle(sb.toString());
+    }
+
+    // ── Screen-reader chart descriptions ─────────────────────────────────────
+
+    /** Builds a concise, data-driven screen-reader summary for 2D charts. */
+    public static String describe2D(String chartType, Chart2D data, String xLabel, String yLabel, boolean streaming) {
+        StringBuilder sb = new StringBuilder(chartType);
+        if (yLabel != null && !yLabel.isBlank() && xLabel != null && !xLabel.isBlank()) {
+            sb.append(" (").append(yLabel.trim()).append(" by ").append(xLabel.trim()).append(')');
+        } else if (yLabel != null && !yLabel.isBlank()) {
+            sb.append(" (").append(yLabel.trim()).append(')');
+        } else if (xLabel != null && !xLabel.isBlank()) {
+            sb.append(" (").append(xLabel.trim()).append(')');
+        }
+        if (data == null || !data.hasSamples()) {
+            return sb.append(streaming ? ", awaiting data" : ", no data").toString();
+        }
+        int seriesCount = data.series().size();
+        sb.append(", ").append(seriesCount).append(seriesCount == 1 ? " series: " : " series: ");
+        int maxSeries = Math.min(seriesCount, 4);
+        for (int si = 0; si < maxSeries; si++) {
+            if (si > 0) sb.append("; ");
+            SeriesData s = data.series().get(si);
+            String name = AccessibilitySupport.firstNonBlank(s.category(), "Series " + (si + 1));
+            sb.append(name).append(" (");
+            int count = Math.min(data.labels().size(), s.values().size());
+            int shown = 0;
+            for (int i = 0; i < count && shown < 5; i++) {
+                Double v = s.values().get(i);
+                if (v == null) continue;
+                if (shown > 0) sb.append(", ");
+                sb.append(data.labels().get(i)).append(' ').append(ComponentSupport.formatNumber(v));
+                shown++;
+            }
+            if (count > 5) sb.append(", ...");
+            sb.append(')');
+        }
+        if (seriesCount > maxSeries) {
+            sb.append("; +").append(seriesCount - maxSeries).append(" more");
+        }
+        return sb.toString();
+    }
+
+    /** Builds a concise, data-driven screen-reader summary for 1D charts (pie, donut, radial, stacked bar). */
+    public static String describe1D(String chartType, List<SliceData> slices, boolean showPercent, boolean streaming) {
+        if (slices == null || slices.isEmpty()) {
+            return chartType + (streaming ? ", awaiting data" : ", no data");
+        }
+        double total = slices.stream().mapToDouble(SliceData::value).sum();
+        if (showPercent && total <= 0) {
+            return chartType + (streaming ? ", awaiting data" : ", no data");
+        }
+        StringBuilder sb = new StringBuilder(chartType);
+        sb.append(", ").append(slices.size()).append(slices.size() == 1 ? " item: " : " items: ");
+        int maxItems = Math.min(slices.size(), 6);
+        for (int i = 0; i < maxItems; i++) {
+            if (i > 0) sb.append(", ");
+            SliceData s = slices.get(i);
+            String cat = AccessibilitySupport.firstNonBlank(s.category(), "Item " + (i + 1));
+            sb.append(cat).append(' ');
+            if (showPercent && total > 0) {
+                sb.append(String.format(Locale.ROOT, "%.0f%%", (s.value() / total) * 100.0));
+            } else {
+                sb.append(ComponentSupport.formatNumber(s.value()));
+            }
+        }
+        if (slices.size() > maxItems) {
+            sb.append(", ...");
+        }
+        return sb.toString();
+    }
+
+    /** Builds a concise, data-driven screen-reader summary for scatter charts. */
+    public static String describeScatter(List<ScatterSeriesData> datasets, String xLabel, String yLabel, boolean streaming) {
+        StringBuilder sb = new StringBuilder("Scatter chart");
+        if (yLabel != null && !yLabel.isBlank() && xLabel != null && !xLabel.isBlank()) {
+            sb.append(" (").append(yLabel.trim()).append(" vs ").append(xLabel.trim()).append(')');
+        } else if (yLabel != null && !yLabel.isBlank()) {
+            sb.append(" (").append(yLabel.trim()).append(')');
+        } else if (xLabel != null && !xLabel.isBlank()) {
+            sb.append(" (").append(xLabel.trim()).append(')');
+        }
+        if (datasets == null || datasets.isEmpty() || datasets.stream().allMatch(ds -> ds.points().isEmpty())) {
+            return sb.append(streaming ? ", awaiting data" : ", no data").toString();
+        }
+        int seriesCount = datasets.size();
+        sb.append(", ").append(seriesCount).append(seriesCount == 1 ? " series: " : " series: ");
+        int maxSeries = Math.min(seriesCount, 4);
+        for (int i = 0; i < maxSeries; i++) {
+            if (i > 0) sb.append("; ");
+            ScatterSeriesData ds = datasets.get(i);
+            String name = AccessibilitySupport.firstNonBlank(ds.name(), "Series " + (i + 1));
+            int pts = ds.points().size();
+            sb.append(name).append(" (").append(pts).append(pts == 1 ? " point)" : " points)");
+        }
+        if (seriesCount > maxSeries) {
+            sb.append("; +").append(seriesCount - maxSeries).append(" more");
+        }
+        return sb.toString();
     }
 }

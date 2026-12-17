@@ -6,6 +6,7 @@ import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.layout.LayoutComponents;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
@@ -14,6 +15,7 @@ import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -144,9 +146,12 @@ public final class ContentComponents {
             title.setText(t);
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
+            AccessibilitySupport.markHeading(title, t, 0);
             subtitle.setText(s);
             subtitle.setManaged(!s.isEmpty());
             subtitle.setVisible(!s.isEmpty());
+            subtitle.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(subtitle, s);
             return true;
         }
     }
@@ -170,6 +175,7 @@ public final class ContentComponents {
             if (!Objects.equals(label.getText(), text)) {
                 label.setText(text);
             }
+            AccessibilitySupport.setAccessibleText(label, text);
             String size = ComponentSupport.str(node.props(), "size", "default");
             ComponentSupport.setVariantClass(label, "openui-text-", size,
                     "small", "default", "large", "small-heavy", "large-heavy");
@@ -240,6 +246,8 @@ public final class ContentComponents {
             String variant = ComponentSupport.str(node.props(), "variant", "info").toLowerCase();
             ComponentSupport.setVariantClass(box, "openui-callout-", variant,
                     "info", "warning", "error", "success", "neutral");
+            box.setAccessibleRoleDescription(("error".equals(variant) || "warning".equals(variant))
+                    ? variant + " alert" : variant + " callout");
 
             String iconName = switch (variant) {
                 case "success" -> "circle-check";
@@ -248,7 +256,9 @@ public final class ContentComponents {
                 default -> "info";
             };
             StackPane iconSlot = (StackPane) box.getChildren().get(0);
-            iconSlot.getChildren().setAll(IconGlyphs.createIcon(iconName, null, 18));
+            Node calloutIcon = IconGlyphs.createIcon(iconName, null, 18);
+            AccessibilitySupport.markDecorative(calloutIcon);
+            iconSlot.getChildren().setAll(calloutIcon);
 
             VBox body = (VBox) box.getChildren().get(1);
             Label title = (Label) body.getChildren().get(0);
@@ -258,6 +268,7 @@ public final class ContentComponents {
             title.setText(t);
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
+            AccessibilitySupport.setAccessibleText(title, t);
             MarkdownBuilder.update(desc, ComponentSupport.str(node.props(), "description", ""));
 
             // Reactive visible binding + 3s auto-dismiss
@@ -313,11 +324,14 @@ public final class ContentComponents {
             String variant = ComponentSupport.str(node.props(), "variant", "neutral").toLowerCase();
             ComponentSupport.setVariantClass(box, "openui-text-callout-", variant,
                     "neutral", "info", "warning", "success", "danger");
+            box.setAccessibleRoleDescription(("danger".equals(variant) || "warning".equals(variant))
+                    ? variant + " alert" : variant + " callout");
             HBox heading = (HBox) box.getChildren().get(0);
             Label severity = (Label) heading.getChildren().get(0);
             Label title = (Label) heading.getChildren().get(1);
             boolean showKey = !"neutral".equals(variant);
             severity.setText(showKey ? "[ " + variant.toUpperCase(Locale.ROOT) + " ]" : "");
+            severity.setAccessibleText(showKey ? variant : "");
             severity.setManaged(showKey);
             severity.setVisible(showKey);
             VBox desc = (VBox) box.getChildren().get(1);
@@ -328,6 +342,7 @@ public final class ContentComponents {
             title.setText(t);
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
+            AccessibilitySupport.setAccessibleText(title, t);
             MarkdownBuilder.update(desc, d);
             desc.setManaged(!d.isEmpty());
             desc.setVisible(!d.isEmpty());
@@ -346,6 +361,10 @@ public final class ContentComponents {
     }
 
     public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight) {
+        String accessibleAlt = AccessibilitySupport.firstNonBlank(alt, "Image");
+        frame.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+        AccessibilitySupport.setAccessibleText(frame, accessibleAlt);
+
         Object prevSrc = frame.getProperties().get("openui.img.src");
         Object prevAlt = frame.getProperties().get("openui.img.alt");
         if (Objects.equals(prevSrc, src) && Objects.equals(prevAlt, alt) && !frame.getChildren().isEmpty()) {
@@ -354,12 +373,14 @@ public final class ContentComponents {
         frame.getProperties().put("openui.img.src", src);
         frame.getProperties().put("openui.img.alt", alt);
 
-        frame.setAccessibleText(alt);
         Image img = ComponentSupport.loadImageAsync(src);
         Label status = new Label(img == null ? "[ NO IMAGE ]" : "[ LOADING ]");
         status.setWrapText(true);
         status.getStyleClass().add("openui-image-caption");
-        VBox placeholder = new VBox(6, IconGlyphs.createIcon("image", null, 24));
+        status.setFocusTraversable(false);
+        Node placeholderIcon = IconGlyphs.createIcon("image", null, 24);
+        AccessibilitySupport.markDecorative(placeholderIcon);
+        VBox placeholder = new VBox(6, placeholderIcon);
         if (maxHeight >= 80) placeholder.getChildren().add(status);
         placeholder.setAlignment(Pos.CENTER);
         placeholder.getStyleClass().add("openui-image-placeholder");
@@ -367,6 +388,7 @@ public final class ContentComponents {
 
         if (img == null) {
             frame.setMinHeight(Math.min(120, maxHeight));
+            AccessibilitySupport.setAccessibleHelp(frame, "Image unavailable");
             frame.getChildren().setAll(placeholder);
             return;
         }
@@ -375,6 +397,8 @@ public final class ContentComponents {
         ImageView view = new ImageView(img);
         view.setPreserveRatio(true);
         view.setSmooth(true);
+        view.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+        AccessibilitySupport.setAccessibleText(view, accessibleAlt);
         if (prefWidth > 0) view.setFitWidth(prefWidth);
         if (maxHeight > 0) view.setFitHeight(maxHeight);
 
@@ -390,7 +414,12 @@ public final class ContentComponents {
             boolean ready = !img.isError() && img.getProgress() >= 1.0 && img.getWidth() > 0;
             view.setVisible(ready);
             placeholder.setVisible(!ready);
-            if (img.isError()) status.setText("[ UNAVAILABLE ]");
+            if (img.isError()) {
+                status.setText("[ UNAVAILABLE ]");
+                AccessibilitySupport.setAccessibleHelp(frame, "Image unavailable");
+            } else {
+                AccessibilitySupport.setAccessibleHelp(frame, ready ? null : "Image loading");
+            }
         };
         img.progressProperty().addListener((obs, o, n) -> syncVisibility.run());
         img.errorProperty().addListener((obs, o, n) -> syncVisibility.run());
@@ -470,15 +499,17 @@ public final class ContentComponents {
             if (!(existing instanceof ResponsiveGridPane grid)) return false;
             List<Object> raw = node.props().list("images");
             List<Node> tiles = new ArrayList<>(raw.size());
-            for (Object item : raw) {
+            for (int idx = 0; idx < raw.size(); idx++) {
+                Object item = raw.get(idx);
                 Map<String, Object> m = ComponentSupport.asMap(item);
                 String src = ComponentSupport.mapStr(m, "src", "");
                 String alt = ComponentSupport.mapStr(m, "alt", "");
                 String details = ComponentSupport.mapStr(m, "details", "");
+                String effectiveAlt = AccessibilitySupport.firstNonBlank(alt, details, "Gallery image " + (idx + 1));
 
                 VBox tile = new VBox(6);
                 tile.setMaxWidth(Double.MAX_VALUE);
-                StackPane frame = buildImageFrame(src, alt, 240, 140);
+                StackPane frame = buildImageFrame(src, effectiveAlt, 240, 140);
                 frame.setMaxWidth(Double.MAX_VALUE);
                 tile.getChildren().add(frame);
                 if (!alt.isEmpty()) {
@@ -511,6 +542,7 @@ public final class ContentComponents {
             Label langLbl = new Label();
             langLbl.getStyleClass().add("openui-codeblock-lang");
             Region spacer = new Region();
+            AccessibilitySupport.markDecorative(spacer);
             HBox.setHgrow(spacer, Priority.ALWAYS);
 
             Label codeLbl = new Label();
@@ -522,6 +554,7 @@ public final class ContentComponents {
 
             Button copyBtn = new Button("Copy");
             copyBtn.getStyleClass().add("openui-codeblock-copy");
+            copyBtn.setAccessibleText("Copy code");
             copyBtn.setOnAction(e -> {
                 try {
                     ClipboardContent cc = new ClipboardContent();
@@ -543,6 +576,7 @@ public final class ContentComponents {
             box.getChildren().addAll(header, codeLbl);
             box.getProperties().put("openui.code.lang", langLbl);
             box.getProperties().put("openui.code.body", codeLbl);
+            box.getProperties().put("openui.code.copy", copyBtn);
             update(box, node, ctx);
             return box;
         }
@@ -552,12 +586,19 @@ public final class ContentComponents {
             if (!(existing instanceof VBox box)) return false;
             Label langLbl = (Label) box.getProperties().get("openui.code.lang");
             Label codeLbl = (Label) box.getProperties().get("openui.code.body");
+            Button copyBtn = (Button) box.getProperties().get("openui.code.copy");
             if (langLbl == null || codeLbl == null) return false;
             String lang = ComponentSupport.str(node.props(), "language", "text");
             String code = ComponentSupport.str(node.props(), "codeString", "");
             langLbl.setText(lang.toUpperCase());
+            AccessibilitySupport.setAccessibleText(langLbl, lang);
             if (!Objects.equals(codeLbl.getText(), code)) {
                 codeLbl.setText(code);
+            }
+            codeLbl.setAccessibleRole(AccessibleRole.TEXT);
+            codeLbl.setAccessibleRoleDescription(lang + " code block");
+            if (copyBtn != null) {
+                AccessibilitySupport.setAccessibleText(copyBtn, "Copy " + lang + " code");
             }
             return true;
         }
@@ -589,9 +630,12 @@ public final class ContentComponents {
             String h = ComponentSupport.str(node.props(), "heading", "");
             String d = ComponentSupport.str(node.props(), "description", "");
             heading.setText(h.toUpperCase(Locale.ROOT));
+            AccessibilitySupport.markHeading(heading, h, 0);
             desc.setText(d);
             desc.setManaged(!d.isEmpty());
             desc.setVisible(!d.isEmpty());
+            desc.setAccessibleRole(AccessibleRole.TEXT);
+            AccessibilitySupport.setAccessibleText(desc, d);
             return true;
         }
     }

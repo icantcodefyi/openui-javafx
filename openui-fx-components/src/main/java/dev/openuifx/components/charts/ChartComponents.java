@@ -4,6 +4,7 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
 import dev.openuifx.components.support.ComponentFonts;
 import dev.openuifx.components.support.ComponentSupport;
@@ -11,6 +12,7 @@ import dev.openuifx.components.support.PlotterMotion;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -117,6 +119,7 @@ public final class ChartComponents {
             readout.setFill(ChartDataSupport.contrastInkFor(fill));
             readout.setManaged(false);
             readout.setMouseTransparent(true);
+            AccessibilitySupport.markDecorative(readout);
             getChildren().add(readout);
         }
 
@@ -227,6 +230,11 @@ public final class ChartComponents {
                 populateCategoryNumberChart(chart, data, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, xl, yl, "BAR PLOT"));
+            String desc = ChartDataSupport.describe2D(
+                    "stacked".equals(variant) ? "Stacked bar chart" : "Bar chart",
+                    data, xl, yl, ctx != null && ctx.isStreaming());
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(chart, desc);
             return true;
         }
     }
@@ -273,6 +281,10 @@ public final class ChartComponents {
                 populateCategoryNumberChart(chart, data, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, xl, yl, "LINE TRACE"));
+            String desc = ChartDataSupport.describe2D(
+                    "Line chart", data, xl, yl, ctx != null && ctx.isStreaming());
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(chart, desc);
             return true;
         }
     }
@@ -319,6 +331,10 @@ public final class ChartComponents {
                 populateCategoryNumberChart(chart, data, xl, yl, ComponentSupport.num(node.props(), "height", 260), ctx);
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
+            String desc = ChartDataSupport.describe2D(
+                    "Area chart", data, xl, yl, ctx != null && ctx.isStreaming());
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(chart, desc);
             return true;
         }
     }
@@ -401,6 +417,11 @@ public final class ChartComponents {
                 ChartDataSupport.applySeriesColorsToChart(chart, ctx);
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, yl, xl, "HORIZONTAL BAR"));
+            String desc = ChartDataSupport.describe2D(
+                    "stacked".equals(variant) ? "Horizontal stacked bar chart" : "Horizontal bar chart",
+                    data, yl, xl, ctx != null && ctx.isStreaming());
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(chart, desc);
             return true;
         }
     }
@@ -455,6 +476,11 @@ public final class ChartComponents {
                 ChartDataSupport.updateLegend(legend, names, ctx, true);
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, null, null, "RADAR PROFILE"));
+            String desc = ChartDataSupport.describe2D(
+                    "Radar chart", data, null, null, ctx != null && ctx.isStreaming());
+            canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(canvas, desc);
             return true;
         }
 
@@ -648,6 +674,17 @@ public final class ChartComponents {
                 }
             }
             ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "PROPORTION SHARE"));
+            String chartLabel = "donut".equals(variant) ? "Donut chart" : "Pie chart";
+            String desc = ChartDataSupport.describe1D(chartLabel, slices, true, ctx != null && ctx.isStreaming());
+            AccessibilitySupport.setAccessibleText(box, desc);
+            if (wantNative) {
+                PieChart chart = (PieChart) box.getProperties().get("openui.pie.fxchart");
+                AccessibilitySupport.setAccessibleText(chart, desc);
+            } else {
+                Canvas canvas = (Canvas) box.getProperties().get("openui.pie.canvas");
+                canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+                AccessibilitySupport.setAccessibleText(canvas, desc);
+            }
             return true;
         }
 
@@ -761,6 +798,10 @@ public final class ChartComponents {
                 ChartDataSupport.updateLegend(legend, names, ctx, false);
             }
             ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "RADIAL COMPLETION"));
+            String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ctx != null && ctx.isStreaming());
+            canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(canvas, desc);
             return true;
         }
 
@@ -873,6 +914,10 @@ public final class ChartComponents {
                 ChartDataSupport.updateLegend(legend, names, ctx, false);
             }
             ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "SEGMENT ALLOCATION"));
+            String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ctx != null && ctx.isStreaming());
+            canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(canvas, desc);
             return true;
         }
 
@@ -974,6 +1019,9 @@ public final class ChartComponents {
             String summary = (xl != null && yl != null) ? (yl + " VS " + xl)
                     : datasets.stream().map(ChartDataSupport.ScatterSeriesData::name).collect(Collectors.joining(" / "));
             ChartDataSupport.updateCaption(caption, box, summary.isEmpty() ? "SCATTER CORRELATION" : summary);
+            String desc = ChartDataSupport.describeScatter(datasets, xl, yl, ctx != null && ctx.isStreaming());
+            AccessibilitySupport.setAccessibleText(box, desc);
+            AccessibilitySupport.setAccessibleText(chart, desc);
             return true;
         }
     }
@@ -992,6 +1040,7 @@ public final class ChartComponents {
             Label l = new Label();
             l.setVisible(false);
             l.setManaged(false);
+            AccessibilitySupport.markDecorative(l);
             l.getStyleClass().add("openui-chart-data-" + kind.toLowerCase(Locale.ROOT));
             return l;
         }

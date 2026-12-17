@@ -79,9 +79,11 @@ public final class PlotterMotion {
         public DraftingOverlay() {
             setMouseTransparent(true);
             setPickOnBounds(false);
+            AccessibilitySupport.markDecorative(this);
             getStyleClass().add("openui-drafting-overlay");
             topRule.getStyleClass().add("openui-plotter-rule");
             topRule.setVisible(false);
+            AccessibilitySupport.markDecorative(topRule);
             getChildren().addAll(tlH, tlV, trH, trV, blH, blV, brH, brV, topRule);
         }
 
@@ -89,6 +91,7 @@ public final class PlotterMotion {
             Line l = new Line();
             l.getStyleClass().add("openui-corner-tick");
             l.setStrokeWidth(1.0);
+            AccessibilitySupport.markDecorative(l);
             return l;
         }
 
