@@ -211,18 +211,53 @@ public final class Program {
         if (tailActionProbe != null) probe(root, context, tailActionProbe, safety);
 
         // An unfinished literal can also reach an action through a reference.
+        var strings = stringProbe();
+        if (strings != null) probe(root, context, strings, safety);
+        return safety;
+    }
+
+    // The finished text with a marker at the end of the string it leaves open, or null.
+    private ParseResult stringProbe() {
+        if (streaming || result == null || !result.getMeta().getIncomplete()) return null;
         String tail = text().stripTrailing();
         // A pending escape (including a partial Unicode escape) must not eat the marker.
         String source = tail + "0000" + marker;
         TokenList tokens = Lexer.INSTANCE.tokenize(source);
         int last = tokens.getSize() - 1;
         while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
-        if (last >= 0 && tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker))
-            probe(root, context, parse(source), safety);
-        return safety;
+        return last >= 0 && tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker) ? parse(source) : null;
+    }
+
+    /**
+     * Whether mutation {@code id} would send the string the end of the text left open, directly
+     * or through a reference or a state default the user has not changed.
+     */
+    boolean truncatedArgs(String id, EvaluationContext context) {
+        var probe = stringProbe();
+        if (probe == null) return false;
+        for (var statement : probe.getMutationStatements()) {
+            if (statement.getStatementId().equals(id))
+                return marked(probe.toMutationNode(statement, probeContext(context, probe)).getArgs());
+        }
+        return false;
+    }
+
+    private boolean marked(OpenUIValue value) {
+        if (value instanceof OpenUIValue.Str str) return str.getValue().contains(marker);
+        if (value instanceof OpenUIObject object) {
+            for (String key : object.getKeys()) if (marked(object.get(key))) return true;
+        } else if (value instanceof OpenUIArray array) {
+            for (OpenUIValue item : array.getItems()) if (marked(item)) return true;
+        }
+        return false;
     }
 
     private void probe(OpenUIElement root, EvaluationContext context, ParseResult probe, Safety safety) {
+        var marked = probe.evaluateRoot(probeContext(context, probe));
+        collect(root, marked, Collections.newSetFromMap(new IdentityHashMap<>()), safety);
+    }
+
+    private EvaluationContext probeContext(EvaluationContext context, ParseResult probe) {
         var state = new Store();
         state.initialize(context.getState(), Values.EMPTY);
         for (String key : probe.getStateDeclarations().getKeys()) {
@@ -230,9 +265,8 @@ public final class Program {
                 state.set(key, probe.getStateDeclarations().get(key), false);
             }
         }
-        var marked = probe.evaluateRoot(new EvaluationContext(state.getSnapshot(), context.getQueryResults(),
-                context.getMutationResults(), ignored -> kotlin.Unit.INSTANCE, context.getRegisteredQueries()));
-        collect(root, marked, Collections.newSetFromMap(new IdentityHashMap<>()), safety);
+        return new EvaluationContext(state.getSnapshot(), context.getQueryResults(),
+                context.getMutationResults(), ignored -> kotlin.Unit.INSTANCE, context.getRegisteredQueries());
     }
 
     private void collect(OpenUIValue original, OpenUIValue marked, Set<OpenUIValue> seen, Safety safety) {

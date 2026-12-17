@@ -144,6 +144,12 @@ public final class ViewportVBox extends VBox {
      * in place without detaching surviving visible children.
      */
     public void setLogicalChildren(List<Node> desired) {
+        // A container that replaced another, as a Stack redefining a Card, takes the rows it
+        // reuses from the old one, which would otherwise keep them and this one drop them.
+        for (Node child : desired) {
+            Parent parent = child.getParent();
+            if (parent instanceof ViewportVBox other && other != this) other.release(child);
+        }
         int common = 0;
         int limit = Math.min(desired.size(), logicalChildren.size());
         while (common < limit && logicalChildren.get(common) == desired.get(common)) common++;
@@ -673,6 +679,18 @@ public final class ViewportVBox extends VBox {
             node.setVisible(false);
             hiddenForMeasure.add(node);
         }
+    }
+
+    private void release(Node child) {
+        restoreIfHidden(child);
+        logicalChildren.remove(child);
+        cachedHeights.remove(child);
+        heightGenerations.remove(child);
+        cachedFocusable.remove(child);
+        attachedSet.remove(child);
+        focusKeepAlive.remove(child);
+        probedHeights.remove(child);
+        getChildren().remove(child);
     }
 
     private void restoreIfHidden(Node node) {

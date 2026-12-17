@@ -119,8 +119,10 @@ final class Tools {
             if (waiting(node) || cacheKey(node) == null) {
                 q.stop();
                 q.version++;
+                // A reader that has its result keeps its arguments while a query it reads failed:
+                // when the retry succeeds, unchanged arguments do not run again (lang-core 1.3.0).
+                if (q.pending || !readsFailed(node)) q.key = null;
                 q.pending = false;
-                q.key = null;
                 continue;
             }
             if (!node.getCacheKey().equals(q.key)) fetch(node, q);
@@ -173,6 +175,14 @@ final class Tools {
         return false;
     }
 
+    private boolean readsFailed(QueryNode node) {
+        for (String parent : node.getWaitFor()) {
+            var upstream = queries.get(parent);
+            if (upstream != null && upstream.failed) return true;
+        }
+        return false;
+    }
+
     private void schedule(String id, Request q) {
         if (!polling || provider == null || q.timer != null || !(q.interval > 0) || !Double.isFinite(q.interval)) return;
         q.timer = new PauseTransition(Duration.seconds(q.interval));
@@ -197,7 +207,7 @@ final class Tools {
         q.key = node.getCacheKey();
         q.pending = true;
         q.retry = false;
-        q.failed = false;
+        // A failed query keeps its readers waiting until a fetch succeeds, a retry included (§6.1).
         errors.remove(id);
         long version = ++q.version;
         call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Query, (value, failure, detail) -> {
@@ -209,8 +219,10 @@ final class Tools {
             if (statement == null) return;
             var latest = session.result().toQueryNode(statement, session.context());
             if (!waiting(latest) && q.key != null && q.key.equals(cacheKey(latest))) {
-                if (failure == null) data.put(id, value);
-                else {
+                if (failure == null) {
+                    data.put(id, value);
+                    q.failed = false;
+                } else {
                     q.failed = true;
                     errors.put(id, failure);
                 }

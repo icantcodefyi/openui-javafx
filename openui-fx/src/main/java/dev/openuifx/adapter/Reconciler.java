@@ -83,9 +83,7 @@ final class Reconciler {
         Node node = root == null ? null : render(root, page);
         var hidden = new TreeSet<>(forms.keySet());
         hidden.removeIf(key -> next.containsKey(key) && next.get(key).type.equals("Form"));
-        if (!session.streaming()) {
-            for (String path : session.edits.paths()) if (!next.containsKey(path)) hidden.add(path);
-        }
+        for (String path : session.edits.paths()) if (!next.containsKey(path)) hidden.add(path);
         if (root != null && !hidden.isEmpty()) reconcileHidden(root, hidden);
         forms.keySet().removeAll(hidden);
         mounted = next;
@@ -97,7 +95,7 @@ final class Reconciler {
     // inactive sibling could visit exponentially many uses of a shared subtree.
     private void reconcileHidden(UINode node, NavigableSet<String> hidden) {
         if (hidden.contains(node.key()) && !node.type().equals("Form")) {
-            session.edits.resolveHidden(session, node);
+            if (!pending(node)) session.edits.resolveHidden(session, node);
         } else if (hidden.contains(node.key()) && forms.containsKey(node.key())
                 && Objects.equals(forms.get(node.key()).formName(), node.props().string("name"))) {
             hidden.remove(node.key());
@@ -113,6 +111,32 @@ final class Reconciler {
             if (child instanceof UINode ui) reconcileHidden(ui, hidden);
             else for (UINode ui : node.props().children(name)) reconcileHidden(ui, hidden);
         }
+    }
+
+    // A hidden field whose name or binding is still streaming keeps its draft until both complete.
+    private boolean pending(UINode node) {
+        String name = node.props().string("name");
+        var binding = node.props().binding("value");
+        return session.streaming() && (name == null || name.isBlank() || provisional(name, node.type())
+                || binding != null && provisional(binding.stateName(), node.type()));
+    }
+
+    /** Whether {@code token} is the open literal or reference at the end of the stream, inside a call of {@code type}. */
+    private boolean provisional(String token, String type) {
+        if (!session.streaming()) return false;
+        if (streamSource == null) streamSource = session.text();
+        if (token.isEmpty()) return true;
+        if (!streamSource.endsWith(token)) return false;
+        // The open literal or reference must be the token itself, inside a call of this
+        // component: a stream ending in Slider("pass4 leaves complete fields "s4" and "pass4" alone.
+        int start = streamSource.length() - token.length();
+        if (start > 0) {
+            char before = streamSource.charAt(start - 1);
+            boolean whole = token.startsWith("$") ? !Character.isLetterOrDigit(before) && before != '_' && before != '$'
+                    : before == '"';
+            if (!whole) return false;
+        }
+        return type.equals(openCall());
     }
 
     /** The 1-based position of the node with {@code key} among the nodes {@code types} accepts, or 0. */
@@ -414,20 +438,7 @@ final class Reconciler {
         }
         public boolean isProvisional(String token) {
             dynamic = true;
-            if (!session.streaming()) return false;
-            if (streamSource == null) streamSource = session.text();
-            if (token.isEmpty()) return true;
-            if (!streamSource.endsWith(token)) return false;
-            // The open literal or reference must be the token itself, inside a call of this
-            // component: a stream ending in Slider("pass4 leaves complete fields "s4" and "pass4" alone.
-            int start = streamSource.length() - token.length();
-            if (start > 0) {
-                char before = streamSource.charAt(start - 1);
-                boolean whole = token.startsWith("$") ? !Character.isLetterOrDigit(before) && before != '_' && before != '$'
-                        : before == '"';
-                if (!whole) return false;
-            }
-            return current.type().equals(openCall());
+            return provisional(token, current.type());
         }
         public FormScope form() { return this; }
         public String formName() { return fields.formName(); }

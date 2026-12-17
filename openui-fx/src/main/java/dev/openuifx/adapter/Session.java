@@ -270,7 +270,7 @@ public final class Session {
     }
 
     public boolean takeEdit() {
-        boolean pending = edited;
+        boolean pending = edits.moved(this) || edited;
         edited = false;
         return pending;
     }
@@ -299,6 +299,7 @@ public final class Session {
         if (streaming() || result() == null) return;
         String problem = result() != rendered ? "the program changed before it was shown"
                 : !safe(action, label, props, safety) ? "of an incomplete or invalid action or unterminated string"
+                : (Object) truncatedMutation(action) instanceof String id ? "mutation " + id + " would send an unterminated string"
                 : null;
         if (problem != null) {
             actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
@@ -326,6 +327,16 @@ public final class Session {
         for (var step : steps) if (step instanceof ActionStep.Run run) targets.putIfAbsent(run.getStatementId(),
                 target(run.getStatementId()));
         run(steps, 0, fields, null, targets, plan.frame(), item);
+    }
+
+    // A mutation the action runs whose arguments hold the string the end of the text left open.
+    private String truncatedMutation(ActionRef action) {
+        if (!(action instanceof Plan plan)) return null;
+        for (var step : plan.value().getSteps()) {
+            if (step instanceof ActionStep.Run run && run.getRefType() == RefType.Mutation
+                    && program.truncatedArgs(run.getStatementId(), context())) return run.getStatementId();
+        }
+        return null;
     }
 
     /**

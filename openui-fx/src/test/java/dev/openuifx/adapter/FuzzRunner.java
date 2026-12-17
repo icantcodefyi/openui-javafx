@@ -91,6 +91,8 @@ final class FuzzRunner {
         final List<Map<String, Object>> fires = new ArrayList<>();
         final Map<List<String>, Expect> expects = new LinkedHashMap<>();
         final List<Anchored> anchored = new ArrayList<>();
+        /** Every draft typed into a provisional field. A host write forgets anchored drafts, not that they were typed. */
+        final List<Anchored> drafts = new ArrayList<>();
         final List<int[]> hostWrites = new ArrayList<>();
         final List<Set<String>> hostKeys = new ArrayList<>();
         /** The last value the host set for each top-level key. */
@@ -480,6 +482,7 @@ final class FuzzRunner {
             if (key != null && changed.isEmpty() && typed != null && !typed.isEmpty() && streaming) {
                 entered.add(typed);
                 anchored.add(new Anchored(key, typed, step, counts, typedNode.getParent() instanceof DatePicker));
+                drafts.add(anchored.get(anchored.size() - 1));
                 userEditPending = true;
             }
         }
@@ -671,6 +674,12 @@ final class FuzzRunner {
                         continue;
                     }
                     if (node == null && streaming) continue;
+                    // The field took a $binding that the user wrote through another control after typing here,
+                    // or that a newer draft reached: that later edit wins over this draft, and the field shows it.
+                    if (node != null && newerThroughBinding(a, node, state)) {
+                        it.remove();
+                        continue;
+                    }
                     fail(DRAFT, "text " + FuzzStep.quote(a.typed) + " typed at step " + a.step + " into a provisional field is "
                             + (node == null ? "not shown" : "shown as " + FuzzStep.quote(node.getText()))
                             + (streaming ? "" : " and not in getState(): " + state));
@@ -782,9 +791,22 @@ final class FuzzRunner {
                     && o.path.get(0).startsWith("$") && names(text, e.path, o.path.get(0)));
         }
 
+        boolean newerThroughBinding(Anchored a, TextInputControl node, Map<String, Object> state) {
+            UINode ui = null;
+            for (Node n = node; n != null && ui == null; n = n.getParent()) ui = rendered.get(n);
+            var binding = ui == null ? null : ui.props().binding("value");
+            if (binding == null) return false;
+            String name = binding.stateName();
+            Object now = state.get(name);
+            return now instanceof String text && text.equals(node.getText()) && (expects.values().stream()
+                    .anyMatch(o -> o.step > a.step && o.path.equals(List.of(name)) && same(o.value, now))
+                    || drafts.stream().anyMatch(d -> d.step > a.step && meaningful(d.typed) && text.contains(d.typed)));
+        }
+
         boolean newerEdit(Expect e, Object actual) {
             if (actual == null) return false;
-            if (anchored.stream().anyMatch(a -> a.step > e.step && meaningful(a.typed) && deepContains(actual, a.typed))) return true;
+            // A draft typed later reached the shared binding, even one a host write since made the checks stop holding.
+            if (drafts.stream().anyMatch(a -> a.step > e.step && meaningful(a.typed) && deepContains(actual, a.typed))) return true;
             return expects.values().stream().anyMatch(o -> o != e && o.step > e.step && meaningful(o.value)
                     && (covers(actual, o.value) || o.value instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(actual, m.get("value"))));
         }
@@ -1079,7 +1101,9 @@ final class FuzzRunner {
                 var owner = mark.scene.getFocusOwner();
                 if (owner == null || owner.getScene() != mark.scene || !shown(owner)) {
                     // The program may drop the control; focus must survive while its key still renders.
-                    if (mark.owner.getScene() == null && live(mark.owner, mark.key) == null) continue;
+                    // A redefinition can give the key a control for another field, which drops the user's.
+                    if (mark.owner.getScene() == null && (live(mark.owner, mark.key) == null
+                            || otherField(mark.owner, live(mark.owner, mark.key)))) continue;
                     fail(FOCUS, "focus left " + describe(mark.owner) + " for "
                             + (owner == null ? "nothing" : describe(owner) + (owner.getScene() == null ? " (detached)" : " (hidden)")));
                     return;
@@ -1092,6 +1116,19 @@ final class FuzzRunner {
                     return;
                 }
             }
+        }
+
+        boolean otherField(Node before, Node now) {
+            String was = fieldName(before), is = fieldName(now);
+            return was != null && is != null && !is.startsWith(was);
+        }
+
+        String fieldName(Node node) {
+            for (Node n = node; n != null; n = n.getParent()) {
+                var ui = rendered.get(n);
+                if (ui != null) return ui.props().string("name");
+            }
+            return null;
         }
 
         List<FocusMark> focusMarks() {
