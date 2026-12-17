@@ -1,0 +1,201 @@
+package dev.openuifx.adapter;
+
+import com.openui.lang.OpenUIError;
+import com.openui.lang.OpenUIErrorCode;
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.StandardComponents;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
+
+import static dev.openuifx.adapter.FxHarness.fx;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The reconciler bounds each frame and isolates a failing component from the rest of the page. */
+class RenderBoundaryTest {
+
+    @Test
+    void sharedReferenceDagIsBoundedInsteadOfExhaustingMemory() throws Exception {
+        // Fully expanded this is 2^17 leaves; it used to throw OutOfMemoryError.
+        StringBuilder src = new StringBuilder("root = Stack([n0, n0])\n");
+        for (int i = 0; i < 16; i++) src.append("n").append(i).append(" = Stack([n").append(i + 1)
+                .append(", n").append(i + 1).append("])\n");
+        src.append("n16 = TextContent(\"leaf\")\n");
+
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setText(src.toString());
+            view.flush();
+
+            int leaves = count(view, n -> n instanceof Label l && "leaf".equals(l.getText()));
+            int nodes = count(view, n -> true);
+            assertTrue(leaves > 0, "The part within budget still renders");
+            assertTrue(leaves <= Reconciler.NODE_BUDGET, "leaves: " + leaves);
+            assertTrue(nodes <= 4 * Reconciler.NODE_BUDGET, "scene graph nodes: " + nodes);
+
+            assertEquals(1, count(view, n -> n instanceof Label l && l.getText().startsWith("Render limit reached")),
+                    "Exactly one visible truncation notice");
+            assertTrue(hasError(view, "Render limit reached"), () -> "diagnostics: " + view.getErrors());
+
+            // A later frame of the same document stays bounded and reuses what it mounted.
+            Node first = find(view, n -> n instanceof Label l && "leaf".equals(l.getText()));
+            view.setText(src + "\n");
+            view.flush();
+            assertSame(first, find(view, n -> n instanceof Label l && "leaf".equals(l.getText())));
+            assertTrue(count(view, n -> true) <= 4 * Reconciler.NODE_BUDGET);
+        });
+    }
+
+    @Test
+    void deepDocumentNestingStopsWithDiagnostic() throws Exception {
+        // The evaluator already caps document nesting; the frame must still render and report it.
+        int depth = Reconciler.MAX_DEPTH + 50;
+        StringBuilder src = new StringBuilder("root = Stack([n0])\n");
+        for (int i = 0; i < depth; i++) src.append("n").append(i).append(" = Stack([n").append(i + 1).append("])\n");
+        src.append("n").append(depth).append(" = TextContent(\"bottom\")\n");
+
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setText(src.toString());
+            view.flush();
+            assertNull(find(view, n -> n instanceof Label l && "bottom".equals(l.getText())));
+            assertTrue(view.getErrors().stream().anyMatch(e -> e.getMessage().toLowerCase().contains("depth")),
+                    () -> "diagnostics: " + view.getErrors());
+        });
+    }
+
+    @Test
+    void rendererThatNestsWithoutEndIsCutAtDepthLimit() throws Exception {
+        // A custom renderer can synthesize children the document never declared.
+        ComponentRegistry registry = StandardComponents.createRegistry();
+        registry.register("Card", new FxComponent() {
+            public Node create(UINode ui, RenderContext ctx) {
+                var box = new VBox();
+                box.getStyleClass().add("recursive");
+                update(box, ui, ctx);
+                return box;
+            }
+            public boolean update(Node existing, UINode ui, RenderContext ctx) {
+                Node child = ctx.render(new UINode("Card", ui.key() + ".c", ui.props()));
+                ((VBox) existing).getChildren().setAll(child == null ? List.of() : List.of(child));
+                return true;
+            }
+        });
+
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            view.setText("root = Stack([card])\ncard = Card([])\n");
+            view.flush();
+            int cards = count(view, n -> n.getStyleClass().contains("recursive"));
+            assertTrue(cards > 0 && cards < Reconciler.MAX_DEPTH, "cards: " + cards);
+            assertNotNull(find(view, n -> n instanceof Label l && l.getText().startsWith("Render limit reached")));
+            assertTrue(hasError(view, "nesting deeper than " + Reconciler.MAX_DEPTH), () -> "diagnostics: " + view.getErrors());
+        });
+    }
+
+    @Test
+    void failingUpdateKeepsLastGoodNodeAndSubtree() throws Exception {
+        var fail = new AtomicBoolean();
+        ComponentRegistry registry = StandardComponents.createRegistry();
+        registry.register("Card", new FxComponent() {
+            public Node create(UINode ui, RenderContext ctx) {
+                var box = new VBox();
+                box.getStyleClass().add("flaky");
+                if (!update(box, ui, ctx)) throw new IllegalStateException("unreachable");
+                return box;
+            }
+            public boolean update(Node existing, UINode ui, RenderContext ctx) {
+                if (fail.get()) throw new IllegalStateException("card exploded");
+                ((VBox) existing).getChildren().setAll(ui.props().children("children").stream()
+                        .map(ctx::render).toList());
+                return true;
+            }
+        });
+        String good = """
+                root = Stack([card, after])
+                card = Card([inner])
+                inner = TextContent("inside")
+                after = TextContent("sibling")
+                """;
+
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            view.setText(good);
+            view.flush();
+            Node card = find(view, n -> n.getStyleClass().contains("flaky"));
+            Node inner = find(view, n -> n instanceof Label l && "inside".equals(l.getText()));
+            assertNotNull(card);
+            assertNotNull(inner);
+
+            fail.set(true);
+            view.setText(good.replace("sibling", "sibling 2"));
+            view.flush();
+            assertSame(card, find(view, n -> n.getStyleClass().contains("flaky")), "last good node kept");
+            assertSame(card, inner.getParent(), "its subtree stays attached");
+            assertNotNull(find(view, n -> n instanceof Label l && "sibling 2".equals(l.getText())));
+            assertNull(find(view, n -> n instanceof Label l && l.getText().startsWith("Unsupported component")));
+            assertNull(find(view, n -> n instanceof Label l && l.getText().startsWith("Render error")));
+            assertTrue(hasError(view, "card exploded"), () -> "diagnostics: " + view.getErrors());
+
+            // Recovery: the subtree under the kept node was retained, so it is reused, not rebuilt.
+            fail.set(false);
+            view.setText(good);
+            view.flush();
+            assertSame(card, find(view, n -> n.getStyleClass().contains("flaky")));
+            assertSame(inner, find(view, n -> n instanceof Label l && "inside".equals(l.getText())));
+            assertTrue(view.getErrors().stream().noneMatch(e -> e.getCode() == OpenUIErrorCode.RenderError));
+        });
+    }
+
+    @Test
+    void failingCreateWithoutPriorNodeShowsRenderErrorNotice() throws Exception {
+        ComponentRegistry registry = StandardComponents.createRegistry();
+        registry.register("Card", new FxComponent() {
+            public Node create(UINode ui, RenderContext ctx) { throw new IllegalStateException("never renders"); }
+            public boolean update(Node existing, UINode ui, RenderContext ctx) { return false; }
+        });
+
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            view.setText("root = Stack([card])\ncard = Card([TextContent(\"x\")])\n");
+            view.flush();
+            assertNotNull(find(view, n -> n instanceof Label l && "Render error · Card".equals(l.getText())));
+            assertTrue(hasError(view, "never renders"), () -> "diagnostics: " + view.getErrors());
+        });
+    }
+
+    private static boolean hasError(OpenUIView view, String fragment) {
+        for (OpenUIError error : view.getErrors()) {
+            if (error.getCode() == OpenUIErrorCode.RenderError && error.getMessage().contains(fragment)) return true;
+        }
+        return false;
+    }
+
+    private static int count(Node node, Predicate<Node> match) {
+        int total = match.test(node) ? 1 : 0;
+        if (node instanceof Parent p) for (Node child : p.getChildrenUnmodifiable()) total += count(child, match);
+        return total;
+    }
+
+    private static Node find(Node node, Predicate<Node> match) {
+        if (match.test(node)) return node;
+        if (node instanceof Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                Node found = find(child, match);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+}

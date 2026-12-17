@@ -120,46 +120,80 @@ public final class ChoiceComponents {
             return true;
         }
 
+        private static final class ChipSlot {
+            final AccessibilitySupport.AccessibleHBox chip = new AccessibilitySupport.AccessibleHBox(6);
+            final Label label = new Label();
+            String value = "";
+            boolean disabled;
+        }
+
+        /** Latest frame's inputs, read by the handlers installed once per chip. */
+        private static final class ChipsModel {
+            final List<ChipSlot> slots = new ArrayList<>();
+            RenderContext ctx;
+        }
+
         private void renderChips(FlowPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
+            ChipsModel model = (ChipsModel) pane.getProperties().computeIfAbsent("openui.chips.model", k -> new ChipsModel());
+            model.ctx = ctx;
+            while (model.slots.size() > items.size()) model.slots.remove(model.slots.size() - 1);
             List<Node> chips = new ArrayList<>(items.size());
-            for (UINode item : items) {
-                String value = ComponentSupport.str(item.props(), "value", "");
-                String label = ComponentSupport.str(item.props(), "label", value);
-                boolean disabled = ComponentSupport.bool(item.props(), "disabled", false);
-                boolean selected = state.selected.contains(value);
-
-                AccessibilitySupport.AccessibleHBox chip = new AccessibilitySupport.AccessibleHBox(6);
-                chip.getStyleClass().add("openui-chip");
-                if (selected) chip.getStyleClass().add("openui-chip-selected");
-                chip.setAlignment(Pos.CENTER);
-                chip.setAccessibleRole(AccessibleRole.TOGGLE_BUTTON);
-                chip.setSelectedSupplier(() -> selected);
+            for (int i = 0; i < items.size(); i++) {
+                UINode item = items.get(i);
+                if (i == model.slots.size()) model.slots.add(newChip(state, model));
+                ChipSlot slot = model.slots.get(i);
+                AccessibilitySupport.AccessibleHBox chip = slot.chip;
+                slot.value = ComponentSupport.str(item.props(), "value", "");
+                String label = ComponentSupport.str(item.props(), "label", slot.value);
+                slot.disabled = ComponentSupport.bool(item.props(), "disabled", false);
                 AccessibilitySupport.setAccessibleText(chip,
-                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(value), "Option"));
+                        AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(slot.value), "Option"));
 
+                List<Node> kids = new ArrayList<>(2);
                 UINode iconNode = ComponentSupport.uiChild(item.props(), "icon");
                 if (iconNode != null) {
                     Node icon = ctx.render(iconNode);
                     if (icon != null) {
                         AccessibilitySupport.markDecorative(icon);
-                        chip.getChildren().add(icon);
+                        kids.add(icon);
                     }
                 }
-                Label lbl = new Label(label);
-                chip.getChildren().add(lbl);
-                chip.setDisable(disabled || ctx.isStreaming());
-                chip.setFocusTraversable(true);
+                if (!label.equals(slot.label.getText())) slot.label.setText(label);
+                kids.add(slot.label);
+                ComponentSupport.reconcileNodes(chip.getChildren(), kids);
+                chip.setDisable(slot.disabled || ctx.isStreaming());
                 ComponentSupport.applyStreamingState(chip, ctx);
-                Runnable doToggle = () -> {
-                    if (disabled || ctx.isStreaming()) return;
-                    toggleSelectionValue(state, value);
-                    renderChips(pane, state, items, ctx);
-                };
-                chip.setOnMouseClicked(e -> doToggle.run());
-                chip.setOnFire(doToggle);
                 chips.add(chip);
             }
-            pane.getChildren().setAll(chips);
+            refreshChips(state, model);
+            ComponentSupport.reconcileNodes(pane.getChildren(), chips);
+        }
+
+        private static ChipSlot newChip(SelectionState state, ChipsModel model) {
+            ChipSlot slot = new ChipSlot();
+            AccessibilitySupport.AccessibleHBox chip = slot.chip;
+            chip.getStyleClass().add("openui-chip");
+            chip.setAlignment(Pos.CENTER);
+            chip.setAccessibleRole(AccessibleRole.TOGGLE_BUTTON);
+            chip.setSelectedSupplier(() -> state.selected.contains(slot.value));
+            chip.setFocusTraversable(true);
+            Runnable doToggle = () -> {
+                if (slot.disabled || model.ctx == null || model.ctx.isStreaming()) return;
+                toggleSelectionValue(state, slot.value);
+                refreshChips(state, model);
+            };
+            chip.setOnMouseClicked(e -> doToggle.run());
+            chip.setOnFire(doToggle);
+            return slot;
+        }
+
+        private static void refreshChips(SelectionState state, ChipsModel model) {
+            for (ChipSlot slot : model.slots) {
+                boolean selected = state.selected.contains(slot.value);
+                boolean was = slot.chip.getStyleClass().contains("openui-chip-selected");
+                ComponentSupport.setStyleFlag(slot.chip, "openui-chip-selected", selected);
+                if (was != selected) slot.chip.notifyAccessibleAttributeChanged(javafx.scene.AccessibleAttribute.SELECTED);
+            }
         }
     }
 
@@ -187,9 +221,10 @@ public final class ChoiceComponents {
                     kids.add(icon);
                 }
             }
-            Label l = new Label(label);
+            Label l = (Label) chip.getProperties().computeIfAbsent("openui.chip.label", k -> new Label());
+            if (!label.equals(l.getText())) l.setText(label);
             kids.add(l);
-            chip.getChildren().setAll(kids);
+            ComponentSupport.reconcileNodes(chip.getChildren(), kids);
             chip.setDisable(disabled);
             AccessibilitySupport.setAccessibleText(chip, label);
             return true;
@@ -218,59 +253,93 @@ public final class ChoiceComponents {
             return true;
         }
 
-        private void renderCards(ResponsiveGridPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
-            List<Node> cards = new ArrayList<>(items.size());
-            for (UINode item : items) {
-                String value = ComponentSupport.str(item.props(), "value", "");
-                String title = ComponentSupport.str(item.props(), "title", value);
-                String subtitle = ComponentSupport.str(item.props(), "subtitle", "");
-                boolean disabled = ComponentSupport.bool(item.props(), "disabled", false);
-                boolean selected = state.selected.contains(value);
+        private static final class CardSlot {
+            final AccessibilitySupport.AccessibleVBox card = new AccessibilitySupport.AccessibleVBox(6);
+            final Label title = new Label();
+            final Label subtitle = new Label();
+            String value = "";
+            boolean disabled;
+        }
 
-                AccessibilitySupport.AccessibleVBox card = new AccessibilitySupport.AccessibleVBox(6);
-                card.getStyleClass().add("openui-option-card");
-                if (selected) card.getStyleClass().add("openui-option-card-selected");
-                card.setMaxWidth(Double.MAX_VALUE);
+        /** Latest frame's inputs, read by the handlers installed once per card. */
+        private static final class CardsModel {
+            final List<CardSlot> slots = new ArrayList<>();
+            RenderContext ctx;
+        }
+
+        private void renderCards(ResponsiveGridPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
+            CardsModel model = (CardsModel) pane.getProperties().computeIfAbsent("openui.optcards.model", k -> new CardsModel());
+            model.ctx = ctx;
+            while (model.slots.size() > items.size()) model.slots.remove(model.slots.size() - 1);
+            List<Node> cards = new ArrayList<>(items.size());
+            for (int i = 0; i < items.size(); i++) {
+                UINode item = items.get(i);
+                if (i == model.slots.size()) model.slots.add(newCard(state, model));
+                CardSlot slot = model.slots.get(i);
+                AccessibilitySupport.AccessibleVBox card = slot.card;
+                slot.value = ComponentSupport.str(item.props(), "value", "");
+                String title = ComponentSupport.str(item.props(), "title", slot.value);
+                String subtitle = ComponentSupport.str(item.props(), "subtitle", "");
+                slot.disabled = ComponentSupport.bool(item.props(), "disabled", false);
+
                 card.setAccessibleRole("single".equals(state.mode) ? AccessibleRole.RADIO_BUTTON : AccessibleRole.CHECK_BOX);
-                card.setSelectedSupplier(() -> selected);
                 AccessibilitySupport.setAccessibleText(card,
-                        AccessibilitySupport.firstNonBlank(title, AccessibilitySupport.humanizeName(value), "Option"));
+                        AccessibilitySupport.firstNonBlank(title, AccessibilitySupport.humanizeName(slot.value), "Option"));
                 AccessibilitySupport.setAccessibleHelp(card, subtitle);
 
+                List<Node> kids = new ArrayList<>(3);
                 UINode top = ComponentSupport.uiChild(item.props(), "topContent");
                 if (top != null) {
                     Node topNode = ctx.render(top);
                     if (topNode != null) {
                         AccessibilitySupport.markDecorative(topNode);
-                        card.getChildren().add(topNode);
+                        kids.add(topNode);
                     }
                 }
-
-                Label tLbl = new Label(title);
-                tLbl.getStyleClass().add("openui-option-card-title");
-                tLbl.setWrapText(true);
-                card.getChildren().add(tLbl);
-
+                if (!title.equals(slot.title.getText())) slot.title.setText(title);
+                kids.add(slot.title);
                 if (!subtitle.isEmpty()) {
-                    Label sLbl = new Label(subtitle);
-                    sLbl.getStyleClass().add("openui-option-card-subtitle");
-                    sLbl.setWrapText(true);
-                    card.getChildren().add(sLbl);
+                    if (!subtitle.equals(slot.subtitle.getText())) slot.subtitle.setText(subtitle);
+                    kids.add(slot.subtitle);
                 }
+                ComponentSupport.reconcileNodes(card.getChildren(), kids);
 
-                card.setDisable(disabled || ctx.isStreaming());
-                card.setFocusTraversable(true);
+                card.setDisable(slot.disabled || ctx.isStreaming());
                 ComponentSupport.applyStreamingState(card, ctx);
-                Runnable doToggle = () -> {
-                    if (disabled || ctx.isStreaming()) return;
-                    toggleSelectionValue(state, value);
-                    renderCards(pane, state, items, ctx);
-                };
-                card.setOnMouseClicked(e -> doToggle.run());
-                card.setOnFire(doToggle);
                 cards.add(card);
             }
-            pane.getChildren().setAll(cards);
+            refreshCards(state, model);
+            ComponentSupport.reconcileNodes(pane.getChildren(), cards);
+        }
+
+        private static CardSlot newCard(SelectionState state, CardsModel model) {
+            CardSlot slot = new CardSlot();
+            AccessibilitySupport.AccessibleVBox card = slot.card;
+            card.getStyleClass().add("openui-option-card");
+            card.setMaxWidth(Double.MAX_VALUE);
+            card.setSelectedSupplier(() -> state.selected.contains(slot.value));
+            card.setFocusTraversable(true);
+            slot.title.getStyleClass().add("openui-option-card-title");
+            slot.title.setWrapText(true);
+            slot.subtitle.getStyleClass().add("openui-option-card-subtitle");
+            slot.subtitle.setWrapText(true);
+            Runnable doToggle = () -> {
+                if (slot.disabled || model.ctx == null || model.ctx.isStreaming()) return;
+                toggleSelectionValue(state, slot.value);
+                refreshCards(state, model);
+            };
+            card.setOnMouseClicked(e -> doToggle.run());
+            card.setOnFire(doToggle);
+            return slot;
+        }
+
+        private static void refreshCards(SelectionState state, CardsModel model) {
+            for (CardSlot slot : model.slots) {
+                boolean selected = state.selected.contains(slot.value);
+                boolean was = slot.card.getStyleClass().contains("openui-option-card-selected");
+                ComponentSupport.setStyleFlag(slot.card, "openui-option-card-selected", selected);
+                if (was != selected) slot.card.notifyAccessibleAttributeChanged(javafx.scene.AccessibleAttribute.SELECTED);
+            }
         }
     }
 
@@ -299,17 +368,25 @@ public final class ChoiceComponents {
                     kids.add(topNode);
                 }
             }
-            Label t = new Label(title);
-            t.getStyleClass().add("openui-option-card-title");
-            t.setWrapText(true);
+            Label t = (Label) card.getProperties().computeIfAbsent("openui.optcard.title", k -> {
+                Label l = new Label();
+                l.getStyleClass().add("openui-option-card-title");
+                l.setWrapText(true);
+                return l;
+            });
+            if (!title.equals(t.getText())) t.setText(title);
             kids.add(t);
             if (!sub.isEmpty()) {
-                Label s = new Label(sub);
-                s.getStyleClass().add("openui-option-card-subtitle");
-                s.setWrapText(true);
+                Label s = (Label) card.getProperties().computeIfAbsent("openui.optcard.subtitle", k -> {
+                    Label l = new Label();
+                    l.getStyleClass().add("openui-option-card-subtitle");
+                    l.setWrapText(true);
+                    return l;
+                });
+                if (!sub.equals(s.getText())) s.setText(sub);
                 kids.add(s);
             }
-            card.getChildren().setAll(kids);
+            ComponentSupport.reconcileNodes(card.getChildren(), kids);
             card.setDisable(disabled);
             AccessibilitySupport.setAccessibleText(card, title);
             AccessibilitySupport.setAccessibleHelp(card, sub);

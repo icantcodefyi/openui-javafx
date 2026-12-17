@@ -186,32 +186,52 @@ public final class DisplayComponents {
             if (!(existing instanceof FlowPane pane)) return false;
             String size = ComponentSupport.str(node.props(), "size", "md");
             List<String> tags = ComponentSupport.stringList(node.props(), "tags");
+            @SuppressWarnings("unchecked")
+            List<TagPill> pool = (List<TagPill>) pane.getProperties()
+                    .computeIfAbsent("openui.tagblock.pills", k -> new ArrayList<TagPill>());
+            while (pool.size() > tags.size()) pool.remove(pool.size() - 1);
             List<Node> pills = new ArrayList<>(tags.size());
-            for (String tag : tags) {
-                HBox box = new HBox(3);
-                box.getStyleClass().addAll("openui-tag", "openui-tag-neutral", "openui-tag-" + size);
+            for (int i = 0; i < tags.size(); i++) {
+                String tag = tags.get(i);
+                if (i == pool.size()) pool.add(new TagPill());
+                TagPill pill = pool.get(i);
+                String sizeClass = "openui-tag-" + size;
+                if (!sizeClass.equals(pill.sizeClass)) {
+                    if (pill.sizeClass != null) pill.box.getStyleClass().remove(pill.sizeClass);
+                    pill.box.getStyleClass().add(sizeClass);
+                    pill.sizeClass = sizeClass;
+                }
+                String text = tag.toUpperCase(Locale.ROOT);
+                if (!text.equals(pill.label.getText())) pill.label.setText(text);
+                AccessibilitySupport.setAccessibleText(pill.label, tag);
+                AccessibilitySupport.setAccessibleText(pill.box, tag);
+                pills.add(pill.box);
+            }
+            ComponentSupport.reconcileNodes(pane.getChildren(), pills);
+            return true;
+        }
+
+        private static final class TagPill {
+            final HBox box = new HBox(3);
+            final Label label = new Label();
+            String sizeClass;
+
+            TagPill() {
+                box.getStyleClass().addAll("openui-tag", "openui-tag-neutral");
                 box.setAlignment(Pos.CENTER_LEFT);
                 box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-
                 Label open = new Label("[");
                 open.getStyleClass().add("openui-tag-bracket");
                 open.setFocusTraversable(false);
                 open.setAccessibleText("");
-                Label lbl = new Label(tag.toUpperCase(Locale.ROOT));
-                lbl.getStyleClass().add("openui-tag-label");
-                lbl.setMinWidth(Region.USE_PREF_SIZE);
-                AccessibilitySupport.setAccessibleText(lbl, tag);
+                label.getStyleClass().add("openui-tag-label");
+                label.setMinWidth(Region.USE_PREF_SIZE);
                 Label close = new Label("]");
                 close.getStyleClass().add("openui-tag-bracket");
                 close.setFocusTraversable(false);
                 close.setAccessibleText("");
-
-                box.getChildren().addAll(open, lbl, close);
-                AccessibilitySupport.setAccessibleText(box, tag);
-                pills.add(box);
+                box.getChildren().addAll(open, label, close);
             }
-            pane.getChildren().setAll(pills);
-            return true;
         }
     }
 
@@ -233,69 +253,82 @@ public final class DisplayComponents {
             boolean isSmall = "small".equalsIgnoreCase(size);
             ComponentSupport.setStyleFlag(box, "openui-entity-list-small", isSmall);
 
-            List<Node> rowNodes = new ArrayList<>();
+            List<Map<String, Object>> specs = new ArrayList<>();
+            List<String> kinds = new ArrayList<>();
             if (!isSmall) {
                 Map<String, Object> header = ComponentSupport.asMap(node.props().raw("header"));
                 if (!header.isEmpty()) {
-                    HBox hRow = buildEntityRow(header, "openui-entity-header");
-                    rowNodes.add(hRow);
+                    specs.add(header);
+                    kinds.add("openui-entity-header");
                 }
             }
-
-            List<Object> rows = node.props().list("rows");
-            for (Object r : rows) {
+            for (Object r : node.props().list("rows")) {
                 Map<String, Object> m = ComponentSupport.asMap(r);
                 if (!m.isEmpty()) {
-                    rowNodes.add(buildEntityRow(m, null));
+                    specs.add(m);
+                    kinds.add(null);
                 }
             }
-
             if (!isSmall) {
                 Map<String, Object> footer = ComponentSupport.asMap(node.props().raw("footer"));
                 if (!footer.isEmpty()) {
-                    rowNodes.add(buildEntityRow(footer, "openui-entity-footer"));
+                    specs.add(footer);
+                    kinds.add("openui-entity-footer");
                 }
             }
-            if (!rowNodes.isEmpty()) {
-                rowNodes.get(rowNodes.size() - 1).getStyleClass().add("openui-entity-row-last");
-            }
 
-            box.getChildren().setAll(rowNodes);
+            @SuppressWarnings("unchecked")
+            List<EntityRow> pool = (List<EntityRow>) box.getProperties()
+                    .computeIfAbsent("openui.entity.rows", k -> new ArrayList<EntityRow>());
+            while (pool.size() > specs.size()) pool.remove(pool.size() - 1);
+            List<Node> rowNodes = new ArrayList<>(specs.size());
+            for (int i = 0; i < specs.size(); i++) {
+                if (i == pool.size()) pool.add(new EntityRow());
+                EntityRow row = pool.get(i);
+                row.update(specs.get(i), kinds.get(i), i == specs.size() - 1);
+                rowNodes.add(row.row);
+            }
+            ComponentSupport.reconcileNodes(box.getChildren(), rowNodes);
             return true;
         }
 
-        private HBox buildEntityRow(Map<String, Object> m, String extraClass) {
-            boolean isHeader = "openui-entity-header".equals(extraClass);
-            String left = ComponentSupport.mapStr(m, "left", "");
-            String right = ComponentSupport.mapStr(m, "right", "");
-            String rightVariant = ComponentSupport.mapStr(m, "rightVariant", "text");
+        private static final class EntityRow {
+            final Label left = new Label();
+            final Label right = new Label();
+            final HBox row;
 
-            Label lLbl = new Label(isHeader ? left.toUpperCase(Locale.ROOT) : left);
-            lLbl.getStyleClass().add("openui-entity-left");
-            lLbl.setWrapText(true);
-            AccessibilitySupport.setAccessibleText(lLbl, left);
-
-            Region spacer = new Region();
-            AccessibilitySupport.markDecorative(spacer);
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-
-            Label rLbl = new Label(isHeader ? right.toUpperCase(Locale.ROOT) : right);
-            rLbl.getStyleClass().add("openui-entity-right");
-            rLbl.setMinWidth(Region.USE_PREF_SIZE);
-            AccessibilitySupport.setAccessibleText(rLbl, right);
-            if ("number".equalsIgnoreCase(rightVariant)) {
-                rLbl.getStyleClass().add("openui-entity-number");
+            EntityRow() {
+                left.getStyleClass().add("openui-entity-left");
+                left.setWrapText(true);
+                Region spacer = new Region();
+                AccessibilitySupport.markDecorative(spacer);
+                HBox.setHgrow(spacer, Priority.ALWAYS);
+                right.getStyleClass().add("openui-entity-right");
+                right.setMinWidth(Region.USE_PREF_SIZE);
+                row = new HBox(12, left, spacer, right);
+                row.getStyleClass().add("openui-entity-row");
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setAccessibleRole(AccessibleRole.LIST_ITEM);
             }
 
-            HBox row = new HBox(12, lLbl, spacer, rLbl);
-            row.getStyleClass().add("openui-entity-row");
-            if (extraClass != null) row.getStyleClass().add(extraClass);
-            row.setAlignment(Pos.CENTER_LEFT);
-            row.setAccessibleRole(AccessibleRole.LIST_ITEM);
-            if (!isHeader && !left.isBlank() && !right.isBlank()) {
-                AccessibilitySupport.setAccessibleText(row, left + ": " + right);
+            void update(Map<String, Object> m, String extraClass, boolean last) {
+                boolean isHeader = "openui-entity-header".equals(extraClass);
+                String l = ComponentSupport.mapStr(m, "left", "");
+                String r = ComponentSupport.mapStr(m, "right", "");
+                String rightVariant = ComponentSupport.mapStr(m, "rightVariant", "text");
+                String lText = isHeader ? l.toUpperCase(Locale.ROOT) : l;
+                String rText = isHeader ? r.toUpperCase(Locale.ROOT) : r;
+                if (!lText.equals(left.getText())) left.setText(lText);
+                if (!rText.equals(right.getText())) right.setText(rText);
+                AccessibilitySupport.setAccessibleText(left, l);
+                AccessibilitySupport.setAccessibleText(right, r);
+                ComponentSupport.setStyleFlag(right, "openui-entity-number", "number".equalsIgnoreCase(rightVariant));
+                ComponentSupport.setStyleFlag(row, "openui-entity-header", isHeader);
+                ComponentSupport.setStyleFlag(row, "openui-entity-footer", "openui-entity-footer".equals(extraClass));
+                ComponentSupport.setStyleFlag(row, "openui-entity-row-last", last);
+                AccessibilitySupport.setAccessibleText(row,
+                        !isHeader && !l.isBlank() && !r.isBlank() ? l + ": " + r : null);
             }
-            return row;
         }
     }
 
@@ -318,14 +351,20 @@ public final class DisplayComponents {
             boolean isSmall = "small".equalsIgnoreCase(size);
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
 
+            @SuppressWarnings("unchecked")
+            List<AccessibilitySupport.AccessibleHBox> pool = (List<AccessibilitySupport.AccessibleHBox>) box.getProperties()
+                    .computeIfAbsent("openui.listblock.rows", k -> new ArrayList<AccessibilitySupport.AccessibleHBox>());
+            while (pool.size() > items.size()) pool.remove(pool.size() - 1);
             List<Node> rows = new ArrayList<>(items.size());
             for (int i = 0; i < items.size(); i++) {
                 UINode item = items.get(i);
-                HBox row = buildListItemRow(item, i + 1, variant, isSmall, ctx);
-                if (i == items.size() - 1) row.getStyleClass().add("openui-list-item-last");
+                if (i == pool.size()) pool.add(new AccessibilitySupport.AccessibleHBox(10));
+                AccessibilitySupport.AccessibleHBox row = pool.get(i);
+                populateListItemRow(row, item, i + 1, variant, isSmall, ctx);
+                ComponentSupport.setStyleFlag(row, "openui-list-item-last", i == items.size() - 1);
                 rows.add(row);
             }
-            box.getChildren().setAll(rows);
+            ComponentSupport.reconcileNodes(box.getChildren(), rows);
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
         }
@@ -343,14 +382,23 @@ public final class DisplayComponents {
             String actionLabel = ComponentSupport.str(item.props(), "actionLabel", "");
             ActionRef action = item.props().action("action");
 
-            row.getChildren().clear();
+            ListRowParts parts = (ListRowParts) row.getProperties().computeIfAbsent("openui.listrow.parts", k -> new ListRowParts());
+            parts.action = action;
+            parts.ctx = ctx;
             ComponentSupport.setStyleFlag(row, "openui-list-item", true);
             ComponentSupport.setStyleFlag(row, "openui-list-item-small", isSmall);
             row.setAlignment(Pos.CENTER_LEFT);
+            List<Node> kids = new ArrayList<>(4);
 
             if ("image".equalsIgnoreCase(variant) && !imgMap.isEmpty()) {
                 double dim = isSmall ? 32 : 42;
-                StackPane thumb = ContentComponents.buildImageFrame(
+                if (parts.thumb == null) {
+                    parts.thumb = new StackPane();
+                    parts.thumb.getStyleClass().add("openui-image-frame");
+                    parts.thumb.setAlignment(Pos.CENTER);
+                }
+                StackPane thumb = parts.thumb;
+                ContentComponents.updateImageFrame(thumb,
                         ComponentSupport.mapStr(imgMap, "src", ""),
                         AccessibilitySupport.firstNonBlank(ComponentSupport.mapStr(imgMap, "alt", ""), title, "Item image"),
                         dim, dim
@@ -358,41 +406,33 @@ public final class DisplayComponents {
                 thumb.setMinSize(dim, dim);
                 thumb.setPrefSize(dim, dim);
                 thumb.setMaxSize(dim, dim);
-                row.getChildren().add(thumb);
+                kids.add(thumb);
             } else {
-                Label badge = new Label(String.format("%02d", number));
-                badge.getStyleClass().add("openui-list-badge");
-                badge.setFocusTraversable(false);
-                badge.setAccessibleText("");
-                row.getChildren().add(badge);
+                String badgeText = String.format("%02d", number);
+                if (!badgeText.equals(parts.badge.getText())) parts.badge.setText(badgeText);
+                kids.add(parts.badge);
             }
 
-            VBox textCol = new VBox(2);
-            Label tLbl = new Label(title);
-            tLbl.getStyleClass().add("openui-list-title");
-            tLbl.setWrapText(true);
-            textCol.getChildren().add(tLbl);
+            if (!title.equals(parts.title.getText())) parts.title.setText(title);
+            List<Node> textKids = new ArrayList<>(2);
+            textKids.add(parts.title);
             if (!subtitle.isEmpty()) {
-                Label sLbl = new Label(subtitle);
-                sLbl.getStyleClass().add("openui-list-subtitle");
-                sLbl.setWrapText(true);
-                textCol.getChildren().add(sLbl);
+                if (!subtitle.equals(parts.subtitle.getText())) parts.subtitle.setText(subtitle);
+                textKids.add(parts.subtitle);
             }
-            HBox.setHgrow(textCol, Priority.ALWAYS);
-            row.getChildren().add(textCol);
+            ComponentSupport.reconcileNodes(parts.textCol.getChildren(), textKids);
+            kids.add(parts.textCol);
 
             if (action != null) {
                 ComponentSupport.setStyleFlag(row, "openui-list-item-clickable", true);
                 if (!actionLabel.isEmpty()) {
-                    Label al = new Label(actionLabel.toUpperCase(Locale.ROOT));
-                    al.getStyleClass().add("openui-list-action-label");
-                    al.setMinWidth(Region.USE_PREF_SIZE);
-                    AccessibilitySupport.setAccessibleText(al, actionLabel);
-                    row.getChildren().add(al);
+                    String upper = actionLabel.toUpperCase(Locale.ROOT);
+                    if (!upper.equals(parts.actionLabel.getText())) parts.actionLabel.setText(upper);
+                    AccessibilitySupport.setAccessibleText(parts.actionLabel, actionLabel);
+                    kids.add(parts.actionLabel);
                 }
-                Node chevron = IconGlyphs.createIcon("chevron-right", null, 15);
-                AccessibilitySupport.markDecorative(chevron);
-                row.getChildren().add(chevron);
+                kids.add(parts.chevron);
+                ComponentSupport.reconcileNodes(row.getChildren(), kids);
 
                 String accText = actionLabel.isBlank()
                         ? AccessibilitySupport.firstNonBlank(title, "Item " + number)
@@ -401,10 +441,11 @@ public final class DisplayComponents {
                 AccessibilitySupport.setAccessibleText(row, accText);
                 AccessibilitySupport.setAccessibleHelp(row, subtitle);
                 row.setFocusTraversable(true);
-                Runnable fireAction = () -> ComponentSupport.dispatchIfPresent(action, ctx);
+                Runnable fireAction = () -> ComponentSupport.dispatchIfPresent(parts.action, parts.ctx);
                 row.setOnMouseClicked(e -> fireAction.run());
                 row.setOnFire(fireAction);
             } else {
+                ComponentSupport.reconcileNodes(row.getChildren(), kids);
                 ComponentSupport.setStyleFlag(row, "openui-list-item-clickable", false);
                 row.setAccessibleRole(AccessibleRole.LIST_ITEM);
                 AccessibilitySupport.setAccessibleText(row, title);
@@ -413,6 +454,33 @@ public final class DisplayComponents {
                 row.setOnMouseClicked(null);
                 row.setOnFire(null);
             }
+        }
+    }
+
+    /** Children of one list row, reused across frames so the row is patched in place. */
+    private static final class ListRowParts {
+        final Label badge = new Label();
+        final VBox textCol = new VBox(2);
+        final Label title = new Label();
+        final Label subtitle = new Label();
+        final Label actionLabel = new Label();
+        final Node chevron = IconGlyphs.createIcon("chevron-right", null, 15);
+        StackPane thumb;
+        ActionRef action;
+        RenderContext ctx;
+
+        ListRowParts() {
+            badge.getStyleClass().add("openui-list-badge");
+            badge.setFocusTraversable(false);
+            badge.setAccessibleText("");
+            title.getStyleClass().add("openui-list-title");
+            title.setWrapText(true);
+            subtitle.getStyleClass().add("openui-list-subtitle");
+            subtitle.setWrapText(true);
+            HBox.setHgrow(textCol, Priority.ALWAYS);
+            actionLabel.getStyleClass().add("openui-list-action-label");
+            actionLabel.setMinWidth(Region.USE_PREF_SIZE);
+            AccessibilitySupport.markDecorative(chevron);
         }
     }
 

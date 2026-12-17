@@ -215,11 +215,17 @@ public final class CardComponents {
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
 
             double px = IconGlyphs.sizeTokenToPx(iconSize, 18);
-            StackPane badge = new StackPane();
-            badge.getStyleClass().add("openui-icon-badge");
+            StackPane badge = ComponentSupport.part(pane, "openui.icontext.badge", () -> {
+                StackPane b = new StackPane();
+                b.getStyleClass().add("openui-icon-badge");
+                AccessibilitySupport.markDecorative(b);
+                b.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+                return b;
+            });
             ComponentSupport.setVariantClass(badge, "openui-icon-badge-", iconVariant,
                     "neutral", "info", "success", "warning", "danger", "inverted", "filled", "soft");
             UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
+            Node icon = null;
             if (iconNode != null) {
                 Node rendered = ctx.render(iconNode);
                 if (rendered instanceof StackPane sp) {
@@ -230,34 +236,75 @@ public final class CardComponents {
                 }
                 if (rendered != null) {
                     AccessibilitySupport.markDecorative(rendered);
-                    badge.getChildren().add(rendered);
+                    icon = rendered;
                 }
             } else {
-                Node fallbackIcon = IconGlyphs.createIcon("sparkles", null, px);
-                AccessibilitySupport.markDecorative(fallbackIcon);
-                badge.getChildren().add(fallbackIcon);
+                Object fallback = pane.getProperties().get("openui.icontext.fallback");
+                if (!(fallback instanceof Node f) || !Double.valueOf(px).equals(pane.getProperties().get("openui.icontext.fallbackPx"))) {
+                    Node fresh = IconGlyphs.createIcon("sparkles", null, px);
+                    AccessibilitySupport.markDecorative(fresh);
+                    pane.getProperties().put("openui.icontext.fallback", fresh);
+                    pane.getProperties().put("openui.icontext.fallbackPx", px);
+                    icon = fresh;
+                } else {
+                    icon = f;
+                }
             }
-            AccessibilitySupport.markDecorative(badge);
-            badge.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+            ComponentSupport.reconcileNodes(badge.getChildren(), icon == null ? List.of() : List.of(icon));
 
-            VBox textCol = new VBox(2);
-            Label tLbl = new Label(title);
-            tLbl.getStyleClass().add("openui-inline-text-sm");
-            if (bold) tLbl.getStyleClass().add("openui-inline-bold");
-            tLbl.setWrapText(true);
-            textCol.getChildren().add(tLbl);
-            if (!subtitle.isEmpty()) {
-                Label sLbl = new Label(subtitle);
-                sLbl.getStyleClass().add("openui-inline-subtext");
-                sLbl.setWrapText(true);
-                textCol.getChildren().add(sLbl);
-            }
-            HBox.setHgrow(textCol, Priority.ALWAYS);
+            VBox textCol = inlineTextColumn(pane, title, subtitle, bold, "openui-inline-text-sm");
 
-            pane.getChildren().setAll(badge, textCol);
+            ComponentSupport.reconcileNodes(pane.getChildren(), List.of(badge, textCol));
             AccessibilitySupport.setAccessibleText(pane, subtitle.isEmpty() ? title : title + ", " + subtitle);
             return true;
         }
+    }
+
+    /** Title and optional subtitle column, kept on {@code owner} and patched each frame. */
+    private static VBox inlineTextColumn(Node owner, String title, String subtitle, boolean bold, String titleClass) {
+        VBox textCol = ComponentSupport.part(owner, "openui.inline.textcol", () -> {
+            VBox col = new VBox(2);
+            HBox.setHgrow(col, Priority.ALWAYS);
+            return col;
+        });
+        Label tLbl = ComponentSupport.part(owner, "openui.inline.title", () -> {
+            Label l = new Label();
+            l.getStyleClass().add(titleClass);
+            l.setWrapText(true);
+            return l;
+        });
+        ComponentSupport.setText(tLbl, title);
+        ComponentSupport.setStyleFlag(tLbl, "openui-inline-bold", bold);
+        List<Node> kids = new ArrayList<>(2);
+        kids.add(tLbl);
+        if (!subtitle.isEmpty()) {
+            Label sLbl = inlineSubtitle(owner, subtitle);
+            kids.add(sLbl);
+        }
+        ComponentSupport.reconcileNodes(textCol.getChildren(), kids);
+        return textCol;
+    }
+
+    private static Label inlineSubtitle(Node owner, String subtitle) {
+        Label sLbl = ComponentSupport.part(owner, "openui.inline.subtitle", () -> {
+            Label l = new Label();
+            l.getStyleClass().add("openui-inline-subtext");
+            l.setWrapText(true);
+            return l;
+        });
+        ComponentSupport.setText(sLbl, subtitle);
+        return sLbl;
+    }
+
+    private static StackPane imageFrame(Node owner, String src, String alt, double width, double height) {
+        StackPane frame = ComponentSupport.part(owner, "openui.inline.image", () -> {
+            StackPane f = new StackPane();
+            f.getStyleClass().add("openui-image-frame");
+            f.setAlignment(Pos.CENTER);
+            return f;
+        });
+        ContentComponents.updateImageFrame(frame, src, alt, width, height);
+        return frame;
     }
 
     // ── 69. ImageText ────────────────────────────────────────────────────────
@@ -286,27 +333,15 @@ public final class CardComponents {
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
             double imgSize = ComponentSupport.num(node.props(), "imageSize", 40);
 
-            StackPane img = ContentComponents.buildImageFrame(src,
+            StackPane img = imageFrame(pane, src,
                     AccessibilitySupport.firstNonBlank(alt, title, "Image"), imgSize, imgSize);
             img.setMinSize(imgSize, imgSize);
             img.setPrefSize(imgSize, imgSize);
             img.setMaxSize(imgSize, imgSize);
 
-            VBox textCol = new VBox(2);
-            Label tLbl = new Label(title);
-            tLbl.getStyleClass().add("openui-inline-text-sm");
-            if (bold) tLbl.getStyleClass().add("openui-inline-bold");
-            tLbl.setWrapText(true);
-            textCol.getChildren().add(tLbl);
-            if (!subtitle.isEmpty()) {
-                Label sLbl = new Label(subtitle);
-                sLbl.getStyleClass().add("openui-inline-subtext");
-                sLbl.setWrapText(true);
-                textCol.getChildren().add(sLbl);
-            }
-            HBox.setHgrow(textCol, Priority.ALWAYS);
+            VBox textCol = inlineTextColumn(pane, title, subtitle, bold, "openui-inline-text-sm");
 
-            pane.getChildren().setAll(img, textCol);
+            ComponentSupport.reconcileNodes(pane.getChildren(), List.of(img, textCol));
             AccessibilitySupport.setAccessibleText(pane, subtitle.isEmpty() ? title : title + ", " + subtitle);
             return true;
         }
@@ -331,23 +366,22 @@ public final class CardComponents {
             String subtitle = ComponentSupport.str(node.props(), "subtitle", "");
             boolean bold = ComponentSupport.bool(node.props(), "bold", false);
 
-            StackPane img = ContentComponents.buildImageFrame(src,
+            StackPane img = imageFrame(box, src,
                     AccessibilitySupport.firstNonBlank(alt, title, "Image"), 260, 150);
-            Label tLbl = new Label(title);
-            tLbl.getStyleClass().add("openui-inline-text-md");
-            if (bold) tLbl.getStyleClass().add("openui-inline-bold");
-            tLbl.setWrapText(true);
+            Label tLbl = ComponentSupport.part(box, "openui.inline.title", () -> {
+                Label l = new Label();
+                l.getStyleClass().add("openui-inline-text-md");
+                l.setWrapText(true);
+                return l;
+            });
+            ComponentSupport.setText(tLbl, title);
+            ComponentSupport.setStyleFlag(tLbl, "openui-inline-bold", bold);
 
             List<Node> kids = new ArrayList<>();
             kids.add(img);
             kids.add(tLbl);
-            if (!subtitle.isEmpty()) {
-                Label sLbl = new Label(subtitle);
-                sLbl.getStyleClass().add("openui-inline-subtext");
-                sLbl.setWrapText(true);
-                kids.add(sLbl);
-            }
-            box.getChildren().setAll(kids);
+            if (!subtitle.isEmpty()) kids.add(inlineSubtitle(box, subtitle));
+            ComponentSupport.reconcileNodes(box.getChildren(), kids);
             AccessibilitySupport.setAccessibleText(box, subtitle.isEmpty() ? title : title + ", " + subtitle);
             return true;
         }
@@ -380,46 +414,80 @@ public final class CardComponents {
 
             List<Node> kids = new ArrayList<>();
 
-            Label valLbl = new Label(value);
-            valLbl.getStyleClass().add("openui-metric-value");
-            valLbl.setMinWidth(Region.USE_PREF_SIZE);
+            Label valLbl = ComponentSupport.part(box, "openui.metric.value", () -> {
+                Label l = new Label();
+                l.getStyleClass().add("openui-metric-value");
+                l.setMinWidth(Region.USE_PREF_SIZE);
+                return l;
+            });
+            ComponentSupport.setText(valLbl, value);
+            Label trendBadge = trend.isEmpty() ? null : trendBadge(box, trend);
 
             if (withStrikethrough && (!prevValue.isEmpty() || !trend.isEmpty())) {
                 // Price with strikethrough: crisp stacked two-tier readout so sibling cards align horizontally
-                HBox metaRow = new HBox(6);
-                metaRow.setAlignment(Pos.CENTER_LEFT);
+                HBox metaRow = ComponentSupport.part(box, "openui.metric.meta", () -> {
+                    HBox row = new HBox(6);
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    return row;
+                });
+                List<Node> meta = new ArrayList<>(2);
                 if (!prevValue.isEmpty()) {
-                    Text prevText = new Text(prevValue);
-                    prevText.getStyleClass().add("openui-metric-prev");
-                    prevText.setStrikethrough(true);
+                    Text prevText = ComponentSupport.part(box, "openui.metric.prev", () -> {
+                        Text t = new Text();
+                        t.getStyleClass().add("openui-metric-prev");
+                        t.setStrikethrough(true);
+                        return t;
+                    });
+                    if (!prevValue.equals(prevText.getText())) prevText.setText(prevValue);
                     AccessibilitySupport.setAccessibleText(prevText, "was " + prevValue);
-                    metaRow.getChildren().add(prevText);
+                    meta.add(prevText);
                 }
-                if (!trend.isEmpty()) {
-                    metaRow.getChildren().add(buildTrendBadge(trend));
-                }
+                if (trendBadge != null) meta.add(trendBadge);
+                ComponentSupport.reconcileNodes(metaRow.getChildren(), meta);
                 kids.add(valLbl);
                 kids.add(metaRow);
             } else {
-                FlowPane topRow = new FlowPane(8, 4);
-                topRow.setAlignment(Pos.CENTER_LEFT);
-                topRow.getChildren().add(valLbl);
-                if (!trend.isEmpty()) {
-                    topRow.getChildren().add(buildTrendBadge(trend));
-                }
+                FlowPane topRow = ComponentSupport.part(box, "openui.metric.top", () -> {
+                    FlowPane row = new FlowPane(8, 4);
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    return row;
+                });
+                List<Node> top = new ArrayList<>(2);
+                top.add(valLbl);
+                if (trendBadge != null) top.add(trendBadge);
+                ComponentSupport.reconcileNodes(topRow.getChildren(), top);
                 kids.add(topRow);
             }
 
             if (!subtext.isEmpty()) {
-                Label subLbl = new Label(subtext);
-                subLbl.getStyleClass().add("openui-metric-subtext");
-                subLbl.setWrapText(true);
+                Label subLbl = ComponentSupport.part(box, "openui.metric.subtext", () -> {
+                    Label l = new Label();
+                    l.getStyleClass().add("openui-metric-subtext");
+                    l.setWrapText(true);
+                    return l;
+                });
+                ComponentSupport.setText(subLbl, subtext);
                 kids.add(subLbl);
             }
-            box.getChildren().setAll(kids);
+            ComponentSupport.reconcileNodes(box.getChildren(), kids);
             box.setAccessibleRole(AccessibleRole.TEXT);
             AccessibilitySupport.setAccessibleText(box, formatMetricSummary(node.props(), withStrikethrough));
             return true;
+        }
+
+        private Label trendBadge(Node owner, Map<String, Object> trend) {
+            Label badge = ComponentSupport.part(owner, "openui.metric.trend", () -> {
+                Label l = new Label();
+                l.setMinWidth(Region.USE_PREF_SIZE);
+                return l;
+            });
+            Label fresh = buildTrendBadge(trend);
+            ComponentSupport.setText(badge, fresh.getText());
+            boolean down = fresh.getStyleClass().contains("openui-trend-down");
+            ComponentSupport.setStyleFlag(badge, "openui-trend-down", down);
+            ComponentSupport.setStyleFlag(badge, "openui-trend-up", !down);
+            AccessibilitySupport.setAccessibleText(badge, fresh.getAccessibleText());
+            return badge;
         }
 
         private Label buildTrendBadge(Map<String, Object> trend) {
@@ -702,22 +770,32 @@ public final class CardComponents {
 
             Map<String, Object> footerMap = ComponentSupport.asMap(node.props().raw("footer"));
             if (!footerMap.isEmpty()) {
-                Region push = new Region();
-                AccessibilitySupport.markDecorative(push);
-                VBox.setVgrow(push, Priority.ALWAYS);
+                Region push = ComponentSupport.part(tile, "openui.carditem.push", () -> {
+                    Region r = new Region();
+                    AccessibilitySupport.markDecorative(r);
+                    VBox.setVgrow(r, Priority.ALWAYS);
+                    return r;
+                });
                 kids.add(push);
-                Separator sep = new Separator();
-                AccessibilitySupport.markDecorative(sep);
+                Separator sep = ComponentSupport.part(tile, "openui.carditem.sep", () -> {
+                    Separator s = new Separator();
+                    AccessibilitySupport.markDecorative(s);
+                    return s;
+                });
                 kids.add(sep);
 
-                HBox footerRow = new HBox(10);
-                footerRow.setAlignment(Pos.BOTTOM_LEFT);
+                HBox footerRow = ComponentSupport.part(tile, "openui.carditem.footer", () -> {
+                    HBox row = new HBox(10);
+                    row.setAlignment(Pos.BOTTOM_LEFT);
+                    return row;
+                });
+                List<Node> footer = new ArrayList<>(2);
                 Object priceObj = footerMap.get("price");
                 if (priceObj instanceof UINode priceNode) {
                     Node p = ctx.render(priceNode);
                     if (p != null) {
                         HBox.setHgrow(p, Priority.ALWAYS);
-                        footerRow.getChildren().add(p);
+                        footer.add(p);
                     }
                 }
 
@@ -726,13 +804,14 @@ public final class CardComponents {
                     Node b = ctx.render(btnNode);
                     if (b != null) {
                         if (b instanceof Region br) br.setMinWidth(Region.USE_PREF_SIZE);
-                        footerRow.getChildren().add(b);
+                        footer.add(b);
                     }
                 }
+                ComponentSupport.reconcileNodes(footerRow.getChildren(), footer);
                 kids.add(footerRow);
             }
 
-            tile.getChildren().setAll(kids);
+            ComponentSupport.reconcileNodes(tile.getChildren(), kids);
             return true;
         }
     }
@@ -740,6 +819,8 @@ public final class CardComponents {
     // ── 81/82. VisualCardItem ────────────────────────────────────────────────
 
     public static final class VisualCardItemComponent implements FxComponent {
+        private static final Insets TAG_MARGIN = new Insets(8);
+
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox tile = new VBox(8);
@@ -759,20 +840,28 @@ public final class CardComponents {
             String bgAlt = ComponentSupport.str(node.props(), "bgImageAlt", "");
             UINode body = ComponentSupport.uiChild(node.props(), "body");
             String effectiveAlt = AccessibilitySupport.firstNonBlank(bgAlt, extractSummary(body), "Preview");
-            StackPane media = ContentComponents.buildImageFrame(bgSrc, effectiveAlt, 260, 140);
+            StackPane media = imageFrame(tile, bgSrc, effectiveAlt, 260, 140);
             media.setMaxWidth(Double.MAX_VALUE);
 
+            // The tag overlays the image frame; updateImageFrame only replaces its own layers.
             UINode tag = ComponentSupport.uiChild(node.props(), "tag");
-            if (tag != null) {
-                Node tagNode = ctx.render(tag);
-                if (tagNode != null) {
-                    if (tagNode instanceof Region r) {
-                        r.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-                    }
-                    StackPane.setAlignment(tagNode, Pos.TOP_LEFT);
-                    StackPane.setMargin(tagNode, new Insets(8));
-                    media.getChildren().add(tagNode);
+            Node tagNode = tag == null ? null : ctx.render(tag);
+            Object previousTag = media.getProperties().get("openui.visual.tag");
+            if (previousTag instanceof Node prev && prev != tagNode) media.getChildren().remove(prev);
+            if (tagNode != null) {
+                if (tagNode instanceof Region r) {
+                    r.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
                 }
+                StackPane.setAlignment(tagNode, Pos.TOP_LEFT);
+                if (!TAG_MARGIN.equals(StackPane.getMargin(tagNode))) StackPane.setMargin(tagNode, TAG_MARGIN);
+                var layers = media.getChildren();
+                if (layers.isEmpty() || layers.get(layers.size() - 1) != tagNode) {
+                    layers.remove(tagNode);
+                    layers.add(tagNode);
+                }
+                media.getProperties().put("openui.visual.tag", tagNode);
+            } else {
+                media.getProperties().remove("openui.visual.tag");
             }
             kids.add(media);
 
@@ -780,7 +869,7 @@ public final class CardComponents {
                 Node b = ctx.render(body);
                 if (b != null) kids.add(b);
             }
-            tile.getChildren().setAll(kids);
+            ComponentSupport.reconcileNodes(tile.getChildren(), kids);
             return true;
         }
     }

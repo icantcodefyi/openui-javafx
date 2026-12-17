@@ -148,24 +148,32 @@ public final class LayoutComponents {
             return;
         }
 
+        // Spacers are pooled on the box so a streamed frame does not replace them all.
+        @SuppressWarnings("unchecked")
+        List<Region> pool = (List<Region>) box.getProperties().computeIfAbsent("openui.spacers", k -> new ArrayList<Region>());
+        int[] used = {0};
+        java.util.function.Supplier<Region> spacer = () -> {
+            if (used[0] == pool.size()) pool.add(makeSpacer(isRow));
+            return pool.get(used[0]++);
+        };
         List<Node> withSpacers = new ArrayList<>();
         if ("around".equals(j) || "evenly".equals(j)) {
-            withSpacers.add(makeSpacer(isRow));
+            withSpacers.add(spacer.get());
         }
         for (int i = 0; i < rendered.size(); i++) {
             withSpacers.add(rendered.get(i));
             if (i < rendered.size() - 1) {
-                withSpacers.add(makeSpacer(isRow));
+                withSpacers.add(spacer.get());
             }
         }
         if ("around".equals(j) || "evenly".equals(j)) {
-            withSpacers.add(makeSpacer(isRow));
+            withSpacers.add(spacer.get());
         }
         if (box instanceof ViewportVBox vvb) {
             vvb.setAllowVirtualize(false);
             vvb.setLogicalChildren(withSpacers);
         } else {
-            box.getChildren().setAll(withSpacers);
+            ComponentSupport.reconcileNodes(box.getChildren(), withSpacers);
         }
     }
 
@@ -725,30 +733,39 @@ public final class LayoutComponents {
 
             String variant = ComponentSupport.str(node.props(), "variant", "card");
             List<Object> rawSlides = node.props().list("children");
+            @SuppressWarnings("unchecked")
+            List<VBox> pool = (List<VBox>) wrapper.getProperties().computeIfAbsent("openui.carousel.slides", k -> new ArrayList<VBox>());
+            while (pool.size() > rawSlides.size()) pool.remove(pool.size() - 1);
             List<Node> slides = new ArrayList<>(rawSlides.size());
 
             for (int idx = 0; idx < rawSlides.size(); idx++) {
                 Object slideObj = rawSlides.get(idx);
-                VBox slideBox = new VBox(8);
-                slideBox.getStyleClass().add("openui-carousel-slide");
+                if (idx == pool.size()) {
+                    VBox fresh = new VBox(8);
+                    fresh.getStyleClass().add("openui-carousel-slide");
+                    pool.add(fresh);
+                }
+                VBox slideBox = pool.get(idx);
                 ComponentSupport.setVariantClass(slideBox, "openui-carousel-slide-", variant, "card", "sunk");
                 slideBox.setAccessibleRoleDescription("slide " + (idx + 1) + " of " + rawSlides.size());
 
+                List<Node> content = new ArrayList<>();
                 if (slideObj instanceof List<?> list) {
                     for (Object item : list) {
                         if (item instanceof UINode child) {
                             Node rendered = ctx.render(child);
-                            if (rendered != null) slideBox.getChildren().add(rendered);
+                            if (rendered != null) content.add(rendered);
                         }
                     }
                 } else if (slideObj instanceof UINode singleChild) {
                     Node rendered = ctx.render(singleChild);
-                    if (rendered != null) slideBox.getChildren().add(rendered);
+                    if (rendered != null) content.add(rendered);
                 }
+                ComponentSupport.reconcileNodes(slideBox.getChildren(), content);
                 slides.add(slideBox);
             }
 
-            track.getChildren().setAll(slides);
+            ComponentSupport.reconcileNodes(track.getChildren(), slides);
             if (wrapper.getProperties().get("openui.carousel.scroller") instanceof ScrollPane sp) {
                 AccessibilitySupport.setAccessibleText(sp, slides.isEmpty()
                         ? "Carousel"
