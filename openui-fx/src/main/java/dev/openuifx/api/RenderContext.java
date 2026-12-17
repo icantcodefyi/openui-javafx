@@ -10,6 +10,13 @@ public interface RenderContext {
     Node render(UINode child);
     /** True while the answer is still streaming; interactive controls may show a pending state. */
     boolean isStreaming();
+    /**
+     * True when the program ended inside the string that produced {@code value}, so the
+     * value is cut short. A truncated URL must not be requested.
+     */
+    default boolean isTruncated(String value) {
+        return false;
+    }
     /** Run an action plan; form state of the enclosing Form is attached automatically. */
     void dispatch(ActionRef action);
     /** Open an external URL through the host URL policy (same path as @OpenUrl). */

@@ -1,0 +1,324 @@
+package dev.openuifx.components;
+
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.components.support.BoundedDialog;
+import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.testdouble.FxTestSupport;
+import javafx.geometry.Bounds;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.image.WritableImage;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Dialogs that outgrow the screen, image URLs cut off by the end of a stream, and wide tables. */
+class StreamingDialogImageAndWidthTest {
+
+    private static ComponentRegistry registry;
+
+    @BeforeAll
+    static void setup() {
+        FxTestSupport.ensureToolkit();
+        registry = StandardComponents.createRegistry();
+    }
+
+    @Test
+    void streamedModalGrowsToTheScreenThenScrollsAndTabReachesEveryField() {
+        var fixture = open();
+        try {
+            onFx(() -> {
+                fixture.view.push("""
+                        $open = true
+                        root = Stack([ Modal("Title", $open, [Input("first"), tail]) ])
+                        """);
+                fixture.view.flush();
+                fixture.dialog = newStage(fixture.before);
+            });
+            settle(fixture);
+            double initial = read(() -> fixture.dialog.getHeight());
+            TextField first = read(() -> {
+                TextField field = all(fixture.root(), TextField.class).get(0);
+                field.setText("typed by the user");
+                return field;
+            });
+
+            Rectangle2D screen = read(() -> Screen.getPrimary().getVisualBounds());
+            double limit = screen.getHeight() - 2 * BoundedDialog.SCREEN_MARGIN;
+            int count = Math.max(35, (int) (screen.getHeight() / 30));
+            onFx(() -> {
+                fixture.view.push("tail = Stack([Input(\"i0\"), Input(\"i1\")");
+                fixture.view.flush();
+            });
+            settle(fixture);
+            double afterTwo = read(() -> fixture.dialog.getHeight());
+            assertTrue(afterTwo > initial, "Dialog grows with streamed content: " + initial + " -> " + afterTwo);
+
+            onFx(() -> {
+                StringBuilder rest = new StringBuilder();
+                for (int i = 2; i < count; i++) rest.append(", Input(\"i").append(i).append("\")");
+                fixture.view.push(rest + "])\n");
+                fixture.view.flush();
+            });
+            settle(fixture);
+            onFx(() -> {
+                fixture.view.finish();
+                fixture.view.flush();
+            });
+            settle(fixture);
+
+            ScrollPane scroller = read(() -> (ScrollPane) fixture.root().lookup(".openui-dialog-scroll"));
+            onFx(() -> {
+                Stage dialog = fixture.dialog;
+                assertTrue(dialog.getHeight() > afterTwo);
+                assertTrue(dialog.getHeight() <= limit + 1, "Capped by the screen: " + dialog.getHeight());
+                assertTrue(dialog.getHeight() >= limit - 1, "Uses the screen before scrolling: " + dialog.getHeight());
+                assertTrue(dialog.getY() + dialog.getHeight() <= screen.getMaxY() + 0.5);
+                assertNotNull(scroller);
+                assertTrue(scroller.getContent().getLayoutBounds().getHeight()
+                        > scroller.getViewportBounds().getHeight() + 100, "Body scrolls");
+                Button close = all(fixture.root(), Button.class).stream()
+                        .filter(b -> "Close dialog".equals(b.getAccessibleText())).findFirst().orElseThrow();
+                for (Node pinned : List.of(close, fixture.root().lookup(".openui-modal-title"))) {
+                    Bounds bounds = pinned.localToScene(pinned.getBoundsInLocal());
+                    assertTrue(bounds.getMinY() >= 0 && bounds.getMaxY() <= dialog.getScene().getHeight(),
+                            "Title and close control stay on screen: " + bounds);
+                }
+                assertEquals("typed by the user", first.getText());
+                assertSame(first, all(fixture.root(), TextField.class).get(0));
+                first.requestFocus();
+            });
+
+            for (int i = 0; i < count; i++) {
+                int step = i;
+                onFx(() -> {
+                    Node owner = fixture.dialog.getScene().getFocusOwner();
+                    owner.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB,
+                            false, false, false, false));
+                    layout(fixture.dialog);
+                    Node focused = fixture.dialog.getScene().getFocusOwner();
+                    assertInstanceOf(TextField.class, focused, "Tab " + step + " reaches the next field");
+                    assertNotSame(owner, focused);
+                    Bounds field = focused.localToScene(focused.getBoundsInLocal());
+                    Bounds window = scroller.localToScene(scroller.getBoundsInLocal());
+                    assertTrue(field.getMinY() >= window.getMinY() - 1 && field.getMaxY() <= window.getMaxY() + 1,
+                            "Field " + step + " is scrolled into view: " + field + " in " + window);
+                });
+            }
+            onFx(() -> assertTrue(scroller.getVvalue() > 0.9, "vvalue=" + scroller.getVvalue()));
+        } finally {
+            close(fixture);
+        }
+    }
+
+    @Test
+    void galleryPreviewWithLongDetailsStaysOnScreenAndScrolls() {
+        var fixture = open();
+        try {
+            onFx(() -> {
+                String details = "A long description of this photo. ".repeat(600);
+                fixture.view.setText("root = ImageGallery([{src: \"\", alt: \"Photo\", details: \""
+                        + details + "\"}])");
+                fixture.view.flush();
+                fixture.view.getScene().getRoot().applyCss();
+                fixture.view.getScene().getRoot().layout();
+                Node tile = ((Parent) fixture.view.lookup(".openui-image-gallery")).getChildrenUnmodifiable().get(0);
+                tile.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER,
+                        false, false, false, false));
+                fixture.dialog = newStage(fixture.before);
+            });
+            settle(fixture);
+            onFx(() -> {
+                assertTrue(fixture.dialog.getHeight() <= Screen.getPrimary().getVisualBounds().getHeight(),
+                        "height=" + fixture.dialog.getHeight());
+                ScrollPane scroller = (ScrollPane) fixture.root().lookup(".openui-dialog-scroll");
+                assertTrue(scroller.getContent().getLayoutBounds().getHeight()
+                        > scroller.getViewportBounds().getHeight() + 100);
+            });
+        } finally {
+            close(fixture);
+        }
+    }
+
+    @Test
+    void aUrlCutOffByTheEndOfTheStreamIsNeverRequested() {
+        withLoader(attempted -> {
+            for (String program : new String[]{
+                    "root = Stack([Image(\"alt\",\"https://exam",
+                    "root = Stack([Image(\"alt\",'https://exam",
+                    "root = Stack([Image(\"alt\",\"https:\\/\\/exam",
+                    "root = Stack([Image(\"alt\", \"https://example.com/\" + \"pa",
+                    "root = Stack([a])\na = Image(\"alt\", $u)\n$u = \"https://exam",
+                    "root = Stack([a])\na = ImageBlock(\"https://exam",
+                    "```openui\nroot = Stack([Image(\"alt\",\"https://exam\n",
+            }) {
+                OpenUIView view = stream(program);
+                assertTrue(view.isIncomplete(), program);
+                assertEquals(List.of(), attempted, program);
+                assertNotNull(view.lookup(".openui-image-placeholder"), program);
+            }
+        });
+    }
+
+    @Test
+    void completeUrlsStillLoadWhenSomethingElseWasCutOff() {
+        withLoader(attempted -> {
+            stream("root = Stack([Image(\"a\",\"https://example.com/a.png\"), Image(\"b\",\"https://exam");
+            assertEquals(List.of("https://example.com/a.png"), attempted);
+
+            attempted.clear();
+            ComponentSupport.clearImageCache();
+            stream("root = Stack([Image(\"a\",\"https://example.com/png\"), TextContent(\"png");
+            assertEquals(List.of("https://example.com/png"), attempted);
+
+            // The quote closed, so the URL is whole even though the call never did.
+            attempted.clear();
+            ComponentSupport.clearImageCache();
+            stream("root = Stack([Image(\"a\",\"https://example.com/b.png\"");
+            assertEquals(List.of("https://example.com/b.png"), attempted);
+
+            // The same frame loads once the whole program arrives.
+            attempted.clear();
+            ComponentSupport.clearImageCache();
+            OpenUIView view = stream("root = Image(\"a\",\"https://exam");
+            Node frame = view.lookup(".openui-image-frame");
+            view.setText("root = Image(\"a\",\"https://exam\")");
+            view.flush();
+            assertSame(frame, view.lookup(".openui-image-frame"));
+            assertEquals(List.of("https://exam"), attempted);
+        });
+    }
+
+    private static OpenUIView stream(String program) {
+        OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+        view.push(program);
+        view.flush();
+        view.finish();
+        view.flush();
+        return view;
+    }
+
+    private static void withLoader(java.util.function.Consumer<List<String>> test) {
+        FxTestSupport.runOnFxAndWait(() -> {
+            List<String> attempted = new ArrayList<>();
+            ComponentSupport.clearImageCache();
+            ComponentSupport.setImageLoader(url -> {
+                attempted.add(url);
+                return new WritableImage(8, 8);
+            });
+            try {
+                test.accept(attempted);
+            } finally {
+                ComponentSupport.setImageLoader(null);
+                ComponentSupport.clearImageCache();
+            }
+        });
+    }
+
+    private static final class Fixture {
+        OpenUIView view;
+        Stage host;
+        Stage dialog;
+        Set<Window> before;
+
+        Parent root() {
+            return dialog.getScene().getRoot();
+        }
+    }
+
+    private static Fixture open() {
+        return read(() -> {
+            Fixture fixture = new Fixture();
+            fixture.view = new OpenUIView(StandardLibrary.load(), registry);
+            fixture.host = new Stage();
+            fixture.host.setScene(new Scene(fixture.view, 800, 600));
+            fixture.host.show();
+            fixture.before = Set.copyOf(Window.getWindows());
+            return fixture;
+        });
+    }
+
+    private static void close(Fixture fixture) {
+        onFx(() -> {
+            fixture.view.reset();
+            fixture.view.flush();
+            for (Window window : List.copyOf(Window.getWindows())) {
+                if (window instanceof Stage stage && !fixture.before.contains(window)) stage.close();
+            }
+            fixture.host.close();
+        });
+    }
+
+    private static void onFx(Runnable task) {
+        FxTestSupport.runOnFxAndWait(task);
+    }
+
+    private static <T> T read(Supplier<T> supplier) {
+        AtomicReference<T> value = new AtomicReference<>();
+        onFx(() -> value.set(supplier.get()));
+        return value.get();
+    }
+
+    /** A resized window reaches its scene on a later pulse, so wait until the two agree. */
+    private static void settle(Fixture fixture) {
+        int stable = 0;
+        for (int attempt = 0; attempt < 200 && stable < 3; attempt++) {
+            boolean agreed = read(() -> {
+                Scene scene = fixture.dialog.getScene();
+                boolean matches = Math.abs(scene.getHeight() + scene.getY() - fixture.dialog.getHeight()) <= 2;
+                layout(fixture.dialog);
+                return matches;
+            });
+            stable = agreed ? stable + 1 : 0;
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+        }
+        assertEquals(3, stable, "Dialog never settled");
+    }
+
+    private static Stage newStage(Set<Window> before) {
+        return Window.getWindows().stream()
+                .filter(w -> w instanceof Stage && !before.contains(w) && w.isShowing())
+                .map(Stage.class::cast).findFirst().orElseThrow();
+    }
+
+    private static void layout(Stage stage) {
+        // Twice: a virtualized stack measures offscreen rows in the first pass.
+        for (int i = 0; i < 2; i++) {
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            stage.getScene().snapshot(null);
+        }
+    }
+
+    private static <T extends Node> List<T> all(Node root, Class<T> type) {
+        List<T> out = new ArrayList<>();
+        if (type.isInstance(root)) out.add(type.cast(root));
+        if (root instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) out.addAll(all(child, type));
+        }
+        return out;
+    }
+}

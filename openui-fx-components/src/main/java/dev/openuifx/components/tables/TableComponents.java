@@ -8,6 +8,7 @@ import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.PlotterMotion;
+import dev.openuifx.components.support.SidewaysScroller;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -157,7 +158,7 @@ public final class TableComponents {
             state.pager.setAlignment(Pos.CENTER_RIGHT);
             state.pager.getChildren().addAll(state.prevBtn, state.pageInfo, state.nextBtn);
 
-            wrapper.getChildren().addAll(state.grid, state.pager);
+            wrapper.getChildren().addAll(new SidewaysScroller(state.grid), state.pager);
             wrapper.getProperties().put("openui.table.state", state);
             update(wrapper, node, ctx);
             PlotterMotion.animateEntrance(wrapper, ctx);
@@ -501,7 +502,7 @@ public final class TableComponents {
             HBox footer = new HBox(8, addRowBtn, state.statusLbl, spacer, saveBtn);
             footer.setAlignment(Pos.CENTER_LEFT);
 
-            wrapper.getChildren().addAll(state.grid, footer);
+            wrapper.getChildren().addAll(new SidewaysScroller(state.grid), footer);
             wrapper.getProperties().put("openui.editable.state", state);
             update(wrapper, node, ctx);
             PlotterMotion.animateEntrance(wrapper, ctx);

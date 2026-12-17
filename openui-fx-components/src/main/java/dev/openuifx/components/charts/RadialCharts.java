@@ -8,6 +8,7 @@ import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
 import dev.openuifx.components.support.ComponentFonts;
 import dev.openuifx.components.support.ComponentSupport;
+import dev.openuifx.components.support.ScaleToWidthPane;
 import dev.openuifx.components.support.PlotterMotion;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -59,9 +60,7 @@ public final class RadialCharts {
             box.setAlignment(Pos.CENTER);
 
             Canvas canvas = new Canvas(380, 260);
-            StackPane holder = new StackPane(canvas);
-            holder.setMinHeight(240);
-            holder.setPrefHeight(260);
+            ScaleToWidthPane holder = new ScaleToWidthPane(canvas);
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
             VBox body = new VBox(6, holder, legend);
             body.setAlignment(Pos.CENTER);
@@ -251,7 +250,7 @@ public final class RadialCharts {
             } else {
                 Canvas canvas = new Canvas(300, "semicircular".equals(appearance) ? 175 : 220);
                 FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
-                VBox body = new VBox(8, canvas, legend);
+                VBox body = new VBox(8, new ScaleToWidthPane(canvas), legend);
                 body.setAlignment(Pos.CENTER);
                 box.getChildren().add(0, body);
                 box.getProperties().put("openui.pie.canvas", canvas);
@@ -397,7 +396,7 @@ public final class RadialCharts {
 
             Canvas canvas = new Canvas(280, 220);
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
-            VBox body = new VBox(8, canvas, legend);
+            VBox body = new VBox(8, new ScaleToWidthPane(canvas), legend);
             body.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);

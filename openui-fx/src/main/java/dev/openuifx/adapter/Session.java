@@ -77,6 +77,8 @@ public final class Session {
     /** Whether the parser reported the current program as incomplete. */
     public boolean incomplete() { return result() != null && result().getMeta().getIncomplete(); }
 
+    boolean truncated(String value) { return program.truncated(value); }
+
     private void endPrograms() {
         epoch++;
         actionErrors.clear();

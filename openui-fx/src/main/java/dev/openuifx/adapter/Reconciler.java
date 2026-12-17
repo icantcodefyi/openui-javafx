@@ -143,6 +143,7 @@ final class Reconciler {
             return Reconciler.this.render(child, fields);
         }
         public boolean isStreaming() { return session.streaming(); }
+        public boolean isTruncated(String value) { return session.truncated(value); }
         public FormScope form() { return fields; }
         public Theme theme() { return session.theme; }
         public void dispatch(ActionRef action) {

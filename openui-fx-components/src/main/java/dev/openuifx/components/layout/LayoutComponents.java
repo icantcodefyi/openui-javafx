@@ -7,6 +7,7 @@ import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
+import dev.openuifx.components.support.BoundedDialog;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
@@ -816,6 +817,7 @@ public final class LayoutComponents {
         final VBox sheet = new VBox(14);
         final Label titleLbl = new Label();
         final VBox contentBox = new VBox(12);
+        final ScrollPane scroller = BoundedDialog.scroller(contentBox);
         Binding openBinding;
         RenderContext lastCtx;
         String lastTitle = "";
@@ -849,7 +851,13 @@ public final class LayoutComponents {
             header.setAlignment(Pos.CENTER_LEFT);
             Separator sep = new Separator();
             AccessibilitySupport.markDecorative(sep);
-            state.sheet.getChildren().addAll(header, sep, state.contentBox);
+            state.sheet.getChildren().addAll(header, sep, state.scroller);
+            // Content can also grow between renders, e.g. a tab switch or a loaded image.
+            state.contentBox.layoutBoundsProperty().addListener((obs, old, bounds) -> {
+                if (state.dialogStage != null && bounds.getHeight() > old.getHeight()) {
+                    BoundedDialog.fit(state.dialogStage, false);
+                }
+            });
 
             state.windowListener = (obs, oldWin, newWin) -> onWindowChanged(anchor, state, newWin);
             anchor.sceneProperty().addListener((obs, oldScene, newScene) -> onSceneChanged(anchor, state, oldScene, newScene));
@@ -896,6 +904,7 @@ public final class LayoutComponents {
                     openModal(anchor, state, title, ctx);
                 } else if (state.dialogStage != null) {
                     state.dialogStage.setTitle(title);
+                    BoundedDialog.fit(state.dialogStage, false);
                 }
             } else if (state.showing
                     || (state.dialogStage != null && state.dialogStage.isShowing())
@@ -989,6 +998,7 @@ public final class LayoutComponents {
                     }
                 });
                 stage.setScene(modalScene);
+                BoundedDialog.revealFocus(modalScene, state.scroller);
                 stage.setOnCloseRequest(e -> closeModal(anchor, state));
                 state.dialogStage = stage;
                 state.dialogWrapper = wrapper;
@@ -998,7 +1008,9 @@ public final class LayoutComponents {
             syncModalThemeAndStyles(anchor, state, ctx);
             state.dialogStage.setTitle(title);
             if (!state.dialogStage.isShowing()) {
+                state.scroller.setVvalue(0);
                 state.dialogStage.show();
+                BoundedDialog.fit(state.dialogStage, true);
             }
         }
 
