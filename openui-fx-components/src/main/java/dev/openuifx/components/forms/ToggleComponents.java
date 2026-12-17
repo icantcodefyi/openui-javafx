@@ -93,6 +93,7 @@ public final class ToggleComponents {
         final ToggleGroup radios = new ToggleGroup();
         String selected;
         boolean mounted;
+        boolean checksRules;
 
         @Override Object resolveEdit(Object value) {
             // A row's path is stable while its name (or radio value) streams in.
@@ -118,7 +119,9 @@ public final class ToggleComponents {
             if (syncing) return;
             edited.add(name);
             values.put(name, checked);
-            edit(new LinkedHashMap<>(values));
+            // react-ui checks a CheckBoxGroup on each change. A SwitchGroup takes no rules.
+            if (checksRules) commit(new LinkedHashMap<>(values));
+            else edit(new LinkedHashMap<>(values));
         }
     }
 
@@ -134,12 +137,13 @@ public final class ToggleComponents {
             VBox box = new VBox(kind == Kind.SWITCH ? 8 : 6);
             box.getStyleClass().add("openui-choice-group");
             GroupState state = new GroupState();
+            state.checksRules = kind != Kind.SWITCH;
             box.getProperties().put(kind, state);
             if (kind == Kind.RADIO) {
                 state.radios.selectedToggleProperty().addListener((obs, old, next) -> {
                     if (state.syncing || next == null) return;
                     state.selected = String.valueOf(next.getUserData());
-                    state.edit(state.selected);
+                    state.commit(state.selected);
                 });
             }
             update(box, node, ctx);

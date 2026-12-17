@@ -67,12 +67,12 @@ public final class DatePickerComponents {
                 Map<String, Object> val = new LinkedHashMap<>();
                 val.put("from", state.from.getValue() != null ? state.from.getValue().toString() : null);
                 val.put("to", state.to.getValue() != null ? state.to.getValue().toString() : null);
-                state.edit(val);
+                state.commit(val);
             };
             state.from.valueProperty().addListener((obs, o, n) -> {
                 if (state.syncing) return;
                 if (!state.range) {
-                    state.edit(n != null ? n.toString() : "");
+                    state.commit(n != null ? n.toString() : "");
                     return;
                 }
                 if (n != null && state.to.getValue() != null && n.isAfter(state.to.getValue())) {

@@ -1346,7 +1346,9 @@ final class FuzzRunner {
                         .comparing((Node n) -> Objects.requireNonNullElse(javafx.scene.layout.GridPane.getRowIndex(n), 0))
                         .thenComparing(n -> Objects.requireNonNullElse(javafx.scene.layout.GridPane.getColumnIndex(n), 0)));
                 for (var child : nodes) {
-                    if (child.isVisible() && !(child instanceof Canvas)) children.add(capture(child));
+                    // A validation message comes from the user leaving or committing a field, not from state.
+                    if (child.isVisible() && !(child instanceof Canvas)
+                            && !child.getStyleClass().contains("openui-form-error-row")) children.add(capture(child));
                 }
             }
             return new Tree(node.getClass().getName().replaceAll(".*[.$]", ""), text, value, children);

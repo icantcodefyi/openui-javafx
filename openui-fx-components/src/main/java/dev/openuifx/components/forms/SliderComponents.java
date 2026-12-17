@@ -103,7 +103,12 @@ public final class SliderComponents {
                 if (!state.rangeMode && !state.syncing) {
                     state.editedSingle = true;
                     state.edit(List.of(v));
+                    // react-ui checks a slider when the value is committed: on release, or each key step.
+                    if (!state.slider.isValueChanging()) state.validate();
                 }
+            });
+            state.slider.valueChangingProperty().addListener((obs, was, changing) -> {
+                if (!changing && !state.rangeMode && !state.syncing) state.validate();
             });
 
             state.rangeSlider = new RangeSliderControl();
@@ -113,7 +118,11 @@ public final class SliderComponents {
                 if (state.rangeMode && !state.syncing) {
                     state.editedSingle = false;
                     state.edit(List.of(lo, hi));
+                    if (!state.rangeSlider.isDragging()) state.validate();
                 }
+            });
+            state.rangeSlider.setOnValuesCommitted(() -> {
+                if (state.rangeMode && !state.syncing) state.validate();
             });
 
             state.trackSlot = new StackPane(state.slider);
@@ -290,6 +299,7 @@ public final class SliderComponents {
         private double highValue = 75;
         private ActiveThumb dragging;
         private BiConsumer<Double, Double> onValuesChanged;
+        private Runnable onValuesCommitted;
 
         public RangeSliderControl() {
             getStyleClass().add("openui-range-slider");
@@ -331,13 +341,26 @@ public final class SliderComponents {
                 applyDragValue(dragging, xToValue(e.getX()));
                 e.consume();
             });
-            setOnMouseReleased(e -> {
-                dragging = null;
-            });
+            setOnMouseReleased(e -> release());
         }
 
         public void setOnValuesChanged(BiConsumer<Double, Double> callback) {
             this.onValuesChanged = callback;
+        }
+
+        /**
+         * Runs when a drag or click on the track ends, the point where react-ui commits a slider value.
+         *
+         * @param callback the action, or {@code null}
+         */
+        public void setOnValuesCommitted(Runnable callback) {
+            this.onValuesCommitted = callback;
+        }
+
+        private void release() {
+            boolean wasDragging = dragging != null;
+            dragging = null;
+            if (wasDragging && onValuesCommitted != null) onValuesCommitted.run();
         }
 
         public double getLowValue() { return lowValue; }
@@ -496,7 +519,7 @@ public final class SliderComponents {
                     e.consume();
                 });
                 setOnMouseReleased(e -> {
-                    dragging = null;
+                    release();
                     e.consume();
                 });
                 setOnKeyPressed(e -> {

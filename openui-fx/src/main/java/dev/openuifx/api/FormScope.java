@@ -52,12 +52,29 @@ public interface FormScope {
     void setValue(String field, Object value);
 
     /**
-     * Returns the validation message from the last submit attempt.
+     * Returns the validation message from the last check of a field: a submit attempt, or
+     * {@link #validateField(String)} when the field lost focus or a choice was committed.
      *
      * @param field field name
      * @return the message, or {@code null} if the field is valid or was not checked
      */
     String error(String field);
+
+    /**
+     * Checks one field against its registered rules now and shows or clears its message, as
+     * react-ui does when an {@code Input} loses focus or a {@code Select} value is committed.
+     * Outside a form, and for a field without rules, this does nothing.
+     *
+     * @param field field name
+     */
+    default void validateField(String field) {}
+
+    /**
+     * Hides a field's validation message until the next check, as when the user focuses it.
+     *
+     * @param field field name
+     */
+    default void clearError(String field) {}
 
     /**
      * Registers a field and its validation rules for this frame.

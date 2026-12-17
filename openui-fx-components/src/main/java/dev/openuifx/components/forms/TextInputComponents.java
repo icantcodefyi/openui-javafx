@@ -43,6 +43,11 @@ public final class TextInputComponents {
                 storeText = text;
                 edit(text);
             });
+            // react-ui clears the message on focus and checks the rules on blur.
+            control.focusedProperty().addListener((obs, was, focused) -> {
+                if (focused) clearError();
+                else validate();
+            });
         }
 
         void sync(TextInputControl control, UINode node, RenderContext ctx) {
