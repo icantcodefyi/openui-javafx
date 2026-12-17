@@ -35,7 +35,7 @@ final class FuzzRunner {
     static final boolean TRACE = Boolean.getBoolean("fuzz.trace");
     static final long CASE_TIMEOUT_S = Long.getLong("fuzz.caseTimeoutSeconds", 120);
 
-    /** Invariant names, as numbered in docs/fuzzing.md. */
+    /** Invariant names, as numbered in docs/streaming-report.md. */
     static final String EXCEPTION = "1-exception", RENDER_ERROR = "1-render-error", STALL = "1-stall",
             DRAFT = "2-draft-lost", FOCUS = "3-focus-lost", SELECTION = "3-selection-moved", TREE = "4-final-tree",
             ACTION = "5-truncated-action", LISTENER = "6-listener", PASSWORD = "7-password-exposed";
@@ -99,6 +99,8 @@ final class FuzzRunner {
         Map<String, Object> flushedState;
         Map<String, Object> userValues = new HashMap<>();
         final Set<String> hostSinceFlush = new HashSet<>();
+        /** Per group path, the items the user toggled and a host set while the group streamed. */
+        final Map<String, Set<String>> toggled = new HashMap<>();
         /** Host values set since the last flush, which apply at the next one. */
         final Map<String, Object> queuedHost = new LinkedHashMap<>();
         boolean userEditPending, hiddenEdits, passive = true, finished, compared, firstFlush = true;
@@ -137,8 +139,9 @@ final class FuzzRunner {
             if (changed.isEmpty()) return false;
             for (var path : changed) {
                 Object value = at(snapshot, path);
-                boolean derived = expects.values().stream().anyMatch(e -> same(value, e.value)
-                        || e.value instanceof Map<?, ?> m && m.containsKey("value") && same(value, m.get("value"))
+                // Items that streamed in after the edit may extend the user's value.
+                boolean derived = expects.values().stream().anyMatch(e -> covers(value, e.value)
+                        || e.value instanceof Map<?, ?> m && m.containsKey("value") && covers(value, m.get("value"))
                         || e.typed != null && deepContains(value, e.typed));
                 if (!derived) return false;
             }
@@ -215,6 +218,13 @@ final class FuzzRunner {
                 hostWrites.add(new int[]{step});
                 hostSinceFlush.addAll(values.keySet());
                 queuedHost.putAll(values);
+                values.forEach((key, value) -> {
+                    if (!(value instanceof Map<?, ?> m)) return;
+                    if (key.startsWith("$") || m.containsKey("value")) toggled.computeIfAbsent(key, k -> new HashSet<>()).addAll(items(m));
+                    else m.forEach((field, v) -> {
+                        if (v instanceof Map<?, ?> f) toggled.computeIfAbsent(key + "/" + field, k -> new HashSet<>()).addAll(items(f));
+                    });
+                });
                 // New row ids remount the rows of a table, focused cell included.
                 if (values.values().stream().anyMatch(v -> v instanceof Boolean || hasRows(v))) passive = false;
                 anchored.clear();
@@ -232,6 +242,24 @@ final class FuzzRunner {
                 if ((mask >>> (i++ % 62) & 1) != 0) result.put(entry.getKey(), mutate(entry.getValue(), random));
             }
             if ((mask & (1L << 62)) != 0) result.put("$fuzz", FuzzProgram.TEXT[random.nextInt(FuzzProgram.TEXT.length)]);
+            return result;
+        }
+
+        /** Item names of a group value, wrapped in {value: ...} or not. */
+        static Set<String> items(Map<?, ?> value) {
+            Object inner = value.containsKey("value") ? value.get("value") : value;
+            var names = new HashSet<String>();
+            if (inner instanceof Map<?, ?> m) m.keySet().forEach(k -> names.add(String.valueOf(k)));
+            return names;
+        }
+
+        /** A group value narrowed to the given items. Other values are returned unchanged. */
+        static Object restrict(Object value, Set<String> items) {
+            if (value instanceof Map<?, ?> m && m.size() == 1 && m.get("value") instanceof Map<?, ?> inner)
+                return Map.of("value", restrict(inner, items));
+            if (!(value instanceof Map<?, ?> m) || !m.values().stream().allMatch(v -> v instanceof Boolean)) return value;
+            var result = new LinkedHashMap<String, Object>();
+            m.forEach((k, v) -> { if (items.contains(String.valueOf(k))) result.put(String.valueOf(k), v); });
             return result;
         }
 
@@ -379,8 +407,16 @@ final class FuzzRunner {
             for (var path : changed) {
                 Object value = at(after, path);
                 userValues.put(String.join("/", path), value);
+                Object expected = value;
+                if (streaming && target != null && target.getUserData() instanceof String item) {
+                    // A choice edited while its group streams: siblings still showing a streamed
+                    // default follow later defaults. Hold only the items the user or a host set.
+                    var set = toggled.computeIfAbsent(String.join("/", path), k -> new HashSet<>());
+                    set.add(item);
+                    expected = restrict(value, set);
+                }
                 boolean typedHere = key != null && value != null && deepContains(value, typed);
-                expects.put(path, new Expect(path, value, step, guard(text, path), counts,
+                expects.put(path, new Expect(path, expected, step, guard(text, path), counts,
                         typedHere ? key : null, typedHere ? typed : null, at(queuedHost, path),
                         target != null ? componentKey(target) : null, new java.lang.ref.WeakReference<>(typedNode)));
             }
@@ -578,7 +614,8 @@ final class FuzzRunner {
         static String movedToBinding(Map<String, Object> state, Object actual, Object expected) {
             // The field's own entry may keep an older value once a binding takes over.
             if (!(expected instanceof Map<?, ?> entry) || !entry.containsKey("value")) return null;
-            return state.entrySet().stream().filter(e -> e.getKey().startsWith("$") && same(e.getValue(), entry.get("value")))
+            return state.entrySet().stream().filter(e -> e.getKey().startsWith("$") && entry.get("value") != null
+                            && covers(e.getValue(), entry.get("value")))
                     .map(Map.Entry::getKey).findFirst().orElse(null);
         }
 
@@ -791,8 +828,8 @@ final class FuzzRunner {
                 freshStage.show();
                 fresh.setToolProvider((tool, args) -> CompletableFuture.completedFuture(response(tool, args)));
                 fresh.setDark(view.getTheme().dark());
-                fresh.push(text);
-                fresh.finish();
+                // finish() must converge to what setText() of the whole program renders.
+                fresh.setText(text);
                 fresh.flush();
                 fresh.setState(state);
                 for (int i = 0; i < 3; i++) {

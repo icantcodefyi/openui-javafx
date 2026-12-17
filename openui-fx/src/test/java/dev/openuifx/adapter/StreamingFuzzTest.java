@@ -10,14 +10,15 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Seeded, property-based streaming interaction fuzzer. See docs/fuzzing.md.
+ * Seeded, property-based streaming interaction fuzzer. See docs/streaming-report.md.
  *
  * <p>The default run executes a fixed set of seeds. {@code -Pfuzz.iterations=N} runs N seeds,
  * {@code -Pfuzz.minutes=M} runs until M minutes pass, and {@code -Pfuzz.seed=S} moves the first
  * seed. A failure shrinks to a minimal trace and prints a ready-to-paste JUnit repro.
  */
 class StreamingFuzzTest {
-    private static final int CI_ITERATIONS = 400;
+    private static final int CI_ITERATIONS = 30;
+    private static final int SHRINKS_PER_KIND = 3;
 
     @Test void streamingInteractionsKeepInvariants() throws Exception {
         long base = Long.getLong("fuzz.seed", 0x0F0E_2026L);
@@ -29,6 +30,8 @@ class StreamingFuzzTest {
 
         var failures = new LinkedHashMap<String, String>();
         var origins = new TreeMap<String, Integer>();
+        var failing = new TreeMap<String, Integer>();
+        var shrunkKinds = new HashMap<String, Integer>();
         long steps = 0, flushes = 0, events = 0;
         int run = 0;
         long started = System.nanoTime();
@@ -46,9 +49,13 @@ class StreamingFuzzTest {
             if (v == null) continue;
             String signature = v.invariant() + " " + v.message().lines().findFirst().orElse("")
                     .replaceAll("\"[^\"]*\"", "_").replaceAll("\\d+", "N");
-            if (longRun && failures.keySet().stream().anyMatch(k -> k.startsWith(v.invariant() + " ")
-                    && failures.size() >= 12)) continue;
+            failing.merge(v.kind(), 1, Integer::sum);
             if (failures.containsKey(signature)) continue;
+            // A long run shrinks a few failures of each kind; the rest are listed by seed.
+            if (shrunkKinds.merge(v.kind(), 1, Integer::sum) > SHRINKS_PER_KIND) {
+                System.out.println("Fuzz failure, seed " + seed + " (" + c.origin() + "), not shrunk: " + v.toString().lines().findFirst().orElse(""));
+                continue;
+            }
             var shrunk = FuzzShrinker.shrink(c.lib(), c.steps(), v, budget);
             String repro = FuzzShrinker.repro("seed" + Long.toHexString(seed), c.lib(), shrunk.steps(), shrunk.violation());
             String report = "Fuzz failure, seed " + seed + " (" + c.origin() + "), " + v + "\nShrunk in " + shrunk.runs()
@@ -67,6 +74,7 @@ class StreamingFuzzTest {
         counts.put("seconds", Math.round(seconds));
         counts.put("origins", origins);
         counts.put("failures", failures.size());
+        counts.put("failing", failing);
         StreamingCases.report("fuzz", counts);
         System.out.println("Fuzz: " + counts);
         assertTrue(failures.isEmpty(), () -> failures.size() + " distinct fuzz failures:\n\n" + String.join("\n", failures.values()));

@@ -8,7 +8,7 @@ import static dev.openuifx.adapter.FuzzStep.*;
 
 /**
  * Minimized traces found by {@link StreamingFuzzTest}, one per bug. Each replays the shrunk
- * program, chunks and events and checks every invariant after every flush. See docs/fuzzing.md.
+ * program, chunks and events and checks every invariant after every flush. See docs/streaming-report.md.
  */
 class StreamingFuzzRegressionTest {
     /** Typing a non-date into a DatePicker editor threw DateTimeParseException when focus moved on. */

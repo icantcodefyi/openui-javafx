@@ -30,7 +30,7 @@ tasks.test {
     inputs.file(rootProject.file("tools/upstream-diff/prefixes.jsonl.gz"))
     val reports = rootProject.layout.buildDirectory.dir("reports")
     systemProperty("streamReports", reports.get().asFile)
-    // Long fuzz runs: -Pfuzz.iterations=N, -Pfuzz.minutes=M, -Pfuzz.seed=S (see docs/fuzzing.md).
+    // Long fuzz runs: -Pfuzz.iterations=N, -Pfuzz.minutes=M, -Pfuzz.seed=S (see docs/streaming-report.md).
     for (name in listOf("fuzz.iterations", "fuzz.minutes", "fuzz.seed", "fuzz.stallMs", "fuzz.shrinkBudget", "fuzz.only", "fuzz.trace"))
         providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
     for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff", "fuzz"))
