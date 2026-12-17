@@ -213,7 +213,8 @@ public final class Session {
             members.addAll(cycle);
             problems.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
                     "Reference cycle: " + String.join(" → ", cycle), cycle.get(0), null, null, null,
-                    "Each of these statements needs itself to resolve, so none renders. Break the cycle.", null));
+                    "Each of these statements needs itself to resolve, so the reference that closes the cycle"
+                            + " resolves to nothing. Break the cycle.", null));
         }
         unresolved = reported.stream().filter(name -> !members.contains(name)).sorted().toList();
         cyclic = List.copyOf(members);

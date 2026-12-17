@@ -11,11 +11,13 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LanguageRulesTest {
-    private static Object root(String source) {
+    private static Canonical canonical(String source) {
         var program = new Program(Catalog.forRenderer(StandardLibrary.load()));
         program.set(source);
-        return new Canonical(program.result()).root;
+        return new Canonical(program.result());
     }
+
+    private static Object root(String source) { return canonical(source).root; }
 
     private static Object props(Object element) { return Fixtures.dict(element).get("props"); }
 
@@ -63,6 +65,54 @@ class LanguageRulesTest {
         var stack = props(root("root = Stack([TextContent(\"\" + @Count([a, b]))])\na = 1"));
         var text = props(((List<?>) Fixtures.dict(stack).get("children")).get(0));
         assertEquals("1", Fixtures.dict(text).get("text"));
+    }
+
+    private static String text(Object element) { return (String) Fixtures.dict(props(element)).get("text"); }
+
+    @Test void countOmitsReferenceThatClosesCycle() {
+        // §2.3: a reference that closes a cycle is unresolved at that point, so it is left out of a
+        // computed array like a missing name. TypeScript lang-core 1.3.0 keeps it as null and counts 2.
+        var program = new Program(Catalog.forRenderer(StandardLibrary.load()));
+        program.set("root = TextContent(\"\" + (@Count([root,1])))");
+        assertEquals("1", text(new Canonical(program.result()).root));
+        assertEquals(List.of("root"), program.result().getMeta().getUnresolved());
+        assertTrue(program.result().getMeta().getErrors().isEmpty());
+
+        // Only the direct entry goes. A component holding it, and an explicit null, still count.
+        assertEquals("1", text(root("root = TextContent(\"\" + @Count([root, 1]))")));
+        assertEquals("2", text(root("root = TextContent(\"\" + @Count([root, null, 1]))")));
+        assertEquals("2", text(root("root = TextContent(\"\" + @Count([Stack([root]), 1]))")));
+        // Through a statement: a and root both close the cycle inside b.
+        var stack = props(root("root = Stack([a])\na = TextContent(\"\" + @Count(b))\nb = [a, root, 2]"));
+        assertEquals("1", text(((List<?>) Fixtures.dict(stack).get("children")).get(0)));
+
+        // The same while streaming, before the end signal.
+        var streaming = new Program(Catalog.forRenderer(StandardLibrary.load()));
+        streaming.push("root = TextContent(\"\" + (@Count([root,1])))\n");
+        assertEquals("1", text(new Canonical(streaming.result()).root));
+    }
+
+    @Test void computedArraysKeepComponentsAsTheReferenceDoes() {
+        // TypeScript lang-core 1.3.0 and react-lang 1.3.0 give 2 for each of these. §8.4 keeps an unknown
+        // component in a computed expression for its error and does not check the props of a library
+        // component there, so neither is left out (docs/spec-compatibility.md).
+        var unknown = canonical("root = TextContent(\"\" + (@Count([Unknown(),null])))");
+        assertEquals("2", text(unknown.root));
+        assertEquals(List.of(Map.of("source", "parser", "code", "unknown-component", "statementId", "root",
+                "component", "Unknown")), unknown.errors.stream().map(e -> {
+                    var fields = new HashMap<>(e);
+                    fields.values().removeIf(Objects::isNull);
+                    return fields;
+                }).toList());
+        for (String item : List.of("TextContent()", "TextContent(42)")) {
+            var computed = canonical("root = TextContent(\"\" + (@Count([" + item + ",1])))");
+            assertEquals("2", text(computed.root), item);
+            assertEquals(List.of(), computed.errors, item);
+        }
+        // Outside a computed expression the same props are checked.
+        var standalone = canonical("root = TextContent(42)");
+        assertNull(standalone.root);
+        assertEquals(List.of("type-mismatch"), standalone.errors.stream().map(e -> e.get("code")).toList());
     }
 
     @Test void nestedEachShadowsOuterElement() {
@@ -176,7 +226,8 @@ class LanguageRulesTest {
         for (String edge : List.of(
                 "root = Stack([a, b, c])\na = 1 ? 2\n : 3\nb = TextContent(\"x\")\r\nc = Each([1, 2], \"a\", a)\n",
                 "```openui\nroot = Stack([t, u])\n// note\nt = TextContent(\"a\")\nt = TextContent(\"b\")\n```\nu = 1",
-                "root = Stack([x, y])\n  x = Count([1, y])\ny = Steps({steps: [\"a\", null]})\ntrue = 1\nz = $v\n$v = 2"))
+                "root = Stack([x, y])\n  x = Count([1, y])\ny = Steps({steps: [\"a\", null]})\ntrue = 1\nz = $v\n$v = 2",
+                "root = Stack([a, TextContent(\"\" + @Count([root, a, 1]))])\na = TextContent(\"\" + @Count([a, root, b]))\nb = 2"))
             cases.add(Map.entry(edge, standard));
         assertTrue(cases.size() > 60);
         var memo = new LanguageRules.Memo();

@@ -46,6 +46,15 @@ class ContentDiagnosticsTest {
             assertTrue(app.view.getErrors().stream().anyMatch(e -> e.getMessage().equals("Reference cycle: root → root")),
                     app.view.getErrors()::toString);
 
+            // §2.3: the reference that closes the cycle is left out of the computed array, so the count is 1.
+            // The cycle is still reported, as for a cycle that leaves nothing to render.
+            app.load("root = Stack([t])\nt = Text(\"\" + @Count([root, 1]) + @Count([t, null]))");
+            assertEquals("11", ((javafx.scene.control.Label) app.find("t")).getText());
+            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of("root", "t"), app.view.getCyclicReferences());
+            assertEquals(List.of("Reference cycle: root → t → root"), app.view.getErrors().stream()
+                    .map(e -> e.getMessage()).filter(m -> m.startsWith("Reference cycle")).toList());
+
             // Object keys, members and named calls are not references.
             app.load("""
                     root = Stack([a])

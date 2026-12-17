@@ -22,7 +22,7 @@ The table describes tested behavior against the [pinned language specification](
 | Section | Status and scope |
 | --- | --- |
 | §1 Grammar | Grammar fixtures pass. Bare builtins lose their arguments except for `Action` (§1.5). |
-| §2 Program model | Entry and reference fixtures pass. Computed arrays omit unresolved entries (§2.3). |
+| §2 Program model | Entry and reference fixtures pass. Computed arrays omit unresolved entries, including references that close a cycle (§2.3). |
 | §3 Evaluation | Evaluation fixtures pass. Nested loop variables shadow outer bindings in the template (§3.5). Strings, numbers and booleans in a children slot render as text and null renders nothing (§3.2), as the TypeScript renderer prints them. |
 | §4 Streaming | Streaming fixtures pass. The adapter enforces Rule 7 at stream end. |
 | §5 State and forms | State, binding, validation and interaction cases pass. |
@@ -50,16 +50,24 @@ The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/S
 | --- | --- | --- |
 | `[Count([1, 2]), 9]` in a column | §§1.5, 2.3 give `[9]`. The unresolved name is still `Count`. | `[[1, 2], 9]` with `Count` unresolved |
 | `@Count([a, b])` with only `a = 1` defined | §2.3 gives 1. Explicit nulls still count and a later definition restores the omitted entry. | 2 |
+| `root = TextContent("" + (@Count([root,1])))` | §2.3 gives 1. The reference that closes a cycle is unresolved there, so it is left out like a missing name. Rendering starts at `root`, so any reference to `root` in a value statement closes a cycle. Other cycles close where lang-core marks them. `root` is listed as unresolved. At stream end the view also classifies it as cyclic and reports `Reference cycle: root → root`, as for every cycle. | 2, `root` unresolved and no error. lang-core resolves the entry once more before the cycle closes, and keeps each closing reference as null |
 | Nested `@Each` loops binding `"x"` with inner source `x.kids` and template `TextContent(x)` | §3.5 gives `a`, `b`, `c`. The inner source and following sibling use the parent binding. | The first parent object twice and the second once |
 | `LibrarySpec.fromJson(StandardLibrary.spec()).extend().add("Query", definition, "Card.children")` | §1.3 forbids reserved names for components. `add` throws `IllegalArgumentException` naming `Query`, and likewise for `true`, `false`, `null`, `Mutation`, `Action` and the built-in function and action names. | `createLibrary` checks only functions and actions, and `extend` checks no names, so the component is accepted |
 
-The adapter discards balanced argument tokens, removes unresolved direct array references while preserving diagnostic metadata, and renames colliding loop bindings within their templates. The [differential replay](differential-report.md) retains both results for every affected prefix.
+The adapter discards balanced argument tokens, removes unresolved and cycle-closing direct array references while preserving diagnostic metadata, and renames colliding loop bindings within their templates. The [differential replay](differential-report.md) retains both results for every affected prefix.
 
 ### Inherited from lang-core 1.3.0 (written spec differs)
 
 §3.6 checks literal arguments of a custom function when parsing and reports `runtime-error` for arguments known only when the call runs. A reference is not a literal in the grammar, but both the Kotlin and TypeScript 1.3.0 parsers inline a referenced literal statement first. With `x = 5`, `Text(@Upper(x))` therefore reports `type-mismatch` from the parser instead of `runtime-error`. The call evaluates to null either way. OPENUI/FX inherits this, and [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins the observed code. A `$variable` argument reports `runtime-error` as written.
 
 §1.3 says an exponent marker with no digits after it, as in `1e` or `1E-`, is not a usable number, but gives it no value. Both 1.3.0 lexers read it as JavaScript's `+"1e"`, which is NaN. A stream cut at `root = TextContent("Total " + 1e` therefore shows `Total NaN` until the exponent's digits arrive, in TypeScript as in OPENUI/FX, and a batch parse of the same text gives the same. The finished stream equals the batch parse. [IncompleteExponentTest](../openui-fx/src/test/java/dev/openuifx/adapter/IncompleteExponentTest.java) pins the reference's output.
+
+In a computed expression, a component call inside an array stays in the array. [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins these results, which TypeScript `@openuidev/lang-core` 1.3.0 and `@openuidev/react-lang` 1.3.0 give with the standard library.
+
+| Input | TypeScript reference and OPENUI/FX | Written rule |
+| --- | --- | --- |
+| `root = TextContent("" + (@Count([Unknown(),null])))` | `2` with `unknown-component` for `Unknown` | §8.4 says an unknown component in a computed expression stays in the tree for the error to point at, and an explicit `null` is kept. Its general rule that invalid components are left out of arrays in computed expressions would give 1. The specific rule, the reference and OPENUI/FX give 2 |
+| `root = TextContent("" + (@Count([TextContent(),1])))` and the same with `TextContent(42)` | `2` with no diagnostic. A standalone `root = TextContent(42)` reports `type-mismatch` | §8.4 leaves invalid components out of arrays in computed expressions too, which gives 1 with `missing-required` or `type-mismatch`. lang-core checks a call's props only in value positions, and following the rule would mean checking every component call against the schema while evaluating |
 
 Where the Kotlin runtime's public API differs from the TypeScript one, such as mutation results, the ported upstream tests use the Java equivalent. The [lang-core test inventory](upstream-tests/lang-core.md#port-conventions) lists those conventions.
 

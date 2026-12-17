@@ -14,6 +14,10 @@ final class LanguageRules {
     private final Map<String, Statement> definitions;
     private final List<String> lookups = new ArrayList<>();
     private boolean changed;
+    /** Whether the statement being rewritten is a value statement, which rendering reaches from root. */
+    private boolean value;
+    /** Whether a reference to root was left out of an array. */
+    private boolean closedRoot;
     private int variable;
 
     private LanguageRules(Map<String, Statement> definitions) { this.definitions = definitions; }
@@ -49,7 +53,8 @@ final class LanguageRules {
         var rules = new LanguageRules(statements);
         var rewritten = new LinkedHashMap<String, Statement>();
         entries.forEach((id, entry) -> rewritten.put(id, rules.rewrite(id, entry)));
-        if (!removed && !rules.changed) return original;
+        if (!removed && !rules.changed)
+            return closesCycle(original.getMeta(), statements) ? withoutPlaceholders(library, LangInternals.program(original)) : original;
         var meta = original.getMeta();
         // Keep unresolved names even when their array slots were omitted. Discarded arguments
         // contribute neither references nor diagnostics.
@@ -60,27 +65,158 @@ final class LanguageRules {
         if (tail != null && !occursBefore(source, tail.name(), tail.start()))
             partial = new PartialRef(tail.name(), Set.of(rewritten.get(rows.get(rows.size() - 1).id)));
         var after = Parser.INSTANCE.buildResult(rewritten, meta.getIncomplete(), meta.getStatementCount(), library, partial);
-        var corrected = new Meta(meta.getIncomplete(), before.getUnresolved(), after.meta.getOrphaned(),
+        var unresolved = before.getUnresolved();
+        if (rules.closedRoot && !unresolved.contains("root")) {
+            unresolved = new ArrayList<>(unresolved);
+            unresolved.add("root");
+        }
+        var corrected = new Meta(meta.getIncomplete(), unresolved, after.meta.getOrphaned(),
                 meta.getStatementCount(), after.meta.getErrors());
-        return new ParseResult(library, () -> new com.openui.lang.Program(library, after.root, after.rootExpression,
+        boolean cycle = closesCycle(after.meta, rewritten);
+        return new ParseResult(library, () -> new com.openui.lang.Program(library,
+                cycle ? lowered(after.root) : after.root, cycle ? expression(after.rootExpression) : after.rootExpression,
                 corrected, after.stateDeclarations, after.queryStatements, after.mutationStatements));
+    }
+
+    /**
+     * Whether a defined name is unresolved, which only a reference that closes a cycle causes.
+     * Undefined names were already removed from arrays, so most programs skip the walk below.
+     */
+    private static boolean closesCycle(Meta meta, Map<String, Statement> statements) {
+        for (String name : meta.getUnresolved()) if (statements.containsKey(name)) return true;
+        return false;
+    }
+
+    private static ParseResult withoutPlaceholders(Library library, com.openui.lang.Program p) {
+        return new ParseResult(library, () -> new com.openui.lang.Program(library, lowered(p.root),
+                expression(p.rootExpression), p.meta, p.stateDeclarations, p.queryStatements, p.mutationStatements));
+    }
+
+    /**
+     * §2.3: a reference that closes a cycle is unresolved at that point, so as a direct array entry
+     * it is left out. Kotlin 1.3.0 lowers it in an expression to a placeholder that evaluates to null,
+     * and materializes each path separately, so the placeholders mark exactly those references.
+     * Value positions already drop them. Rebuilds only the nodes on the way to a placeholder.
+     */
+    private static Lowered lowered(Lowered node) {
+        if (node instanceof Lowered.Expr e) {
+            var ast = expression(e.ast);
+            return ast == e.ast ? node : new Lowered.Expr(ast);
+        }
+        if (node instanceof LElement element) {
+            var props = (LObj) lowered(element.props);
+            return props == element.props ? node
+                    : new LElement(element.typeName, props, element.statementId, element.componentId, element.partial);
+        }
+        if (node instanceof LObj obj) {
+            var values = lowered(obj.values);
+            return values == obj.values ? node : new LObj(obj.keys, values);
+        }
+        if (node instanceof LArr array) {
+            var items = lowered(array.items);
+            return items == array.items ? node : new LArr(items);
+        }
+        return node;
+    }
+
+    private static Lowered[] lowered(Lowered[] nodes) {
+        Lowered[] out = nodes;
+        for (int i = 0; i < nodes.length; i++) {
+            var next = lowered(nodes[i]);
+            if (next == nodes[i]) continue;
+            if (out == nodes) out = nodes.clone();
+            out[i] = next;
+        }
+        return out;
+    }
+
+    private static AstNode expression(AstNode node) {
+        if (node instanceof AstNode.Arr array) {
+            var elements = array.getElements();
+            List<AstNode> out = null;
+            for (int i = 0; i < elements.size(); i++) {
+                var item = elements.get(i);
+                var next = item instanceof AstNode.Ph ? null : expression(item);
+                if (next != item && out == null) out = new ArrayList<>(elements.subList(0, i));
+                if (out != null && next != null) out.add(next);
+            }
+            return out == null ? node : new AstNode.Arr(out.toArray(AstNode[]::new), false);
+        }
+        if (node instanceof AstNode.Comp call) {
+            var args = call.getArgs().toArray(AstNode[]::new);
+            var newArgs = expressions(args);
+            var mapped = LangInternals.mappedValues(call);
+            var newMapped = mapped == null ? null : expressions(mapped);
+            return newArgs == args && newMapped == mapped ? node : new AstNode.Comp(call.getName(), newArgs,
+                    LangInternals.mappedKeys(call), newMapped, call.isFunctionCall(), call.getComponentId(), false);
+        }
+        if (node instanceof AstNode.Obj obj) {
+            var values = obj.getValues().toArray(AstNode[]::new);
+            var next = expressions(values);
+            return next == values ? node : new AstNode.Obj(obj.getKeys().toArray(String[]::new), next, false);
+        }
+        if (node instanceof AstNode.Member m) {
+            var obj = expression(m.getObj());
+            return obj == m.getObj() ? node : new AstNode.Member(obj, m.getField(), false);
+        }
+        if (node instanceof AstNode.Index i) {
+            var obj = expression(i.getObj());
+            var index = expression(i.getIndex());
+            return obj == i.getObj() && index == i.getIndex() ? node : new AstNode.Index(obj, index, false);
+        }
+        if (node instanceof AstNode.Assign a) {
+            var value = expression(a.getValue());
+            return value == a.getValue() ? node : new AstNode.Assign(a.getTarget(), value, false);
+        }
+        if (node instanceof AstNode.UnaryOp u) {
+            var operand = expression(u.getOperand());
+            return operand == u.getOperand() ? node : new AstNode.UnaryOp(u.getOp(), operand, false);
+        }
+        if (node instanceof AstNode.BinOp b) {
+            var left = expression(b.getLeft());
+            var right = expression(b.getRight());
+            return left == b.getLeft() && right == b.getRight() ? node : new AstNode.BinOp(b.getOp(), left, right, false);
+        }
+        if (node instanceof AstNode.Ternary t) {
+            var cond = expression(t.getCond());
+            var then = expression(t.getThen());
+            var otherwise = expression(t.getOtherwise());
+            return cond == t.getCond() && then == t.getThen() && otherwise == t.getOtherwise() ? node
+                    : new AstNode.Ternary(cond, then, otherwise, false);
+        }
+        return node;
+    }
+
+    private static AstNode[] expressions(AstNode[] nodes) {
+        AstNode[] out = nodes;
+        for (int i = 0; i < nodes.length; i++) {
+            var next = expression(nodes[i]);
+            if (next == nodes[i]) continue;
+            if (out == nodes) out = nodes.clone();
+            out[i] = next;
+        }
+        return out;
     }
 
     /** The statement with the rules applied. Reuses the last rewrite when every definition it looked up is unchanged. */
     private Statement rewrite(String id, Memo.Entry entry) {
         if (entry.rewritten != null && entry.lookups(definitions)) {
             changed |= entry.changed;
+            closedRoot |= entry.closedRoot;
             return entry.rewritten;
         }
-        boolean changedBefore = changed;
+        boolean changedBefore = changed, closedBefore = closedRoot;
         int renamed = variable;
         changed = false;
+        closedRoot = false;
         lookups.clear();
         var s = entry.statement;
+        value = s.kind == Statement.Kind.Value;
         var statement = new Statement(s.kind, id, visit(s.expr, Map.of()), s.tooDeep);
         // Renamed Each bindings are numbered across statements, so only rename-free rewrites are kept.
-        entry.remember(variable == renamed ? statement : null, changed, lookups, definitions);
+        entry.remember(variable == renamed ? statement : null, changed, closedRoot, lookups, definitions);
         changed |= changedBefore;
+        closedRoot |= closedBefore;
         return statement;
     }
 
@@ -189,8 +325,13 @@ final class LanguageRules {
         if (node instanceof AstNode.Arr array) {
             var items = new ArrayList<AstNode>();
             for (var item : array.getElements()) {
+                // Rendering starts at root, so within a value statement a reference to root closes a
+                // cycle and is unresolved there (§2.3). Kotlin 1.3.0 resolves it once more first.
                 if (item instanceof AstNode.Ref ref && !scope.containsKey(ref.getName())
-                        && !defined(ref.getName())) changed = true;
+                        && (!defined(ref.getName()) || value && ref.getName().equals("root"))) {
+                    changed = true;
+                    closedRoot |= ref.getName().equals("root");
+                }
                 else items.add(visit(item, scope));
             }
             return new AstNode.Arr(items.toArray(AstNode[]::new), false);
@@ -317,6 +458,7 @@ final class LanguageRules {
             final boolean removed;
             private Statement rewritten;
             private boolean changed;
+            private boolean closedRoot;
             private String[] names;
             private boolean[] defined;
 
@@ -334,9 +476,11 @@ final class LanguageRules {
                 return true;
             }
 
-            void remember(Statement rewritten, boolean changed, List<String> lookups, Map<String, Statement> definitions) {
+            void remember(Statement rewritten, boolean changed, boolean closedRoot, List<String> lookups,
+                          Map<String, Statement> definitions) {
                 this.rewritten = rewritten;
                 this.changed = changed;
+                this.closedRoot = closedRoot;
                 names = lookups.toArray(String[]::new);
                 defined = new boolean[names.length];
                 for (int i = 0; i < names.length; i++) defined[i] = definitions.containsKey(names[i]);
