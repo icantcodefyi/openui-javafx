@@ -314,4 +314,39 @@ class StreamingFuzzRegressionTest {
                 push("Content(\"x\"), FormControl(\"B\", CheckBoxGroup(\"g"),
                 flush());
     }
+
+    /**
+     * OptionCards redefined from "multiple" to "single" keep the user's last chosen card as the
+     * value. This guards the fuzzer's check: the renderer was right to narrow the list.
+     */
+    @Test void cardsRedefinedAsSingleKeepLastChoice() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([c])\nc = OptionCards(\"n\", \"multiple\", [OptionCard(\"v0\", \"A\")])\nc = OptionCards(\"n\", "),
+                flush(),
+                toggle(0),
+                push("\"single\", [OptionCard(\"v0\", \"A\")])\n"),
+                flush());
+    }
+
+    /**
+     * Unparsed text in a DatePicker editor goes when the editor commits on losing focus, and a
+     * host value that waited for the commit shows, even if focus returns before the next flush.
+     * This guards the fuzzer's check, which judged the text by where focus was at the flush.
+     */
+    @Test void dateDraftGoesWhenEditorBlursAndRefocuses() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("s24 = Form(\"s3\", Buttons([Button(\"\u65e5\u672c\", Act($s0), Url(\"htt\"), @t($s), \"t\")\"End\"),"),
+                push("fc33, FormControl(\"s2\", (\"[])\",])\"s1\", }, $d)in27 = DatePicker(\"s26\", \"s\", null, $d1)\n"
+                        + "ro = Card([s1 s24, RadioGroup(\"e\", [RadioItem(\"s0\"\"\u30c8\","),
+                flush(),
+                pick(2, 343),
+                push(" \"v"),
+                type(2, 2, 0, "a"),
+                setState(map("$s", null, "$d1", " ")),
+                flush(),
+                type(4, 0, 0, "a"),
+                toggle(3),
+                focus(5),
+                flush());
+    }
 }

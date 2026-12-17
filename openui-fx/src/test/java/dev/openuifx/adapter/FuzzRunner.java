@@ -416,6 +416,10 @@ final class FuzzRunner {
                 picker.requestFocus();
                 picker.setValue(LocalDate.of(2026, 1, 1).plusDays(Math.floorMod(p.day(), 365)));
             } else throw new IllegalStateException(String.valueOf(s));
+            // A date editor commits when it loses focus, and unparsed text goes then. Focus that comes
+            // back before the next flush does not bring the text back.
+            anchored.removeIf(a -> a.date && !((Object) control(a.key) instanceof TextInputControl editor
+                    && (editor.isFocused() || editor.getParent().isFocused())));
             var after = view.getState();
             var changed = changes(before, after);
             if (!changed.isEmpty()) userEditPending = true;
@@ -546,6 +550,12 @@ final class FuzzRunner {
                     continue;
                 } else if (startOfRange(actual, e.value)) {
                     // A picker that became a range keeps the picked date as its start.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (narrowedToSingle(actual, e)) {
+                    // A choice group whose own redefinition turned it from multiple to single keeps the
+                    // user's last chosen item, the one value the new control can hold.
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
@@ -783,6 +793,22 @@ final class FuzzRunner {
                 return startOfRange(a.get("value"), e.get("value"));
             return expected instanceof String date && actual instanceof Map<?, ?> range && date.equals(range.get("from"))
                     && range.get("to") == null;
+        }
+
+        /**
+         * The user's list narrowed to its last item, and the group the user edited now renders as
+         * "single". Another control on the same field that only defaults to single does not count.
+         */
+        boolean narrowedToSingle(Object actual, Expect e) {
+            if (e.owner == null || !(inner(e.value) instanceof List<?> list) || list.isEmpty()
+                    || !same(inner(actual), list.get(list.size() - 1))) return false;
+            String field = e.path.get(e.path.size() - 1);
+            for (var entry : rendered.entrySet()) {
+                var ui = entry.getValue();
+                if ((e.owner.equals(ui.key()) || e.owner.startsWith(ui.key() + "#")) && attached(entry.getKey())
+                        && field.equals(ui.props().string("name")) && "single".equals(ui.props().string("type"))) return true;
+            }
+            return false;
         }
 
         /** Equal apart from the values of "id" keys, which differ somewhere. */
