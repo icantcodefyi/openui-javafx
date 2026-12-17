@@ -381,4 +381,19 @@ class StreamingFuzzRegressionTest {
                 finish(),
                 flush());
     }
+
+    /**
+     * Two modals that open in the same frame stack in tree order, while the fresh render opens
+     * the one its state declaration opens first. This guards the fuzzer's check, which compared
+     * the stacking of the modal windows instead of their content.
+     */
+    @Test void modalsOpenedTogetherMatchFreshRender() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$a = false\n$b = true\nroot = Stack([Modal(\"A\", $a, [TextContent(\"a\")]), Modal(\"B\", $b, [TextContent(\"b\")])])\n"),
+                flush(),
+                setState(map("$b", false)),
+                flush(),
+                setState(map("$a", true, "$b", true)),
+                finish());
+    }
 }

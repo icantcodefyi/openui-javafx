@@ -1165,8 +1165,8 @@ final class FuzzRunner {
                     drain();
                     fresh.flush();
                 }
-                var expected = capture(roots(freshStage, fresh));
-                var actual = capture(roots(stage, view));
+                var expected = stacked(capture(roots(freshStage, fresh)));
+                var actual = stacked(capture(roots(stage, view)));
                 if (!expected.equals(actual)) {
                     fail(TREE, "finished tree differs from a fresh render of the final program with the same state\n"
                             + firstDifference(actual, expected, "") + "\nstate: " + state);
@@ -1219,6 +1219,26 @@ final class FuzzRunner {
                 result.add(capture(root));
             }
             return result;
+        }
+
+        /**
+         * The view, then its open modal windows in a fixed order. Windows stack in the order they
+         * opened, and the fresh view opens them in its own order: modals that the program's
+         * defaults open come first, and those the copied state opens come later. So two open
+         * modals may stack differently from the streamed view, with the same content.
+         */
+        static List<Tree> stacked(List<Tree> roots) {
+            var windows = new ArrayList<>(roots.subList(1, roots.size()));
+            windows.sort(Comparator.comparing(Execution::deep));
+            var result = new ArrayList<Tree>(List.of(roots.get(0)));
+            result.addAll(windows);
+            return result;
+        }
+
+        static String deep(Tree tree) {
+            var out = new StringBuilder(tree.toString()).append('[');
+            for (var child : tree.children()) out.append(deep(child)).append(',');
+            return out.append(']').toString();
         }
 
         static Tree capture(Node node) {
