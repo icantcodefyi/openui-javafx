@@ -2,6 +2,7 @@ package dev.openuifx.components;
 
 import dev.openuifx.ChatLibrary;
 import dev.openuifx.api.*;
+import dev.openuifx.components.layout.LayoutComponents;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.support.ViewportVBox;
@@ -76,8 +77,9 @@ public final class ChatComponents {
             var card = (VBox) existing;
             var content = (ViewportVBox) card.getChildren().get(0);
             var sources = (VBox) card.getChildren().get(1);
-            content.setLogicalChildren(node.props().children("children").stream()
-                    .map(ctx::render).filter(java.util.Objects::nonNull).toList());
+            var rendered = node.props().children("children").stream()
+                    .map(ctx::render).filter(java.util.Objects::nonNull).toList();
+            content.setLogicalChildren(LayoutComponents.holdPendingSlots(content, node, "children", rendered, ctx));
             int count = 0;
             for (Object entry : node.props().list("sources")) {
                 if (!(entry instanceof Map<?, ?> source)) continue;

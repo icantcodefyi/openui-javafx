@@ -6,6 +6,7 @@ import javafx.scene.Node;
 import javafx.scene.control.TextInputControl;
 
 import java.net.URI;
+import java.util.List;
 import java.util.function.UnaryOperator;
 
 /** Services the runtime gives every component while rendering. All calls happen on the FX thread. */
@@ -34,6 +35,15 @@ public interface RenderContext {
 
     /** Keep an editor's selection across panel remounts without retaining the editor. */
     default void trackSelection(TextInputControl editor, String part) {}
+
+    /**
+     * While streaming, the entries of the children slot {@code slot} of {@code node} that wait on statements
+     * the stream has not defined yet, in source order. A container can hold their places so content that
+     * arrives later does not push its siblings. Empty when nothing waits and after the stream finishes.
+     */
+    default List<PendingSlot> pendingSlots(UINode node, String slot) {
+        return dev.openuifx.adapter.PendingSlots.find(this, node, slot);
+    }
 
     /** Revision of the last explicit host state update, excluding parser and control writes. */
     default long hostRevision() { return 0; }
