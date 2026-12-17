@@ -17,6 +17,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,9 +47,9 @@ public final class ChoiceComponents {
     private static void syncSelectionState(SelectionState state, Props props, RenderContext ctx, String defaultMode) {
         state.mode = ComponentSupport.str(props, "type", defaultMode).toLowerCase(Locale.ROOT);
         Object existing = state.updateField(props, ctx);
-        if (existing == null && state.hasPendingEdit()) return;
-
-        Object value = existing != null ? existing : props.raw("defaultValue");
+        boolean useDefault = existing == null && !state.hasPendingEdit()
+                && (ctx.form() == null || !ctx.form().hasValue(state.fieldName));
+        Object value = useDefault ? props.raw("defaultValue") : existing;
         state.selected.clear();
         if (value instanceof List<?> list) {
             for (Object item : list) if (item != null) state.selected.add(String.valueOf(item));
@@ -55,7 +57,7 @@ public final class ChoiceComponents {
             state.selected.add(String.valueOf(value));
         }
         // A partial list or string must not become the next frame's stored selection.
-        if (existing == null && !ctx.isStreaming() && !state.selected.isEmpty()) {
+        if (useDefault && !ctx.isStreaming() && !state.selected.isEmpty()) {
             ComponentSupport.writeFieldValue(props, state.fieldName, selectionValue(state), ctx);
         }
     }
@@ -112,17 +114,17 @@ public final class ChoiceComponents {
 
         /** Latest frame's inputs, read by the handlers installed once per chip. */
         private static final class ChipsModel {
-            final List<ChipSlot> slots = new ArrayList<>();
+            Map<String, ChipSlot> slots = new LinkedHashMap<>();
         }
 
         private void renderChips(FlowPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
             ChipsModel model = (ChipsModel) pane.getProperties().computeIfAbsent("openui.chips.model", k -> new ChipsModel());
-            while (model.slots.size() > items.size()) model.slots.remove(model.slots.size() - 1);
+            var next = new LinkedHashMap<String, ChipSlot>();
             List<Node> chips = new ArrayList<>(items.size());
-            for (int i = 0; i < items.size(); i++) {
-                UINode item = items.get(i);
-                if (i == model.slots.size()) model.slots.add(newChip(state, model));
-                ChipSlot slot = model.slots.get(i);
+            for (UINode item : items) {
+                ChipSlot slot = model.slots.get(item.key());
+                if (slot == null) slot = newChip(state, model);
+                next.put(item.key(), slot);
                 AccessibilitySupport.AccessibleHBox chip = slot.chip;
                 slot.value = ComponentSupport.str(item.props(), "value", "");
                 String label = ComponentSupport.str(item.props(), "label", slot.value);
@@ -146,6 +148,7 @@ public final class ChoiceComponents {
                 ComponentSupport.applyStreamingState(chip, ctx);
                 chips.add(chip);
             }
+            model.slots = next;
             refreshChips(state, model);
             ComponentSupport.reconcileNodes(pane.getChildren(), chips);
         }
@@ -169,7 +172,7 @@ public final class ChoiceComponents {
         }
 
         private static void refreshChips(SelectionState state, ChipsModel model) {
-            for (ChipSlot slot : model.slots) {
+            for (ChipSlot slot : model.slots.values()) {
                 boolean selected = state.selected.contains(slot.value);
                 boolean was = slot.chip.getStyleClass().contains("openui-chip-selected");
                 ComponentSupport.setStyleFlag(slot.chip, "openui-chip-selected", selected);
@@ -244,17 +247,17 @@ public final class ChoiceComponents {
 
         /** Latest frame's inputs, read by the handlers installed once per card. */
         private static final class CardsModel {
-            final List<CardSlot> slots = new ArrayList<>();
+            Map<String, CardSlot> slots = new LinkedHashMap<>();
         }
 
         private void renderCards(ResponsiveGridPane pane, SelectionState state, List<UINode> items, RenderContext ctx) {
             CardsModel model = (CardsModel) pane.getProperties().computeIfAbsent("openui.optcards.model", k -> new CardsModel());
-            while (model.slots.size() > items.size()) model.slots.remove(model.slots.size() - 1);
+            var next = new LinkedHashMap<String, CardSlot>();
             List<Node> cards = new ArrayList<>(items.size());
-            for (int i = 0; i < items.size(); i++) {
-                UINode item = items.get(i);
-                if (i == model.slots.size()) model.slots.add(newCard(state, model));
-                CardSlot slot = model.slots.get(i);
+            for (UINode item : items) {
+                CardSlot slot = model.slots.get(item.key());
+                if (slot == null) slot = newCard(state, model);
+                next.put(item.key(), slot);
                 AccessibilitySupport.AccessibleVBox card = slot.card;
                 slot.value = ComponentSupport.str(item.props(), "value", "");
                 String title = ComponentSupport.str(item.props(), "title", slot.value);
@@ -287,6 +290,7 @@ public final class ChoiceComponents {
                 ComponentSupport.applyStreamingState(card, ctx);
                 cards.add(card);
             }
+            model.slots = next;
             refreshCards(state, model);
             ComponentSupport.reconcileNodes(pane.getChildren(), cards);
         }
@@ -313,7 +317,7 @@ public final class ChoiceComponents {
         }
 
         private static void refreshCards(SelectionState state, CardsModel model) {
-            for (CardSlot slot : model.slots) {
+            for (CardSlot slot : model.slots.values()) {
                 boolean selected = state.selected.contains(slot.value);
                 boolean was = slot.card.getStyleClass().contains("openui-option-card-selected");
                 ComponentSupport.setStyleFlag(slot.card, "openui-option-card-selected", selected);

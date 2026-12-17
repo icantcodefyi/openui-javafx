@@ -88,6 +88,8 @@ public final class ToggleComponents {
         final Map<String, Boolean> values = new LinkedHashMap<>();
         final Set<String> edited = new HashSet<>();
         Map<ItemKey, ChoiceRow> rows = new LinkedHashMap<>();
+        // While a name/value is incomplete, the node path stays stable.
+        final Map<String, ChoiceRow> streamingRows = new HashMap<>();
         final ToggleGroup radios = new ToggleGroup();
         String selected;
 
@@ -168,8 +170,9 @@ public final class ToggleComponents {
                 Props props = item.props();
                 String value = ComponentSupport.str(props, kind == Kind.RADIO ? "value" : "name", "");
                 ItemKey key = new ItemKey(value, occurrences.merge(value, 1, Integer::sum));
-                ChoiceRow row = state.rows.get(key);
-                if (row == null) row = createRow(state, value);
+                ChoiceRow row = state.streamingRows.isEmpty() ? state.rows.get(key) : state.streamingRows.get(item.key());
+                if (row == null) row = createRow(state);
+                row.control.setUserData(value);
                 next.put(key, row);
                 row.update(props, value, next.size() == items.size());
                 if (kind != Kind.RADIO) {
@@ -198,20 +201,24 @@ public final class ToggleComponents {
             }
             state.values.keySet().retainAll(occurrences.keySet());
             state.edited.retainAll(occurrences.keySet());
+            state.streamingRows.clear();
+            if (state.lastCtx.isStreaming()) {
+                int i = 0;
+                for (ChoiceRow row : next.values()) state.streamingRows.put(items.get(i++).key(), row);
+            }
             state.rows = next;
             ComponentSupport.reconcileNodes(box.getChildren(), next.values().stream().<Node>map(row -> row.box).toList());
         }
 
-        private ChoiceRow createRow(GroupState state, String value) {
+        private ChoiceRow createRow(GroupState state) {
             return switch (kind) {
                 case CHECKBOX -> {
                     CheckBox check = new CheckBox();
-                    check.selectedProperty().addListener((obs, old, next) -> state.setChecked(value, next));
+                    check.selectedProperty().addListener((obs, old, next) -> state.setChecked((String) check.getUserData(), next));
                     yield new ChoiceRow(check);
                 }
                 case RADIO -> {
                     RadioButton radio = new RadioButton();
-                    radio.setUserData(value);
                     ChoiceRow row = new ChoiceRow(radio);
                     row.box.setOnMouseClicked(e -> radio.setSelected(true));
                     yield row;
@@ -222,7 +229,7 @@ public final class ToggleComponents {
                         if (state.syncing) return;
                         boolean checked = !track.isChecked();
                         updateToggleVisual(track, checked);
-                        state.setChecked(value, checked);
+                        state.setChecked((String) track.getUserData(), checked);
                     };
                     track.setOnMouseClicked(e -> toggle.run());
                     track.setOnFire(toggle);

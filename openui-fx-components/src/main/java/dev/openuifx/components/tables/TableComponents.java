@@ -454,6 +454,9 @@ public final class TableComponents {
         List<EditRow> rows = new ArrayList<>();
         final Map<CellKey, EditableCell> cells = new HashMap<>();
         boolean formSynced;
+        boolean wasStreaming;
+        List<Key> rowKeys = List.of();
+        List<Key> columnKeys = List.of();
         RenderContext lastCtx;
         final GridPane grid = new GridPane();
         final Label statusLbl = new Label();
@@ -482,7 +485,7 @@ public final class TableComponents {
                 int next = state.rows.size() + 1;
                 while (ids.contains("row-" + next)) next++;
                 state.rows.add(new EditRow("row-" + next, new ArrayList<>(), true));
-                reconcileCells(state);
+                reconcileCells(state, Map.of());
                 syncToForm(state);
             });
 
@@ -567,8 +570,22 @@ public final class TableComponents {
             for (EditRow row : previous) {
                 if (row.local() && !ids.contains(row.id())) incoming.add(new EditRow(row.id(), new ArrayList<>(), true));
             }
+            // Read the snapshot once, before our own writes start echoing back.
+            var restored = new HashMap<Key, List<Object>>();
+            if (!state.formSynced && ctx != null && ctx.form() != null
+                    && ctx.form().value(state.name) instanceof List<?> saved) {
+                var counts = new HashMap<String, Integer>();
+                for (Object item : saved) {
+                    var data = ComponentSupport.asMap(item);
+                    if (data.get("id") instanceof String id) {
+                        restored.put(Key.next(id, counts), ComponentSupport.asList(data.get("values")));
+                        if (!ids.contains(id)) incoming.add(new EditRow(id, new ArrayList<>(), true));
+                    }
+                }
+                state.formSynced = true;
+            }
             state.rows = incoming;
-            reconcileCells(state);
+            reconcileCells(state, restored);
             if (state.formSynced && !previous.equals(state.rows)) syncToForm(state);
 
             ComponentSupport.applyStreamingState(wrapper, ctx);
@@ -612,7 +629,22 @@ public final class TableComponents {
             }
         }
 
-        private void reconcileCells(EditableTableState state) {
+        // Match an unfinished key by position only if it disappeared and the
+        // replacement has no exact match. Settled keys still follow reorders.
+        private Map<Key, Key> streamedKeys(List<Key> before, List<Key> after) {
+            if (before.equals(after)) return Map.of();
+            var oldKeys = new HashSet<>(before);
+            var newKeys = new HashSet<>(after);
+            var prior = new HashMap<Key, Key>();
+            for (int i = 0; i < Math.min(before.size(), after.size()); i++) {
+                if (!newKeys.contains(before.get(i)) && !oldKeys.contains(after.get(i))) {
+                    prior.put(after.get(i), before.get(i));
+                }
+            }
+            return prior;
+        }
+
+        private void reconcileCells(EditableTableState state, Map<Key, List<Object>> restored) {
             GridPane grid = state.grid;
             String tableLabel = AccessibilitySupport.firstNonBlank(AccessibilitySupport.humanizeName(state.name), "Editable table");
             AccessibilitySupport.setAccessibleText(grid,
@@ -622,19 +654,36 @@ public final class TableComponents {
             var columnCounts = new HashMap<String, Integer>();
             var columnKeys = state.columns.stream().map(col -> Key.next(col.key(), columnCounts)).toList();
             var rowCounts = new HashMap<String, Integer>();
+            var rowKeys = state.rows.stream().map(row -> Key.next(row.id(), rowCounts)).toList();
+            Map<Key, Key> priorRows = state.wasStreaming ? streamedKeys(state.rowKeys, rowKeys) : Map.of();
+            Map<Key, Key> priorCols = state.wasStreaming ? streamedKeys(state.columnKeys, columnKeys) : Map.of();
+            state.wasStreaming = state.lastCtx != null && state.lastCtx.isStreaming();
+            state.rowKeys = rowKeys;
+            state.columnKeys = columnKeys;
             for (int r = 0; r < state.rows.size(); r++) {
                 EditRow row = state.rows.get(r);
-                Key rowKey = Key.next(row.id(), rowCounts);
+                Key rowKey = rowKeys.get(r);
+                List<Object> saved = restored.getOrDefault(rowKey, List.of());
                 while (row.values().size() < state.columns.size()) row.values().add("");
 
                 for (int c = 0; c < state.columns.size(); c++) {
                     CellKey key = new CellKey(rowKey, columnKeys.get(c));
                     live.add(key);
-                    EditableCell cell = state.cells.computeIfAbsent(key, k -> new EditableCell());
+                    EditableCell cell = state.cells.get(key);
+                    if (cell == null) {
+                        var prior = new CellKey(priorRows.getOrDefault(rowKey, rowKey),
+                                priorCols.getOrDefault(key.column(), key.column()));
+                        cell = state.cells.remove(prior);
+                        if (cell == null) cell = new EditableCell();
+                        state.cells.put(key, cell);
+                    }
                     if (cell.dirty) row.values().set(c, cell.values.get(cell.column));
+                    boolean restore = c < saved.size() && !Objects.equals(saved.get(c), row.values().get(c));
+                    if (restore) row.values().set(c, saved.get(c));
                     cell.values = row.values();
                     cell.column = c;
                     updateCell(state, cell, r);
+                    if (restore) cell.dirty = true;
                 }
             }
             state.cells.entrySet().removeIf(entry -> {
@@ -722,7 +771,7 @@ public final class TableComponents {
         private void syncUrlState(TextField field, Button button, EditableTableState state) {
             String val = field.getText() == null ? "" : field.getText().trim();
             boolean allowed = !val.isEmpty() && state.lastCtx != null && state.lastCtx.allowsUrl(val);
-            ComponentSupport.setStyleFlag(field, "openui-input-error", !val.isEmpty() && !allowed);
+            ComponentSupport.setStyleFlag(field, "openui-input-error", !state.lastCtx.isStreaming() && !val.isEmpty() && !allowed);
             button.setDisable(!allowed || state.lastCtx.isStreaming());
         }
 

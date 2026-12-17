@@ -38,6 +38,7 @@ final class Fields implements FormScope {
         return entry instanceof OpenUIObject o ? o.get("value") : entry;
     }
 
+    public boolean hasValue(String field) { return current(field) != null; }
     public Object value(String field) { return unwrap(current(field)); }
 
     void clear(String field) {

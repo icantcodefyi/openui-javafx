@@ -4,6 +4,7 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
 import dev.openuifx.components.support.ViewportVBox;
+import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -388,6 +390,158 @@ class StreamingFormTest {
             finish("\ntail = TextContent(\"Done\")");
             assertEquals(value, fieldValue(field));
             assertEquals(true, control.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+        });
+    }
+
+    private void restore(String program) {
+        var saved = view.getState();
+        view.reset();
+        view.setState(saved);
+        view.setText(program);
+        view.flush();
+        view.applyCss();
+        view.layout();
+        assertEquals(saved, view.getState());
+    }
+
+    @Test void editableTableRestoresEditedCell() {
+        String program = """
+                root = Form("inv", Buttons([Button("Save")]), [tbl])
+                tbl = EditableTable("items", [{type: "text", key: "item", header: "Item"}], [{id: "r1", values: ["Widget"]}])
+                """;
+        show(program, ".openui-input");
+        runOnFxAndWait(() -> {
+            finish("");
+            ((TextInputControl) control).setText("Edited Gadget");
+            restore(program);
+            assertEquals("Edited Gadget", ((TextInputControl) view.lookup(selector)).getText());
+        });
+    }
+
+    @Test void editableTableKeepsEditorAsRowIdStreams() {
+        show("root = EditableTable(\"items\", [{type: \"text\", key: \"item\", header: \"Item\"}], [{id: \"r", ".openui-input");
+        runOnFxAndWait(() -> {
+            type("UserTyping");
+            finish("1\", values: [\"Widget\"]}])");
+            assertEquals("UserTyping", ((TextInputControl) control).getText());
+            assertEquals(List.of(Map.of("id", "r1", "values", List.of("UserTyping"))), fieldValue("items"));
+        });
+    }
+
+    @Test void editableTableKeepsEditorAsColumnKeyStreams() {
+        show("root = EditableTable(\"items\", [col], [{id: \"r1\", values: [\"Widget\"]}])\n"
+                + "col = {type: \"text\", header: \"Item\", key: \"ite", ".openui-input");
+        runOnFxAndWait(() -> {
+            ((TextInputControl) control).setText("UserTyping");
+            finish("m\"}");
+            assertEquals("UserTyping", ((TextInputControl) control).getText());
+        });
+    }
+
+    @Test void editableTableDefersUrlErrorsUntilFinish() {
+        show("root = EditableTable(\"items\", [{type: \"url\", key: \"item\", header: \"Item\"}], [{id: \"r1\", values: [\"htt",
+                ".openui-input-url");
+        runOnFxAndWait(() -> {
+            assertFalse(control.getStyleClass().contains("openui-input-error"));
+            finish("\"]}])");
+            assertTrue(control.getStyleClass().contains("openui-input-error"));
+        });
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"Tabs", "Accordion"})
+    void hiddenFormRetainsErrorsUntilRemoved(String container) {
+        String program = """
+                root = Tabs([t1, t2])
+                t1 = TabItem("form", "Form", [f])
+                t2 = TabItem("info", "Info", [TextContent("Tab 2")])
+                f = Form("myform", Buttons([Button("Submit")]), [FormControl("Email", Input("email", "a@b.com", "email", {required: true}))])
+                """.replace("Tabs", container).replace("TabItem", container.equals("Tabs") ? "TabItem" : "AccordionItem");
+        show(program, ".openui-input");
+        runOnFxAndWait(() -> {
+            finish("");
+            ((Button) view.lookup(".openui-btn")).fire();
+            view.flush();
+            assertNotNull(view.lookup(".openui-input-error"));
+            String trigger = container.equals("Tabs") ? ".openui-tab-trigger" : ".openui-accordion-trigger";
+            var triggers = view.lookupAll(trigger).stream().toList();
+            triggers.get(1).executeAccessibleAction(AccessibleAction.FIRE);
+            assertNull(view.lookup(".openui-input"));
+            view.setState(Map.of("tick", true));
+            view.flush();
+            triggers.get(0).executeAccessibleAction(AccessibleAction.FIRE);
+            assertNotNull(view.lookup(".openui-input-error"));
+            view.setText(program.replace("[f]", "[]"));
+            view.flush();
+            view.setText(program);
+            view.flush();
+            assertNotNull(view.lookup(".openui-input"));
+            assertNull(view.lookup(".openui-input-error"));
+        });
+    }
+
+    static Stream<Arguments> choices() {
+        return Stream.of(Arguments.of("Chips", "ChipItem", ".openui-chip"),
+                Arguments.of("OptionCards", "OptionCard", ".openui-option-card"));
+    }
+
+    @ParameterizedTest @MethodSource("choices")
+    void restoredNullOverridesDefault(String group, String item, String selector) {
+        String program = "root = Form(\"f\", Buttons([Button(\"Save\")]), [" + group + "(\"plan\",\"single\",["
+                + item + "(\"free\",\"Free\")," + item + "(\"pro\",\"Pro\")],null,\"pro\")])";
+        show(program, selector);
+        runOnFxAndWait(() -> {
+            finish("");
+            Node pro = view.lookupAll(selector).stream().toList().get(1);
+            assertEquals(true, pro.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+            pro.requestFocus();
+            press(KeyCode.SPACE, false);
+            assertEquals(false, pro.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+            restore(program);
+            for (Node choice : view.lookupAll(selector))
+                assertEquals(false, choice.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+        });
+    }
+
+    @ParameterizedTest @MethodSource("choices")
+    void resolvingEarlierChoicePreservesFocus(String group, String item, String selector) {
+        show("root = " + group + "(\"tags\",\"multiple\",[c1, c2])\nc2 = " + item + "(\"fast\",\"Fast\")\n", selector);
+        runOnFxAndWait(() -> {
+            view.push("c1 = " + item + "(\"cheap\",\"Cheap\")\n");
+            view.flush();
+            assertSame(control, stage.getScene().getFocusOwner());
+            assertEquals("Fast", control.getAccessibleText());
+            press(KeyCode.SPACE, false);
+            assertEquals(List.of("fast"), fieldValue("tags"));
+        });
+    }
+
+    static Stream<Arguments> toggles() {
+        return Stream.of(Arguments.of("Radio", ".radio-button"), Arguments.of("CheckBox", ".check-box"),
+                Arguments.of("Switch", ".openui-switch-track"));
+    }
+
+    @ParameterizedTest @MethodSource("toggles")
+    void streamedToggleKeyPreservesFocus(String kind, String selector) {
+        show("root = " + kind + "Group(\"cabin\", [" + kind + "Item(\"Business\", \"Flat\", \"bus", selector);
+        runOnFxAndWait(() -> {
+            finish("iness\")])");
+            press(KeyCode.SPACE, false);
+            assertEquals(kind.equals("Radio") ? "business" : Map.of("business", true), fieldValue("cabin"));
+        });
+    }
+
+    @Test void streamedRangeCarriesSingleDateIntoFrom() {
+        show("root = DatePicker(\"d\", \"ran", ".openui-datepicker");
+        runOnFxAndWait(() -> {
+            LocalDate day = LocalDate.of(2026, 6, 1);
+            ((DatePicker) control).setValue(day);
+            view.push("ge\")");
+            view.flush();
+            assertEquals(day, ((DatePicker) view.lookup(selector)).getValue());
+            var range = assertInstanceOf(Map.class, fieldValue("d"));
+            assertEquals(day.toString(), range.get("from"));
+            assertTrue(range.containsKey("to"));
+            assertNull(range.get("to"));
         });
     }
 }

@@ -5,6 +5,8 @@ public interface FormScope {
     String formName();
     /** Current value of a named field (or null). */
     Object value(String field);
+    /** Whether a value is stored, including an explicit null. */
+    default boolean hasValue(String field) { return value(field) != null; }
     void setValue(String field, Object value);
     /** Validation error message for the field after the last submit attempt, or null. */
     String error(String field);
