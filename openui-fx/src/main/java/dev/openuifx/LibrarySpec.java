@@ -73,12 +73,36 @@ public final class LibrarySpec {
     public OpenUIObject schema() { return obj(spec, "schema"); }
 
     /**
-     * Compiles the spec for a view. For custom function implementations, use
-     * {@code Library.Companion.fromSpec} instead.
+     * Compiles the spec for a view. A {@code @Name(...)} call to a function this spec declares
+     * evaluates to null until you give it an implementation with {@link #library(Map)}.
      *
      * @return the parser library
      */
-    public Library library() { return Library.Companion.fromSpec(spec, Map.of()); }
+    public Library library() { return library(Map.of()); }
+
+    /**
+     * Compiles the spec for a view, with implementations of the functions declared through
+     * {@link Builder#function}. Each implementation receives the arguments keyed by the
+     * function's param names, after defaults apply, and returns the result:
+     *
+     * <pre>{@code
+     * Library library = spec.library(Map.of(
+     *         "Double", args -> OpenUIValue.Companion.of(args.get("n").numberOrNull() * 2)));
+     * }</pre>
+     *
+     * Functions must be pure and synchronous (§3.6): the view may call them on every frame.
+     *
+     * @param functions implementations keyed by function name
+     * @return the parser library
+     * @throws IllegalArgumentException if a key names no function this spec declares
+     */
+    public Library library(Map<String, ? extends OpenUIFunctionImpl> functions) {
+        var declared = obj(obj(spec, "schema"), "functions").getKeys();
+        for (String name : functions.keySet())
+            if (!declared.contains(name)) throw new IllegalArgumentException("\"" + name
+                    + "\" is not a declared function. Declare it with extend().function(name, call) first.");
+        return Library.Companion.fromSpec(spec, functions);
+    }
 
     /**
      * Generates a system prompt for a model you host.
@@ -197,7 +221,8 @@ public final class LibrarySpec {
         public Builder group(OpenUIObject group) { groups.add(group); return this; }
 
         /**
-         * Declares a function the model may call in expressions.
+         * Declares a function the model may call in expressions. Pass its implementation to
+         * {@link LibrarySpec#library(Map)}.
          *
          * @param name function name
          * @param call object with {@code params}, {@code description} and optional {@code returns}

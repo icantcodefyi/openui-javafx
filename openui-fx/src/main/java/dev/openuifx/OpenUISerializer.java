@@ -57,11 +57,14 @@ public final class OpenUISerializer {
     }
 
     /**
-     * Writes the program and appends a declaration for each non-null state value.
+     * Writes the program and appends a declaration for each non-null {@code $name} value, after
+     * the component statements (§9.2). Other keys, such as the form entries in
+     * {@link OpenUIView#getState()}, are not state declarations and are skipped. Restore them
+     * with {@link OpenUIView#setState}.
      *
      * @param library the library that defines the components
      * @param root    an evaluated element or a JSON element tree
-     * @param state   values keyed by {@code $name}
+     * @param state   values keyed by {@code $name}, such as {@code ParseResult.getStateDeclarations()}
      * @return OpenUI Lang source
      */
     public static String serialize(Library library, OpenUIValue root, OpenUIObject state) {
@@ -70,8 +73,21 @@ public final class OpenUISerializer {
         var lines = new StringJoiner("\n").add(expression);
         writer.statements.values().forEach(lines::add);
         for (String key : state.getKeys())
-            if (!state.get(key).isNull()) lines.add(key + " = " + writer.value(state.get(key)));
+            if (key.startsWith("$") && !state.get(key).isNull()) lines.add(key + " = " + writer.value(state.get(key)));
         return lines.toString();
+    }
+
+    /**
+     * As {@link #serialize(Library, OpenUIValue, OpenUIObject)}, for JSON-compatible values such
+     * as {@code view.getState()}.
+     *
+     * @param library the library that defines the components
+     * @param root    an evaluated element or a JSON element tree
+     * @param state   values keyed by {@code $name}; other keys are skipped
+     * @return OpenUI Lang source
+     */
+    public static String serialize(Library library, OpenUIValue root, Map<String, ?> state) {
+        return serialize(library, root, (OpenUIObject) OpenUIValue.Companion.from(state));
     }
 
     private static String text(OpenUIObject o, String key) {
@@ -152,7 +168,7 @@ public final class OpenUISerializer {
     /** Custom action arguments in the order of the action's declared params, trailing nulls trimmed. */
     private String customArgs(ActionStep.Custom step) {
         var order = new ArrayList<String>();
-        var schemas = library.getActionSchemas$com_openui_openui_lang();
+        var schemas = dev.openuifx.adapter.LangInternals.actionSchemas(library);
         if (schemas != null && schemas.get(step.getName()) instanceof OpenUIObject schema
                 && schema.get("params") instanceof OpenUIObject params
                 && params.get("properties") instanceof OpenUIObject properties) order.addAll(properties.getKeys());

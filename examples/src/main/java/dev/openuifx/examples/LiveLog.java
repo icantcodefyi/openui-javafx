@@ -63,7 +63,7 @@ final class LiveLog {
         monidBadge.setMinWidth(Region.USE_PREF_SIZE);
         if (monidActive) {
             monidBadge.setTooltip(new Tooltip("Monid live tools active · "
-                    + String.join(", ", MonidToolProvider.toolNames())));
+                    + String.join(", ", MonidToolProvider.supportedTools())));
         }
         this.clearBtn = button("Clear", "Clear the session log", () -> {
             cancel();

@@ -84,7 +84,7 @@ public final class PendingSlots {
 
         private Analysis(ParseResult result, String text, Map<String, Statement> cache) {
             this.result = result;
-            this.library = result.getProgram$com_openui_openui_lang().library;
+            this.library = LangInternals.program(result).library;
             this.unresolved = new HashSet<>(result.getMeta().getUnresolved());
             if (text == null) return;
             try {
@@ -155,10 +155,10 @@ public final class PendingSlots {
         }
 
         private AstNode argument(AstNode.Comp call, String slot) {
-            String[] keys = call.getMappedKeys$com_openui_openui_lang();
+            String[] keys = LangInternals.mappedKeys(call);
             if (keys != null) {
                 for (int i = 0; i < keys.length; i++)
-                    if (slot.equals(keys[i])) return call.getMappedValues$com_openui_openui_lang()[i];
+                    if (slot.equals(keys[i])) return LangInternals.mappedValues(call)[i];
             }
             var params = library.componentParams(call.getName());
             if (params == null) return null;

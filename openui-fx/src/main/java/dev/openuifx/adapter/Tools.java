@@ -8,7 +8,6 @@ import javafx.util.Duration;
 
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import static dev.openuifx.adapter.Values.*;
@@ -201,7 +200,7 @@ final class Tools {
         q.failed = false;
         errors.remove(id);
         long version = ++q.version;
-        call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Query, (value, failure) -> {
+        call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Query, (value, failure, detail) -> {
             if (queries.get(id) != q || q.version != version) return;
             q.pending = false;
             // State can change between this completion and the next render pulse.
@@ -240,7 +239,7 @@ final class Tools {
             definitions.put(id, target);
             errors.remove(id);
             session.changed();
-            call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Mutation, (value, failure) -> {
+            call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Mutation, (value, failure, detail) -> {
                 String now = session.target(id);
                 if (mutations.get(id) != loading || !target.equals(now)) {
                     if (mutations.get(id) == loading) mutations.put(id, idle());
@@ -252,7 +251,7 @@ final class Tools {
                     onSuccess.run();
                 } else {
                     errors.put(id, failure);
-                    mutations.put(id, new MutationResult(MutationResult.Status.Error, NIL, of(failure.getMessage())));
+                    mutations.put(id, new MutationResult(MutationResult.Status.Error, NIL, of(detail)));
                 }
                 session.changed();
             });
@@ -260,8 +259,13 @@ final class Tools {
         }
     }
 
+    /** A finished tool call: its value, or its error and the message the tool's failure carried. */
+    private interface Completion {
+        void accept(OpenUIValue value, OpenUIError error, String detail);
+    }
+
     private void call(String id, String tool, OpenUIValue args, OpenUIErrorSource source,
-                      BiConsumer<OpenUIValue, OpenUIError> accept) {
+                      Completion accept) {
         long epoch = generation;
         CompletableFuture<?> future;
         try {
@@ -270,7 +274,9 @@ final class Tools {
             future = CompletableFuture.failedFuture(ex);
         }
         boolean missing = future == null;
-        if (missing) future = CompletableFuture.failedFuture(new IllegalArgumentException("Tool not found: " + tool));
+        List<String> available = missing ? available() : List.of();
+        if (missing) future = CompletableFuture.failedFuture(new IllegalArgumentException("[openui] No handler for tool \""
+                + tool + "\". Available: " + (available.isEmpty() ? "(none)" : String.join(", ", available))));
         future.whenComplete((result, exception) -> Platform.runLater(() -> {
             if (epoch != generation) return;
             Throwable cause = exception instanceof CompletionException ? exception.getCause() : exception;
@@ -279,11 +285,25 @@ final class Tools {
                 try { value = of(result); }
                 catch (IllegalArgumentException invalid) { cause = invalid; }
             }
-            var error = cause == null ? null : new OpenUIError(source,
-                    missing ? OpenUIErrorCode.ToolNotFound : OpenUIErrorCode.ToolError,
-                    Objects.toString(cause.getMessage(), cause.toString()), id, source.name(), null, tool,
-                    missing ? "Register a ToolProvider for " + tool : null, null);
-            accept.accept(value, error);
+            // lang-core's queryManager: the mutation result keeps the thrown message, the error names the tool.
+            String message = Objects.toString(cause == null ? null : cause.getMessage(), Objects.toString(cause));
+            var error = cause == null ? null : missing
+                    ? new OpenUIError(source, OpenUIErrorCode.ToolNotFound, source.name() + " tool \"" + tool + "\" not found",
+                            id, source.name(), null, tool,
+                            available.isEmpty() ? null : "Available tools: " + String.join(", ", available), null)
+                    : new OpenUIError(source, OpenUIErrorCode.ToolError, message, id, source.name(), null, tool, null, null);
+            accept.accept(value, error, message);
         }));
+    }
+
+    /** The provider's tool names for the tool-not-found hint (§6.4). A failing provider lists none. */
+    private List<String> available() {
+        if (provider == null) return List.of();
+        try {
+            var names = provider.toolNames();
+            return names == null ? List.of() : names.stream().filter(Objects::nonNull).toList();
+        } catch (RuntimeException ex) {
+            return List.of();
+        }
     }
 }

@@ -325,8 +325,9 @@ public final class Session {
      */
     private static boolean safe(ActionRef action, String label, Props props, Safety safety) {
         if (action == null) {
-            boolean missing = props instanceof Values.Properties p
-                    && (p.element().getProps().getKeys().contains("action") || safety.missingAction(p.element()));
+            // A null action takes the component's default (§6.3), as react-ui's Button does. Only an
+            // action the probe found unfinished or misspelled (Program.trackTruncation) blocks it.
+            boolean missing = props instanceof Values.Properties p && safety.missingAction(p.element());
             return !missing && !safety.truncated(label);
         }
         if (!(action instanceof Plan plan)) return true;

@@ -121,7 +121,22 @@ class ProgramTailTest {
         fx(() -> {
             assertSkipped("root = Button(\"Go\", @OpenUr(\"https://example.com");
             assertSkipped("root = Button(\"Go\", @OpenUr(\"https://example.com\"))");
-            assertSkipped("root = Button(\"Go\", null)");
+        });
+    }
+
+    // An explicit null skips the optional action (§1.5), so the button keeps its default action
+    // (§6.3). react-ui's Button sends its label when props.action is null.
+    @Test void explicitNullActionSendsTheLabel() throws Exception {
+        fx(() -> {
+            for (String source : List.of("root = Button(\"Save\", null, \"secondary\")", "root = Button(\"Save\", null)")) {
+                var view = finished(source);
+                var sent = new ArrayList<String>();
+                view.setAssistantListener((message, context, form) -> sent.add(message));
+                ((Button) view.lookup(".button")).fire();
+                view.flush();
+                assertEquals(List.of("Save"), sent, source);
+                assertTrue(view.getErrors().isEmpty(), view.getErrors()::toString);
+            }
         });
     }
 

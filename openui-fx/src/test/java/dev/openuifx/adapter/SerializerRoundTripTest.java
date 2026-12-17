@@ -49,6 +49,19 @@ class SerializerRoundTripTest {
         return out.toString();
     }
 
+    // §9.2: only $ state declarations follow the component statements. A view's getState() also holds
+    // form entries keyed by form name; written as "f = {...}" they would become orphan statements.
+    @Test void viewStateWritesOnlyStateDeclarations() {
+        var root = evaluate(STANDARD, "root = TextContent(\"x\")");
+        var state = new LinkedHashMap<String, Object>();
+        state.put("$count", 3);
+        state.put("f", Map.of("name", Map.of("value", "Ada", "componentType", "input")));
+        state.put("$unset", null);
+        assertEquals("root = TextContent(\"x\")\n$count = 3", OpenUISerializer.serialize(STANDARD, root, state));
+        assertEquals("root = TextContent(\"x\")\n$count = 3",
+                OpenUISerializer.serialize(STANDARD, root, (OpenUIObject) OpenUIValue.Companion.from(state)));
+    }
+
     private static void roundTrip(Library library, String source) {
         var first = evaluate(library, source);
         assertNotNull(first, source);
