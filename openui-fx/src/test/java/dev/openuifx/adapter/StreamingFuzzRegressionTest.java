@@ -203,4 +203,67 @@ class StreamingFuzzRegressionTest {
                 push("in13 = DatePicker(\"s1\", \"s0\", {required: true}, $d0)\n"),
                 finish());
     }
+
+    /** A response that ended between a button's label and its action sent the label to the assistant. */
+    @Test void buttonCutBeforeItsActionStaysInert() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("s1 = Stack([Buttons([Button(\"s0\", "),
+                finish(),
+                flush(),
+                click(2, false));
+    }
+
+    /** A host setState for a $variable two groups share replaced a toggle made after the call. */
+    @Test void earlierHostUpdateKeepsLaterGroupToggle() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([SwitchGroup(\"g\", [SwitchItem(\"a\", \"A\", \"v0\"), SwitchItem(\"b\", \"B\", \"v1\"), SwitchItem(\"c\", \"C\", \"v2\")], null, $m),\n"
+                        + "  SwitchGroup(\"h\", [SwitchItem(\"a\", \"A\", \"v0\"), SwitchItem(\"b\", \"B\", \"v1\")], null, $m)])\n"),
+                flush(),
+                toggle(3),
+                setState(map("$m", map("v0", false, "v1", false))),
+                toggle(2),
+                flush());
+    }
+
+    /** A range DatePicker kept a picked date after a later host write set its field to a non-date. */
+    @Test void rangeDateClearsForMalformedHostValue() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"D\", DatePicker(\"d\", \"range\"))])\n"),
+                flush(),
+                pick(0, 71),
+                setState(map("f", map("d", map("value", "soon")))),
+                finish());
+    }
+
+    /** A host value that an Input shows as its current text, once line breaks are dropped, moved the selection. */
+    @Test void lineBreakInputValueKeepsSelection() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Input(\"s\", \"\", null, null, $s)])\n"),
+                flush(),
+                type(0, 0, 0, "Line\nbreak"),
+                select(0, 1, 3),
+                setState(map("$s", "Line\nbreak")),
+                flush());
+    }
+
+    /** A draft typed while its binding streamed replaced a later choice in another control bound to the same $variable. */
+    @Test void earlierDraftKeepsLaterChoiceOnSharedBinding() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Select(\"s\", [SelectItem(\"v0\", \"V\")], null, null, $x), Input(\"t\", null, null, null,"),
+                flush(),
+                type(0, 2, 0, "a"),
+                choose(0, 0),
+                push(" $x)])\n"),
+                flush());
+    }
+
+    /** Unmasking an Input once its type streamed past "p" threw a NullPointerException from CSS after styles were applied. */
+    @Test void unmaskingStyledInputDoesNotThrow() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$open = true\nroot = Stack([Button(\"b\"), Modal(\"m\", $open, [Form(\"f\", Buttons([]), [FormControl(\"c\", Input(\"s\", \"x"),
+                flush(),
+                click(0, false),
+                push("\", \"te"),
+                flush());
+    }
 }

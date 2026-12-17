@@ -49,9 +49,14 @@ public final class StreamingEdits {
             }
             if (!(value instanceof OpenUIObject host) || !(session.store.get(key) instanceof OpenUIObject current)) return null;
             var merged = new LinkedHashMap<>(map(host));
+            boolean fields = false;
             for (String field : current.getKeys()) {
-                if (state.userWrites.getOrDefault(key + "\u0000" + field, 0L) > issued) merged.put(field, unwrap(current.get(field)));
+                if (state.userWrites.getOrDefault(key + "\u0000" + field, 0L) <= issued) continue;
+                merged.put(field, unwrap(current.get(field)));
+                fields = true;
             }
+            // A choice group bound to the variable rewrote all of it, like any other value.
+            if (!fields) return null;
             keys.add(key);
             return of(merged);
         });
@@ -90,7 +95,10 @@ public final class StreamingEdits {
         String target = binding == null ? key.top() : binding.stateName();
         if (provisional && binding != null
                 && hostWrites.getOrDefault(hostTarget(binding, field).stateName(), 0L) > edit.issued) return null;
-        if (!provisional && hostWrites.getOrDefault(target, 0L) > edit.issued) {
+        // A write made after the edit is newer than the draft: the host's, or the user's through another control.
+        long user = binding != null || key.form == null ? userWrites.getOrDefault(target, 0L)
+                : userWrites.getOrDefault(key.form + "\u0000" + field, 0L);
+        if (!provisional && Math.max(hostWrites.getOrDefault(target, 0L), user) > edit.issued) {
             drafts.remove(prior);
             paths.remove(path);
             return null;

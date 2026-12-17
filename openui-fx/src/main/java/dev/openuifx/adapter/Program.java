@@ -26,6 +26,7 @@ public final class Program {
     private ParseResult result;
     private final String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
     private ParseResult actionProbe;
+    private ParseResult tailActionProbe;
 
     public Program(Library library) {
         this.library = library;
@@ -61,6 +62,7 @@ public final class Program {
             slice = 0;
             parser = library.stream();
             actionProbe = null;
+            tailActionProbe = null;
             text.setLength(0);
             streaming = true;
         }
@@ -131,6 +133,18 @@ public final class Program {
         result = parse(source);
         String marked = ActionSource.probe(source, result.getMeta(), marker);
         actionProbe = marked == null ? null : parse(marked);
+        tailActionProbe = result.getMeta().getIncomplete() ? parse(withTailAction(source)) : null;
+    }
+
+    // A response can end inside a call before its action argument: Button("Delete", was cut
+    // before @Run(delete). Give the innermost open call an action at the cut, so a button that
+    // would have received one counts as missing its action instead of sending its label.
+    private String withTailAction(String source) {
+        var tokens = Lexer.INSTANCE.tokenize(source);
+        int last = tokens.getSize() - 1;
+        while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
+        boolean separated = last < 0 || tokens.kind(last) == TokenKind.Comma || tokens.kind(last) == TokenKind.LParen;
+        return source + (separated ? "" : ", ") + "@ToAssistant(\"" + marker + "\")";
     }
 
     private ParseResult parse(String source) {
@@ -194,6 +208,7 @@ public final class Program {
         }
         if (actionProbe != null) probe(root, context, actionProbe, safety);
         if (!result.getMeta().getIncomplete()) return safety;
+        if (tailActionProbe != null) probe(root, context, tailActionProbe, safety);
 
         // An unfinished literal can also reach an action through a reference.
         String tail = text().stripTrailing();

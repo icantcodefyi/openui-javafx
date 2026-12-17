@@ -93,6 +93,10 @@ final class FuzzRunner {
         final List<Anchored> anchored = new ArrayList<>();
         final List<int[]> hostWrites = new ArrayList<>();
         final List<Set<String>> hostKeys = new ArrayList<>();
+        /** The last value the host set for each top-level key. */
+        final Map<String, Object> hostValues = new HashMap<>();
+        /** Per group path, the items the user toggled and the step of the last toggle. */
+        final Map<String, Map<String, Integer>> userToggled = new HashMap<>();
         final List<Map.Entry<Integer, Set<String>>> patches = new ArrayList<>();
         final List<Map.Entry<Integer, Set<String>>> clickResets = new ArrayList<>();
         List<FocusMark> focus = List.of();
@@ -105,7 +109,7 @@ final class FuzzRunner {
         final Map<String, Set<String>> toggled = new HashMap<>();
         /** Host values set since the last flush, which apply at the next one. */
         final Map<String, Object> queuedHost = new LinkedHashMap<>();
-        boolean userEditPending, hiddenEdits, passive = true, finished, compared, firstFlush = true;
+        boolean userEditPending, datePending, hiddenEdits, passive = true, finished, compared, firstFlush = true;
         int asyncPending, step, flushes, events;
         String clickedLabel;
         boolean clicking;
@@ -125,7 +129,9 @@ final class FuzzRunner {
                 fires.add(snapshot);
                 if (!snapshot.equals(view.getState()))
                     fail(LISTENER, "listener snapshot differs from getState(): " + snapshot + " vs " + view.getState());
-                if (!userEditPending && !hiddenEdits && anchored.isEmpty() && asyncPending == 0 && !userDerived(snapshot))
+                boolean committed = !userEditPending && datePending;
+                if (committed) datePending = false;
+                if (!userEditPending && !committed && !hiddenEdits && anchored.isEmpty() && asyncPending == 0 && !userDerived(snapshot))
                     fail(LISTENER, "state listener fired without a user edit (defaults or hydration): " + snapshot);
                 userEditPending = false;
             });
@@ -136,21 +142,38 @@ final class FuzzRunner {
         /** Every change since the last flush carries a value the user entered, e.g. a draft moving to its binding. */
         boolean userDerived(Map<String, Object> snapshot) {
             var changed = changes(flushedState, snapshot);
+            for (var key : flushedState.keySet()) if (!snapshot.containsKey(key)) changed.add(List.of(key));
             // A host write applied in the same flush rides along with the user's change.
             changed.removeIf(path -> hostSinceFlush.contains(path.get(0)));
-            if (changed.isEmpty()) return false;
+            String source = view.getText();
+            boolean any = false;
             for (var path : changed) {
                 Object value = at(snapshot, path);
                 // Items that streamed in after the edit may extend the user's value.
                 boolean derived = expects.values().stream().anyMatch(e -> covers(value, e.value)
+                        || path.get(0).startsWith("$") && e.value instanceof Map<?, ?> m && m.containsKey("value")
+                                && toggledSince(value, m.get("value"), userToggled.getOrDefault(String.join("/", e.path), Map.of()),
+                                Math.max(lastHostWrite(path.get(0)), lastHostWrite(e.path.get(0))))
                         || e.value instanceof Map<?, ?> m && m.containsKey("value") && covers(value, m.get("value"))
                         || e.typed != null && deepContains(value, e.typed))
                         || entered.stream().anyMatch(v -> meaningful(v) && covers(value, v)
                                 || v instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(value, m.get("value"))
-                                || v instanceof String text && meaningful(text) && deepContains(value, text));
-                if (!derived) return false;
+                                || v instanceof String text && meaningful(text) && deepContains(value, text))
+                        // The user's own field entry leaving the state once a binding takes the field over.
+                        || value == null && expects.values().stream().anyMatch(e -> e.path.size() >= path.size()
+                                && e.path.subList(0, path.size()).equals(path));
+                if (derived) {
+                    any = true;
+                    continue;
+                }
+                // Changes that ride along with the user's: a field's own entry falling back to what the host
+                // set once its draft moves to a binding, and a state declaration that streamed in the same frame.
+                boolean fallback = value != null && same(value, at(hostValues, path));
+                boolean declared = path.get(0).startsWith("$") && java.util.regex.Pattern.compile(
+                        "(?m)^" + java.util.regex.Pattern.quote(path.get(0)) + "\\s*=").matcher(source).find();
+                if (!fallback && !declared) return false;
             }
-            return true;
+            return any;
         }
 
         /** covers() accepts anything for an empty expectation, so empty values say nothing. */
@@ -190,6 +213,7 @@ final class FuzzRunner {
                     view.flush();
                 } catch (Throwable ignored) {}
                 closeWindows(stage);
+                stopAnimations(timer);
                 timer.resume();
                 thread.setUncaughtExceptionHandler(previous);
             }
@@ -228,6 +252,7 @@ final class FuzzRunner {
                 hostWrites.add(new int[]{step});
                 hostSinceFlush.addAll(values.keySet());
                 queuedHost.putAll(values);
+                hostValues.putAll(values);
                 values.forEach((key, value) -> {
                     if (!(value instanceof Map<?, ?> m)) return;
                     if (key.startsWith("$") || m.containsKey("value")) toggled.computeIfAbsent(key, k -> new HashSet<>()).addAll(items(m));
@@ -394,6 +419,13 @@ final class FuzzRunner {
             var after = view.getState();
             var changed = changes(before, after);
             if (!changed.isEmpty()) userEditPending = true;
+            // A DatePicker commits its editor text when focus leaves, and the edit is announced then.
+            if (typedNode != null && typedNode.getParent() instanceof DatePicker picker && changed.isEmpty()) {
+                datePending = true;
+                // The typed text replaces the picked date once it commits.
+                String owner = componentKey(picker);
+                if (owner != null) expects.values().removeIf(e -> owner.equals(e.owner));
+            }
             // Controls that share a binding show the same value: this edit replaces a draft that showed the old one.
             for (var path : changed) {
                 Object old = at(before, path);
@@ -419,6 +451,8 @@ final class FuzzRunner {
                 userValues.put(String.join("/", path), value);
                 entered.add(value);
                 Object expected = value;
+                if (target != null && target.getUserData() instanceof String item)
+                    userToggled.computeIfAbsent(String.join("/", path), k -> new HashMap<>()).put(item, step);
                 if (streaming && target != null && target.getUserData() instanceof String item) {
                     // A choice edited while its group streams: siblings still showing a streamed
                     // default follow later defaults. Hold only the items the user or a host set.
@@ -493,6 +527,7 @@ final class FuzzRunner {
             // A binding whose name is still streaming hides its field's value from getState() until it
             // completes; the field's own entry may show an older value meanwhile.
             boolean bindingOpen = streaming && OPEN_BINDING.matcher(text).find();
+            String openName = streaming ? FuzzSource.openLiteral(text) : null;
             var moved = new ArrayList<Expect>();
             for (var it = expects.values().iterator(); it.hasNext(); ) {
                 var e = it.next();
@@ -503,12 +538,41 @@ final class FuzzRunner {
                 Object actual = at(state, e.path);
                 if (covers(actual, e.value)) {
                     // checked below
-                } else if ((Object) movedToBinding(state, actual, e.value) instanceof String binding) {
+                } else if (e.typed != null && otherCellsStreamed(actual, e.value, e.typed)) {
+                    // In a table only the cell the user typed into is theirs: the other cells follow the stream.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (startOfRange(actual, e.value)) {
+                    // A picker that became a range keeps the picked date as its start.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (newerEdit(e, actual)) {
+                    // A later edit of a control that shares the binding replaced this one.
+                    it.remove();
+                    continue;
+                } else if (streaming && sameButIds(actual, e.value)) {
+                    // A row id literal that streams replaces the placeholder id the edited row had.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if ((actual == null || same(actual, at(hostValues, e.path)))
+                        && (hostBoundSince(text, e.path, e.step) || userBoundSince(text, e))) {
+                    // The field took a $binding that the host or the user wrote after the edit: the later write wins,
+                    // and the field's own entry keeps whatever the host gave it before.
+                    it.remove();
+                    continue;
+                } else if ((Object) movedToBinding(state, text, e.path, e.value) instanceof String binding) {
                     // From now on the value lives in its binding, where later edits of the same control land.
                     it.remove();
-                    moved.add(new Expect(List.of(binding), ((Map<?, ?>) e.value).get("value"), e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    Object value = ((Map<?, ?>) e.value).get("value");
+                    if (!covers(state.get(binding), value)) value = state.get(binding);
+                    moved.add(new Expect(List.of(binding), value, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
-                } else if (held(state, e.key, e.typed, streaming) || bindingOpen) {
+                } else if (held(state, e.key, e.typed, streaming) || bindingOpen
+                        || streaming && actual == null && openName != null && e.path.get(e.path.size() - 1).startsWith(openName)) {
+                    // A field whose name literal is streaming again (a redefinition) shows its value once the name completes.
                     continue;
                 } else if (e.typed == null && e.owner != null && completed(actual, e.value)) {
                     // A choice made while its value literal streamed keeps the completed value: "v" becomes "v2".
@@ -521,6 +585,18 @@ final class FuzzRunner {
                     it.remove();
                     moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
+                } else if (e.typed == null && toggledSince(inner(actual), inner(e.value),
+                        userToggled.getOrDefault(String.join("/", e.path), Map.of()), lastHostWrite(e.path.get(0)))) {
+                    // Items the user did not toggle hold what the host or the program gave them, which a
+                    // completing value literal may replace: "v" set by the host becomes an unset "v2".
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
+                } else if (itemsRemoved(actual, e.value)) {
+                    // A redefinition that drops items drops their entries; the items it kept hold the user's values.
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
+                    continue;
                 } else {
                     fail(DRAFT, "user value " + e.value + " at " + e.path + " (edited at step " + e.step + ") became " + actual);
                     return;
@@ -529,7 +605,12 @@ final class FuzzRunner {
                     var node = control(e.key);
                     // A cell is found by its position in the component, which a remount may give another row.
                     if (e.key.contains("/") && node != e.typedNode.get()) node = null;
-                    if (node != null && !node.getText().equals(e.typed) && covers(actual, e.value)) {
+                    // A redefinition can give the statement a control for another field.
+                    if (node != null && !e.path.get(e.path.size() - 1).startsWith("$") && rendered.get(node) != null
+                            && (Object) rendered.get(node).props().string("name") instanceof String name
+                            && !name.startsWith(e.path.get(e.path.size() - 1))) node = null;
+                    // While a binding name streams the control shows that binding, and the draft waits for the name.
+                    if (node != null && !bindingOpen && !node.getText().equals(e.typed) && covers(actual, e.value)) {
                         fail(DRAFT, "control for " + e.path + " shows " + FuzzStep.quote(node.getText())
                                 + " instead of the typed " + FuzzStep.quote(e.typed));
                         return;
@@ -589,8 +670,18 @@ final class FuzzRunner {
             if (owner instanceof TextInputControl) return control(key);
             String base = key.replaceFirst("/-?\\d+$", "");
             for (var entry : rendered.entrySet())
-                if (entry.getValue().key().equals(base) && attached(entry.getKey())) return entry.getKey();
+                if (entry.getValue().key().equals(base) && attached(entry.getKey())) {
+                    // A choice belongs to its item: a group that dropped the item no longer shows the control.
+                    if (owner.getUserData() instanceof String item && !hasItem(entry.getKey(), item)) return null;
+                    return entry.getKey();
+                }
             return null;
+        }
+
+        static boolean hasItem(Node node, String item) {
+            if (item.equals(node.getUserData())) return true;
+            if (node instanceof Parent parent) for (var child : parent.getChildrenUnmodifiable()) if (hasItem(child, item)) return true;
+            return false;
         }
 
         /** The attached text control rendered for key, which may be a replacement of the typed one. */
@@ -634,16 +725,150 @@ final class FuzzRunner {
         }
 
         /** The $binding a field value moved to once the binding streamed in, or null. */
-        static String movedToBinding(Map<String, Object> state, Object actual, Object expected) {
+        String movedToBinding(Map<String, Object> state, String text, List<String> path, Object expected) {
             // The field's own entry may keep an older value once a binding takes over.
             if (!(expected instanceof Map<?, ?> entry) || !entry.containsKey("value")) return null;
+            // Another binding can hold an equal value: prefer the ones the field's call names.
+            var named = state.keySet().stream().filter(key -> key.startsWith("$") && names(text, path, key)).toList();
+            // A choice group moving to its binding keeps the items the user toggled; the others take the binding's value.
+            // A host write to the binding after a toggle is newer than it.
+            var toggles = userToggled.getOrDefault(String.join("/", path), Map.of());
             return state.entrySet().stream().filter(e -> e.getKey().startsWith("$") && entry.get("value") != null
-                            && covers(e.getValue(), entry.get("value")))
+                            && (named.isEmpty() || named.contains(e.getKey())) && (covers(e.getValue(), entry.get("value"))
+                            || named.contains(e.getKey()) && sameItems(e.getValue(), entry.get("value"), toggles,
+                                    Math.max(lastHostWrite(e.getKey()), lastHostWrite(path.get(0))))))
                     .map(Map.Entry::getKey).findFirst().orElse(null);
+        }
+
+        boolean userBoundSince(String text, Expect e) {
+            return expects.values().stream().anyMatch(o -> o.step > e.step && o.path.size() == 1
+                    && o.path.get(0).startsWith("$") && names(text, e.path, o.path.get(0)));
+        }
+
+        boolean newerEdit(Expect e, Object actual) {
+            if (actual == null) return false;
+            if (anchored.stream().anyMatch(a -> a.step > e.step && meaningful(a.typed) && deepContains(actual, a.typed))) return true;
+            return expects.values().stream().anyMatch(o -> o != e && o.step > e.step && meaningful(o.value)
+                    && (covers(actual, o.value) || o.value instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(actual, m.get("value"))));
+        }
+
+        /** Rows with the same ids where every cell that differs is one the typed text is not in, and the typed cell kept it. */
+        static boolean otherCellsStreamed(Object actual, Object expected, String typed) {
+            if (actual instanceof Map<?, ?> a && expected instanceof Map<?, ?> e && a.containsKey("value") && e.containsKey("value"))
+                return otherCellsStreamed(a.get("value"), e.get("value"), typed);
+            if (!(actual instanceof List<?> a) || !(expected instanceof List<?> e) || a.size() != e.size() || typed.isEmpty()) return false;
+            boolean typedKept = false;
+            for (int i = 0; i < e.size(); i++) {
+                if (!(a.get(i) instanceof Map<?, ?> ra) || !(e.get(i) instanceof Map<?, ?> re) || !same(ra.get("id"), re.get("id"))
+                        || !(ra.get("values") instanceof List<?> va) || !(re.get("values") instanceof List<?> ve) || va.size() < ve.size()) return false;
+                for (int c = 0; c < ve.size(); c++) {
+                    boolean mine = deepContains(ve.get(c), typed);
+                    if (mine && same(va.get(c), ve.get(c))) typedKept = true;
+                    else if (mine || !(ve.get(c) instanceof String) && ve.get(c) != null) return false;
+                }
+            }
+            return typedKept;
+        }
+
+        static boolean startOfRange(Object actual, Object expected) {
+            if (actual instanceof Map<?, ?> a && expected instanceof Map<?, ?> e && a.containsKey("value") && e.containsKey("value"))
+                return startOfRange(a.get("value"), e.get("value"));
+            return expected instanceof String date && actual instanceof Map<?, ?> range && date.equals(range.get("from"))
+                    && range.get("to") == null;
+        }
+
+        /** Equal apart from the values of "id" keys, which differ somewhere. */
+        static boolean sameButIds(Object actual, Object expected) {
+            return !same(actual, expected) && same(withoutIds(actual), withoutIds(expected));
+        }
+
+        static Object withoutIds(Object value) {
+            if (value instanceof Map<?, ?> m) {
+                var copy = new TreeMap<String, Object>();
+                m.forEach((k, v) -> { if (!"id".equals(k)) copy.put(String.valueOf(k), withoutIds(v)); });
+                return copy;
+            }
+            if (value instanceof List<?> l) return l.stream().map(FuzzRunner.Execution::withoutIds).toList();
+            return value;
+        }
+
+        /** Whether actual holds expected's value for each of the given items. */
+        static Object inner(Object value) {
+            return value instanceof Map<?, ?> m && m.containsKey("value") ? m.get("value") : value;
+        }
+
+        /** Whether actual is expected without some of its items, and keeps the value of every item it still has. */
+        static boolean itemsRemoved(Object actual, Object expected) {
+            if (actual instanceof Map<?, ?> a && expected instanceof Map<?, ?> e && a.containsKey("value") && e.containsKey("value"))
+                return itemsRemoved(a.get("value"), e.get("value"));
+            if (!(actual instanceof Map<?, ?> a) || !(expected instanceof Map<?, ?> e) || a.isEmpty()) return false;
+            boolean dropped = false;
+            for (var item : e.entrySet()) {
+                if (!a.containsKey(item.getKey())) dropped = true;
+                else if (!same(a.get(item.getKey()), item.getValue())) return false;
+            }
+            return dropped && e.keySet().containsAll(a.keySet());
+        }
+
+        static boolean sameItems(Object actual, Object expected, Map<String, Integer> toggles, int since) {
+            if (!(actual instanceof Map<?, ?> a) || !(expected instanceof Map<?, ?> e) || toggles.isEmpty()) return false;
+            for (var toggle : toggles.entrySet())
+                if (toggle.getValue() > since && e.containsKey(toggle.getKey()) && !same(a.get(toggle.getKey()), e.get(toggle.getKey()))) return false;
+            return true;
+        }
+
+        /** Whether actual holds the user's value for some item toggled after since, and for every such item. */
+        static boolean toggledSince(Object actual, Object expected, Map<String, Integer> toggles, int since) {
+            return toggles.values().stream().anyMatch(step -> step > since) && sameItems(actual, expected, toggles, since);
+        }
+
+        int lastHostWrite(String key) {
+            int last = -1;
+            for (int i = 0; i < hostWrites.size(); i++) if (hostKeys.get(i).contains(key)) last = hostWrites.get(i)[0];
+            return last;
+        }
+
+        /** Whether a call whose first argument is the field at path mentions key. */
+        static boolean names(String text, List<String> path, String key) {
+            String open = "(\"" + path.get(path.size() - 1) + "\"";
+            var mention = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(key) + "\\b");
+            var statements = FuzzSource.statements(text);
+            for (int at = text.indexOf(open); at >= 0; at = text.indexOf(open, at + 1)) {
+                // Error recovery may close the call elsewhere: look up to the end of its statement too.
+                int from = at;
+                int end = statements.stream().filter(st -> st.start() <= from && from < st.end()).mapToInt(FuzzSource.Span::end).findFirst().orElse(text.length());
+                if (mention.matcher(call(text, at)).find() || mention.matcher(text.substring(at, end)).find()) return true;
+            }
+            return false;
+        }
+
+        /** The text of the call that opens at start, up to its closing parenthesis or the end. */
+        static String call(String text, int start) {
+            int depth = 0;
+            boolean string = false;
+            for (int i = start; i < text.length(); i++) {
+                char c = text.charAt(i);
+                if (string) {
+                    if (c == '\\') i++;
+                    else if (c == '"') string = false;
+                } else if (c == '"') string = true;
+                else if (c == '(' || c == '[' || c == '{') depth++;
+                else if ((c == ')' || c == ']' || c == '}') && --depth == 0) return text.substring(start, i + 1);
+            }
+            return text.substring(start);
         }
 
         /** Text that ends inside a $binding reference, whose name may still grow. */
         static final java.util.regex.Pattern OPEN_BINDING = java.util.regex.Pattern.compile("\\$\\w*\\s*$");
+
+        /** A host write after the edit to a $binding that the field at path now names in its call. */
+        boolean hostBoundSince(String text, List<String> path, int since) {
+            for (int i = 0; i < hostWrites.size(); i++) {
+                if (hostWrites.get(i)[0] <= since) continue;
+                for (String key : hostKeys.get(i)) if (key.startsWith("$") && names(text, path, key)) return true;
+            }
+            return false;
+        }
 
         boolean invalidated(String top, int since, Set<String> guard, Map<String, Integer> then, Map<String, Integer> now) {
             for (int i = 0; i < hostWrites.size(); i++)
@@ -758,7 +983,8 @@ final class FuzzRunner {
             for (var call : FuzzSource.openCalls(text)) if (call.type().equals("Input")) input = call;
             if (input == null) return;
             String name = FuzzSource.stringArg(input.args().get(0));
-            if (name == null) return;
+            // A complete Input elsewhere may share the name: only a unique name identifies the open call.
+            if (name == null || callsNamed(text, "Input", name) > 1) return;
             // While a redefinition streams, the parser keeps the earlier complete definition.
             int at = input.start();
             var statement = FuzzSource.statements(text).stream().filter(s -> s.start() <= at && at < s.end()).findFirst();
@@ -788,15 +1014,27 @@ final class FuzzRunner {
             }
         }
 
+        /** How many calls of a type have the given first string argument, finished or not. */
+        static int callsNamed(String text, String type, String label) {
+            var m = java.util.regex.Pattern.compile(type + "\\(\\s*(\"(?:[^\"\\\\]|\\\\.)*\"?)").matcher(text);
+            int count = 0;
+            while (m.find()) if (label.equals(FuzzSource.stringArg(m.group(1)))) count++;
+            return count;
+        }
+
         void onAction(ActionEvent event) {
             if (view.isStreaming()) {
                 fail(ACTION, "action " + event.type() + " fired while streaming");
                 return;
             }
             String text = view.getText();
-            if (clickedLabel != null) {
+            // A complete button can share its label with a truncated one: only a unique label identifies the call.
+            if (clickedLabel != null && callsNamed(text, "Button", clickedLabel) == 1) {
                 for (var call : FuzzSource.openCalls(text)) {
-                    if (call.type().equals("Button") && clickedLabel.equals(FuzzSource.stringArg(call.args().get(0)))) {
+                    // An action followed by another argument is complete: only a later argument such as the variant was cut.
+                    boolean actionComplete = call.args().size() > 2 && (call.args().get(1).strip().startsWith("@")
+                            || call.args().get(1).strip().startsWith("Action("));
+                    if (call.type().equals("Button") && !actionComplete && clickedLabel.equals(FuzzSource.stringArg(call.args().get(0)))) {
                         fail(ACTION, "button " + FuzzStep.quote(clickedLabel) + " fired " + event.type()
                                 + " although its call is unterminated: " + FuzzStep.quote(text.substring(call.start())));
                         return;
@@ -978,6 +1216,26 @@ final class FuzzRunner {
             return false;
         }
 
+        /**
+         * Entrance fades, chart transitions and caret blinks started during a case never finish
+         * while the timer is paused, and each one keeps its view alive. Over a long run they
+         * exhausted the heap, so every animation still registered with the timer is stopped.
+         */
+        static void stopAnimations(Object timer) {
+            try {
+                var field = com.sun.scenario.animation.AbstractPrimaryTimer.class.getDeclaredField("receivers");
+                field.setAccessible(true);
+                for (Object receiver : ((Object[]) field.get(timer)).clone()) {
+                    if (receiver == null || receiver.getClass().getEnclosingClass() != javafx.animation.Animation.class) continue;
+                    var outer = receiver.getClass().getDeclaredField("this$0");
+                    outer.setAccessible(true);
+                    ((javafx.animation.Animation) outer.get(receiver)).stop();
+                }
+            } catch (ReflectiveOperationException | RuntimeException error) {
+                throw new IllegalStateException("cannot stop animations between fuzz cases", error);
+            }
+        }
+
         static void closeWindows(Stage stage) {
             for (var window : List.copyOf(Window.getWindows()))
                 if (window != stage && ownedBy(window, stage)) window.hide();
@@ -1139,6 +1397,10 @@ final class FuzzRunner {
         static boolean deepContains(Object value, String text) {
             if (text == null) return false;
             if (value instanceof String s) return s.equals(text);
+            // A number cell holds the parsed form of the typed text.
+            if (value instanceof Number n) {
+                try { return Double.parseDouble(text.strip()) == n.doubleValue(); } catch (NumberFormatException e) { return false; }
+            }
             if (value instanceof Map<?, ?> m) return m.values().stream().anyMatch(v -> deepContains(v, text));
             if (value instanceof Collection<?> c) return c.stream().anyMatch(v -> deepContains(v, text));
             return false;

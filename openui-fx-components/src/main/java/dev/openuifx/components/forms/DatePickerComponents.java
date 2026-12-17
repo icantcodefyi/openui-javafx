@@ -166,8 +166,9 @@ public final class DatePickerComponents {
                     } else if (val instanceof List<?> list) {
                         parseDateInto(state.from, list.size() > 0 ? list.get(0) : null, streaming);
                         parseDateInto(state.to, list.size() > 1 ? list.get(1) : null, streaming);
-                    } else if (val == null) {
-                        parseDateInto(state.from, null, streaming);
+                    } else {
+                        // A single value is the start date, and a malformed one clears it once finished.
+                        parseDateInto(state.from, val, streaming);
                         parseDateInto(state.to, null, streaming);
                     }
                 } else {

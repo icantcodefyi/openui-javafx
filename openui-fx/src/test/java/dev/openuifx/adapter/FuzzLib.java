@@ -73,9 +73,15 @@ enum FuzzLib {
             input.textProperty().addListener((obs, old, text) -> {
                 if (input.getProperties().containsKey("syncing")) return;
                 var props = (Props) input.getUserData();
+                var context = (RenderContext) input.getProperties().get("context");
                 var binding = props.binding("value");
-                if (binding != null) ctx.write(binding, text);
-                else ctx.form().setValue(props.string("name"), text);
+                String name = props.string("name");
+                // Like the standard fields (FieldState), an edit waits while streaming for its complete name or binding.
+                boolean provisionalName = context.isStreaming() && context.isProvisional(name);
+                if (context.isStreaming() && (provisionalName || binding == null || context.isProvisional(binding.stateName())))
+                    context.deferEdit(name, provisionalName || binding != null, text);
+                else if (binding != null) context.write(binding, text);
+                else context.form().setValue(name, text);
             });
             update(input, ui, ctx);
             return input;
@@ -87,14 +93,25 @@ enum FuzzLib {
             input.setUserData(p);
             String name = p.string("name");
             if (name == null) return true;
+            input.getProperties().put("context", ctx);
             ctx.form().registerField(name, p.raw("rules"));
             var binding = p.binding("value");
-            String text = Objects.toString(binding == null ? ctx.form().value(name) : ctx.read(binding), "");
-            if (!text.equals(input.getText()) && !input.isFocused()) {
+            boolean partial = binding != null && ctx.isProvisional(binding.stateName());
+            var draft = ctx.resolveEdit(name, binding, ctx.isStreaming() && ctx.isProvisional(name) || partial, v -> v);
+            if (draft != null && draft.commit()) {
+                if (binding != null) ctx.write(binding, draft.value());
+                else ctx.form().setValue(name, draft.value());
+            }
+            String text = Objects.toString(draft != null ? draft.value()
+                    : binding == null ? ctx.form().value(name) : ctx.read(binding), "");
+            // Focus alone keeps nothing: only text the user typed since the last sync is a draft.
+            boolean typed = input.isFocused() && !input.getText().equals(input.getProperties().getOrDefault("synced", ""));
+            if (!text.equals(input.getText()) && !typed) {
                 input.getProperties().put("syncing", true);
                 input.setText(text);
                 input.getProperties().remove("syncing");
             }
+            if (!typed) input.getProperties().put("synced", input.getText());
             return true;
         }
     }

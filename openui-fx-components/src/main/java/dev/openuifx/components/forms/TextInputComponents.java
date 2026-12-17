@@ -108,7 +108,8 @@ public final class TextInputComponents {
             if (mask == (field.getSkin() instanceof PrefixSkin)) return;
             int anchor = field.getAnchor();
             int caret = field.getCaretPosition();
-            field.setSkin(null);
+            // Replace the skin in one step. The old skin removes its own children when disposed, and a
+            // null skin in between makes CSS read skin properties from no skin once styles were applied.
             field.setSkin(mask ? new PrefixSkin(field) : new TextFieldSkin(field));
             field.selectRange(anchor, caret);
         }

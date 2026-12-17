@@ -24,7 +24,8 @@ class StreamingFuzzTest {
         long base = Long.getLong("fuzz.seed", 0x0F0E_2026L);
         int iterations = Integer.getInteger("fuzz.iterations", CI_ITERATIONS);
         double minutes = Double.parseDouble(System.getProperty("fuzz.minutes", "0"));
-        boolean longRun = System.getProperty("fuzz.iterations") != null || minutes > 0;
+        String only = System.getProperty("fuzz.only");
+        boolean longRun = System.getProperty("fuzz.iterations") != null || minutes > 0 || only != null;
         long deadline = minutes > 0 ? System.nanoTime() + (long) (minutes * 60e9) : Long.MAX_VALUE;
         int budget = Integer.getInteger("fuzz.shrinkBudget", 600);
 
@@ -35,7 +36,6 @@ class StreamingFuzzTest {
         long steps = 0, flushes = 0, events = 0;
         int run = 0;
         long started = System.nanoTime();
-        String only = System.getProperty("fuzz.only");
         if (only != null) iterations = only.split(",").length;
         for (; (minutes > 0 ? System.nanoTime() < deadline : run < iterations); run++) {
             long seed = only != null ? Long.decode(only.split(",")[run].strip()) : base + run;

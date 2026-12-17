@@ -87,13 +87,87 @@ All fixes are in `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` with reg
 2. **`streamingProperty()` fired before rendering and diagnostics**: `flush()` called `streaming.set(session.streaming())` before `session.render()`, scene updates, and `diagnostics.setAll(problems)`. Observers listening to `streamingProperty()` saw an unmounted/stale tree on stream start and pre-finish nodes with empty `getErrors()` on stream completion. Fixed by updating `streaming` at the end of `flush()`, after the scene graph, placeholders, and diagnostics reflect the frame.
 3. **Queued work was not discarded on `reset()` and null component guard**: `reset()` previously flushed buffered deltas into `session.push(...)` before running `session::reset`, wasting a parse on discarded input when resetting mid-burst. `reset()` now clears queued `deltas` and `commands` under `lock` before queueing `session::reset`. Also guarded `problem.getComponent() != null` when constructing `UnknownComponent` placeholder labels.
 
+## Streaming interaction fuzzer
+
+`StreamingFuzzTest` checks what the torture suite cannot list by hand: a user working in the view while the response is still arriving. Each case generates an OpenUI program from the standard or chat library, or takes one from a corpus (the seven demos, the conformance fixtures and the upstream-diff prefixes). It streams the program in random chunks and mixes in random events between the chunks:
+
+- user events: typing, selecting text, moving focus, clicking buttons, tabs and accordion items, toggling, choosing options, moving sliders and picking dates;
+- host events: `setState`, `applyPatch`, theme changes, `setText` replacements and `finish()`.
+
+A case runs as one task on the FX thread with the animation timer paused, so only explicit flushes render. The same seed therefore replays exactly.
+
+After every flush the runner checks these invariants:
+
+1. No exception, render error or stalled flush.
+2. A user's edit is not lost. A value the user set stays in `getState()`, and the control that received the typing still shows it. The exceptions are a later write by the host or by the user through another control, and a program change that removes the field.
+3. Focus and the text selection survive updates while the control still renders.
+4. After `finish()`, the tree equals a fresh render of the final program with the same state. So `finish()` converges to what `setText()` of the whole program shows.
+5. No action or URL fires from content that is truncated or unsafe.
+6. The state listener fires only for user edits, never for defaults or hydration, and every user edit that changes `getState()` notifies it.
+7. An input whose type could still become `password` never shows its text unmasked.
+
+When a case fails, the shrinker removes steps and characters while the same kind of failure still happens. It then prints the smallest trace as a JUnit test that replays it. After a fix, that test goes into `StreamingFuzzRegressionTest`, and it must fail when the fix is reverted.
+
+### How to run
+
+`./gradlew build` runs 30 cases from the fixed seed `0x0F0E2026` in about six seconds. Longer runs take Gradle properties:
+
+```sh
+# A 25-minute run from seed 3000000
+./gradlew :openui-fx:test --tests '*StreamingFuzzTest' -Pfuzz.minutes=25 -Pfuzz.seed=3000000 --rerun
+
+# A fixed number of cases, and replaying chosen seeds
+./gradlew :openui-fx:test --tests '*StreamingFuzzTest' -Pfuzz.iterations=600 --rerun
+./gradlew :openui-fx:test --tests '*StreamingFuzzTest' -Pfuzz.only=2001216,2003708 --rerun
+```
+
+Case `n` of a run uses seed `fuzz.seed + n`. `-Pfuzz.shrinkBudget` limits the replays spent shrinking one failure (600 by default), and `-Pfuzz.stallMs` sets the time after which a flush counts as stalled. `-Pfuzz.trace=true` prints every step with the state after it. A long run shrinks three failures of each kind and lists the other failing seeds. The totals go to `build/reports/fuzz.json`, and each shrunk repro is appended to `build/reports/fuzz-repros.txt`.
+
+### Cases run
+
+The first long run started from seed 2000000 and ran the code before the fixes below. In 25 minutes it ran 6,811 cases: 8,350,292 steps, 3,426,740 flushes and 1,454,987 user events. 4,768 programs were generated, 1,623 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. 47 cases failed, from 38 distinct seeds. An earlier run of this kind ran out of memory after about 13 minutes. The cause was entrance animations that never finished while the timer was paused, each keeping its view alive. The runner now stops every running animation when a case ends, and heap use stays flat.
+
+A second long run started from seed 3000000 and ran the code before fixes 12 and 13. It ran out of memory after 22 minutes, so it wrote no totals, but it had already printed 40 failing seeds. Most were listener failures that came from a check that was too strict, and seed 3000870 found bug 13. With the final code and checks, 35 of those 40 seeds pass. The memory use of long runs still needs work: the test JVM has Gradle's default heap, and a run longer than about 20 minutes can exhaust it.
+
+The last run started from seed 4000000 and ran the final code for 10 minutes. It ran 4,365 cases: 5,274,559 steps, 2,183,297 flushes and 930,141 user events. 3,053 programs were generated, 1,040 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Three cases failed. Seed 4000271 was a fault in the test fixture library: its input did not move a draft to a binding that streamed in after the typing, as the standard fields do. The fixture is fixed. The other two seeds are listed below as open.
+
+### Bugs found and fixed
+
+Each fix has a test in `StreamingFuzzRegressionTest`. Every one of these tests fails with its fix reverted.
+
+1. Typing a non-date into a DatePicker editor threw `DateTimeParseException` when focus moved on.
+2. A DatePicker kept a stale date after `finish()` when the host value was not a date. A range picker did the same, because it handled only a map, a list or null.
+3. A streamed date replaced the text being typed into the DatePicker editor. The new value now waits until the editor commits.
+4. A table cell or an `Input` reset the selection when the host value differed from the shown text only by line breaks, which a single-line control drops.
+5. After the host replaced a whole toggle group, the next toggle brought back a sibling's earlier value.
+6. A toggle group that was remounted while streaming forgot which items the user had toggled.
+7. A host `setState` issued before a user edit was applied at the next flush and replaced the newer edit. This affected `$variables`, form fields, fields outside a form, and groups that share one `$variable`.
+8. A draft typed while its binding was still streaming replaced a later choice that the user made in another control bound to the same `$variable`.
+9. A binding name that was still streaming announced an empty state to the listener.
+10. A component assigned to a `$variable` leaked `UINode` objects through `getState()`.
+11. A field whose value was a complete literal counted as provisional while an unrelated literal with the same text streamed at the end of the response.
+12. A response that ended between a button's label and its action, as in `Button("Delete", `, sent the label to the assistant when clicked. The button now counts as missing its action.
+13. An input threw a `NullPointerException` from JavaFX CSS when it unmasked, after its type streamed past a possible `password`, if styles had already been applied. The skin is now swapped in one step instead of being set to null in between.
+
+Most failures in the long runs came from the checks being too strict, not from the renderer. For example, a newer host write correctly replaces a draft, a redefinition can drop a field, and a choice group that moves to its binding keeps only the items the user toggled. Each of these rules is now part of the checks, and each has a comment in `FuzzRunner`.
+
+The following seeds still fail. They are open, and the checks were not weakened to hide them:
+
+- Seeds 3000899 and 4004350: a checkbox item whose value is the empty string `""` while the value literal streams. The user's toggle of that item is reported under another key once the item list completes.
+- Seed 3001471: a DatePicker loses focus while the user types into it, when its redefinition changes the mode from `"range"` to `"single"`. The picker is remounted as a different control.
+- Seed 3002081: two modals open in the same `setState` stack in a different order than in a fresh render of the final program.
+- Seed 3003494: a user edit changes `getState()` without notifying the state listener. Its shortest repro still has 269 steps.
+- Seeds 3006798, 2004131 and 4004051: a user value, or text typed into a field whose name is still streaming, is lost after a long run of edits. Seeds 3006798 and 4004051 shrink to 297 and 619 steps. Seed 2004131 was replayed without shrinking. The cause is not known yet.
+
+Replay any of them with `-Pfuzz.only=<seed>`.
+
 ## Upstream conformance automation
 
 `.github/workflows/upstream.yml` runs weekly (`0 6 * * 1` UTC) and on manual dispatch (`workflow_dispatch`). It shallow-clones `thesysdev/openui` `main`, replaces `openui-fx/src/test/resources/conformance` with upstream `spec/fixtures/1.0` in the CI workspace, runs `ProgramConformanceTest`, `InteractionConformanceTest`, and `StreamingTest`, uploads test reports, and opens a GitHub issue via `gh issue create` (deduplicated by upstream short SHA) if any test fails.
 
 ## How to reproduce
 
-The build passed 1,234 tests across `openui-fx` (609), `openui-fx-components` (573), `examples` (45), `openui-fx-monid` (6) and `examples-hello` (1). One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 1,273 tests across `openui-fx` (641), `openui-fx-components` (573), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

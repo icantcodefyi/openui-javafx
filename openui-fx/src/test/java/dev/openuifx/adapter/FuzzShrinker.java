@@ -194,8 +194,9 @@ final class FuzzShrinker {
 
     static String repro(String name, FuzzLib lib, List<FuzzStep> steps, FuzzRunner.Violation violation) {
         var out = new StringBuilder();
+        // Java reads \\u escapes even in comments: double each backslash.
         if (violation != null) out.append("    /** ").append(violation.invariant()).append(": ")
-                .append(violation.message().lines().findFirst().orElse("").replace("*/", "* /")).append(" */\n");
+                .append(violation.message().lines().findFirst().orElse("").replace("\\", "\\\\").replace("*/", "* /")).append(" */\n");
         out.append("    @Test void ").append(name).append("() throws Exception {\n");
         out.append("        FuzzRunner.replay(FuzzLib.").append(lib).append(",");
         for (int i = 0; i < steps.size(); i++) {
