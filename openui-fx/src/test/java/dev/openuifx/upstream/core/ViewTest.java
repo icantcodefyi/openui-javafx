@@ -367,6 +367,24 @@ class ViewTest {
         });
     }
 
+    // runtime/renderer/runtime.ts: mount() commits the latest frame, so a result parsed while
+    // unmounted is delivered once on mount.
+    @Test @DisplayName("delivers the parse result held while hidden once the view shows")
+    void deliversTheParseResultHeldWhileHiddenOnceTheViewShows() throws Exception {
+        app.run(() -> {
+            var results = new ArrayList<com.openui.lang.ParseResult>();
+            var stage = (javafx.stage.Stage) app.view.getScene().getWindow();
+            stage.hide();
+            app.view.setParseResultListener(results::add);
+            app.load(COUNTER);
+            assertTrue(results.isEmpty());
+            stage.show();
+            app.view.flush();
+            assertEquals(List.of(app.view.getParseResult()), results);
+            app.view.setParseResultListener(null);
+        });
+    }
+
     // runtime/renderer/__tests__/runtime.test.ts:109
     @Test @DisplayName("commit is keyed: a repeated commit delivers the parse result once")
     void commitIsKeyedARepeatedCommitDeliversTheParseResultOnce() throws Exception {

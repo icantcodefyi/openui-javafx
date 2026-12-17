@@ -42,7 +42,7 @@ Add `view` to a scene, for example as the content of a width-fitting `ScrollPane
 - `OpenUISerializer.serialize(library, root, state)` writes OpenUI Lang from an element tree. Omit `state` if the program has no initial state. For an evaluated tree, parsing and evaluating the output gives the same tree: a two-way binding is written as its `$variable`, an action as `Action([...])` with one call per step, and a second, different element under a taken statement id gets a free name such as `item_2`. Computed values are written as values, not as the expressions that made them. Queries and mutations are not part of the element tree and are not written.
 - `ValidationRules.parse(List.of("required", "minLength:3"))` converts compact strings into structured rules.
 - `OpenUIMessage.parse(raw, streaming)` reads framed content, context and attributes. Use `encode()` to write a message. `ResponseBundle.parse(raw, streaming)` extracts the program and script metadata without running scripts. Pass the whole prefix during streaming.
-- `view.setParseResultListener(...)` receives each new parse result after reconciliation. `view.setEditListener(...)` receives a state snapshot once per frame with component or action writes. Defaults and `setState` are silent. Pass `null` to detach either listener.
+- `view.setParseResultListener(...)` receives each new parse result after reconciliation, once the view's window is showing. A result produced while it is hidden is delivered when it shows. `view.setEditListener(...)` receives a state snapshot once per frame with component or action writes. Defaults and `setState` are silent. Pass `null` to detach either listener.
 
 ### Input and lifecycle
 

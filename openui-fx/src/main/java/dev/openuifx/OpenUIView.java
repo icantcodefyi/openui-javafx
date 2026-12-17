@@ -427,8 +427,11 @@ public final class OpenUIView extends VBox {
     public ParseResult getParseResult() { return session.result(); }
 
     /**
-     * Receives each newly displayed parse result once, after it has rendered, while the view
-     * is showing.
+     * Receives each newly displayed parse result once, after it has rendered. Like lang-core's
+     * renderer runtime, which commits only while mounted, delivery waits while the view's
+     * window is not showing; the latest result is delivered when it shows. Results in between
+     * are skipped. A host that never shows the view reads {@link #getParseResult()} after
+     * {@link #flush()} instead.
      *
      * @param callback the listener, or {@code null} to remove it
      */
