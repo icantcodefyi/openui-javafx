@@ -478,4 +478,145 @@ class StreamingFuzzRegressionTest {
                 finish(),
                 flush());
     }
+
+    /**
+     * Text typed into an unbound input, whose binding then streamed in, waited for the binding
+     * name hidden from getState(). When its accordion section closed before the name completed,
+     * nothing moved the draft to the binding until finish(), so the value was gone meanwhile
+     * (seed 6004810).
+     */
+    @Test void draftReachesBindingThatCompletesWhileHidden() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Accordion([AccordionItem(\"x\", \"X\", [Input(\"a\", \"\", \"text\", null, "),
+                flush(),
+                type(0, 0, 0, "typed"),
+                flush(),
+                push("$s"),
+                flush(),
+                expand(0, false),
+                flush(),
+                push(")"),
+                flush());
+    }
+
+    /**
+     * A toggle made while the group's binding streamed moved to the binding, which already held the
+     * same value. The move counted as a user edit, so a host setState applied in the same flush
+     * notified the state listener (seed 6001256).
+     */
+    @Test void draftMovingToEqualBindingIsNoEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("$m = {v0: true}\nroot = Stack([CheckBoxGroup(\"p\", [CheckBoxItem(\"K\", \"\", \"v0\")], null, "),
+                flush(),
+                toggle(0),
+                push("$"),
+                flush(),
+                push("m"),
+                flush(),
+                push(")"),
+                setState(map("$fuzz", "host")),
+                flush());
+    }
+
+    /**
+     * A response that ended inside a string in a mutation's arguments let a complete button run
+     * that mutation with the cut-off text (seed 7004153).
+     */
+    @Test void mutationWithUnterminatedArgumentDoesNotRun() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Buttons([b])])\nb = Button(\"Save\", @Run(m))\nm = Mutation(\"save\", {value: \"Rocket "),
+                finish(),
+                flush(),
+                click(0, true));
+    }
+
+    /**
+     * A Stack that redefined a Card reused the Card's child nodes, but the Card's column still
+     * held them, so the new column dropped them and showed nothing (seed 7001603).
+     */
+    @Test void redefinedContainerKeepsReusedChildren() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1])\ns1 = Card([TextContent(\"a\")])\n"),
+                flush(),
+                push("s1 = Stack([TextContent(\"b\")])\n"),
+                finish(),
+                flush());
+    }
+
+    /**
+     * A redefinition put an input for another field where the focused password input was. The
+     * user's control is gone, as when the program drops it. This guards the fuzzer's focus check,
+     * which took the new field for the old one (seed 7003391).
+     */
+    @Test void focusMayLeaveAFieldARedefinitionReplaces() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Form(\"f\", Buttons([]), [FormControl(\"A\", Input(\"a\", \"\", \"password\"))])\nroot = Form(\""),
+                flush(),
+                focus(0),
+                push("f\", Buttons([]), [FormControl(\"B\", Input(\"b\"))])\n"),
+                flush());
+    }
+
+    /**
+     * Text typed into a field whose name was streaming gave way to a later edit the user made
+     * through another control, once the field's binding arrived and named the same $variable.
+     * This guards the fuzzer's check, which took the newer value for a lost draft (seed 7000808).
+     */
+    @Test void laterEditThroughSharedBindingReplacesDraft() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Input(\"x\", \"\", \"text\", null, $s), TextArea(\"plan1"),
+                flush(),
+                type(1, 0, 0, "a"),
+                push("0\", null, null, null, $s"),
+                type(0, 0, 0, "x y"),
+                push(")])\n"),
+                flush());
+    }
+
+    /**
+     * A draft typed into an input whose name still streamed reached the binding another input had
+     * written earlier, and was newer. A host setState of another key in between made the fuzzer
+     * forget the draft, so it took the binding's new value for a lost edit (seed 7000978).
+     */
+    @Test void newerDraftReachesSharedBindingAfterHostWrite() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("i=T(\"\"\""),
+                setState(map("$fuzz", "Quote \" inside")),
+                push("\"$s)\n$m3=}\n$m=]\nt=Card([SectionBlock([sec2\"\"\"\")Input(\"2\"\"\",,l$s3\"\"\"\"\"\"])\"\"]]\nsec2=SectionItem(\"\"\"\",[\"\"Buttons([I"),
+                flush(),
+                type(2, 0, 0, "a"),
+                push("nput(\""),
+                flush(),
+                type(6, 1, 15, "\ud83d\ude80"),
+                push("e\"\"\"n{r"),
+                setState(map("$fuzz", "\u65e5\u672c\u8a9e\u30c6\u30ad\u30b9\u30c8", "$m3", null, "$m", null, "$s", null)),
+                push(" 2}$s3)"),
+                flush());
+    }
+
+    /**
+     * Two text areas whose binding streamed in held drafts for the same $variable. Both reached it
+     * in one render, and the one drawn last won, here the older draft (seed 7000864).
+     */
+    @Test void newerOfTwoDraftsWinsTheirBinding() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([TextArea(\"a\", null, null, null, $s), TextArea(\"b\", null, null, null, $s"),
+                flush(),
+                type(1, 0, 0, "older"),
+                type(0, 0, 0, "newer"),
+                push(")])\n"),
+                flush(),
+                finish(),
+                flush());
+    }
+
+    /** A number cell typed to 103601612.5 showed 1.036016125E8 when drawn again from the state (seed 7001956). */
+    @Test void numberCellPrintsPlainDigits() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([EditableTable(\"t\", [{type: \"number\", key: \"n\", header: \"N\"}], [{id: \"r1\", values: [1036016]}])])\n"),
+                flush(),
+                type(0, 1, 7, "12.5"),
+                finish(),
+                flush());
+    }
 }

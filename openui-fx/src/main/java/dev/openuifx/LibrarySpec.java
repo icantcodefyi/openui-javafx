@@ -177,10 +177,11 @@ public final class LibrarySpec {
          * @param targets    slots such as {@code "Card.children"}, or {@code "Card"} when the
          *                   parent has one slot
          * @return this builder
-         * @throws IllegalArgumentException if the name is reserved (section 1.3 of the language
-         *                                  spec), or exists; use {@link #override}
+         * @throws IllegalArgumentException if the name is reserved or starts with {@code $} (section
+         *                                  1.3 of the language spec), or exists; use {@link #override}
          */
         public Builder add(String name, OpenUIObject definition, String... targets) {
+            stateName("Component", name);
             if (RESERVED.contains(name))
                 throw new IllegalArgumentException("Component \"" + name + "\" uses a reserved name. "
                         + "Keywords, Query, Mutation, Action and the built-in function and action names cannot name a component.");
@@ -227,8 +228,10 @@ public final class LibrarySpec {
          * @param name function name
          * @param call object with {@code params}, {@code description} and optional {@code returns}
          * @return this builder
+         * @throws IllegalArgumentException if the name starts with {@code $} (section 1.3 of the language spec)
          */
         public Builder function(String name, OpenUIObject call) {
+            stateName("Function", name);
             if (functions.putIfAbsent(name, call) != null) collision("Function", name);
             return this;
         }
@@ -239,8 +242,10 @@ public final class LibrarySpec {
          * @param name action name
          * @param call object with {@code params} and {@code description}
          * @return this builder
+         * @throws IllegalArgumentException if the name starts with {@code $} (section 1.3 of the language spec)
          */
         public Builder action(String name, OpenUIObject call) {
+            stateName("Action", name);
             if (actions.putIfAbsent(name, call) != null) collision("Action", name);
             return this;
         }
@@ -249,6 +254,12 @@ public final class LibrarySpec {
             var names = new HashSet<>(OpenUISerializer.BUILTINS);
             names.addAll(List.of("true", "false", "null", "Query", "Mutation", "Action"));
             return Set.copyOf(names);
+        }
+
+        // Section 1.3 reserves every $name for state variables.
+        private static void stateName(String kind, String name) {
+            if (name.startsWith("$")) throw new IllegalArgumentException(kind + " \"" + name
+                    + "\" uses a reserved name. A name starting with $ is a state variable.");
         }
 
         private static void collision(String kind, String name) {

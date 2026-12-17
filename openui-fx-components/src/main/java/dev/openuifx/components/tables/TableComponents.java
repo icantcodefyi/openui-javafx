@@ -755,6 +755,10 @@ public final class TableComponents {
                     if (d == Math.rint(d) && Math.abs(d) < 1e12) {
                         return Long.toString(d.longValue());
                     }
+                    // As JavaScript prints a number: 103601612.5, not 1.036016125E8.
+                    double size = Math.abs(d);
+                    if (Double.isFinite(d) && size >= 1e-7 && size < 1e21)
+                        return new java.math.BigDecimal(Double.toString(d)).stripTrailingZeros().toPlainString();
                     return String.valueOf(d);
                 }
             }

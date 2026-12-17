@@ -105,12 +105,16 @@ public final class StreamingEdits {
         }
         Object value = resolve.apply(edit.value);
         boolean commit = !provisional && (binding != null || !session.streaming());
+        // The write lands during a render, which records no user write. Record the edit's own time,
+        // so an older draft for the same binding that resolves later in this render gives way.
+        if (commit && binding != null) userWrites.merge(target, edit.issued, Math::max);
         if (!key.equals(prior) || commit) {
             drafts.remove(prior);
             paths.remove(path);
-            // Announce the draft once it is visible under its final key. Moving it to a binding
-            // whose name is still streaming only hides it from getState() for a while.
-            if ((prior.provisionalPath != null || binding != null) && !provisional) session.userEdit();
+            // Announce the draft once it is visible under its final key, if that changes getState().
+            // Moving it to a binding whose name is still streaming only hides it for a while.
+            if ((prior.provisionalPath != null || binding != null) && !provisional)
+                watch(session, prior.provisionalPath == null ? prior.top() : null, key.top(), target);
         }
         if (!commit) {
             paths.put(path, key);
@@ -120,6 +124,36 @@ public final class StreamingEdits {
     }
 
     Set<String> paths() { return paths.keySet(); }
+
+    // Top-level keys a draft moved into this frame, with the value getState() showed before.
+    private final Map<String, Object> moved = new HashMap<>();
+
+    private void watch(Session session, String... keys) {
+        Map<String, Object> shown = null;
+        for (String key : keys) {
+            if (key == null || moved.containsKey(key)) continue;
+            if (shown == null) shown = shown(session);
+            moved.put(key, shown.get(key));
+        }
+    }
+
+    /** Whether a draft that reached its final key this frame changed what getState() shows. */
+    boolean moved(Session session) {
+        if (moved.isEmpty()) return false;
+        var shown = shown(session);
+        boolean changed = moved.entrySet().stream().anyMatch(e -> !Objects.equals(shown.get(e.getKey()), e.getValue()));
+        moved.clear();
+        return changed;
+    }
+
+    // As snapshot(), without marking the rendering component as reading the host state.
+    private Map<String, Object> shown(Session session) {
+        var state = data(session.store.getSnapshot());
+        if (drafts.isEmpty()) return state;
+        var result = new LinkedHashMap<>(state);
+        result.putAll(overlay(state));
+        return result;
+    }
 
     // A binding or field name may have completed while the panel was hidden.
     void resolveHidden(Session session, UINode node) {
