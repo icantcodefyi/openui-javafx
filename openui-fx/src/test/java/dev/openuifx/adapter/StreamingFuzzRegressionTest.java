@@ -96,6 +96,19 @@ class StreamingFuzzRegressionTest {
                 flush());
     }
 
+    /** The same for a field outside any form, whose state is {value: ...}: the host replaced the newer typing. */
+    @Test void earlierHostUpdateKeepsLaterStandaloneFieldEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Input(\"s\")])\n"),
+                finish(),
+                flush(),
+                type(0, 0, 0, "first"),
+                flush(),
+                setState(map("s", map("value", "host"))),
+                type(0, 1, 0, "a"),
+                flush());
+    }
+
     /** A streamed date replaced the text being typed into the DatePicker editor. */
     @Test void streamedDateWaitsForTypedDraft() throws Exception {
         FuzzRunner.replay(FuzzLib.STANDARD,

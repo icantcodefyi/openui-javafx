@@ -99,6 +99,8 @@ final class FuzzRunner {
         Map<String, Object> flushedState;
         Map<String, Object> userValues = new HashMap<>();
         final Set<String> hostSinceFlush = new HashSet<>();
+        /** Every value a user edit produced: a draft hidden by a redefinition may surface later. */
+        final List<Object> entered = new ArrayList<>();
         /** Per group path, the items the user toggled and a host set while the group streamed. */
         final Map<String, Set<String>> toggled = new HashMap<>();
         /** Host values set since the last flush, which apply at the next one. */
@@ -142,10 +144,18 @@ final class FuzzRunner {
                 // Items that streamed in after the edit may extend the user's value.
                 boolean derived = expects.values().stream().anyMatch(e -> covers(value, e.value)
                         || e.value instanceof Map<?, ?> m && m.containsKey("value") && covers(value, m.get("value"))
-                        || e.typed != null && deepContains(value, e.typed));
+                        || e.typed != null && deepContains(value, e.typed))
+                        || entered.stream().anyMatch(v -> meaningful(v) && covers(value, v)
+                                || v instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(value, m.get("value"))
+                                || v instanceof String text && meaningful(text) && deepContains(value, text));
                 if (!derived) return false;
             }
             return true;
+        }
+
+        /** covers() accepts anything for an empty expectation, so empty values say nothing. */
+        static boolean meaningful(Object value) {
+            return value != null && !"".equals(value) && !(value instanceof Map<?, ?> m && m.isEmpty());
         }
 
         static Object response(String tool, Map<String, Object> args) {
@@ -407,6 +417,7 @@ final class FuzzRunner {
             for (var path : changed) {
                 Object value = at(after, path);
                 userValues.put(String.join("/", path), value);
+                entered.add(value);
                 Object expected = value;
                 if (streaming && target != null && target.getUserData() instanceof String item) {
                     // A choice edited while its group streams: siblings still showing a streamed
@@ -422,6 +433,7 @@ final class FuzzRunner {
             }
             if (key != null) anchored.removeIf(a -> a.key.equals(key));
             if (key != null && changed.isEmpty() && typed != null && !typed.isEmpty() && streaming) {
+                entered.add(typed);
                 anchored.add(new Anchored(key, typed, step, counts, typedNode.getParent() instanceof DatePicker));
                 userEditPending = true;
             }
@@ -497,6 +509,11 @@ final class FuzzRunner {
                     moved.add(new Expect(List.of(binding), ((Map<?, ?>) e.value).get("value"), e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
                 } else if (held(state, e.key, e.typed, streaming) || bindingOpen) {
+                    continue;
+                } else if (e.typed == null && e.owner != null && completed(actual, e.value)) {
+                    // A choice made while its value literal streamed keeps the completed value: "v" becomes "v2".
+                    it.remove();
+                    moved.add(new Expect(e.path, actual, e.step, e.guard, e.counts, e.key, e.typed, null, e.owner, e.typedNode));
                     continue;
                 } else if (itemsFromHost(actual, e.value, e.queued)) {
                     // While streaming, a choice group merges per item: the user's toggled item survives,
@@ -592,6 +609,12 @@ final class FuzzRunner {
             if (!streaming) return deepContains(state, typed)
                     || node != null && node.getParent() instanceof DatePicker && node.getText().equals(typed);
             return node != null && node.getText().equals(typed) || deepContains(state, typed);
+        }
+
+        static boolean completed(Object actual, Object expected) {
+            if (actual instanceof Map<?, ?> a && expected instanceof Map<?, ?> e && a.size() == 1 && e.size() == 1
+                    && a.containsKey("value") && e.containsKey("value")) return completed(a.get("value"), e.get("value"));
+            return actual instanceof String a && expected instanceof String e && a.startsWith(e) && !a.equals(e);
         }
 
         /** Every item where actual departs from the user's group value holds the queued host value instead. */
