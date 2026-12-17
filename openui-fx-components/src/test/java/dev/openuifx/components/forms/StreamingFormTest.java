@@ -3,15 +3,21 @@ package dev.openuifx.components.forms;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
+import dev.openuifx.components.support.ViewportVBox;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +28,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static dev.openuifx.components.testdouble.FxTestSupport.runOnFxAndWait;
@@ -85,6 +93,154 @@ class StreamingFormTest {
         view.layout();
         assertFalse(view.isStreaming());
         assertFocus();
+    }
+
+    private OpenUIView batch(String source) {
+        var batch = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        batch.setText(source);
+        batch.flush();
+        return batch;
+    }
+
+    static Stream<Arguments> defaults() {
+        return Stream.of(
+                Arguments.of("CheckBoxGroup(\"prefs\",[CheckBoxItem(\"Email\",\"Alerts\",\"email\"", ",true)])", ".check-box"),
+                Arguments.of("SwitchGroup(\"prefs\",[SwitchItem(\"Email\",\"Alerts\",\"email\"", ",true)])", ".openui-switch-track"),
+                Arguments.of("Chips(\"prefs\",\"multiple\",[ChipItem(\"java\",\"Java\")]", ",null,[\"java\"])", ".openui-chip"),
+                Arguments.of("OptionCards(\"prefs\",\"single\",[OptionCard(\"java\",\"Java\")]", ",null,\"java\")", ".openui-option-card"));
+    }
+
+    @ParameterizedTest @MethodSource("defaults")
+    void streamedDefaultsMatchBatch(String start, String end, String selector) {
+        String prefix = "root = Stack([" + start;
+        String suffix = end + "])";
+        show(prefix, selector);
+        runOnFxAndWait(() -> {
+            assertEquals(false, control.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+            for (char c : end.toCharArray()) {
+                view.push(String.valueOf(c));
+                view.flush();
+            }
+            finish("])");
+            var expected = batch(prefix + suffix);
+            assertEquals(true, expected.lookup(selector).queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+            assertEquals(true, control.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+            assertEquals(expected.getState(), view.getState());
+        });
+    }
+
+    @ParameterizedTest @MethodSource("defaults")
+    void clearingSelectionOverridesLateDefault(String start, String end, String selector) {
+        show("root = Stack([" + start, selector);
+        runOnFxAndWait(() -> {
+            press(KeyCode.SPACE, false);
+            press(KeyCode.SPACE, false);
+            finish(end + "])");
+            assertEquals(false, control.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
+        });
+    }
+
+    @Test void streamingSwitchAcceptsClicksWhileButtonWaitsForFinish() {
+        show("""
+                root = Stack([Button("Submit"), SwitchGroup("prefs",[SwitchItem("Email","","email"),
+                  SwitchItem("SMS","","sms"
+                """.stripTrailing(), ".openui-switch-track");
+        runOnFxAndWait(() -> {
+            Node button = view.lookup(".openui-btn");
+            assertTrue(button.isDisabled());
+            control.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, false, false, true, null));
+            assertEquals(Map.of("email", true, "sms", false), fieldValue("prefs"));
+            finish(",true)])])");
+            assertFalse(button.isDisabled());
+            assertEquals(Map.of("email", true, "sms", true), fieldValue("prefs"));
+        });
+    }
+
+    @Test void passwordPrefixMasksTypingAndPreservesSelection() {
+        String prefix = "root = Stack([Input(\"pw\",\"Enter\",\"pass";
+        String suffix = "word\")])";
+        show(prefix, ".openui-input");
+        runOnFxAndWait(() -> {
+            var password = assertInstanceOf(PasswordField.class, control);
+            type("secret");
+            password.selectRange(5, 2);
+            finish(suffix);
+            assertInstanceOf(PasswordField.class, batch(prefix + suffix).lookup(selector));
+            assertEquals("secret", password.getText());
+            assertEquals(5, password.getAnchor());
+            assertEquals(2, password.getCaretPosition());
+        });
+    }
+
+    static Stream<Arguments> boundFields() {
+        return Stream.of(
+                Arguments.of("Input(\"day\",\"Day\",\"text\",null,$day)", ".openui-input"),
+                Arguments.of("TextArea(\"day\",\"Day\",3,null,$day)", ".openui-textarea"),
+                Arguments.of("DatePicker(\"day\",\"single\",null,$day)", ".openui-datepicker"));
+    }
+
+    @ParameterizedTest @MethodSource("boundFields")
+    void focusedFieldAcceptsSetAndReset(String source, String selector) {
+        String prefix = """
+                $day = "2026-01-01"
+                root = Stack([Button("Set", @Set($day,"2026-04-03")), Button("Reset", @Reset($day)),
+                """ + source;
+        show(prefix, selector);
+        runOnFxAndWait(() -> {
+            finish("])");
+            var buttons = view.lookupAll(".openui-btn").stream().map(Button.class::cast).toList();
+            for (var button : buttons) {
+                button.fire();
+                view.flush();
+                assertFocus();
+                String expected = button.getText().equals("Set") ? "2026-04-03" : "2026-01-01";
+                assertEquals(expected, view.getState().get("$day"));
+                if (control instanceof DatePicker picker) assertEquals(LocalDate.parse(expected), picker.getValue());
+                else assertEquals(expected, ((TextInputControl) control).getText());
+            }
+            assertEquals(2, buttons.size());
+            assertEquals(batch(prefix + "])").getState(), view.getState());
+        });
+    }
+
+    @Test void longFormCullsFieldsAndTraversesInBothDirections() {
+        runOnFxAndWait(() -> {
+            view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            var pane = new ScrollPane(view);
+            pane.setFitToWidth(true);
+            stage = new Stage();
+            stage.setScene(new Scene(pane, 520, 260));
+            stage.show();
+            String fields = IntStream.range(0, 200)
+                    .mapToObj(i -> "FormControl(\"Field " + i + "\",Input(\"field" + i + "\",\"Name\",\"text\"))")
+                    .collect(Collectors.joining(","));
+            String prefix = "root = Form(\"profile\",Buttons([]),[";
+            view.push(prefix);
+            view.flush();
+            view.push(fields + "])");
+            view.finish();
+            view.flush();
+            pane.applyCss();
+            pane.layout();
+            stage.getScene().snapshot(null);
+        });
+        runOnFxAndWait(() -> {
+            var pane = (ScrollPane) stage.getScene().getRoot();
+            pane.layout();
+            var box = assertInstanceOf(ViewportVBox.class, view.lookup(".openui-form").getProperties().get("openui.form.fields"));
+            assertEquals(200, box.getLogicalChildren().size());
+            assertTrue(box.getChildren().size() < 30, "Attached fields: " + box.getChildren().size());
+            var inputs = box.getLogicalChildren().stream().map(n -> n.lookup(".openui-input")).toList();
+            inputs.get(0).requestFocus();
+            for (int i = 1; i < inputs.size(); i++) {
+                press(KeyCode.TAB, false);
+                assertSame(inputs.get(i), stage.getScene().getFocusOwner());
+            }
+            assertTrue(pane.getVvalue() > 0.9);
+            press(KeyCode.TAB, true);
+            assertSame(inputs.get(198), stage.getScene().getFocusOwner());
+        });
     }
 
     static Stream<Arguments> textFields() {

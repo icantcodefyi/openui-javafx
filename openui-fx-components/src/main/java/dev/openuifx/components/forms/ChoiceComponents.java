@@ -37,42 +37,26 @@ public final class ChoiceComponents {
         registry.register("OptionCard", new OptionCardComponent());
     }
 
-    private static final class SelectionState {
+    private static final class SelectionState extends FieldState {
         final Set<String> selected = new LinkedHashSet<>();
-        boolean initialized;
-        Props lastProps;
-        RenderContext lastCtx;
-        String fieldName = "";
         String mode = "multiple";
     }
 
     private static void syncSelectionState(SelectionState state, Props props, RenderContext ctx, String defaultMode) {
-        state.lastProps = props;
-        state.lastCtx = ctx;
-        state.fieldName = ComponentSupport.str(props, "name", "");
         state.mode = ComponentSupport.str(props, "type", defaultMode).toLowerCase(Locale.ROOT);
-        ComponentSupport.registerFormField(props, state.fieldName, ctx);
+        Object existing = state.updateField(props, ctx);
+        if (existing == null && state.hasPendingEdit()) return;
 
-        Object existing = ComponentSupport.readFieldValue(props, state.fieldName, ctx);
-        if (existing != null) {
-            state.selected.clear();
-            if (existing instanceof List<?> l) {
-                for (Object o : l) if (o != null) state.selected.add(String.valueOf(o));
-            } else if (!String.valueOf(existing).isEmpty()) {
-                state.selected.add(String.valueOf(existing));
-            }
-            state.initialized = true;
-        } else if (!state.initialized) {
-            Object def = props.raw("defaultValue");
-            if (def instanceof List<?> l) {
-                for (Object o : l) if (o != null) state.selected.add(String.valueOf(o));
-            } else if (def != null && !String.valueOf(def).isEmpty()) {
-                state.selected.add(String.valueOf(def));
-            }
-            state.initialized = true;
-            if (!state.selected.isEmpty()) {
-                writeSelection(state);
-            }
+        Object value = existing != null ? existing : props.raw("defaultValue");
+        state.selected.clear();
+        if (value instanceof List<?> list) {
+            for (Object item : list) if (item != null) state.selected.add(String.valueOf(item));
+        } else if (value != null && !String.valueOf(value).isEmpty()) {
+            state.selected.add(String.valueOf(value));
+        }
+        // A partial list or string must not become the next frame's stored selection.
+        if (existing == null && !ctx.isStreaming() && !state.selected.isEmpty()) {
+            ComponentSupport.writeFieldValue(props, state.fieldName, selectionValue(state), ctx);
         }
     }
 
@@ -88,14 +72,13 @@ public final class ChoiceComponents {
             if (state.selected.contains(value)) state.selected.remove(value);
             else state.selected.add(value);
         }
-        writeSelection(state);
+        state.edit(selectionValue(state));
     }
 
-    private static void writeSelection(SelectionState state) {
-        Object stored = "single".equals(state.mode)
+    private static Object selectionValue(SelectionState state) {
+        return "single".equals(state.mode)
                 ? (state.selected.isEmpty() ? null : state.selected.iterator().next())
                 : new ArrayList<>(state.selected);
-        ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, stored, state.lastCtx);
     }
 
     public static final class ChipsComponent implements FxComponent {

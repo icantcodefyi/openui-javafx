@@ -171,7 +171,8 @@ public final class DatePickerComponents {
         }
 
         private void parseDateInto(DatePicker dp, Object v, boolean clearOnEmpty) {
-            if (dp.isFocused()) return;
+            // The committed value is separate from the editor's draft. Only change it
+            // when the store differs, so a render echo leaves live typing intact.
             if (v == null || String.valueOf(v).trim().isEmpty()) {
                 if (clearOnEmpty && dp.getValue() != null) dp.setValue(null);
                 return;

@@ -7,6 +7,7 @@ import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
+import dev.openuifx.components.support.ViewportVBox;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
@@ -49,7 +50,8 @@ public final class FormComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox root = new VBox(14);
             root.getStyleClass().add("openui-form");
-            VBox fieldsBox = new VBox(12);
+            ViewportVBox fieldsBox = new ViewportVBox();
+            fieldsBox.setSpacing(12);
             HBox buttonsSlot = new HBox();
             root.getChildren().addAll(fieldsBox, buttonsSlot);
             root.getProperties().put("openui.form.fields", fieldsBox);
@@ -61,7 +63,7 @@ public final class FormComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox root)) return false;
-            VBox fieldsBox = (VBox) root.getProperties().get("openui.form.fields");
+            ViewportVBox fieldsBox = (ViewportVBox) root.getProperties().get("openui.form.fields");
             HBox buttonsSlot = (HBox) root.getProperties().get("openui.form.buttons");
             if (fieldsBox == null || buttonsSlot == null) return false;
 
@@ -70,11 +72,8 @@ public final class FormComponents {
             root.setAccessibleRoleDescription("form");
             AccessibilitySupport.setAccessibleHelp(root,
                     formName.isBlank() ? null : "Form: " + AccessibilitySupport.humanizeName(formName));
-            ComponentSupport.reconcileChildren(
-                    fieldsBox.getChildren(),
-                    ComponentSupport.uiChildren(node.props(), "fields"),
-                    ctx
-            );
+            fieldsBox.setLogicalChildren(ComponentSupport.uiChildren(node.props(), "fields").stream()
+                    .map(ctx::render).filter(Objects::nonNull).toList());
 
             UINode btns = ComponentSupport.uiChild(node.props(), "buttons");
             if (btns != null) {

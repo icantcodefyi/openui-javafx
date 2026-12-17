@@ -20,9 +20,11 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Toggle and choice-group form controls:
@@ -84,12 +86,14 @@ public final class ToggleComponents {
 
     private static final class GroupState extends FieldState {
         final Map<String, Boolean> values = new LinkedHashMap<>();
+        final Set<String> edited = new HashSet<>();
         Map<ItemKey, ChoiceRow> rows = new LinkedHashMap<>();
         final ToggleGroup radios = new ToggleGroup();
         String selected;
 
         void setChecked(String name, boolean checked) {
             if (syncing) return;
+            edited.add(name);
             values.put(name, checked);
             edit(new LinkedHashMap<>(values));
         }
@@ -124,6 +128,7 @@ public final class ToggleComponents {
             if (!(existing instanceof VBox box) || !(box.getProperties().get(kind) instanceof GroupState state)) return false;
             Props props = node.props();
             Object current = state.updateField(props, ctx);
+            if (!state.hasPendingEdit()) state.edited.clear();
 
             boolean bound = props.binding("value") != null;
             if (kind == Kind.RADIO) {
@@ -144,15 +149,18 @@ public final class ToggleComponents {
 
             state.syncing = true;
             try {
-                reconcileRows(box, state, ComponentSupport.asMap(current), bound);
+                reconcileRows(box, state, ComponentSupport.asMap(current));
             } finally {
                 state.syncing = false;
+            }
+            if (!state.edited.isEmpty() && !state.values.equals(current)) {
+                state.edit(new LinkedHashMap<>(state.values));
             }
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
         }
 
-        private void reconcileRows(VBox box, GroupState state, Map<String, Object> current, boolean bound) {
+        private void reconcileRows(VBox box, GroupState state, Map<String, Object> current) {
             var items = ComponentSupport.uiChildren(state.lastProps, "items");
             var occurrences = new HashMap<String, Integer>();
             var next = new LinkedHashMap<ItemKey, ChoiceRow>();
@@ -166,8 +174,10 @@ public final class ToggleComponents {
                 row.update(props, value, next.size() == items.size());
                 if (kind != Kind.RADIO) {
                     boolean fallback = ComponentSupport.bool(props, "defaultChecked", false);
-                    boolean checked = current.containsKey(value) ? ComponentSupport.isTruthy(current.get(value))
-                            : bound ? fallback : state.values.getOrDefault(value, fallback);
+                    // An unbound edit writes the entire group, including provisional sibling defaults.
+                    boolean useStored = state.edited.isEmpty() || state.edited.contains(value);
+                    boolean checked = useStored && current.containsKey(value)
+                            ? ComponentSupport.isTruthy(current.get(value)) : fallback;
                     state.values.put(value, checked);
                     if (row.control instanceof CheckBox check) {
                         check.setSelected(checked);
@@ -187,6 +197,7 @@ public final class ToggleComponents {
                         .filter(button -> Objects.equals(state.selected, button.getUserData())).findFirst().orElse(null));
             }
             state.values.keySet().retainAll(occurrences.keySet());
+            state.edited.retainAll(occurrences.keySet());
             state.rows = next;
             ComponentSupport.reconcileNodes(box.getChildren(), next.values().stream().<Node>map(row -> row.box).toList());
         }

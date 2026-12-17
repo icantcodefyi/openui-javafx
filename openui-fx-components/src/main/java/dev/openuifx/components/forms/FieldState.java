@@ -13,6 +13,10 @@ class FieldState {
     private boolean pendingEdit;
     private Object editedValue;
 
+    final boolean hasPendingEdit() {
+        return pendingEdit;
+    }
+
     final Object updateField(Props props, RenderContext ctx) {
         String name = ComponentSupport.str(props, "name", "");
         if (!name.equals(fieldName)) {
