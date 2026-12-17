@@ -114,6 +114,8 @@ public final class LibrarySpec {
      * {@code items}.
      */
     public static final class Builder {
+        /** Names section 1.3 of the language spec reserves. Components must not use them. */
+        private static final Set<String> RESERVED = reserved();
         private static final OpenUIObject ACTION_DEFS = (OpenUIObject) OpenUIValue.Companion.fromJson(
                 StandardLibrary.resource("action-definitions.json"));
         private final OpenUIObject base;
@@ -151,9 +153,13 @@ public final class LibrarySpec {
          * @param targets    slots such as {@code "Card.children"}, or {@code "Card"} when the
          *                   parent has one slot
          * @return this builder
-         * @throws IllegalArgumentException if the name exists; use {@link #override}
+         * @throws IllegalArgumentException if the name is reserved (section 1.3 of the language
+         *                                  spec), or exists; use {@link #override}
          */
         public Builder add(String name, OpenUIObject definition, String... targets) {
+            if (RESERVED.contains(name))
+                throw new IllegalArgumentException("Component \"" + name + "\" uses a reserved name. "
+                        + "Keywords, Query, Mutation, Action and the built-in function and action names cannot name a component.");
             if (components.putIfAbsent(name, definition) != null)
                 throw new IllegalArgumentException("Component \"" + name + "\" already exists. Use override.");
             slots.put(name, List.of(targets));
@@ -214,6 +220,12 @@ public final class LibrarySpec {
             return this;
         }
 
+        private static Set<String> reserved() {
+            var names = new HashSet<>(OpenUISerializer.BUILTINS);
+            names.addAll(List.of("true", "false", "null", "Query", "Mutation", "Action"));
+            return Set.copyOf(names);
+        }
+
         private static void collision(String kind, String name) {
             throw new IllegalArgumentException(kind + " \"" + name + "\" collides with another call or component");
         }
@@ -239,8 +251,7 @@ public final class LibrarySpec {
             if (root != null && !names.contains(root)) throw new IllegalArgumentException("Missing root " + root);
             var result = with(base, "id", id);
             var claimed = new HashSet<>(names);
-            claimed.addAll(OpenUISerializer.BUILTINS);
-            claimed.addAll(List.of("Action", "Query", "Mutation"));
+            claimed.addAll(RESERVED);
             for (String kind : List.of("functions", "actions")) {
                 var calls = copy(obj(schema, kind));
                 var signatures = copy(obj(base, kind));
