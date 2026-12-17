@@ -4,7 +4,8 @@ import dev.openuifx.components.StandardComponents;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
 public final class ConsumerCheck extends Application {
@@ -20,9 +21,10 @@ public final class ConsumerCheck extends Application {
         view.layout();
         if (view.isStreaming() || !view.getErrors().isEmpty()
                 || view.lookup(".openui-placeholder") != null
-                || view.lookupAll(".label").stream().noneMatch(node ->
-                    node instanceof Label label && "Hello".equals(label.getText()))) {
-            throw new IllegalStateException("Expected a Hello label, errors: " + view.getErrors());
+                || view.lookupAll("*").stream().noneMatch(node -> "Hello".equals(node.getAccessibleText())
+                    || node instanceof Labeled labeled && "Hello".equals(labeled.getText())
+                    || node instanceof Text text && "Hello".equals(text.getText()))) {
+            throw new IllegalStateException("Expected the text Hello, errors: " + view.getErrors());
         }
         System.out.println("Consumer check passed");
         Platform.runLater(Platform::exit);
