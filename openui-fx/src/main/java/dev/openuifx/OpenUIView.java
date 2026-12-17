@@ -4,6 +4,7 @@ import com.openui.lang.Library;
 import com.openui.lang.ParseResult;
 import com.openui.lang.OpenUIError;
 import com.openui.lang.OpenUIErrorCode;
+import dev.openuifx.adapter.Diagnostics;
 import dev.openuifx.adapter.Program;
 import dev.openuifx.adapter.Session;
 import dev.openuifx.adapter.StreamingEdits;
@@ -80,6 +81,7 @@ public final class OpenUIView extends VBox {
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
     private Node mountedRoot;
+    private final Library library;
     // A null value is a name whose notice the host suppressed.
     private final Map<String, Node> unknown = new LinkedHashMap<>();
     private Function<String, Node> unknownRenderer;
@@ -117,6 +119,7 @@ public final class OpenUIView extends VBox {
         Objects.requireNonNull(library, "library is null. Pass StandardLibrary.load() or spec.library().");
         Objects.requireNonNull(registry, "registry is null. Pass StandardComponents.createRegistry() "
                 + "from openui-fx-components, or a ComponentRegistry with your own renderers.");
+        this.library = library;
         session = new Session(library, registry, this::invalidateFrame, this::emit);
         setFillWidth(true);
         getStyleClass().addAll("openui-fx", "openui-root");
@@ -242,7 +245,7 @@ public final class OpenUIView extends VBox {
         work.forEach(Runnable::run);
         Node root = session.render();
         boolean edited = session.takeEdit();
-        var problems = session.errors();
+        var problems = Diagnostics.readable(library, session.errors());
         if (root != mountedRoot) {
             if (mountedRoot != null) getChildren().remove(mountedRoot);
             if (root != null) getChildren().add(0, root);
@@ -346,7 +349,7 @@ public final class OpenUIView extends VBox {
      *
      * @return a snapshot, empty outside a stream
      */
-    public List<OpenUIError> getStreamingErrors() { return session.streamingErrors(); }
+    public List<OpenUIError> getStreamingErrors() { return Diagnostics.readable(library, session.streamingErrors()); }
 
     /**
      * Returns diagnostics for the finished message: parse, evaluation, render, tool and action errors.
