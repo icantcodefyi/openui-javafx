@@ -65,7 +65,7 @@ public final class StreamingBenchmark {
         }
     }
 
-    private static final class Counters {
+    static final class Counters {
         final AtomicLong creates = new AtomicLong();
         final AtomicLong updates = new AtomicLong();
 
@@ -242,7 +242,7 @@ public final class StreamingBenchmark {
         return ordered.get(ordered.size() / 2);
     }
 
-    private static ComponentRegistry wrapRegistry(ComponentRegistry base, Counters counters) {
+    static ComponentRegistry wrapRegistry(ComponentRegistry base, Counters counters) {
         ComponentRegistry wrapped = new ComponentRegistry();
         for (var entry : base.all().entrySet()) {
             FxComponent delegate = entry.getValue();
@@ -278,23 +278,22 @@ public final class StreamingBenchmark {
                 cases.add(new ProgramCase(name, source, DEMO_WARMUP_RUNS, DEMO_MEASURED_RUNS));
             }
         }
-        cases.add(new ProgramCase("synthetic-large", buildLargeSyntheticProgram(), LARGE_WARMUP_RUNS, LARGE_MEASURED_RUNS));
+        cases.add(new ProgramCase("synthetic-large", syntheticProgram(200), LARGE_WARMUP_RUNS, LARGE_MEASURED_RUNS));
         return cases;
     }
 
-    /**
-     * Generates a realistic large program (~12 KB, 200 statements + 100-row Table + Chart + Form)
-     * to stress incremental parse, evaluation, and JavaFX reconciliation at scale.
-     */
-    private static String buildLargeSyntheticProgram() {
-        StringBuilder sb = new StringBuilder(16_384);
-        int cards = 62;
+    // Fourteen fixed statements plus three per card and up to two extra notes.
+    static String syntheticProgram(int statements) {
+        int cards = (statements - 14) / 3;
+        int notes = (statements - 14) % 3;
+        StringBuilder sb = new StringBuilder();
         sb.append("root = Stack([hdr, trend, tbl");
         for (int i = 0; i < cards; i++) {
             sb.append(", c").append(i);
         }
+        for (int i = 0; i < notes; i++) sb.append(", note").append(i);
         sb.append(", frm], \"column\", \"m\")\n");
-        sb.append("hdr = CardHeader(\"Fleet telemetry\", \"200 statements / 100-row table / 62 service cards\")\n");
+        sb.append("hdr = CardHeader(\"Fleet telemetry\", \"" + statements + " statements / 100-row table / " + cards + " service cards\")\n");
         sb.append("trend = LineChart([\"00\",\"02\",\"04\",\"06\",\"08\",\"10\",\"12\",\"14\",\"16\",\"18\",\"20\",\"22\"], [s1, s2], \"linear\", \"Hour\", \"p99 ms\", 210)\n");
         sb.append("s1 = Series(\"US East\", [91, 95, 102, 118, 134, 149, 141, 128, 122, 115, 108, 99])\n");
         sb.append("s2 = Series(\"EU West\", [104, 111, 119, 142, 188, 212, 195, 171, 156, 139, 124, 112])\n");
@@ -323,7 +322,6 @@ public final class StreamingBenchmark {
         sb.append("tc3 = Col(\"Error %\", [").append(colErr).append("], \"number\")\n");
         sb.append("tc4 = Col(\"Region\", [").append(colReg).append("])\n");
 
-        // 60 service summary cards (120+ statements with child statements)
         for (int i = 0; i < cards; i++) {
             sb.append("c").append(i).append(" = Card([ch").append(i).append(", ct").append(i).append("])\n");
             sb.append("ch").append(i).append(" = InlineHeader(\"Cluster ").append(i)
@@ -332,6 +330,9 @@ public final class StreamingBenchmark {
                     .append(" req/s, p99 ").append(42 + (i * 5) % 90).append(" ms.\")\n");
         }
 
+        for (int i = 0; i < notes; i++) {
+            sb.append("note").append(i).append(" = TextContent(\"Metrics averaged over five minutes.\")\n");
+        }
         sb.append("$summary = \"All clusters nominal\"\n");
         sb.append("frm = Card([Form(\"ops\", btns, [fld])])\n");
         sb.append("fld = FormControl(\"Shift note\", Input(\"note\", \"Enter note\", \"text\", {required: true}, $summary))\n");
@@ -339,7 +340,7 @@ public final class StreamingBenchmark {
         return sb.toString();
     }
 
-    private static Path resolveDemosDir() {
+    static Path resolveDemosDir() {
         String prop = System.getProperty("benchmarks.demosDir");
         if (prop != null && !prop.isBlank()) {
             Path p = Path.of(prop);
