@@ -7,6 +7,8 @@ public interface FormScope {
     Object value(String field);
     /** Whether a value is stored, including an explicit null. */
     default boolean hasValue(String field) { return value(field) != null; }
+    /** Show an uncommitted page edit in the host snapshot until a binding arrives. */
+    default void previewValue(String field, Object value) {}
     void setValue(String field, Object value);
     /** Validation error message for the field after the last submit attempt, or null. */
     String error(String field);

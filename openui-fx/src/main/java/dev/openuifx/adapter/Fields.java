@@ -46,7 +46,17 @@ final class Fields implements FormScope {
         if (errors.remove(field) != null) session.changed();
     }
 
+    public void previewValue(String field, Object value) {
+        if (name != null) return;
+        var registration = registered.get(field);
+        var entry = of(Map.of("componentType", registration == null ? "input" : registration.type,
+                "value", of(value)));
+        StreamingEdits.forSession(session).preview(field, unwrap(entry));
+        session.changed();
+    }
+
     public void setValue(String field, Object value) {
+        if (name == null) StreamingEdits.forSession(session).clear(field);
         var registration = registered.get(field);
         clear(field);
         if (registration != null && registration.binding != null) {

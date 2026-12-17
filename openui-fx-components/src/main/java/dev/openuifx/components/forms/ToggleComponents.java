@@ -93,6 +93,26 @@ public final class ToggleComponents {
         final ToggleGroup radios = new ToggleGroup();
         String selected;
 
+        @Override Object resolveEdit(Object value) {
+            // A row's path is stable while its name (or radio value) streams in.
+            for (UINode item : ComponentSupport.uiChildren(lastProps, "items")) {
+                ChoiceRow row = streamingRows.get(item.key());
+                if (row == null) continue;
+                String old = (String) row.control.getUserData();
+                if (row.control instanceof RadioButton) {
+                    if (Objects.equals(old, value)) return ComponentSupport.str(item.props(), "value", "");
+                } else {
+                    String name = ComponentSupport.str(item.props(), "name", "");
+                    if (!name.equals(old) && edited.remove(old)) {
+                        edited.add(name);
+                        values.put(name, values.remove(old));
+                        value = new LinkedHashMap<>(values);
+                    }
+                }
+            }
+            return value;
+        }
+
         void setChecked(String name, boolean checked) {
             if (syncing) return;
             edited.add(name);
@@ -133,7 +153,7 @@ public final class ToggleComponents {
             if (!state.hasPendingEdit()) state.edited.clear();
 
             if (kind == Kind.RADIO) {
-                if (current != null && !String.valueOf(current).isEmpty()) {
+                if (current != null && (state.hasPendingEdit() || !String.valueOf(current).isEmpty())) {
                     state.selected = String.valueOf(current);
                 } else {
                     state.selected = ComponentSupport.strOrNull(props, "defaultValue");

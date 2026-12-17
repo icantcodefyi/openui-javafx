@@ -258,6 +258,144 @@ class StreamingFormTest {
         });
     }
 
+    @Test void unfinishedPasswordStaysMasked() {
+        show("root = Input(\"pin\", \"Password\", \"pass", ".openui-input");
+        runOnFxAndWait(() -> {
+            assertInstanceOf(PasswordField.class, control);
+            type("secret");
+            view.flush();
+            view.finish();
+            view.flush();
+            assertFocus();
+            assertEquals("secret", assertInstanceOf(PasswordField.class, control).getText());
+            assertNull(control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+        });
+    }
+
+    private static final String CITY = "root = Form(\"f\", Buttons([]), [Input(\"city\", \"City\", \"text\"";
+    private static final String BINDING = ", null, $ci";
+    private static final String REST = "ty)])\n$city = \"Paris\"";
+
+    @Test void editingBindingPrefixKeepsSelectionAndWritesOnlyFinalTarget() {
+        show(CITY + BINDING, ".openui-input");
+        runOnFxAndWait(() -> {
+            type("London");
+            var field = (TextInputControl) control;
+            field.selectRange(1, 4);
+            view.flush();
+            assertFalse(view.getState().containsKey("$ci"));
+            view.push(REST);
+            view.flush();
+            finish("");
+            assertEquals(Map.of("$city", "London"), view.getState());
+            assertEquals("London", field.getText());
+            assertEquals("ond", field.getSelectedText());
+        });
+    }
+
+    @Test void hostSnapshotSupersedesPendingEdit() {
+        show(CITY, ".openui-input");
+        runOnFxAndWait(() -> {
+            type("London");
+            view.flush();
+            view.push(BINDING);
+            view.flush();
+            var snapshot = Map.of("$city", "Tokyo", "f", Map.of());
+            view.setState(snapshot);
+            view.flush();
+            assertEquals("Tokyo", ((TextInputControl) control).getText());
+            view.push(REST);
+            view.flush();
+            finish("");
+            assertEquals(snapshot, view.getState());
+            assertEquals("Tokyo", ((TextInputControl) control).getText());
+        });
+    }
+
+    @Test void editAfterQueuedSnapshotWinsEvenBeforeFlush() {
+        show(CITY + BINDING, ".openui-input");
+        runOnFxAndWait(() -> {
+            view.setState(Map.of("$city", "Tokyo"));
+            type("London");
+            view.flush();
+            finish(REST);
+            assertEquals(Map.of("$city", "London"), view.getState());
+        });
+    }
+
+    @Test void declaredPrefixIsNotACompletedBinding() {
+        show("$ci = \"untouched\"\n" + CITY + BINDING, ".openui-input");
+        runOnFxAndWait(() -> {
+            ((TextInputControl) control).selectAll();
+            type("London");
+            view.flush();
+            assertEquals("untouched", view.getState().get("$ci"));
+            finish(REST);
+            assertEquals(Map.of("$city", "London", "$ci", "untouched"), view.getState());
+        });
+    }
+
+    @Test void completingFieldNameMovesEdit() {
+        show("root = Form(\"f\", Buttons([]), [Input(\"ci", ".openui-input");
+        runOnFxAndWait(() -> {
+            type("London");
+            view.flush();
+            view.push("ty\")])");
+            view.flush();
+            finish("");
+            assertEquals("London", ((TextInputControl) control).getText());
+            assertEquals(Map.of("f", Map.of("city", Map.of("componentType", "input", "value", "London"))),
+                    view.getState());
+        });
+    }
+
+    static Stream<Arguments> editableFields() {
+        return Stream.of(
+                Arguments.of("Input(\"city\",\"City\",\"text\",null,", ".openui-input", "London"),
+                Arguments.of("TextArea(\"city\",\"City\",3,null,", ".openui-textarea", "London"),
+                Arguments.of("Select(\"city\",[SelectItem(\"London\",\"City\")],null,null,", ".openui-select", "London"),
+                Arguments.of("Slider(\"city\",\"continuous\",0,9,1,[1],null,null,", ".slider", List.of(7.0)),
+                Arguments.of("CheckBoxGroup(\"city\",[CheckBoxItem(\"City\",\"\",\"London\")],null,", ".check-box", Map.of("London", true)),
+                Arguments.of("RadioGroup(\"city\",[RadioItem(\"City\",\"\",\"London\")],null,null,", ".radio-button", "London"),
+                Arguments.of("DatePicker(\"city\",\"single\",null,", ".openui-datepicker", "2026-03-12"));
+    }
+
+    @ParameterizedTest @MethodSource("editableFields")
+    void editAtEveryVisiblePrefix(String field, String selector, Object expected) {
+        String start = "root = Form(\"f\", Buttons([]), [";
+        String source = start + field + "$city)])";
+        runOnFxAndWait(() -> {
+            view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            stage = new Stage();
+            stage.setScene(new Scene(view, 640, 480));
+            stage.show();
+            int edits = 0;
+            for (int end = start.length(); end <= source.length(); end++) {
+                view.reset();
+                String prefix = source.substring(0, end);
+                view.push(prefix);
+                view.flush();
+                Node node = view.lookup(selector);
+                if (node == null) continue;
+                if (node instanceof TextInputControl text) text.replaceSelection("London");
+                else if (node instanceof ComboBox<?> combo) {
+                    if (combo.getItems().isEmpty()) continue;
+                    combo.getSelectionModel().selectFirst();
+                } else if (node instanceof Slider slider) slider.setValue(7);
+                else if (node instanceof DatePicker date) date.setValue(LocalDate.parse("2026-03-12"));
+                else ((javafx.scene.control.ButtonBase) node).fire();
+                edits++;
+                view.flush();
+                view.push(source.substring(end));
+                view.flush();
+                view.finish();
+                view.flush();
+                assertEquals(Map.of("$city", expected), view.getState(), prefix);
+            }
+            assertTrue(edits > 0);
+        });
+    }
+
     static Stream<Arguments> boundFields() {
         return Stream.of(
                 Arguments.of("Input(\"day\",\"Day\",\"text\",null,$day)", ".openui-input"),
@@ -346,7 +484,7 @@ class StreamingFormTest {
             assertEquals(edit.substring(2), input.getSelectedText());
             assertEquals(edit, fieldValue("city"));
             finish(",null,$city)])");
-            assertEquals(edit, view.getState().get("$city"));
+            assertEquals(Map.of("$city", edit), view.getState());
             assertEquals(edit, input.getText());
             assertEquals(2, input.getCaretPosition());
             assertEquals(3, input.getAnchor());

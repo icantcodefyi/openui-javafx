@@ -17,6 +17,14 @@ public interface RenderContext {
     default boolean isTruncated(String value) {
         return false;
     }
+    /** Revision of the last explicit host state update, excluding parser and control writes. */
+    default long hostRevision() { return 0; }
+    /** Order a local edit relative to queued host submissions. */
+    default long nextEditSequence() { return hostRevision(); }
+    /** The stream ends inside a token that may still extend this field name or binding. */
+    default boolean isProvisional(String token) { return false; }
+    /** Matching host-supplied completion of a partial binding, if available, for display only. */
+    default Binding hostTarget(Binding prefix, String field) { return prefix; }
     /** Run an action plan; form state of the enclosing Form is attached automatically. */
     void dispatch(ActionRef action);
     /** Send a plain user message, with the same form and streaming rules as @ToAssistant. */

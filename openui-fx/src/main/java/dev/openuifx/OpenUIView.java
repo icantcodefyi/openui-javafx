@@ -5,6 +5,7 @@ import com.openui.lang.OpenUIError;
 import com.openui.lang.OpenUIErrorCode;
 import dev.openuifx.adapter.Program;
 import dev.openuifx.adapter.Session;
+import dev.openuifx.adapter.StreamingEdits;
 import dev.openuifx.api.*;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -189,7 +190,7 @@ public final class OpenUIView extends VBox {
         // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
         streaming.set(session.streaming());
         if (!stateListeners.isEmpty()) {
-            var snapshot = session.state();
+            var snapshot = StreamingEdits.snapshot(session);
             if (!snapshot.equals(lastState)) {
                 lastState = snapshot;
                 for (var callback : List.copyOf(stateListeners)) callback.accept(snapshot);
@@ -260,12 +261,14 @@ public final class OpenUIView extends VBox {
     public boolean isIncomplete() { return incomplete.get(); }
     public ReadOnlyBooleanProperty incompleteProperty() { return incomplete.getReadOnlyProperty(); }
     public String getText() { return session.text(); }
-    public Map<String, Object> getState() { return session.state(); }
+    public Map<String, Object> getState() { return StreamingEdits.snapshot(session); }
     /**
      * Queue a top-level merge of JSON values as user edits. Use getState() keys, including
      * the $ prefix. A named form replaces its entire object. May be called on any thread.
      */
-    public void setState(Map<String, ?> values) { submit(session.stateUpdate(values)); }
+    public void setState(Map<String, ?> values) {
+        submit(StreamingEdits.hostUpdate(session, values));
+    }
 
     /** Receive immutable snapshots on the FX thread once per changed frame, including defaults. */
     public void addStateListener(Consumer<Map<String, Object>> callback) {

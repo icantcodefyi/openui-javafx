@@ -59,8 +59,9 @@ public final class TextInputComponents {
     }
 
     public static final class InputComponent implements FxComponent {
-        private static boolean password(String type, RenderContext ctx) {
-            return "password".equals(type) || (ctx.isStreaming() && type.length() >= 2 && "password".startsWith(type));
+        // A nonempty password prefix remains sensitive even if finish implicitly closes it.
+        private static boolean password(String type) {
+            return type.length() >= 2 && "password".startsWith(type);
         }
 
         // The type can be missing or still ambiguous ("p" may become "phone"). Use
@@ -104,7 +105,7 @@ public final class TextInputComponents {
 
         private TextField createField(UINode node, RenderContext ctx, TextField previous) {
             String type = ComponentSupport.str(node.props(), "type", "text").toLowerCase(Locale.ROOT);
-            TextField tf = password(type, ctx) ? new PasswordField() : new StreamingField();
+            TextField tf = password(type) ? new PasswordField() : new StreamingField();
             tf.getStyleClass().add("openui-input");
             tf.setMaxWidth(Double.MAX_VALUE);
 
@@ -112,7 +113,6 @@ public final class TextInputComponents {
             TextState state = new TextState(tf);
             if (previous != null) {
                 // Transfer the pending edit before resolving any newly streamed binding.
-                state.fieldName = ComponentSupport.str(node.props(), "name", "");
                 state.inheritEdit((TextState) previous.getProperties().get("openui.input.state"));
             }
             tf.getProperties().put("openui.input.state", state);
@@ -125,7 +125,7 @@ public final class TextInputComponents {
         public Node recreate(Node previous, UINode node, RenderContext ctx) {
             if (!(previous instanceof TextField old)) return create(node, ctx);
             TextState before = (TextState) old.getProperties().get("openui.input.state");
-            if (before == null || !before.fieldName.equals(ComponentSupport.str(node.props(), "name", ""))) {
+            if (before == null || !before.acceptsName(ComponentSupport.str(node.props(), "name", ""))) {
                 return create(node, ctx);
             }
             TextField next = createField(node, ctx, old);
@@ -154,12 +154,13 @@ public final class TextInputComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof TextField tf)) return false;
             String type = ComponentSupport.str(node.props(), "type", "text").toLowerCase(Locale.ROOT);
-            if ((tf instanceof PasswordField) != password(type, ctx)) return false;
+            if ((tf instanceof PasswordField) != password(type)) return false;
 
             TextState state = (TextState) tf.getProperties().get("openui.input.state");
             if (state == null) return false;
 
-            maskPrefix(tf, ctx.isStreaming() && (!node.props().has("type") || type.isEmpty() || type.equals("p")));
+            maskPrefix(tf, type.equals("p") || type.isEmpty() ||
+                    (ctx.isStreaming() && !node.props().has("type")));
             state.sync(tf, node, ctx);
 
             ComponentSupport.setStyleFlag(tf, "openui-inline-number", "number".equals(type));

@@ -1,10 +1,9 @@
 package dev.openuifx.components.forms;
 
+import dev.openuifx.api.Binding;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.components.support.ComponentSupport;
-
-import java.util.Objects;
 
 /** Per-control state shared by fields that accept a two-way value binding. */
 class FieldState {
@@ -12,58 +11,65 @@ class FieldState {
     RenderContext lastCtx;
     String fieldName = "";
     boolean syncing;
-    private boolean pendingEdit;
-    private Object editedValue;
+    private record Edit(long sequence, Object value) {}
+    private Edit pending;
+    private boolean provisionalName;
+    private boolean applyingEdit;
 
     final boolean hasPendingEdit() {
-        return pendingEdit;
+        return applyingEdit || pending != null;
     }
 
     final void inheritEdit(FieldState previous) {
-        pendingEdit = previous.pendingEdit;
-        editedValue = previous.editedValue;
+        pending = previous.pending;
+        provisionalName = previous.provisionalName;
+        fieldName = previous.fieldName;
     }
+
+    final boolean acceptsName(String name) {
+        return fieldName.equals(name) || (provisionalName && name.startsWith(fieldName));
+    }
+
+    /** Resolve item keys that were themselves incomplete when the user made a selection. */
+    Object resolveEdit(Object value) { return value; }
 
     final Object updateField(Props props, RenderContext ctx) {
         String name = ComponentSupport.str(props, "name", "");
-        if (!name.equals(fieldName)) {
-            pendingEdit = false;
-            editedValue = null;
-        }
+        if (!acceptsName(name) || pending != null && pending.sequence() < ctx.hostRevision()) pending = null;
         lastProps = props;
         lastCtx = ctx;
         fieldName = name;
+        provisionalName = ctx.isStreaming() && (name.isBlank() || ctx.isProvisional(name));
         ComponentSupport.registerFormField(props, name, ctx);
 
-        // Once the binding arrives, FormScope.value already reads its initializer.
-        // Transfer the edit captured by the listener before reading from that binding.
-        var binding = props.binding("value");
-        if (pendingEdit && binding != null) {
-            // The parser can expose an undeclared prefix ($c, $ci, ...) mid-token.
-            // Keep the local edit until the target resolves or the stream finishes.
-            if (ctx.isStreaming() && ctx.read(binding) == null) return editedValue;
-            ComponentSupport.writeFieldValue(props, name, editedValue, ctx);
-            pendingEdit = false;
-            editedValue = null;
-        }
-        Object current = ComponentSupport.readFieldValue(props, name, ctx);
-        if (pendingEdit) {
-            if (ctx.form() == null || name.isBlank()) return editedValue;
-            // A replacement form snapshot supersedes the edit, including a removed field.
-            if (!Objects.equals(current, editedValue) || !ctx.form().hasValue(name)) {
-                pendingEdit = false;
-                editedValue = null;
+        Binding binding = props.binding("value");
+        applyingEdit = pending != null;
+        if (pending != null) {
+            Object value = resolveEdit(pending.value());
+            pending = new Edit(pending.sequence(), value);
+            if (provisionalName || binding != null && ctx.isProvisional(binding.stateName())) return value;
+            if (binding != null || !ctx.isStreaming()) {
+                pending = null;
+                ComponentSupport.writeFieldValue(props, name, value, ctx);
             }
+            return value;
         }
-        return current;
+        // A snapshot may already contain the full target while the parser still sees its prefix.
+        if (binding != null && ctx.isProvisional(binding.stateName())) {
+            return ctx.read(ctx.hostTarget(binding, name));
+        }
+        return ComponentSupport.readFieldValue(props, name, ctx);
     }
 
     final void edit(Object value) {
         if (syncing || lastCtx == null) return;
-        if (pendingEdit || lastProps.binding("value") == null) {
-            pendingEdit = true;
-            editedValue = value;
-            if (lastProps.binding("value") != null) return;
+        Binding binding = lastProps.binding("value");
+        if (lastCtx.isStreaming() && (provisionalName || binding == null || lastCtx.isProvisional(binding.stateName()))) {
+            pending = new Edit(lastCtx.nextEditSequence(), value);
+            if (!provisionalName && binding == null && lastCtx.form() != null) {
+                lastCtx.form().previewValue(fieldName, value);
+            }
+            return;
         }
         ComponentSupport.writeFieldValue(lastProps, fieldName, value, lastCtx);
     }

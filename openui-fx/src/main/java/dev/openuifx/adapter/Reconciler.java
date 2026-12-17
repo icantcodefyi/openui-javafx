@@ -23,6 +23,7 @@ final class Reconciler {
     private int rendered;
     private int depth;
     private boolean truncated;
+    private String streamSource;
 
     Reconciler(Session session, ComponentRegistry registry) {
         this.session = session;
@@ -31,6 +32,7 @@ final class Reconciler {
     }
 
     Node reconcile(UINode root) {
+        streamSource = null;
         page.begin();
         forms.values().forEach(Fields::begin);
         next = new HashMap<>();
@@ -169,6 +171,16 @@ final class Reconciler {
         }
         public boolean isStreaming() { return session.streaming(); }
         public boolean isTruncated(String value) { return session.truncated(value); }
+        public long hostRevision() { return StreamingEdits.forSession(session).revision(); }
+        public long nextEditSequence() { return StreamingEdits.nextSequence(); }
+        public Binding hostTarget(Binding prefix, String field) {
+            return StreamingEdits.forSession(session).hostTarget(prefix, field);
+        }
+        public boolean isProvisional(String token) {
+            if (!session.streaming()) return false;
+            if (streamSource == null) streamSource = session.text();
+            return streamSource.endsWith(token);
+        }
         public FormScope form() { return fields; }
         public Theme theme() { return session.theme; }
         public void dispatch(ActionRef action) {
