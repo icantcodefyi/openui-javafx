@@ -209,7 +209,11 @@ final class Tools {
         });
     }
 
-    void mutate(String id, Runnable onSuccess) {
+    /**
+     * Run a mutation. onSuccess continues the action sequence. onRemoved reports a
+     * completion whose statement a patch removed in the meantime. A reset drops both.
+     */
+    void mutate(String id, Runnable onSuccess, Runnable onRemoved) {
         var previous = mutations.get(id);
         if (previous != null && previous.getStatus() == MutationResult.Status.Loading) return;
         var program = session.result();
@@ -221,10 +225,13 @@ final class Tools {
             errors.remove(id);
             session.changed();
             call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Mutation, (value, failure) -> {
-                if (mutations.get(id) != loading) return;
+                if (mutations.get(id) != loading) {
+                    onRemoved.run();
+                    return;
+                }
                 if (failure == null) {
                     mutations.put(id, new MutationResult(MutationResult.Status.Success, value, NIL));
-                    if (session.result() == program) onSuccess.run();
+                    onSuccess.run();
                 } else {
                     errors.put(id, failure);
                     mutations.put(id, new MutationResult(MutationResult.Status.Error, NIL, of(failure.getMessage())));
