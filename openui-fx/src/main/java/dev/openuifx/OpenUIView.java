@@ -22,6 +22,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -79,7 +80,9 @@ public final class OpenUIView extends VBox {
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
     private Node mountedRoot;
-    private final Map<String, Label> unknown = new LinkedHashMap<>();
+    // A null value is a name whose notice the host suppressed.
+    private final Map<String, Node> unknown = new LinkedHashMap<>();
+    private Function<String, Node> unknownRenderer;
     private Theme theme = Themes.LIGHT;
     private String themeStyle = "";
 
@@ -258,12 +261,12 @@ public final class OpenUIView extends VBox {
             getChildren().remove(entry.getValue());
             return true;
         });
-        for (String type : missing) unknown.computeIfAbsent(type, name -> {
-            var label = new Label("Unsupported component · " + name);
-            label.getStyleClass().add("openui-placeholder");
-            getChildren().add(label);
-            return label;
-        });
+        for (String type : missing) {
+            if (unknown.containsKey(type)) continue;
+            Node notice = unknownRenderer == null ? unknownComponentNotice(type) : unknownRenderer.apply(type);
+            if (notice != null) getChildren().add(notice);
+            unknown.put(type, notice);
+        }
         if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
         if (!session.unresolved().equals(references)) references.setAll(session.unresolved());
         if (!session.cyclic().equals(cycleMembers)) cycleMembers.setAll(session.cyclic());
@@ -603,6 +606,41 @@ public final class OpenUIView extends VBox {
      * @param callback the handler to remove
      */
     public void removeUrlOpener(Consumer<String> callback) { urlOpeners.remove(callback); }
+
+    /**
+     * Replaces the notice shown for a component the library does not define (spec §10). The
+     * parser drops such a call and reports an {@link OpenUIErrorCode#UnknownComponent} diagnostic.
+     * By default the view then shows {@link #unknownComponentNotice(String)} below the rendered
+     * tree, once for each name. The renderer is called once for each unknown name while the name
+     * stays in the program; return {@code null} to show nothing. Notices already shown are rebuilt
+     * on the next frame. Call on the JavaFX application thread.
+     *
+     * <pre>{@code
+     * view.setUnknownComponentRenderer(name -> null);                 // suppress
+     * view.setUnknownComponentRenderer(name -> new Label("Not available: " + name));
+     * }</pre>
+     *
+     * @param renderer makes the node for a component name, or {@code null} to restore the default
+     */
+    public void setUnknownComponentRenderer(Function<String, Node> renderer) {
+        unknownRenderer = renderer;
+        for (Node notice : unknown.values()) if (notice != null) getChildren().remove(notice);
+        unknown.clear();
+        invalidateFrame();
+    }
+
+    /**
+     * The default notice for an unknown component: a label reading
+     * {@code Unsupported component · name}, styled {@code .openui-placeholder}.
+     *
+     * @param name the component name
+     * @return a new label
+     */
+    public static Label unknownComponentNotice(String name) {
+        var label = new Label("Unsupported component · " + name);
+        label.getStyleClass().add("openui-placeholder");
+        return label;
+    }
 
     /**
      * Decides which URLs {@code @OpenUrl} and Markdown links may open. The default allows
