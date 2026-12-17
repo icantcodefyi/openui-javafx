@@ -50,7 +50,7 @@ Add `view` to a scene, for example as the content of a width-fitting `ScrollPane
 
 ### Theme
 
-The view loads its CSS automatically. On the FX thread, `view.setTheme(theme)` installs the CSS colors from `dev.openuifx.api.Theme` and schedules a render. Standard primary buttons use the accent color, and cards use the surface color, including cards in an open modal. Chart series use `palette()`. Custom renderers can read `ctx.theme()` during updates.
+The view loads its CSS automatically. On the FX thread, `view.setTheme(theme)` installs the CSS colors from `dev.openuifx.api.Theme` and schedules a render. The built-in light and dark themes use their stylesheet colors. With a custom theme, standard primary buttons use the accent color, and cards use the surface color, including cards in an open modal. Chart series use `palette()`. Custom renderers can read `ctx.theme()` during updates.
 
 Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to Graphite.
 
@@ -102,7 +102,7 @@ Streaming tests evaluate intermediate frames at every two-chunk boundary, one ch
 
 ## Chat responses and model repair
 
-Use `new OpenUIView(ChatLibrary.load(), ChatComponents.createRegistry())` with `ChatLibrary.prompt()`. The [upstream chat catalog](https://github.com/thesysdev/openui/blob/f44b643b9fdbe3fa0a725a97e5f0012ebb9d5f1d/packages/react-ui/src/genui-lib/openuiChatLibrary.tsx) has a vertical `Card` root with optional sources. It shares 80 of the 82 standard components, excludes `Stack` and `Modal`, and adds `SectionBlock`, `SectionItem`, `FollowUpBlock` and `FollowUpItem`. That gives 84 chat components and 86 distinct names overall. Sections open as they stream and return to the first section on completion unless the user intervenes. Follow-ups emit `continue_conversation` with the suggestion text.
+Use `new OpenUIView(ChatLibrary.load(), ChatComponents.createRegistry())` with `ChatLibrary.prompt()`. The [upstream chat catalog](https://github.com/thesysdev/openui/blob/f44b643b9fdbe3fa0a725a97e5f0012ebb9d5f1d/packages/react-ui/src/genui-lib/openuiChatLibrary.tsx) has a vertical `Card` root with optional sources. It shares 80 of the 82 standard components, excludes `Stack` and `Modal`, and adds `SectionBlock`, `SectionItem`, `FollowUpBlock` and `FollowUpItem`. That gives 84 chat components and 86 distinct names overall. Sections open as they stream and return to the first section on completion unless the user intervenes. User selections follow the same sections as referenced values complete or earlier sections arrive. Follow-ups emit `continue_conversation` with the suggestion text.
 
 On the FX thread, `view.correctionMessage()` formats the last flushed errors using the [upstream renderer example](https://github.com/thesysdev/openui/blob/f44b643b9fdbe3fa0a725a97e5f0012ebb9d5f1d/docs/content/docs/openui-lang/renderer.mdx#L75-L89). Upstream documents the format without exporting a helper. JavaFX appends a separate `[parser] Unresolved reference: name` entry per missing name and `[parser] Incomplete output.` for truncation. When the parser finds no entry and reports no errors or missing references, the correction asks for a root statement without adding a synthetic error to `getErrors()`. The result is empty while streaming or when no issues remain. This works with either catalog.
 

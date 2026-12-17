@@ -159,7 +159,7 @@ Send `ChatLibrary.prompt()` as the system message. Selecting the suggestion send
 
 ### Theme
 
-The view loads its CSS automatically. On the FX thread, `view.setTheme(theme)` installs the CSS colors from `dev.openuifx.api.Theme` and schedules a render. Standard primary buttons use the accent color, and cards use the surface color, including cards in an open modal. Chart series use `palette()`. Custom renderers can read `ctx.theme()` during updates.
+The view loads its CSS automatically. On the FX thread, `view.setTheme(theme)` installs the CSS colors from `dev.openuifx.api.Theme` and schedules a render. The built-in light and dark themes use their stylesheet colors. With a custom theme, standard primary buttons use the accent color, and cards use the surface color, including cards in an open modal. Chart series use `palette()`. Custom renderers can read `ctx.theme()` during updates.
 
 On the FX thread, call `view.setDark(true)` for Graphite or `view.setDark(false)` for Paper. Each call replaces the current theme, including a custom one. The next render also updates an open modal.
 

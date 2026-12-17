@@ -87,8 +87,12 @@ public final class LayoutComponents {
         String direction = ComponentSupport.str(props, "direction", defaultDirection).toLowerCase();
         boolean wrap = ComponentSupport.bool(props, "wrap", false);
         // A partially streamed enum can change spelling without changing the pane type.
-        if (wrap != (pane instanceof FlowPane)) return false;
-        if (!wrap && "row".equals(direction) != (pane instanceof HBox)) return false;
+        if (wrap != (pane instanceof FlowPane) || (!wrap && "row".equals(direction) != (pane instanceof HBox))) {
+            // Release ownership before the replacement mounts the same rendered nodes.
+            if (pane instanceof ViewportVBox column) column.setLogicalChildren(List.of());
+            pane.getChildren().clear();
+            return false;
+        }
 
         double gap = ComponentSupport.gapPx(ComponentSupport.str(props, "gap", defaultGap), 12);
         String align = ComponentSupport.str(props, "align", "stretch");
@@ -208,9 +212,24 @@ public final class LayoutComponents {
 
     // ── 2. Tabs & 3. TabItem ─────────────────────────────────────────────────
 
+    private static String remapSelection(List<UINode> previous, List<UINode> items, String value, String prefix) {
+        for (int i = 0; i < previous.size(); i++) {
+            UINode selected = previous.get(i);
+            if (!ComponentSupport.str(selected.props(), "value", prefix + i).equals(value)) continue;
+            for (int j = 0; j < items.size(); j++) {
+                if (items.get(j).key().equals(selected.key())) {
+                    return ComponentSupport.str(items.get(j).props(), "value", prefix + j);
+                }
+            }
+            break;
+        }
+        return value;
+    }
+
     private static final class TabsState {
         String activeValue;
         boolean userInteracted;
+        boolean streaming;
         Map<String, Integer> prevSizes;
         final FlowPane bar = new FlowPane(4, 4);
         final VBox body = new VBox(10);
@@ -242,6 +261,10 @@ public final class LayoutComponents {
             if (!(stObj instanceof TabsState state)) return false;
 
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
+            if (state.userInteracted && state.streaming) {
+                state.activeValue = remapSelection(state.lastItems, items, state.activeValue, "tab-");
+            }
+            state.streaming = ctx.isStreaming();
             state.lastItems = items;
             state.lastCtx = ctx;
 
@@ -382,6 +405,7 @@ public final class LayoutComponents {
     private static final class AccordionState {
         String openValue;
         boolean userInteracted;
+        boolean streaming;
         int prevItemCount = -1;
         int autoOpenIndex = -1;
         List<UINode> lastItems = List.of();
@@ -410,6 +434,10 @@ public final class LayoutComponents {
             if (!(stObj instanceof AccordionState state)) return false;
 
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
+            if (state.userInteracted && state.streaming) {
+                state.openValue = remapSelection(state.lastItems, items, state.openValue, "acc-");
+            }
+            state.streaming = ctx.isStreaming();
             state.lastItems = items;
             state.lastCtx = ctx;
 

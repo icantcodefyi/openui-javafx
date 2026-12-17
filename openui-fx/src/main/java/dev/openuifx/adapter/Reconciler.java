@@ -77,13 +77,16 @@ final class Reconciler {
 
     private Node render(UINode ui, Fields fields) {
         if (ui == null) return null;
-        if (next != null) {
-            if (rendered >= NODE_BUDGET) return truncate(ui, "Render limit reached · more than "
-                    + NODE_BUDGET + " components; the rest were not drawn");
-            if (depth >= MAX_DEPTH) return truncate(ui, "Render limit reached · nesting deeper than "
-                    + MAX_DEPTH + " levels was not drawn");
-            rendered++;
+        if (next == null && depth == 0) {
+            rendered = 0;
+            truncated = false;
+            session.changed();
         }
+        if (rendered >= NODE_BUDGET) return truncate(ui, "Render limit reached · more than "
+                + NODE_BUDGET + " components; the rest were not drawn");
+        if (depth >= MAX_DEPTH) return truncate(ui, "Render limit reached · nesting deeper than "
+                + MAX_DEPTH + " levels was not drawn");
+        rendered++;
         depth++;
         try {
             return mount(ui, fields);
@@ -166,7 +169,6 @@ final class Reconciler {
         UINode current;
         Fields fields;
         public Node render(UINode child) {
-            if (next == null) session.changed();
             return Reconciler.this.render(child, fields);
         }
         public boolean isStreaming() { return session.streaming(); }

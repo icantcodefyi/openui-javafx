@@ -4,6 +4,7 @@ import dev.openuifx.ChatLibrary;
 import dev.openuifx.api.*;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.MarkdownBuilder;
+import dev.openuifx.components.support.ViewportVBox;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.input.KeyCode;
@@ -63,7 +64,9 @@ public final class ChatComponents {
         public Node create(UINode node, RenderContext ctx) {
             var title = new Label("Sources");
             title.getStyleClass().add("openui-accordion-title");
-            var card = new VBox(12, new VBox(12), new VBox(4, title));
+            var content = new ViewportVBox();
+            content.setSpacing(12);
+            var card = new VBox(12, content, new VBox(4, title));
             card.getStyleClass().addAll("openui-card", "openui-card-card", "openui-card-inner");
             update(card, node, ctx);
             return card;
@@ -71,9 +74,10 @@ public final class ChatComponents {
 
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             var card = (VBox) existing;
-            var content = (VBox) card.getChildren().get(0);
+            var content = (ViewportVBox) card.getChildren().get(0);
             var sources = (VBox) card.getChildren().get(1);
-            reconcileChildren(content.getChildren(), node.props().children("children"), ctx);
+            content.setLogicalChildren(node.props().children("children").stream()
+                    .map(ctx::render).filter(java.util.Objects::nonNull).toList());
             int count = 0;
             for (Object entry : node.props().list("sources")) {
                 if (!(entry instanceof Map<?, ?> source)) continue;
@@ -178,15 +182,15 @@ public final class ChatComponents {
             var list = (SectionList) existing;
             var items = node.props().children("sections");
             boolean foldable = !Boolean.FALSE.equals(node.props().bool("isFoldable"));
-            // A referenced value can change as its string arrives. Carry selection
-            // across the streaming frame by position, then keep the completed keys.
+            // References have stable keys even when earlier siblings arrive late.
             if (list.streaming) {
-                var previous = Set.copyOf(list.open);
+                var selected = new HashSet<String>();
+                for (Node child : list.getChildren()) {
+                    if (child instanceof Section section && list.open.contains(section.value)) selected.add(section.key);
+                }
                 list.open.clear();
-                for (int i = 0; i < Math.min(items.size(), list.getChildren().size()); i++) {
-                    if (list.getChildren().get(i) instanceof Section section && previous.contains(section.value)) {
-                        list.open.add(str(items.get(i).props(), "value"));
-                    }
+                for (UINode item : items) {
+                    if (selected.contains(item.key())) list.open.add(str(item.props(), "value"));
                 }
             }
             if (!list.interacted && !items.isEmpty()) {
@@ -211,6 +215,7 @@ public final class ChatComponents {
         final ToggleButton toggle = new ToggleButton();
         final Label heading = new Label();
         final VBox body = new VBox();
+        String key;
         String value;
 
         Section() {
@@ -256,6 +261,7 @@ public final class ChatComponents {
 
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             var section = (Section) existing;
+            section.key = node.key();
             section.value = str(node.props(), "value");
             section.heading.setText(str(node.props(), "trigger"));
             section.toggle.setAccessibleText(section.heading.getText());

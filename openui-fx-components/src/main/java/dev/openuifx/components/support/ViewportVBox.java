@@ -68,8 +68,14 @@ public final class ViewportVBox extends VBox {
     private final InvalidationListener boundsListener = obs -> onViewportBoundsChanged();
     private final ChangeListener<Node> focusOwnerListener = (obs, oldFocus, newFocus) -> onFocusOwnerChanged(newFocus);
 
+    private boolean detached;
+
     public ViewportVBox() {
-        parentProperty().addListener((obs, oldP, newP) -> resolveScrollPane());
+        parentProperty().addListener((obs, oldP, newP) -> {
+            detached = newP == null;
+            resolveScrollPane();
+            if (!detached) syncAttachedChildren(true);
+        });
         sceneProperty().addListener((obs, oldS, newS) -> {
             if (observedScene != null) {
                 observedScene.focusOwnerProperty().removeListener(focusOwnerListener);
@@ -445,9 +451,11 @@ public final class ViewportVBox extends VBox {
     }
 
     private void syncAttachedChildren(boolean forceLayout) {
-        if (syncingChildren) return;
+        if (syncingChildren || detached) return;
         syncingChildren = true;
         try {
+            // A replacement container can take ownership before this one leaves the scene.
+            logicalChildren.removeIf(child -> child.getParent() != null && child.getParent() != this);
             boolean nextVirt = shouldVirtualize();
             if (!nextVirt) {
                 if (virtualizing) {

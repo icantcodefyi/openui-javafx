@@ -47,7 +47,7 @@ All six tools use Monid's free `sft` (*Simple Free Tools*) provider ($0/call, su
 
 | OpenUI tool | Monid endpoint (`sft`) | Arguments | Normalized output |
 | --- | --- | --- | --- |
-| `reddit_top` | `/free/reddit/subreddit-posts` | `subreddit` (required, accepts `java` or `r/java`), `sort` (`top` \| `hot` \| `new`, default `top`), `limit` (1–25, default 8), `postedWithin` (`yesterday` \| `this-week` \| `this-month` \| `this-year` \| `all-time`) | `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}` |
+| `reddit_top` | `/free/reddit/subreddit-posts` | `subreddit` (required, accepts `java` or `r/java`), `sort` (`top` \| `hot` \| `new`, default `top`), `limit` (1–25, default 8), `postedWithin` (only when `sort` is `top`, `yesterday` \| `this-week` \| `this-month` \| `this-year` \| `all-time`) | `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}` |
 | `reddit_post` | `/free/reddit/post` | `url` (or `post` / `id`, required) | `{id, title, subreddit, author, upvotes, upvoteRatio, comments, postedAt, date, url, text, thumbnailUrl}` |
 | `reddit_comments` | `/free/reddit/comments` | `url` (or `post` / `id`, required), `limit` (1–25, default 10) | `{count, rows: [{id, author, text, upvotes, replies, depth, postedAt, date}]}` |
 | `reddit_search` | `/free/reddit/search` | `query` (required), `limit` (1–10, default 8), `postedWithin` (optional) | `{query, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}` |
