@@ -82,6 +82,68 @@ class ChatLibraryTest {
         });
     }
 
+    @Test void partialSourcesAndFollowUpsStayInert() throws Exception {
+        fx(() -> {
+            var view = createView();
+            view.setActionListener(event -> fail(event.toString()));
+            view.push("root = Card([secs, fups], [{title: \"Docs\"");
+            view.flush();
+            var link = (Hyperlink) view.lookup(".openui-md-link");
+            assertEquals("[1] Docs", link.getText());
+            assertTrue(link.isDisabled());
+            view.reset();
+            view.push("root = Card([TextContent(\"See [1]\")], [{title: \"Ref\", sourceName: \"Web\", url: \"https://example.com/part");
+            view.flush();
+            view.finish();
+            view.flush();
+            link = (Hyperlink) view.lookup(".openui-md-link");
+            link.fire();
+            assertTrue(link.isDisabled());
+            assertFalse(view.lookup(".openui-md-citation").isFocusTraversable());
+            view.setText("root = Card([FollowUpBlock([FollowUpItem(\"Show more");
+            view.flush();
+            var suggestion = (Button) view.lookup(".openui-follow-up-item");
+            suggestion.fire();
+            assertTrue(suggestion.isDisabled());
+        });
+    }
+
+    @Test void sectionSelectionSurvivesCompletingAReference() throws Exception {
+        fx(() -> {
+            for (boolean interact : List.of(false, true)) {
+                var view = createView();
+                view.push("""
+                        root = Card([secs])
+                        secs = SectionBlock([s1, s2])
+                        s1 = SectionItem("one", "First", [TextContent("Body 1")])
+                        s2 = SectionItem(v2, "Second", [TextContent("Body 2")])
+                        v2 = "tw""");
+                view.flush();
+                assertEquals(List.of(false, true), headers(view).stream().map(ToggleButton::isSelected).toList());
+                if (interact) headers(view).get(0).fire();
+                view.push("o\"");
+                view.flush();
+                assertEquals(List.of(interact, true), headers(view).stream().map(ToggleButton::isSelected).toList());
+                view.finish();
+                view.flush();
+                assertEquals(List.of(true, interact), headers(view).stream().map(ToggleButton::isSelected).toList());
+            }
+        });
+    }
+
+    @Test void correctionExplainsUnusableFinalText() throws Exception {
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), dev.openuifx.components.StandardComponents.createRegistry());
+            for (String source : List.of("garbage", "root =", "Sorry, I cannot help with that request.", "root = Stack([])")) {
+                view.setText(source);
+                view.flush();
+                assertTrue(view.correctionMessage().startsWith("Fix these errors:\n\n"), source);
+                assertFalse(view.hasContent());
+            }
+            assertTrue(view.correctionMessage().contains("no visible content"), view::correctionMessage);
+        });
+    }
+
     private List<ToggleButton> headers(OpenUIView view) {
         return view.lookupAll(".openui-accordion-trigger").stream().map(ToggleButton.class::cast).toList();
     }
@@ -183,7 +245,7 @@ class ChatLibraryTest {
             view.setText("root = Card([greeting])\ngreeting = TextContent(\"Hel");
             view.flush();
             assertEquals("Fix these errors:\n\n[parser] Incomplete output.", view.correctionMessage());
-            view.setText("root = Card([])");
+            view.setText("root = Card([TextContent(\"Ready\")])");
             view.flush();
             assertEquals("", view.correctionMessage());
         });

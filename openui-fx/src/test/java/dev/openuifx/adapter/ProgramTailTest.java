@@ -5,16 +5,61 @@ import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static dev.openuifx.adapter.FxHarness.fx;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTailTest {
+    @Test void editableUrlChecksOriginalValueBeforeOpening() throws Exception {
+        fx(() -> {
+            var view = finished("root = Stack([EditableTable(\"links\", [{type: \"url\", key: \"u\", header: \"URL\"}], [{id: \"r1\", values: [\"https://example.com/partial");
+            var urls = new ArrayList<String>();
+            view.setUrlOpener(urls::add);
+            var button = (Button) view.lookup(".openui-url-open-btn");
+            button.fire();
+            assertEquals(List.of(), urls);
+            assertTrue(button.isDisabled());
+            ((TextField) view.lookup(".openui-input-url")).setText("https://example.com/full");
+            button.fire();
+            assertEquals(List.of("https://example.com/full"), urls);
+        });
+    }
+
+    @Test void streamedUrlsRespectTruncationAndPolicyAcrossComponents() throws Exception {
+        fx(() -> {
+            for (var entry : Map.of(
+                    ".button", "Button(\"Go\", @OpenUrl(url))",
+                    ".openui-list-item-clickable", "ListBlock([ListItem(\"Go\", \"Info\", null, \"Open\", @OpenUrl(url))])",
+                    ".openui-card-tile-clickable", "ContextCardBlock([ContextCardItem(\"id\", \"Go\", \"Info\")], \"grid\", false, @OpenUrl(url))",
+                    ".openui-md-link", "MarkDownRenderer(\"[Go](\" + url + \")\")").entrySet()) {
+                String source = "root = " + entry.getValue() + "\nurl = \"https://example.com/partial";
+                for (boolean complete : List.of(false, true)) {
+                    var view = finished(source + (complete ? "\"" : ""));
+                    var urls = new ArrayList<String>();
+                    view.setUrlOpener(urls::add);
+                    var node = view.lookup(entry.getKey());
+                    assertNotNull(node, source);
+                    Runnable click = node instanceof ButtonBase button
+                            ? button::fire : () -> node.getOnMouseClicked().handle(null);
+                    view.setUrlPolicy(url -> false);
+                    click.run();
+                    assertTrue(urls.isEmpty(), source);
+                    view.setUrlPolicy(url -> true);
+                    click.run();
+                    assertEquals(complete ? List.of("https://example.com/partial") : List.of(), urls, source);
+                }
+            }
+        });
+    }
+
     private static OpenUIView finished(String source) {
         var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
         view.push(source);
@@ -22,6 +67,10 @@ class ProgramTailTest {
         view.finish();
         view.flush();
         return view;
+    }
+
+    @Test void unfinishedButtonLabelCannotSendFallbackMessage() throws Exception {
+        fx(() -> assertSkipped("root = Button(\"Partial"));
     }
 
     @Test void trailingEscapesBlockTheWholeAction() throws Exception {

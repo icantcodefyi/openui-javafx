@@ -698,7 +698,7 @@ public final class TableComponents {
             boolean newEditor = !col.type().equalsIgnoreCase(cell.type);
             if (newEditor) {
                 cell.type = col.type();
-                Node editor = buildEditor(col, state, next -> {
+                Node editor = buildEditor(col, state, cell, next -> {
                     if (cell.syncing) return;
                     cell.dirty = true;
                     cell.values.set(cell.column, next);
@@ -719,7 +719,7 @@ public final class TableComponents {
             cell.syncing = true;
             try {
                 updateEditor(cell.box.getChildren().get(0), col, colName + ", row " + (row + 1),
-                        formatEditableValue(cell.values.get(cell.column), col.type()), newEditor || !cell.dirty, state);
+                        formatEditableValue(cell.values.get(cell.column), col.type()), newEditor || !cell.dirty, state, cell);
             } finally {
                 cell.syncing = false;
             }
@@ -741,12 +741,12 @@ public final class TableComponents {
 
         @SuppressWarnings("unchecked")
         private void updateEditor(Node editor, EditCol col, String cellName, String value,
-                                  boolean patchText, EditableTableState state) {
+                                  boolean patchText, EditableTableState state, EditableCell cell) {
             if (editor instanceof HBox urlBox) {
                 TextField field = (TextField) urlBox.getChildren().get(0);
                 Button button = (Button) urlBox.getChildren().get(1);
                 AccessibilitySupport.setAccessibleText(button, "Open URL for " + cellName);
-                syncUrlState(field, button, state);
+                syncUrlState(field, button, state, cell);
                 editor = field;
             }
             AccessibilitySupport.setAccessibleText(editor, cellName);
@@ -768,14 +768,17 @@ public final class TableComponents {
             }
         }
 
-        private void syncUrlState(TextField field, Button button, EditableTableState state) {
+        private void syncUrlState(TextField field, Button button, EditableTableState state, EditableCell cell) {
             String val = field.getText() == null ? "" : field.getText().trim();
-            boolean allowed = !val.isEmpty() && state.lastCtx != null && state.lastCtx.allowsUrl(val);
+            // TextField can copy the string. Check the original model value before trimming.
+            Object raw = cell.values.get(cell.column);
+            boolean truncated = raw instanceof String text && state.lastCtx.isTruncated(text);
+            boolean allowed = !val.isEmpty() && !truncated && state.lastCtx.allowsUrl(val);
             ComponentSupport.setStyleFlag(field, "openui-input-error", !state.lastCtx.isStreaming() && !val.isEmpty() && !allowed);
             button.setDisable(!allowed || state.lastCtx.isStreaming());
         }
 
-        private Node buildEditor(EditCol col, EditableTableState state, Consumer<Object> onChange) {
+        private Node buildEditor(EditCol col, EditableTableState state, EditableCell cell, Consumer<Object> onChange) {
             return switch (col.type().toLowerCase(Locale.ROOT)) {
                 case "select" -> {
                     ComboBox<SelectOpt> cb = new ComboBox<>();
@@ -826,12 +829,12 @@ public final class TableComponents {
                     AccessibilitySupport.markDecorative(linkIcon);
                     openBtn.setGraphic(linkIcon);
                     tf.textProperty().addListener((obs, o, n) -> {
-                        syncUrlState(tf, openBtn, state);
                         onChange.accept(n);
+                        syncUrlState(tf, openBtn, state, cell);
                     });
                     openBtn.setOnAction(e -> {
                         String val = tf.getText() == null ? "" : tf.getText().trim();
-                        if (state.lastCtx != null && !state.lastCtx.isStreaming() && state.lastCtx.allowsUrl(val)) {
+                        if (!openBtn.isDisabled() && !state.lastCtx.isStreaming() && state.lastCtx.allowsUrl(val)) {
                             state.lastCtx.openUrl(val);
                         }
                     });

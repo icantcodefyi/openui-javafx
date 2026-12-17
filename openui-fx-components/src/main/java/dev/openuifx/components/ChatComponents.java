@@ -85,10 +85,13 @@ public final class ChatComponents {
                 }
                 var link = (Hyperlink) sources.getChildren().get(count);
                 String url = source.get("url") instanceof String s ? s : "";
-                link.setText("[" + count + "] " + source.get("title") + " · " + source.get("sourceName"));
+                String title = source.get("title") instanceof String s ? s : "";
+                String name = source.get("sourceName") instanceof String s ? s : "";
+                String label = title.isBlank() ? name : name.isBlank() ? title : title + " · " + name;
+                link.setText("[" + count + "]" + (label.isBlank() ? "" : " " + label));
                 link.setWrapText(true);
-                link.setDisable(ctx.isStreaming() || !ctx.allowsUrl(url));
-                link.setOnAction(event -> ctx.openUrl(url));
+                link.setDisable(ctx.isStreaming() || ctx.isTruncated(url) || !ctx.allowsUrl(url));
+                link.setOnAction(link.isDisable() ? null : event -> ctx.openUrl(url));
             }
             sources.getChildren().remove(count + 1, sources.getChildren().size());
             sources.setManaged(count > 0);
@@ -150,7 +153,7 @@ public final class ChatComponents {
             String text = str(node.props(), "text");
             button.setText(text);
             button.setAccessibleText(text);
-            button.setDisable(ctx.isStreaming() || text.isBlank());
+            button.setDisable(ctx.isStreaming() || ctx.isTruncated(text) || text.isBlank());
             button.setOnAction(event -> ctx.sendMessage(text));
             return true;
         }
@@ -175,6 +178,17 @@ public final class ChatComponents {
             var list = (SectionList) existing;
             var items = node.props().children("sections");
             boolean foldable = !Boolean.FALSE.equals(node.props().bool("isFoldable"));
+            // A referenced value can change as its string arrives. Carry selection
+            // across the streaming frame by position, then keep the completed keys.
+            if (list.streaming) {
+                var previous = Set.copyOf(list.open);
+                list.open.clear();
+                for (int i = 0; i < Math.min(items.size(), list.getChildren().size()); i++) {
+                    if (list.getChildren().get(i) instanceof Section section && previous.contains(section.value)) {
+                        list.open.add(str(items.get(i).props(), "value"));
+                    }
+                }
+            }
             if (!list.interacted && !items.isEmpty()) {
                 if (ctx.isStreaming() && items.size() > list.previousSize) {
                     list.open.add(str(items.get(items.size() - 1).props(), "value"));
