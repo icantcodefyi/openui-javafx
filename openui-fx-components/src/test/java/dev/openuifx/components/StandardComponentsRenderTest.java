@@ -12,6 +12,7 @@ import javafx.scene.Node;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +43,16 @@ class StandardComponentsRenderTest {
     @ParameterizedTest(name = "Component [{index}] {0} creates and updates in place")
     @MethodSource("allComponentNames")
     void createsAndUpdatesEveryComponentInPlace(String type) {
+        verifySample(registry, type);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"FollowUpBlock", "FollowUpItem", "SectionBlock", "SectionItem"})
+    void chatComponentsCreateAndUpdateInPlace(String type) {
+        verifySample(ChatComponents.createRegistry(), type);
+    }
+
+    private void verifySample(ComponentRegistry registry, String type) {
         FxTestSupport.runOnFxAndWait(() -> {
             FakeRenderContext ctx = new FakeRenderContext(registry);
             ctx.formScope = new FakeRenderContext.FakeFormScope("testForm");
@@ -86,6 +97,10 @@ class StandardComponentsRenderTest {
         UINode fc = ui("FormControl", "fc1", "label", "Email", "input", input, "hint", "We never spam");
 
         return switch (type) {
+            case "FollowUpBlock" -> ui(type, "suggestions", "items", List.of(buildSampleNode("FollowUpItem")));
+            case "FollowUpItem" -> ui(type, "suggestion", "text", "Compare the options");
+            case "SectionBlock" -> ui(type, "sections", "sections", List.of(buildSampleNode("SectionItem")));
+            case "SectionItem" -> ui(type, "section", "value", "intro", "trigger", "Introduction", "content", List.of(txt));
             // Layout (10)
             case "Stack" -> ui("Stack", "k", "children", List.of(txt), "direction", "column", "gap", "m", "align", "stretch", "justify", "start", "wrap", false);
             case "TabItem" -> ui("TabItem", "ti1", "value", "overview", "trigger", "Overview", "content", List.of(txt));

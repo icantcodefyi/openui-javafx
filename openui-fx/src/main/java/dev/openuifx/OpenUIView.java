@@ -199,6 +199,29 @@ public final class OpenUIView extends VBox {
 
     public boolean isStreaming() { return streaming.get(); }
     public ReadOnlyBooleanProperty streamingProperty() { return streaming.getReadOnlyProperty(); }
+    /**
+     * Upstream renderer's self-correction message for the last flushed frame.
+     * Returns an empty string while streaming or when there is nothing to repair.
+     */
+    public String correctionMessage() {
+        if (isStreaming()) return "";
+        var lines = new StringJoiner("\n\n", "Fix these errors:\n\n", "").setEmptyValue("");
+        for (var error : getErrors()) {
+            String id = error.getStatementId();
+            String hint = error.getHint();
+            lines.add("[" + error.getSource().getWire() + "] "
+                    + (id == null || id.isEmpty() ? "" : "\"" + id + "\": ")
+                    + error.getMessage()
+                    + (hint == null || hint.isEmpty() ? "" : "\nHint: " + hint));
+        }
+        // The JVM parser also exposes these conditions separately from structured errors.
+        for (String name : getUnresolvedReferences()) {
+            lines.add("[parser] Unresolved reference: " + name);
+        }
+        if (isIncomplete()) lines.add("[parser] Incomplete output.");
+        return lines.toString();
+    }
+
     public ObservableList<OpenUIError> getErrors() { return errors.get(); }
     public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }
     /**

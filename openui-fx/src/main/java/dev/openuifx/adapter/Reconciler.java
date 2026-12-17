@@ -174,6 +174,7 @@ final class Reconciler {
             if (label == null) label = current.props().string("name");
             session.dispatch(action, label, fields);
         }
+        public void sendMessage(String text) { session.dispatch(null, text, fields); }
         public void openUrl(String url) { session.openUrl(url, fields); }
         public boolean allowsUrl(String url) { return session.isAllowedUrl(url); }
         public Object read(Binding binding) {

@@ -21,7 +21,7 @@ public final class StandardLibrary {
     public static String spec() { return Catalog.JSON; }
     public static String prompt() { return resource("prompt.txt"); }
 
-    private static String resource(String name) {
+    static String resource(String name) {
         try (var input = Objects.requireNonNull(StandardLibrary.class.getResourceAsStream(name), name)) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
