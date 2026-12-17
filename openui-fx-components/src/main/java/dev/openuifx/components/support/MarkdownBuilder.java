@@ -64,13 +64,12 @@ public final class MarkdownBuilder {
     }
 
     public static void update(VBox container, String markdown) {
-        state(container).update(container, markdown);
+        MarkdownState state = state(container);
+        state.update(container, markdown, state.context);
     }
 
     public static void update(VBox container, String markdown, RenderContext ctx) {
-        MarkdownState state = state(container);
-        state.ctxRef.set(ctx);
-        state.update(container, markdown);
+        state(container).update(container, markdown, ctx);
     }
 
     private static MarkdownState state(VBox container) {
@@ -95,14 +94,18 @@ public final class MarkdownBuilder {
         // Each entry describes the child at the same index. Leave retained children attached.
         final List<Block> blocks = new ArrayList<>();
         String previous;
-        boolean streaming;
+        RenderContext context;
+        boolean blocked;
 
-        void update(VBox box, String markdown) {
+        void update(VBox box, String markdown, RenderContext ctx) {
+            context = ctx;
+            // Extracted URLs no longer share the source string's truncation identity.
+            boolean wasBlocked = blocked;
+            boolean truncated = ctx != null && ctx.isTruncated(markdown);
+            blocked = truncated || (ctx != null && ctx.isStreaming());
+            ctxRef.set(truncated ? null : ctx);
             String source = markdown == null ? "" : markdown.replace("\r\n", "\n");
-            boolean wasStreaming = streaming;
-            streaming = ctxRef.get() != null && ctxRef.get().isStreaming();
-            // A completed image can occur in an otherwise unchanged prefix.
-            boolean refreshImages = wasStreaming != streaming && source.contains("![");
+            boolean refreshImages = wasBlocked != blocked && source.contains("![");
             if (!refreshImages && source.equals(previous)) return;
 
             var children = box.getChildren();
@@ -676,7 +679,7 @@ public final class MarkdownBuilder {
         Label label = new Label(alt);
         label.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         label.setAccessibleText(alt);
-        Image image = ComponentSupport.loadImageAsync(url, ctx);
+        Image image = ctx == null ? null : ComponentSupport.loadImageAsync(url, ctx);
         if (image != null) {
             ImageView view = new ImageView(image);
             view.setAccessibleText(alt);

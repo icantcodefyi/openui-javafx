@@ -153,7 +153,7 @@ chat.setText("""
         """);
 ```
 
-Send `ChatLibrary.prompt()` as the system message. Selecting the suggestion sends its exact text to the assistant listener. After the final frame, check `chat.correctionMessage()` on the FX thread. If nonempty, you can send it back to the model for a bounded retry. The view never starts a retry itself.
+Send `ChatLibrary.prompt()` as the system message. Selecting the suggestion sends its exact text to the assistant listener. On the FX thread, call `chat.flush()` after `setText()` or `finish()`, then read `chat.correctionMessage()`. If nonempty, you can send it back to the model for a bounded retry. The view never starts a retry itself.
 
 ### Theme
 
@@ -176,7 +176,7 @@ view.addStateListener(save);
 
 ### Detect an unusable reply
 
-A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing reference alone leaves `getErrors()` empty. At stream end, valid statements without a `root`, such as `$a = 1` or `a = TextContent("hey")`, produce `no-root`. If the parser finds no statement at all (empty text, `garbage` or `root =`), `getErrors()` stays empty and `correctionMessage()` asks for a root statement. Read four more properties on the FX thread once `streamingProperty()` turns false.
+A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing reference alone leaves `getErrors()` empty. At stream end, valid statements without a `root`, such as `$a = 1` or `a = TextContent("hey")`, produce `no-root`. If the parser finds no statement at all (empty text, `garbage` or `root =`), `getErrors()` stays empty and `correctionMessage()` asks for a root statement. A prose reply such as `Sorry, I cannot help with that request.` also produces a correction. For an empty layout such as `root = Stack([])`, the correction explains that the root has no visible content. Read these properties on the FX thread after the final frame.
 
 | Property | Meaning |
 | --- | --- |
@@ -190,10 +190,12 @@ No content together with unresolved references usually means the model forgot st
 Up to v0.3.0, a name in a cycle was listed as unresolved, as if it were never defined, and the cycle produced no error.
 
 ```java
-view.streamingProperty().addListener((obs, was, streaming) -> {
-    if (!streaming && !view.hasContent())
-        System.out.println("Nothing to show. Missing: " + view.getUnresolvedReferences());
-});
+// On the FX thread after setText(reply) or finish()
+view.flush();
+String correction = view.correctionMessage();
+if (!view.hasContent() && !correction.isEmpty()) {
+    System.out.println(correction);
+}
 ```
 
 ### Override a component

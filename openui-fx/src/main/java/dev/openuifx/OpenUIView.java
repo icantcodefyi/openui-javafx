@@ -221,6 +221,9 @@ public final class OpenUIView extends VBox {
         if (lines.length() == 0 && session.missingEntry()) {
             lines.add("[parser] No entry statement.\nHint: Return OpenUI Lang with a root = Component(...) statement.");
         } else if (isIncomplete()) lines.add("[parser] Incomplete output.");
+        else if (lines.length() == 0 && !hasContent() && !getText().isEmpty()) {
+            lines.add("[runtime] The root has no visible content.\nHint: Include a visible component such as TextContent in the root.");
+        }
         return lines.toString();
     }
 

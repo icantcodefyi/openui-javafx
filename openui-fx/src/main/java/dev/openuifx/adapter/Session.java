@@ -196,7 +196,8 @@ public final class Session {
     void dispatch(ActionRef action, String label, Fields fields, Props props) {
         if (streaming() || result() == null) return;
         boolean missing = action == null && props instanceof Values.Properties p && program.missingAction(p.element());
-        if (missing || action instanceof Plan candidate && program.truncated(candidate.value())) {
+        if (missing || (action == null && truncated(label))
+                || action instanceof Plan candidate && program.truncated(candidate.value())) {
             actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
                     "Action skipped because of an incomplete action or unterminated string",
                     null, null, null, null, null, null));
@@ -272,10 +273,13 @@ public final class Session {
                 Object context = unwrap(send.getContext());
                 emit("continue_conversation", send.getMessage(),
                         context == null ? Map.of() : Map.of("context", context), fields);
-            } else if (step instanceof ActionStep.OpenUrl open && isAllowedUrl(open.getUrl())) {
-                emit("open_url", "", Map.of("url", open.getUrl().trim()), fields);
+            } else if (step instanceof ActionStep.OpenUrl open) {
+                openUrl(open.getUrl(), fields);
             } else if (step instanceof ActionStep.Custom custom) {
-                emit(custom.getName(), "", map(custom.getParams()), fields);
+                var params = map(custom.getParams());
+                if ("open_url".equals(custom.getName())) {
+                    if (params.get("url") instanceof String url) openUrl(url, fields);
+                } else emit(custom.getName(), "", params, fields);
             }
         }
     }
@@ -292,7 +296,7 @@ public final class Session {
     }
 
     void openUrl(String url, Fields fields) {
-        if (streaming() || !isAllowedUrl(url)) return;
+        if (streaming() || truncated(url) || !isAllowedUrl(url)) return;
         emit("open_url", "", Map.of("url", url.trim()), fields);
     }
 
