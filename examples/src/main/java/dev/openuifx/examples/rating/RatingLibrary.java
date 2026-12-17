@@ -1,8 +1,7 @@
 package dev.openuifx.examples.rating;
 
-import com.openui.lang.OpenUIObject;
-import com.openui.lang.OpenUIValue;
 import dev.openuifx.LibrarySpec;
+import dev.openuifx.OpenUIValues;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
@@ -28,7 +27,7 @@ public final class RatingLibrary {
 
     /** The standard spec with Rating allowed in cards and form controls. */
     public static LibrarySpec spec() {
-        var rating = (OpenUIObject) OpenUIValue.Companion.fromJson(RATING);
+        var rating = OpenUIValues.object(RATING);
         return LibrarySpec.fromJson(StandardLibrary.spec()).extend()
                 .add("Rating", rating, "Card.children", "FormControl.input")
                 .build();

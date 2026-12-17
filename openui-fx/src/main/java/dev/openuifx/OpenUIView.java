@@ -319,11 +319,15 @@ public final class OpenUIView extends VBox {
         var lines = new StringJoiner("\n\n", "Fix these errors:\n\n", "").setEmptyValue("");
         for (var error : getErrors()) {
             String id = error.getStatementId();
+            String message = error.getMessage();
             String hint = error.getHint();
+            // An unknown component's message already lists the available components, and its
+            // hint repeats the list. Send the list once.
+            boolean repeated = hint == null || hint.isEmpty() || message.contains(hint);
             lines.add("[" + error.getSource().getWire() + "] "
                     + (id == null || id.isEmpty() ? "" : "\"" + id + "\": ")
-                    + error.getMessage()
-                    + (hint == null || hint.isEmpty() ? "" : "\nHint: " + hint));
+                    + message
+                    + (repeated ? "" : "\nHint: " + hint));
         }
         // The JVM parser also exposes these conditions separately from structured errors.
         for (String name : getUnresolvedReferences()) {
