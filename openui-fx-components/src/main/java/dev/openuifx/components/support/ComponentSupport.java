@@ -658,7 +658,7 @@ public final class ComponentSupport {
 
     public static Image loadImageAsync(String src, RenderContext ctx) {
         if (src == null || src.isBlank()) return null;
-        if (ctx != null && ctx.isStreaming()) return null;
+        if (ctx != null && (ctx.isStreaming() || ctx.isTruncated(src))) return null;
         String trimmed = src.trim();
         if (!isAllowedImageUrl(trimmed, ctx)) {
             return null;

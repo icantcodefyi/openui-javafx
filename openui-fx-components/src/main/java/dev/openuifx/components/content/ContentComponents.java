@@ -7,6 +7,7 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.layout.LayoutComponents;
 import dev.openuifx.components.support.AccessibilitySupport;
+import dev.openuifx.components.support.BoundedDialog;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
@@ -393,10 +394,13 @@ public final class ContentComponents {
         AccessibilitySupport.setAccessibleText(frame, accessibleAlt);
 
         boolean streaming = ctx != null && ctx.isStreaming();
+        boolean truncated = ctx != null && ctx.isTruncated(src);
         Object prevSrc = frame.getProperties().get("openui.img.src");
         Object prevAlt = frame.getProperties().get("openui.img.alt");
         Object prevStreaming = frame.getProperties().get("openui.img.streaming");
+        Object prevTruncated = frame.getProperties().put("openui.img.truncated", truncated);
         if (Objects.equals(prevSrc, src) && Objects.equals(prevAlt, alt)
+                && Objects.equals(prevTruncated, truncated)
                 && Objects.equals(prevStreaming, streaming) && !frame.getChildren().isEmpty()) {
             return;
         }
@@ -625,14 +629,14 @@ public final class ContentComponents {
             HBox header = new HBox(8, headerLbl, closeBtn);
             header.setAlignment(Pos.CENTER_LEFT);
 
-            StackPane preview = buildImageFrame(src, title, 560, 380, ctx);
-            sheet.getChildren().addAll(header, preview);
+            VBox body = new VBox(10, buildImageFrame(src, title, 560, 380, ctx));
             if (!details.isEmpty()) {
                 Label d = new Label(details);
                 d.getStyleClass().add("openui-image-caption");
                 d.setWrapText(true);
-                sheet.getChildren().add(d);
+                body.getChildren().add(d);
             }
+            sheet.getChildren().addAll(header, BoundedDialog.scroller(body));
             StackPane wrapper = new StackPane(sheet);
             wrapper.getStyleClass().addAll("openui-fx", "openui-root");
             if (ComponentSupport.isDark(ctx)) {
@@ -651,6 +655,7 @@ public final class ContentComponents {
             stage.setOnHidden(e -> owner.sceneProperty().removeListener(detachListener));
             stage.setScene(modalScene);
             stage.show();
+            BoundedDialog.fit(stage, true);
         }
     }
 

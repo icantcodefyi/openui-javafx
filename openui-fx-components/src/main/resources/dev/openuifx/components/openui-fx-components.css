@@ -483,6 +483,17 @@
     -fx-spacing: 14;
 }
 
+.openui-dialog-scroll,
+.openui-dialog-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.openui-sideways-scroll:focused {
+    -fx-border-color: -oui-accent;
+}
+
 .openui-modal-title {
     -fx-font-family: "IBM Plex Sans SmBld", "IBM Plex Sans", sans-serif;
     -fx-font-size: 16px;
