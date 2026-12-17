@@ -184,6 +184,8 @@ public final class ContentComponents {
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox box = MarkdownBuilder.create("", ctx);
+            // react-ui renders TextContent with remark-breaks: a single newline breaks the line.
+            MarkdownBuilder.setLineBreaks(box, true);
             box.getStyleClass().add("openui-text-content");
             update(box, node, ctx);
             return box;
