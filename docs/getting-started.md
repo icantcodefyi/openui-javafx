@@ -138,15 +138,18 @@ For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system m
 
 ### Detect an unusable reply
 
-A model can return text that parses but shows nothing. `root = Stack([missing])` and `root = Stack([root])` name statements that do not exist, and `garbage` has no entry at all. None of these is an error, so `getErrors()` stays empty. Read three more properties on the FX thread once `streamingProperty()` turns false.
+A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing name or an absent entry is not an error, so `getErrors()` stays empty for those. Read four more properties on the FX thread once `streamingProperty()` turns false.
 
 | Property | Meaning |
 | --- | --- |
 | `contentProperty()` / `hasContent()` | True when the tree shows something: text, data, an action, or a component that needs no arguments. False for `garbage`, `Stack([])` and `Stack([missing])`. |
-| `unresolvedReferencesProperty()` / `getUnresolvedReferences()` | Sorted names that are used but never defined, such as `[missing]` or `[root]`. While streaming it also lists statements that have not arrived yet. |
+| `unresolvedReferencesProperty()` / `getUnresolvedReferences()` | Sorted names that are used but never defined, such as `[missing]`. While streaming it also lists statements that have not arrived yet, and names in a cycle. |
+| `cyclicReferencesProperty()` / `getCyclicReferences()` | Sorted names that are defined but cannot resolve because they reach themselves, such as `[root]` for `root = Stack([root])`, or `[a, b]` for `a = Stack([b])` and `b = Stack([a])`. Each cycle also adds a `RuntimeError` to `getErrors()` that lists its path, such as `Reference cycle: a → b → a`. Empty while streaming. |
 | `incompleteProperty()` / `isIncomplete()` | True when the reply ended mid-statement, such as an unclosed call or string. What did arrive still renders. |
 
-No content together with unresolved references usually means the model forgot statements, so ask it again. No content and no unresolved references means the reply was empty, or was not OpenUI at all.
+No content together with unresolved references usually means the model forgot statements, so ask it again. Cyclic references mean it wrote statements that contain each other. No content and neither kind of reference means the reply was empty, or was not OpenUI at all.
+
+Up to 0.3.0, a name in a cycle was listed as unresolved, as if it were never defined, and the cycle produced no error.
 
 ```java
 view.streamingProperty().addListener((obs, was, streaming) -> {

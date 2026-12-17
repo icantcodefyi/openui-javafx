@@ -34,6 +34,9 @@ public final class OpenUIView extends VBox {
     private final ObservableList<String> references = FXCollections.observableArrayList();
     private final ReadOnlyListWrapper<String> unresolved = new ReadOnlyListWrapper<>(this, "unresolvedReferences",
             FXCollections.unmodifiableObservableList(references));
+    private final ObservableList<String> cycleMembers = FXCollections.observableArrayList();
+    private final ReadOnlyListWrapper<String> cyclic = new ReadOnlyListWrapper<>(this, "cyclicReferences",
+            FXCollections.unmodifiableObservableList(cycleMembers));
     private final ReadOnlyBooleanWrapper renderable = new ReadOnlyBooleanWrapper(this, "content");
     private final ReadOnlyBooleanWrapper incomplete = new ReadOnlyBooleanWrapper(this, "incomplete");
     private final Map<String, Consumer<Map<String, Object>>> actions = new HashMap<>();
@@ -173,6 +176,7 @@ public final class OpenUIView extends VBox {
         });
         if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
         if (!session.unresolved().equals(references)) references.setAll(session.unresolved());
+        if (!session.cyclic().equals(cycleMembers)) cycleMembers.setAll(session.cyclic());
         renderable.set(session.hasContent());
         incomplete.set(session.incomplete());
         // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
@@ -185,11 +189,20 @@ public final class OpenUIView extends VBox {
     public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }
     /**
      * Sorted names the program references but never defines, such as {@code missing} in
-     * {@code root = Stack([missing])} or a self-reference that closes a cycle. While
-     * streaming this includes forward references to statements that have not arrived yet.
+     * {@code root = Stack([missing])}. A defined name that cannot resolve because it reaches
+     * itself is listed in {@link #getCyclicReferences()} instead. While streaming this includes
+     * forward references to statements that have not arrived yet, and names in a cycle.
      */
     public ObservableList<String> getUnresolvedReferences() { return unresolved.get(); }
     public ReadOnlyListProperty<String> unresolvedReferencesProperty() { return unresolved.getReadOnlyProperty(); }
+    /**
+     * Sorted names that are defined but cannot resolve because they reach themselves, such as
+     * {@code a} and {@code b} in {@code a = Stack([b])} and {@code b = Stack([a])}. Each cycle
+     * also appears in {@link #getErrors()} as a {@code RuntimeError} that lists its path, e.g.
+     * {@code Reference cycle: a → b → a}. Empty while streaming.
+     */
+    public ObservableList<String> getCyclicReferences() { return cyclic.get(); }
+    public ReadOnlyListProperty<String> cyclicReferencesProperty() { return cyclic.getReadOnlyProperty(); }
     /**
      * True when the rendered tree shows something: text, data, an action, or a component
      * that needs no arguments. False for no program, a program with no entry, and a tree

@@ -1,5 +1,6 @@
 package dev.openuifx.adapter;
 
+import com.openui.lang.OpenUIErrorCode;
 import org.junit.jupiter.api.*;
 
 import java.util.*;
@@ -17,9 +18,60 @@ class ContentDiagnosticsTest {
     @Test void unusableRepliesHaveNoContentAndNameTheirReferences() throws Exception {
         fx(() -> {
             expect("root = Stack([missing])", List.of("missing"), false);
-            expect("root = Stack([root])", List.of("root"), false);
+            expect("root = Stack([root])", List.of(), false);
             expect("garbage", List.of(), false);
             expect("root = Stack([Card(\"Fares\", [b, a])])", List.of("a", "b"), true);
+        });
+    }
+
+    @Test void definedNamesInACycleAreReportedAsCycleNotUnresolved() throws Exception {
+        fx(() -> {
+            app.load("""
+                    root = Stack([a, missing])
+                    a = Stack([b])
+                    b = Stack([a])
+                    """);
+            assertEquals(List.of("missing"), app.view.getUnresolvedReferences(), "a is defined");
+            assertEquals(List.of("a", "b"), app.view.getCyclicReferences());
+            var cycles = app.view.getErrors().stream()
+                    .filter(e -> e.getMessage().startsWith("Reference cycle")).toList();
+            assertEquals(1, cycles.size(), app.view.getErrors()::toString);
+            assertEquals("Reference cycle: a → b → a", cycles.get(0).getMessage());
+            assertEquals(OpenUIErrorCode.RuntimeError, cycles.get(0).getCode());
+            assertEquals("a", cycles.get(0).getStatementId());
+
+            app.load("root = Stack([root])");
+            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of("root"), app.view.getCyclicReferences());
+            assertTrue(app.view.getErrors().stream().anyMatch(e -> e.getMessage().equals("Reference cycle: root → root")),
+                    app.view.getErrors()::toString);
+
+            // Object keys, members and named calls are not references.
+            app.load("""
+                    root = Stack([a])
+                    a = Stack([b])
+                    b = Text(c.a)
+                    c = {a: "x"}
+                    """);
+            assertTrue(app.view.getCyclicReferences().isEmpty(), app.view.getCyclicReferences()::toString);
+
+            app.load("root = Stack([Text(\"Hi\")])");
+            assertTrue(app.view.getCyclicReferences().isEmpty());
+            assertTrue(app.view.getErrors().isEmpty(), app.view.getErrors()::toString);
+        });
+    }
+
+    @Test void cyclesStayUnresolvedWhileStreaming() throws Exception {
+        fx(() -> {
+            app.view.push("root = Stack([a])\na = Stack([b])\nb = Stack([a])\n");
+            app.view.flush();
+            assertTrue(app.view.isStreaming());
+            assertTrue(app.view.getCyclicReferences().isEmpty());
+            assertEquals(List.of("a"), app.view.getUnresolvedReferences());
+            app.view.finish();
+            app.view.flush();
+            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of("a", "b"), app.view.getCyclicReferences());
         });
     }
 

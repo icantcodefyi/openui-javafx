@@ -179,6 +179,125 @@ class ActionSequenceTest {
         });
     }
 
+    @Test void laterTargetRedefinedAsMutationIsSkippedNotRun() throws Exception {
+        fx(() -> {
+            app.load(PROGRAM);
+            app.click("save");
+            app.view.applyPatch("last = Mutation(\"newTool\", {})");
+            app.view.flush();
+        });
+        saves.get(0).complete("ok");
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(List.of("read", "save"), tools, "@Run(last) must not run the new mutation");
+            assertEquals(1, app.events.size(), "Actions after the skipped step still run, as for a deleted target");
+            assertEquals("done", app.events.get(0).get("humanFriendlyMessage"));
+            assertEquals("idle", ((Map<?, ?>) app.view.getQueryStatus().get("last")).get("status"));
+            OpenUIError skipped = only(OpenUIErrorCode.RuntimeError);
+            assertEquals("last", skipped.getStatementId());
+            assertTrue(skipped.getMessage().contains("@Run(last) now names a mutation, not the query"),
+                    skipped.getMessage());
+            assertTrue(skipped.getMessage().contains("1 action skipped"), skipped.getMessage());
+            assertTrue(skipped.getHint().contains("request"), skipped.getHint());
+        });
+    }
+
+    @Test void laterQueryRedefinedIsSkipped() throws Exception {
+        fx(() -> {
+            app.load(PROGRAM);
+            app.click("save");
+            app.view.applyPatch("last = Query(\"other\", {}, \"none\")");
+            app.view.flush();
+            assertEquals(List.of("read", "save", "other"), tools, "The new definition loads by itself");
+        });
+        saves.get(0).complete("ok");
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(List.of("read", "save", "other"), tools, "@Run(last) must not refetch a different query");
+            assertEquals(1, app.events.size());
+            OpenUIError skipped = only(OpenUIErrorCode.RuntimeError);
+            assertTrue(skipped.getMessage().contains("@Run(last) was redefined"), skipped.getMessage());
+        });
+    }
+
+    @Test void redefinedRunningMutationDiscardsResultAndCancelsSequence() throws Exception {
+        fx(() -> {
+            app.load(PROGRAM);
+            app.click("save");
+            app.view.applyPatch("request = Mutation(\"other\", {})");
+            app.view.flush();
+            assertEquals("idle", ((Map<?, ?>) app.view.getQueryStatus().get("request")).get("status"),
+                    "The new definition has not run");
+        });
+        saves.get(0).complete("OLD_RESULT");
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(List.of("read", "save"), tools);
+            var request = (Map<?, ?>) app.view.getQueryStatus().get("request");
+            assertEquals("idle", request.get("status"), request::toString);
+            assertNull(request.get("data"), "The old operation's result is not the new one's");
+            assertTrue(app.events.isEmpty(), "The rest of the sequence is cancelled");
+            OpenUIError skipped = only(OpenUIErrorCode.RuntimeError);
+            assertEquals("request", skipped.getStatementId());
+            assertTrue(skipped.getMessage().contains("@Run(request) redefined while it was running"),
+                    skipped.getMessage());
+            assertTrue(skipped.getMessage().contains("2 actions skipped"), skipped.getMessage());
+
+            // The new definition runs normally on the next click.
+            app.click("save");
+            app.view.flush();
+        });
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(List.of("read", "save", "other", "read"), tools);
+            assertEquals(1, app.events.size());
+            assertEquals("success", ((Map<?, ?>) app.view.getQueryStatus().get("request")).get("status"));
+        });
+    }
+
+    @Test void stateSetEarlierInTheSequenceDoesNotRedefineTarget() throws Exception {
+        fx(() -> app.load("""
+                $tool = "save"
+                root = Stack([go])
+                send = Mutation($tool, {})
+                go = Button("Go", Action([@Set($tool, "alt"), @Run(send), @ToAssistant("sent")]))
+                """));
+        fx(() -> app.click("go"));
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(List.of("alt"), tools);
+            assertEquals(1, app.events.size(), app.view.getErrors()::toString);
+            assertTrue(app.view.getErrors().isEmpty(), app.view.getErrors()::toString);
+        });
+    }
+
+    @Test void reformattedTargetsKeepTheContinuation() throws Exception {
+        fx(() -> {
+            app.load(PROGRAM);
+            app.click("save");
+            app.view.applyPatch("""
+                    request = Mutation( "save",  {} )  // same operation, new layout
+                    last = Query("read",
+                                 {}, "none")
+                    """);
+            app.view.flush();
+        });
+        saves.get(0).complete("ok");
+        app.settle();
+        app.settle();
+        fx(() -> {
+            assertEquals(List.of("read", "save", "read"), tools);
+            assertEquals(1, app.events.size());
+            assertEquals("success", ((Map<?, ?>) app.view.getQueryStatus().get("request")).get("status"));
+            assertTrue(app.view.getErrors().isEmpty(), app.view.getErrors()::toString);
+        });
+    }
+
     private OpenUIError only(OpenUIErrorCode code) {
         var matching = app.view.getErrors().stream().filter(e -> e.getCode() == code).toList();
         assertEquals(1, matching.size(), app.view.getErrors()::toString);

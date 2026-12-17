@@ -15,16 +15,10 @@ final class Values {
     }
 
     static OpenUIValue of(Object value) { return OpenUIValue.Companion.from(value); }
-    static Object unwrap(OpenUIValue value) { return convert(value, "", null); }
+    static Object unwrap(OpenUIValue value) { return new Converter(null).convert(value, ""); }
 
     static Map<String, Object> map(OpenUIObject value) {
-        return object(value, "", null);
-    }
-
-    private static Map<String, Object> object(OpenUIObject value, String path, Library lib) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        for (String key : value.getKeys()) result.put(key, convert(value.get(key), path + "." + key, lib));
-        return Collections.unmodifiableMap(result);
+        return new Converter(null).object(value, "");
     }
 
     static UINode node(OpenUIElement e, String path, Library lib) {
@@ -37,29 +31,80 @@ final class Values {
         return element.getStatementId() != null ? element.getStatementId() : element.getComponentId();
     }
 
-    private static Object convert(OpenUIValue value, String path, Library lib) {
-        if (value == null || value.isNull()) return null;
-        if (value instanceof OpenUIElement e) return node(e, path, lib);
-        if (value instanceof ReactiveAssign b) return new Binding(b.getTarget());
-        if (value instanceof OpenUIActionPlanValue a) return new Plan(a);
-        if (value instanceof OpenUIObject o) return object(o, path, lib);
-        if (value instanceof OpenUIArray a) {
+    /**
+     * One conversion. The evaluator shares a single value for every use of a statement, so
+     * n statements can describe 2^n occurrences. A subtree without elements converts the
+     * same wherever it appears, so it is converted once and the result is shared. Elements
+     * take their key from their path, so a subtree holding them is converted per occurrence,
+     * up to {@link #BUDGET} containers; past that, its elements are left out.
+     */
+    static final class Converter {
+        static final int BUDGET = 100_000;
+        private final Library lib;
+        private final Map<OpenUIValue, Boolean> plain = new IdentityHashMap<>();
+        private final Map<OpenUIValue, Object> shared = new IdentityHashMap<>();
+        private int work;
+
+        Converter(Library lib) { this.lib = lib; }
+
+        Object convert(OpenUIValue value, String path) {
+            if (value == null || value.isNull()) return null;
+            if (value instanceof OpenUIElement e) return node(e, path, lib);
+            if (value instanceof ReactiveAssign b) return new Binding(b.getTarget());
+            if (value instanceof OpenUIActionPlanValue a) return new Plan(a);
+            if (value instanceof OpenUIObject || value instanceof OpenUIArray) {
+                boolean independent = plain(value);
+                if (independent) {
+                    Object known = shared.get(value);
+                    if (known != null) return known;
+                } else if (++work > BUDGET) return null;
+                Object result = value instanceof OpenUIObject o ? object(o, path) : array((OpenUIArray) value, path);
+                if (independent) shared.put(value, result);
+                return result;
+            }
+            if (value instanceof OpenUIValue.Str s) return s.getValue();
+            if (value instanceof OpenUIValue.Num n) return n.getValue();
+            return value.boolOrNull();
+        }
+
+        Map<String, Object> object(OpenUIObject value, String path) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            for (String key : value.getKeys()) result.put(key, convert(value.get(key), path + "." + key));
+            return Collections.unmodifiableMap(result);
+        }
+
+        private List<Object> array(OpenUIArray value, String path) {
             var items = new ArrayList<>();
             var occurrences = new HashMap<String, Integer>();
-            for (OpenUIValue item : a.getItems()) {
+            for (OpenUIValue item : value.getItems()) {
                 // Unresolved siblings disappear from arrays. Use per-id occurrence numbers
                 // for references, so a later insertion before a field cannot move its key.
                 String index = Integer.toString(items.size());
                 if (item instanceof OpenUIElement child && identity(child) != null) {
                     index = "ref" + occurrences.merge(identity(child), 1, Integer::sum);
                 }
-                items.add(convert(item, path + "[" + index + "]", lib));
+                items.add(convert(item, path + "[" + index + "]"));
             }
             return Collections.unmodifiableList(items);
         }
-        if (value instanceof OpenUIValue.Str s) return s.getValue();
-        if (value instanceof OpenUIValue.Num n) return n.getValue();
-        return value.boolOrNull();
+
+        /** Whether no element is reachable, so the conversion does not depend on the path. */
+        private boolean plain(OpenUIValue value) {
+            if (value instanceof OpenUIElement) return false;
+            if (!(value instanceof OpenUIObject) && !(value instanceof OpenUIArray)) return true;
+            Boolean known = plain.get(value);
+            if (known != null) return known;
+            // Values are immutable and cannot reach themselves; treat one in progress as path-dependent.
+            plain.put(value, false);
+            boolean result = true;
+            if (value instanceof OpenUIObject o) {
+                for (String key : o.getKeys()) if (!plain(o.get(key))) { result = false; break; }
+            } else {
+                for (OpenUIValue item : ((OpenUIArray) value).getItems()) if (!plain(item)) { result = false; break; }
+            }
+            plain.put(value, result);
+            return result;
+        }
     }
 
     /** Convert slots lazily. Repeated references can form large shared subtrees. */
@@ -77,7 +122,7 @@ final class Values {
 
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
-            return cache.computeIfAbsent(name, k -> convert(element.getProps().get(k), path + "." + k, library));
+            return cache.computeIfAbsent(name, k -> new Converter(library).convert(element.getProps().get(k), path + "." + k));
         }
         public String string(String name) { return raw(name) instanceof String s ? s : null; }
         public Double number(String name) { return raw(name) instanceof Double n ? n : null; }
