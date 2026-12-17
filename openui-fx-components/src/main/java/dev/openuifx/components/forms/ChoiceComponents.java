@@ -41,11 +41,13 @@ public final class ChoiceComponents {
 
     private static final class SelectionState extends FieldState {
         final Set<String> selected = new LinkedHashSet<>();
-        String mode = "multiple";
+        String mode;
     }
 
     private static void syncSelectionState(SelectionState state, Props props, RenderContext ctx, String defaultMode) {
-        state.mode = ComponentSupport.str(props, "type", defaultMode).toLowerCase(Locale.ROOT);
+        String mode = ComponentSupport.str(props, "type", "").toLowerCase(Locale.ROOT);
+        if ("single".equals(mode) || "multiple".equals(mode)) state.mode = mode;
+        else if (state.mode == null) state.mode = defaultMode;
         Object existing = state.updateField(props, ctx);
         boolean useDefault = existing == null && !state.hasPendingEdit()
                 && (ctx.form() == null || !ctx.form().hasValue(state.fieldName));
@@ -55,6 +57,14 @@ public final class ChoiceComponents {
             for (Object item : list) if (item != null) state.selected.add(String.valueOf(item));
         } else if (value != null && !String.valueOf(value).isEmpty()) {
             state.selected.add(String.valueOf(value));
+        }
+        if ("single".equals(state.mode) && value instanceof List<?>) {
+            // LinkedHashSet preserves click order. Keep the most recent selection.
+            String last = null;
+            for (String item : state.selected) last = item;
+            state.selected.clear();
+            if (last != null) state.selected.add(last);
+            if (!useDefault) state.edit(last);
         }
         // A partial list or string must not become the next frame's stored selection.
         if (useDefault && !ctx.isStreaming() && !state.selected.isEmpty()) {

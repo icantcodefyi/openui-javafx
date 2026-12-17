@@ -132,11 +132,10 @@ public final class ToggleComponents {
             Object current = state.updateField(props, ctx);
             if (!state.hasPendingEdit()) state.edited.clear();
 
-            boolean bound = props.binding("value") != null;
             if (kind == Kind.RADIO) {
                 if (current != null && !String.valueOf(current).isEmpty()) {
                     state.selected = String.valueOf(current);
-                } else if (bound || state.selected == null) {
+                } else {
                     state.selected = ComponentSupport.strOrNull(props, "defaultValue");
                 }
             }

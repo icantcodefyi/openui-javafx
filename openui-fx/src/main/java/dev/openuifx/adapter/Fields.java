@@ -14,6 +14,7 @@ final class Fields implements FormScope {
     private final String name;
     private final Session session;
     private final Map<String, Field> registered = new LinkedHashMap<>();
+    private final Map<String, OpenUIValue> provisional = new HashMap<>();
     private final Map<String, String> errors = new HashMap<>();
 
     Fields(String name, Session session) {
@@ -49,6 +50,14 @@ final class Fields implements FormScope {
         var registration = registered.get(field);
         clear(field);
         if (registration != null && registration.binding != null) {
+            // An edit made before the binding arrived was stored under the form name.
+            // The user can keep typing while the binding name is still incomplete.
+            var prior = provisional.remove(field);
+            if (prior != null && prior.equals(values().get(field))) {
+                var fields = new LinkedHashMap<>(map(values()));
+                fields.remove(field);
+                session.write(name, of(fields), false);
+            }
             session.write(registration.binding.stateName(), of(value), false);
             return;
         }
@@ -57,6 +66,8 @@ final class Fields implements FormScope {
         if (name == null) session.write(field, wrapped, false);
         else {
             var fields = new LinkedHashMap<String, Object>(map(values()));
+            if (session.streaming()) provisional.put(field, wrapped);
+            else provisional.remove(field);
             fields.put(field, wrapped);
             session.write(name, of(fields), false);
         }

@@ -6,7 +6,9 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ComponentSupport;
 import javafx.scene.Node;
+import javafx.scene.paint.Color;
 import javafx.scene.control.Label;
 
 import java.util.List;
@@ -66,8 +68,18 @@ public final class ChartComponents {
     record ChartInputs(ChartDataSupport.Chart2D data, String variant, String xLabel, String yLabel, double height,
                        List<String> palette, boolean dark, Locale numberLocale) {}
 
+    record CanvasTheme(List<String> palette, boolean dark, Color border, Color muted, Color surface, Color foreground) {
+        static CanvasTheme capture(RenderContext ctx) {
+            return new CanvasTheme(List.copyOf(ComponentSupport.palette(ctx)), ComponentSupport.isDark(ctx),
+                    ComponentSupport.themeBorder(ctx), ComponentSupport.themeMuted(ctx),
+                    ComponentSupport.themeSurface(ctx), ComponentSupport.themeForeground(ctx));
+        }
+    }
+
+    record RadarInputs(ChartDataSupport.Chart2D data, CanvasTheme theme, Locale numberLocale) {}
+
     record SliceInputs(List<ChartDataSupport.SliceData> slices, String variant, String appearance,
-                       List<String> palette, boolean dark, Locale numberLocale) {}
+                       CanvasTheme theme, Locale numberLocale) {}
 
     record ScatterInputs(List<ChartDataSupport.ScatterSeriesData> datasets, String xLabel, String yLabel,
                          List<String> palette, boolean dark) {}

@@ -46,7 +46,6 @@ public final class TextInputComponents {
 
         void sync(TextInputControl control, UINode node, RenderContext ctx) {
             Object value = updateField(node.props(), ctx);
-            if (value == null && node.props().binding("value") == null) return;
             String text = Objects.toString(value, "");
             if (control.isFocused() && text.equals(storeText)) return;
             storeText = text;

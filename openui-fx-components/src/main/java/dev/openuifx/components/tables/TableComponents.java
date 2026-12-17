@@ -453,7 +453,7 @@ public final class TableComponents {
         List<EditCol> columns = List.of();
         List<EditRow> rows = new ArrayList<>();
         final Map<CellKey, EditableCell> cells = new HashMap<>();
-        boolean formSynced;
+        Object formSnapshot;
         boolean wasStreaming;
         List<Key> rowKeys = List.of();
         List<Key> columnKeys = List.of();
@@ -567,13 +567,17 @@ public final class TableComponents {
             // Upstream owns row order and deletion, including edits on deleted rows.
             // Keep locally added rows at the end until the source includes their id.
             List<EditRow> previous = state.rows;
-            for (EditRow row : previous) {
-                if (row.local() && !ids.contains(row.id())) incoming.add(new EditRow(row.id(), new ArrayList<>(), true));
+            Object snapshot = ctx == null || ctx.form() == null ? null : ctx.form().value(state.name);
+            boolean replaced = !Objects.equals(snapshot, state.formSnapshot);
+            if (replaced) {
+                state.formSnapshot = snapshot;
+                state.cells.values().forEach(cell -> cell.dirty = false);
             }
-            // Read the snapshot once, before our own writes start echoing back.
+            for (EditRow row : previous) {
+                if (!replaced && row.local() && !ids.contains(row.id())) incoming.add(new EditRow(row.id(), new ArrayList<>(), true));
+            }
             var restored = new HashMap<Key, List<Object>>();
-            if (!state.formSynced && ctx != null && ctx.form() != null
-                    && ctx.form().value(state.name) instanceof List<?> saved) {
+            if (replaced && snapshot instanceof List<?> saved) {
                 var counts = new HashMap<String, Integer>();
                 for (Object item : saved) {
                     var data = ComponentSupport.asMap(item);
@@ -582,11 +586,10 @@ public final class TableComponents {
                         if (!ids.contains(id)) incoming.add(new EditRow(id, new ArrayList<>(), true));
                     }
                 }
-                state.formSynced = true;
             }
             state.rows = incoming;
             reconcileCells(state, restored);
-            if (state.formSynced && !previous.equals(state.rows)) syncToForm(state);
+            if (!replaced && snapshot != null && !previous.equals(state.rows)) syncToForm(state);
 
             ComponentSupport.applyStreamingState(wrapper, ctx);
             return true;
@@ -594,9 +597,9 @@ public final class TableComponents {
 
         private void syncToForm(EditableTableState state) {
             if (state.lastCtx != null && state.lastCtx.form() != null && !state.name.isBlank()) {
-                state.formSynced = true;
                 state.lastCtx.form().setValue(state.name, state.rows.stream()
                         .map(row -> Map.of("id", row.id(), "values", new ArrayList<>(row.values()))).toList());
+                state.formSnapshot = state.lastCtx.form().value(state.name);
             }
         }
 

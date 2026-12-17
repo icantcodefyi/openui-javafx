@@ -4,6 +4,8 @@ import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.components.support.ComponentSupport;
 
+import java.util.Objects;
+
 /** Per-control state shared by fields that accept a two-way value binding. */
 class FieldState {
     Props lastProps;
@@ -44,7 +46,16 @@ class FieldState {
             pendingEdit = false;
             editedValue = null;
         }
-        return ComponentSupport.readFieldValue(props, name, ctx);
+        Object current = ComponentSupport.readFieldValue(props, name, ctx);
+        if (pendingEdit) {
+            if (ctx.form() == null || name.isBlank()) return editedValue;
+            // A replacement form snapshot supersedes the edit, including a removed field.
+            if (!Objects.equals(current, editedValue) || !ctx.form().hasValue(name)) {
+                pendingEdit = false;
+                editedValue = null;
+            }
+        }
+        return current;
     }
 
     final void edit(Object value) {
