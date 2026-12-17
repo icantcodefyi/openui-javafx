@@ -4,13 +4,35 @@ import com.openui.lang.*;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Program and script metadata from a response. Decoding never runs script code. */
+/**
+ * The program and script metadata from a response that may carry scripts. Decoding never runs
+ * script code; your {@code ToolProvider} implements the named tools.
+ *
+ * <pre>{@code
+ * ResponseBundle bundle = ResponseBundle.parse(accumulated, true);
+ * if (bundle.complete()) view.setText(bundle.program());
+ * }</pre>
+ *
+ * @param program        the OpenUI Lang program without the scripts section
+ * @param scripts        names of the scripts in the bundle
+ * @param complete       {@code true} once the response is whole and valid
+ * @param isBundle       {@code true} if the response used markers or a scripts section
+ * @param error          a description of an invalid bundle, or {@code null}
+ * @param scriptRevision a JSON array of names and code that changes when any script changes,
+ *                       or {@code null} without scripts
+ */
 public record ResponseBundle(String program, Set<String> scripts, boolean complete, boolean isBundle,
                              String error, String scriptRevision) {
     private static final String SCRIPTS = "]]>openui:scripts";
     private static final Pattern CONTENT = Pattern.compile("(?m)^]]>openui:content(?:\\?.*)?\\r?$(\\n?)");
 
-    /** Reads plain source, a framed response or a legacy scripts bundle. Pass the entire prefix when streaming. */
+    /**
+     * Reads plain source, a framed response or a legacy scripts bundle.
+     *
+     * @param response  the whole response so far; pass the entire prefix when streaming
+     * @param streaming {@code true} if more text may follow
+     * @return the decoded bundle
+     */
     public static ResponseBundle parse(String response, boolean streaming) {
         String text = Objects.toString(response, "");
         var line = CONTENT.matcher(text);

@@ -285,7 +285,11 @@ final class Reconciler {
             }
             return session.streaming();
         }
-        public boolean isTruncated(String value) { dynamic = true; return session.truncated(value); }
+        public boolean isTruncated(String value) { dynamic = true; return safety().truncated(value); }
+        /** Verdicts of the frame the current props come from. */
+        private Safety safety() {
+            return current.props() instanceof Values.Properties p ? p.safety() : Safety.NONE;
+        }
         public void trackSelection(TextInputControl editor, String part) {
             if (!session.streaming() && selections.isEmpty()) return;
             var key = new Editor(current.key(), part);
@@ -357,10 +361,10 @@ final class Reconciler {
         public void dispatch(ActionRef action) {
             String label = current.props().string("label");
             if (label == null) label = current.props().string("name");
-            session.dispatch(action, label, fields, current.props());
+            session.dispatch(action, label, fields, current.props(), safety());
         }
-        public void sendMessage(String text) { session.dispatch(null, text, fields, null); }
-        public void openUrl(String url) { session.openUrl(url, fields); }
+        public void sendMessage(String text) { session.dispatch(null, text, fields, null, safety()); }
+        public void openUrl(String url) { session.openUrl(url, fields, safety()); }
         public boolean allowsUrl(String url) { dynamic = true; return session.isAllowedUrl(url); }
         public Object read(Binding binding) {
             if (binding == null) return null;

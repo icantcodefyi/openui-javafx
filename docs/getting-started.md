@@ -1,21 +1,32 @@
-# Show your first OpenUI card
+# Getting started
 
-Use JDK 17 and a desktop session. From a checkout, run the [hello app](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) with the Gradle wrapper.
+This guide takes you from an empty folder to a streaming render, in a window and in a test without one. It takes about five minutes. You need JDK 17 or newer. Gradle or Maven downloads JavaFX and the renderer.
 
-```sh
-./gradlew :examples-hello:run
+The files below are the [examples-hello](../examples-hello/) project. CI builds a copy of that folder with Gradle and with Maven on every push, and a test checks that this page shows the same files. To try it from a checkout instead, run `./gradlew :examples-hello:run`.
+
+## 1. Create the project
+
+Make a folder with this layout. Pick Gradle or Maven.
+
+```text
+hello-openui/
+  settings.gradle.kts          (Gradle)
+  build.gradle.kts             (Gradle)
+  pom.xml                      (Maven)
+  src/main/java/dev/openuifx/hello/HelloStream.java
+  src/test/java/dev/openuifx/hello/HelloStreamTest.java
 ```
 
-A card appears with the heading **First stream**. Every 300 ms the app adds a chunk. The label shows **Hello** before the closing quote arrives, then **Hello from JavaFX!**. The program is bundled with the app. No API key is needed.
-
-## Install in your own project
-
-Choose a [release tag](https://github.com/icantcodefyi/openui-javafx/releases) and keep the leading `v`. The examples target the next tag, `v0.4.4`. [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds each tag on the first request. The components module brings in the core renderer and parser. Your app supplies JavaFX Controls.
+The renderer is published on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Versions are Git tags and keep the leading `v`. This guide uses `v0.4.4`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
 
 ### Gradle
 
-Use this `build.gradle.kts` for a Java application with Gradle 8.14.3.
+<!-- file: examples-hello/settings.gradle.kts -->
+```kotlin
+rootProject.name = "hello-openui"
+```
 
+<!-- file: examples-hello/build.gradle.kts -->
 ```kotlin
 plugins {
     application
@@ -31,59 +42,111 @@ repositories {
 
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
+
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.4")
+
+    // Tests render without a window through Monocle, a headless JavaFX platform.
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.testfx:openjfx-monocle:17.0.10")
 }
+
 application { mainClass.set("dev.openuifx.hello.HelloStream") }
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("glass.platform", "Monocle")
+    systemProperty("monocle.platform", "Headless")
+    systemProperty("prism.order", "sw")
+}
 ```
+
+If you have no Gradle wrapper yet, run `gradle wrapper --gradle-version 8.14.3` once in the folder. Any Gradle 8 installation can create it. After that, use `./gradlew`.
 
 ### Maven
 
-Add these entries under `<project>` in `pom.xml`. Merge them with existing sections if present.
-
+<!-- file: examples-hello/pom.xml -->
 ```xml
-<properties>
-  <maven.compiler.release>17</maven.compiler.release>
-  <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-</properties>
-<repositories>
-  <repository>
-    <id>jitpack.io</id>
-    <url>https://jitpack.io</url>
-  </repository>
-</repositories>
-<dependencies>
-  <dependency>
-    <groupId>org.openjfx</groupId>
-    <artifactId>javafx-controls</artifactId>
-    <version>21.0.6</version>
-  </dependency>
-  <dependency>
-    <groupId>com.github.icantcodefyi.openui-javafx</groupId>
-    <artifactId>openui-fx-components</artifactId>
-    <version>v0.4.4</version>
-  </dependency>
-</dependencies>
-<build>
-  <plugins>
-    <plugin>
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example</groupId>
+  <artifactId>hello-openui</artifactId>
+  <version>1.0-SNAPSHOT</version>
+
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <openui.version>v0.4.4</openui.version>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>jitpack.io</id>
+      <url>https://jitpack.io</url>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <dependency>
       <groupId>org.openjfx</groupId>
-      <artifactId>javafx-maven-plugin</artifactId>
-      <version>0.0.8</version>
-      <configuration>
-        <mainClass>dev.openuifx.hello.HelloStream</mainClass>
-      </configuration>
-    </plugin>
-  </plugins>
-</build>
+      <artifactId>javafx-controls</artifactId>
+      <version>21.0.6</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.icantcodefyi.openui-javafx</groupId>
+      <artifactId>openui-fx-components</artifactId>
+      <version>${openui.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.11.4</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testfx</groupId>
+      <artifactId>openjfx-monocle</artifactId>
+      <version>17.0.10</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+        <configuration>
+          <systemPropertyVariables>
+            <glass.platform>Monocle</glass.platform>
+            <monocle.platform>Headless</monocle.platform>
+            <prism.order>sw</prism.order>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.openjfx</groupId>
+        <artifactId>javafx-maven-plugin</artifactId>
+        <version>0.0.8</version>
+        <configuration>
+          <mainClass>dev.openuifx.hello.HelloStream</mainClass>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
 ```
 
-If you supply every renderer yourself, use `com.github.icantcodefyi.openui-javafx:openui-fx:v0.4.4` and build your own `ComponentRegistry`.
+The surefire settings run tests on Monocle, a JavaFX platform without a window. The `openui.version` property sets the renderer version in one place.
 
-## Run the app
+## 2. Stream into a window
 
-Save this as `src/main/java/dev/openuifx/hello/HelloStream.java`. Run `./gradlew run` or `mvn javafx:run` from your project.
-
+<!-- file: examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java -->
 ```java
 package dev.openuifx.hello;
 
@@ -100,30 +163,136 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 public final class HelloStream extends Application {
-    @Override public void start(Stage stage) {
-        var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-        view.setPadding(new Insets(16));
-        stage.setScene(new Scene(view, 420, 180));
-        stage.setTitle("OPENUI/FX");
-        stage.show();
-
-        var chunks = List.of(
+    // What a model might send. The third chunk opens a string that the last one closes.
+    static final List<String> CHUNKS = List.of(
             "root = Card([header, body])\n",
             "header = CardHeader(\"First stream\")\n",
             "body = TextContent(\"Hello",
             " from",
-            " JavaFX!\")"
-        );
-        var next = chunks.iterator();
+            " JavaFX!\")");
+
+    @Override
+    public void start(Stage stage) {
+        var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        view.setPadding(new Insets(16));
+        stage.setScene(new Scene(view, 420, 180));
+        stage.setTitle("Hello OpenUI/FX");
+        stage.show();
+
+        // Stand-in for a model: push one chunk every 300 ms, then finish.
+        var next = CHUNKS.iterator();
         var timer = new Timeline(new KeyFrame(Duration.millis(300), e -> view.push(next.next())));
-        timer.setCycleCount(chunks.size());
+        timer.setCycleCount(CHUNKS.size());
         timer.setOnFinished(e -> view.finish());
         timer.play();
     }
 
-    public static void main(String[] args) { launch(args); }
+    public static void main(String[] args) {
+        launch(args);
+    }
 }
 ```
+
+Run `./gradlew run` or `mvn javafx:run`. A card appears with the heading **First stream**. Every 300 ms the app adds a chunk. The label shows **Hello** before the closing quote arrives, then **Hello from JavaFX!**. No API key is needed.
+
+Three calls do the work:
+
+- `new OpenUIView(library, registry)` creates a JavaFX node. `OpenUIView` extends `VBox`, so it goes anywhere a node can.
+- `view.push(chunk)` appends model output. Call it from any thread. The view renders on the next JavaFX pulse.
+- `view.finish()` ends the message. The next `push` starts a new one.
+
+From v0.4.5, `StandardComponents.createView()` does the same as the first line.
+
+## 3. Test without a window
+
+<!-- file: examples-hello/src/test/java/dev/openuifx/hello/HelloStreamTest.java -->
+```java
+package dev.openuifx.hello;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.StandardComponents;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
+import javafx.scene.control.Label;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class HelloStreamTest {
+    @BeforeAll
+    static void startJavaFx() throws InterruptedException {
+        var started = new CountDownLatch(1);
+        try {
+            Platform.startup(started::countDown);
+        } catch (IllegalStateException alreadyRunning) {
+            started.countDown();
+        }
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void labelGrowsAsChunksArrive() throws Exception {
+        List<String> seen = onFxThread(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            var texts = new ArrayList<String>();
+            for (String chunk : HelloStream.CHUNKS) {
+                view.push(chunk);
+                view.flush(); // render now instead of on the next pulse
+                if (view.lookup(".openui-text-content") instanceof Label label) texts.add(label.getText());
+            }
+            view.finish();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+            return texts;
+        });
+        assertEquals(List.of("Hello", "Hello from", "Hello from JavaFX!"), seen);
+    }
+
+    private static <T> T onFxThread(Callable<T> work) throws Exception {
+        var task = new FutureTask<>(work);
+        Platform.runLater(task);
+        return task.get(10, TimeUnit.SECONDS);
+    }
+}
+```
+
+Run `./gradlew test` or `mvn test`. The test feeds the same chunks to a view that is not on screen. `view.flush()` renders immediately, so each step can be checked: the label reads `Hello` while the string is still open.
+
+Four habits keep JavaFX tests simple:
+
+- Start the toolkit once per JVM. `Platform.startup` throws if it is already running, so the test catches that.
+- Touch the view only on the JavaFX thread. `onFxThread` runs a block there and waits for the result.
+- Call `flush()` instead of sleeping. It applies queued chunks and renders in one step.
+- Find controls by style class. Standard components use `openui-` classes, such as `.openui-text-content` for `TextContent` and `.openui-card` for `Card`.
+
+## If something goes wrong
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| `JavaFX runtime components are missing` | The IDE ran `main` of a class that extends `Application`, with JavaFX on the class path. | Run `./gradlew run` or `mvn javafx:run`. In the IDE, launch from a separate class whose `main` calls `Application.launch(HelloStream.class, args)`. |
+| `Toolkit not initialized`, or from v0.4.5 `The JavaFX toolkit is not running` | `push` or `setText` ran before JavaFX started, for example in `main` or a plain unit test. | Create the view in `Application.start`, or call `Platform.startup` first, as in the test. |
+| `Toolkit already initialized` | A second test class called `Platform.startup`. | Catch the `IllegalStateException`, as `startJavaFx` does. |
+| `flush requires the FX thread`, or from v0.4.5 `flush() must run on the JavaFX application thread` | `flush()` ran on the test thread. | Wrap the call in `Platform.runLater`, or use `onFxThread`. |
+| A gray `Unsupported component · Name` label | The registry has no renderer for that name. | Use `StandardComponents.createRegistry()`, or register a renderer. See [custom components](custom-components.md). |
+| A window opens during tests, or `Unable to open DISPLAY` on Linux | Monocle is missing from the test runtime or its properties are not set. | Add `org.testfx:openjfx-monocle:17.0.10` and the three system properties shown above. Version 17.0.10 works with JavaFX 21 on JDK 17. |
+| `Unsupported JavaFX configuration: classes were loaded from 'unnamed module'` | Tests put JavaFX on the class path. | Nothing. The warning is harmless in tests. |
+| An empty view and no errors | The reply has no `root = ...` statement, or the view is not in a shown scene. | On the FX thread, call `view.flush()` and read `view.correctionMessage()`. |
+
+## Next steps
+
+- [Architecture](architecture.md) explains how text becomes controls and where to change what.
+- [Custom components](custom-components.md) builds a rating widget with streaming updates, state, an action, theming and a test.
+- The [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.4/javadoc/) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `v0.4.4` with another tag, for other modules and versions.
+
+The rest of this page covers common host tasks.
 
 ## Embed the view
 
@@ -135,7 +304,19 @@ public final class HelloStream extends Application {
 
 The [flight booking test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) keeps the same passenger field mounted as chunks arrive. It checks focus, caret and selection through `finish()`. If a renderer replaces a field, the new control can lose those details.
 
-For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
+For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. To try this in the hello app, copy the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java) into your project and replace the timer.
+
+```java
+var client = new OpenAICompatibleSseClient();
+client.streamCompletion(
+        OpenAICompatibleSseClient.defaultBaseUrl(),
+        OpenAICompatibleSseClient.defaultApiKey(),
+        OpenAICompatibleSseClient.defaultModel(),
+        List.of(new OpenAICompatibleSseClient.Message("system", StandardLibrary.prompt()),
+                new OpenAICompatibleSseClient.Message("user", "Show a greeting card")),
+        view::push, view::finish,
+        error -> { view.reset(); System.err.println(error); });
+```
 
 ### Render a chat reply
 
@@ -222,7 +403,7 @@ registry.register("TextContent", new FxComponent() {
 var view = new OpenUIView(StandardLibrary.load(), registry);
 ```
 
-Return `true` to keep the mounted node. Return `false` only when it needs replacement.
+Return `true` to keep the mounted node. Return `false` only when it needs replacement. [Custom components](custom-components.md) walks through a complete renderer with state, an action and a test.
 
 ### Generate a prompt for a custom library
 
@@ -254,7 +435,7 @@ Send `systemMessage` as the system message. Use `spec.toSpec().toJson()` to pers
 
 For a stored assistant message, use `OpenUIMessage.parse(raw, false)` to read content, attributes and context. For a response with scripts, use `ResponseBundle.parse(raw, false)` and pass `bundle.program()` to `view.setText` when `bundle.complete()` is true. Pass the entire accumulated string and `true` while streaming. The decoder checks script metadata without executing code. Your tool provider implements the named tools.
 
-`view.setParseResultListener` receives new parse results after the view displays them. Use `view.setEditListener` to save component and action edits without echoing restored state or declared defaults. `OpenUISerializer.serialize(spec.library(), root)` accepts an evaluated `OpenUIElement` or a lang-core JSON element tree. Use the JSON tree when you need to retain expressions and action calls. Evaluation loses the original source.
+`view.setParseResultListener` receives new parse results after the view displays them. Use `view.setEditListener` to save component and action edits without echoing restored state or declared defaults. `OpenUISerializer.serialize(spec.library(), root)` accepts an evaluated `OpenUIElement` or a lang-core JSON element tree. Parsing and evaluating the output of an evaluated tree gives the same tree. Bindings come back as `$variable` and actions as `Action([...])` calls, but computed values such as `@Count(rows)` are written as their results, and `Query` and `Mutation` statements are not written. Use the JSON tree when you need to keep the expressions.
 
 ### Connect tools and assistant messages
 

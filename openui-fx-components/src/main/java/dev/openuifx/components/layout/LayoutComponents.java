@@ -3,6 +3,7 @@ package dev.openuifx.components.layout;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.PendingSlot;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
@@ -84,6 +85,17 @@ public final class LayoutComponents {
 
     public static boolean updateFlexContainer(Pane pane, Props props, RenderContext ctx,
                                               String defaultDirection, String defaultGap) {
+        return updateFlexContainer(pane, null, props, ctx, defaultDirection, defaultGap);
+    }
+
+    /** As above, and while streaming, holds the places of children that still wait on later statements. */
+    public static boolean updateFlexContainer(Pane pane, UINode node, RenderContext ctx,
+                                              String defaultDirection, String defaultGap) {
+        return updateFlexContainer(pane, node, node.props(), ctx, defaultDirection, defaultGap);
+    }
+
+    private static boolean updateFlexContainer(Pane pane, UINode node, Props props, RenderContext ctx,
+                                               String defaultDirection, String defaultGap) {
         String direction = ComponentSupport.str(props, "direction", defaultDirection).toLowerCase();
         boolean wrap = ComponentSupport.bool(props, "wrap", false);
         // A partially streamed enum can change spelling without changing the pane type.
@@ -104,19 +116,9 @@ public final class LayoutComponents {
         List<Node> rendered = new ArrayList<>(children.size());
         for (UINode child : children) {
             Node n = ctx.render(child);
-            // Unresolved children are omitted, but inline ids retain the source
-            // ordinal. Reserve one field and action row before a trailing status.
-            if (n instanceof Label && child.type().equals("TextContent") && pane instanceof ViewportVBox
-                    && pane.getStyleClass().contains("openui-card-inner")) {
-                boolean pending = ctx.isStreaming() && child == children.get(children.size() - 1)
-                        && child.key().endsWith("." + children.size());
-                if (pending != n.getStyleClass().contains("openui-pending-slot")) {
-                    ComponentSupport.setStyleFlag(n, "openui-pending-slot", pending);
-                    VBox.setMargin(n, pending ? new Insets(106 + gap, 0, 0, 0) : null);
-                }
-            }
             if (n != null) rendered.add(n);
         }
+        if (node != null && pane instanceof ViewportVBox) rendered = holdPendingSlots(pane, node, "children", rendered, ctx);
 
         if (pane instanceof FlowPane fp) {
             fp.setOrientation("column".equals(direction) ? Orientation.VERTICAL : Orientation.HORIZONTAL);
@@ -139,6 +141,67 @@ public final class LayoutComponents {
 
         ComponentSupport.applyStreamingState(pane, ctx);
         return true;
+    }
+
+    /**
+     * Inserts a quiet, non-interactive block for each entry of {@code slot} that still waits on a later
+     * statement, where that entry will render, so content arriving later takes the block's place instead of
+     * pushing its siblings down. Blocks are reused across frames by the entry they hold and leave when the
+     * entry renders or the stream finishes. Resolved content never gets one.
+     */
+    public static List<Node> holdPendingSlots(Pane pane, UINode node, String slot, List<Node> rendered, RenderContext ctx) {
+        @SuppressWarnings("unchecked")
+        var held = (Map<String, Region>) pane.getProperties().get("openui.pending");
+        List<PendingSlot> pending = ctx.pendingSlots(node, slot);
+        if (pending.isEmpty()) {
+            if (held != null) pane.getProperties().remove("openui.pending");
+            return rendered;
+        }
+        var next = new HashMap<String, Region>();
+        var out = new ArrayList<Node>(rendered.size() + pending.size());
+        int at = 0;
+        for (PendingSlot entry : pending) {
+            while (at < entry.index() && at < rendered.size()) out.add(rendered.get(at++));
+            String id = entry.id() == null ? "#" + out.size() : entry.id();
+            Region block = held == null ? null : held.get(id);
+            if (block == null) block = placeholder();
+            block.setPrefHeight(estimatedHeight(entry.type(), entry.items()));
+            next.put(id, block);
+            out.add(block);
+        }
+        while (at < rendered.size()) out.add(rendered.get(at++));
+        pane.getProperties().put("openui.pending", next);
+        return out;
+    }
+
+    private static Region placeholder() {
+        Region block = new Region();
+        block.getStyleClass().add("openui-pending-slot");
+        block.setFocusTraversable(false);
+        block.setMouseTransparent(true);
+        block.setMinHeight(Region.USE_PREF_SIZE);
+        block.setMaxHeight(Region.USE_PREF_SIZE);
+        block.setMaxWidth(Double.MAX_VALUE);
+        AccessibilitySupport.markDecorative(block);
+        return block;
+    }
+
+    /**
+     * Typical rendered height of a component, so its arrival moves later siblings as little as possible.
+     * A form grows by one labelled field per entry in its field list, above its action row.
+     */
+    static double estimatedHeight(String type, int items) {
+        if (type == null) return 40;
+        if (type.endsWith("Chart")) return 260;
+        return switch (type) {
+            case "Form" -> 40 + 66 * Math.max(1, items);
+            case "Table" -> 160;
+            case "Image", "ImageBlock", "ImageGallery", "Carousel" -> 200;
+            case "Tabs", "Accordion", "Steps" -> 140;
+            case "Card", "Stack", "TextCallout", "Callout" -> 80;
+            case "CardHeader", "Buttons", "Button", "FormControl", "Input", "Select", "TextArea" -> 40;
+            default -> 24;
+        };
     }
 
     private static void applyJustifiedChildren(Pane box, List<Node> rendered, String justify, boolean isRow) {
@@ -210,14 +273,14 @@ public final class LayoutComponents {
         public Node create(UINode node, RenderContext ctx) {
             Pane pane = createFlexContainer(node.props(), "column", "m");
             pane.getStyleClass().add("openui-stack");
-            updateFlexContainer(pane, node.props(), ctx, "column", "m");
+            updateFlexContainer(pane, node, ctx, "column", "m");
             return pane;
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof Pane pane)) return false;
-            return updateFlexContainer(pane, node.props(), ctx, "column", "m");
+            return updateFlexContainer(pane, node, ctx, "column", "m");
         }
     }
 

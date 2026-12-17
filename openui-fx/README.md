@@ -7,7 +7,6 @@
 Construct the view on the JavaFX application thread. With the components module on the classpath, register the controls once and share the immutable catalog between views.
 
 ```java
-import dev.openuifx.LibrarySpec;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
@@ -17,9 +16,8 @@ import java.util.concurrent.CompletableFuture;
 
 var registry = new ComponentRegistry();
 StandardComponents.registerAll(registry);
-var spec = LibrarySpec.fromJson(StandardLibrary.spec());
-String systemPrompt = spec.prompt();
-var view = new OpenUIView(spec.library(), registry);
+String systemPrompt = StandardLibrary.prompt();
+var view = new OpenUIView(StandardLibrary.load(), registry);
 view.setState(Map.of("$city", "Paris"));
 view.addStateListener(snapshot -> System.out.println(snapshot.get("$city")));
 view.addActionListener(event -> System.out.println(event.type()));
@@ -36,12 +34,12 @@ view.push("lo\")");
 view.finish();
 ```
 
-Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../README.md#embed-a-view). For the bundled prompt, use `StandardLibrary.prompt()`.
+Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../README.md#embed-a-view). For a custom library, build the prompt and the parser from the same `LibrarySpec`.
 
 ### Host APIs
 
 - `LibrarySpec.extend()` returns a builder. Add, override or remove components, then call `build()`. Generate the prompt and parser from that result and register matching JavaFX renderers.
-- `OpenUISerializer.serialize(library, root, state)` writes OpenUI Lang from an element tree. Omit `state` if the program has no initial state.
+- `OpenUISerializer.serialize(library, root, state)` writes OpenUI Lang from an element tree. Omit `state` if the program has no initial state. For an evaluated tree, parsing and evaluating the output gives the same tree: a two-way binding is written as its `$variable`, an action as `Action([...])` with one call per step, and a second, different element under a taken statement id gets a free name such as `item_2`. Computed values are written as values, not as the expressions that made them. Queries and mutations are not part of the element tree and are not written.
 - `ValidationRules.parse(List.of("required", "minLength:3"))` converts compact strings into structured rules.
 - `OpenUIMessage.parse(raw, streaming)` reads framed content, context and attributes. Use `encode()` to write a message. `ResponseBundle.parse(raw, streaming)` extracts the program and script metadata without running scripts. Pass the whole prefix during streaming.
 - `view.setParseResultListener(...)` receives each new parse result after reconciliation. `view.setEditListener(...)` receives a state snapshot once per frame with component or action writes. Defaults and `setState` are silent. Pass `null` to detach either listener.
@@ -53,12 +51,12 @@ Add `view` to a scene, for example as the content of a width-fitting `ScrollPane
 - The entry is `root` if present. Otherwise the parser picks the first value statement that directly calls the library’s root component (`Stack` by default), per [§2.2](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md#22-entry). OpenUI/FX extends §7 by pruning from that fallback when a patch replaces it without defining `root`. Other edits without `root` retain orphans, as in [editing/006](src/test/resources/conformance/editing/README.md).
 - Queue `setState(snapshot)` from any thread before the first push or at runtime. It merges only the supplied top-level keys, replacing a supplied named form in full. An empty map changes nothing. Unrelated streaming edits survive the merge. Restored form entries reapply when state declarations change. Unbound fields store only `value`. Submission adds `componentType` for registered fields. To restore values for the same program, pass the immutable `getState()` snapshot back unchanged, including `$` prefixes and nested form entries. It contains data values only. Focus, selection ranges and scroll position are local to the UI. Defaults fill missing keys and `@Reset` restores the declared default. For another stream, call `reset()`, then `setState`, then `push`.
 - `addStateListener` receives an immutable snapshot on the FX thread once per frame changed by user edits or actions, including `@Set` and `@Reset`. Streaming edits appear in snapshots for both page fields and named forms. A partial name or binding waits for resolution. When a binding arrives later, the edit moves to its final target. Defaults, `setState` and view resets are silent. Pass the same callback to `removeStateListener` to unsubscribe.
-- For a stored message beginning with `]]>openui:content`, `getText()` returns the latest program. The renderer ignores metadata, context and scripts.
-- Custom `FxComponent` renderers may skip `update` for unchanged inputs. Use `RenderContext.read` and `form()` for tracked values. A theme change refreshes the tree. The optional `skipped` hook counts reuse without patching the node. If an update throws, the view keeps the last good node and retries with a fresh instance on the next change.
+- For a stored or streamed message, `getText()` returns the program that `ResponseBundle.parse` (built on `OpenUIMessage.parse`) selects: the latest `]]>openui:content` section without its `]]>openui:context`, `]]>openui:end` or scripts trailers. This holds whether or not the message begins with a header. While streaming, a marker line that is still arriving is held back, and a retry section replaces the earlier attempt together with the state and tool results it declared. The renderer ignores metadata, context and scripts.
+- Custom `FxComponent` renderers may skip `update` for unchanged inputs. Inputs include whether a string or action is unfinished, so a component whose action becomes incomplete is updated even when its props are otherwise equal. Use `RenderContext.read` and `form()` for tracked values. A theme change refreshes the tree. The optional `skipped` hook counts reuse without patching the node. If an update throws, the view keeps the last good node and retries with a fresh instance on the next change.
 - Configure callbacks and read snapshots on the FX thread. Observe `streamingProperty()` and `errorsProperty()`, or read `isStreaming()` and `getErrors()`. Published diagnostics clear during streaming. Use `getStreamingErrors()` for a snapshot of provisional errors after a streaming flush. `unresolvedReferencesProperty()`, `contentProperty()` and `incompleteProperty()` tell an unusable reply from an empty one (see [Detect an unusable reply](../docs/getting-started.md#detect-an-unusable-reply)).
 - Each setter replaces its default callback or clears it with `null`. Independent observers run after that default in registration order. Use `addActionListener`, `addAssistantListener` or `addUrlOpener` and the matching `remove…` method with the same instance.
 - `setActionListener` receives all host events with type, message, params, form name and form state. `setAssistantListener` receives the message, arbitrary context and form snapshot for `@ToAssistant`. Register a named custom action with `setActionHandler(name, params -> ...)`.
-- `setUrlOpener` receives links allowed by the URL policy. By default, URLs must use HTTP or HTTPS and have a host. `setUrlPolicy(Predicate<String>)` replaces that check for `@OpenUrl`, Markdown links and external images. The predicate receives the trimmed URL. Pass `null` to restore the default. After `finish()`, clicking a button with an incomplete or unknown action records a `RuntimeError` and skips every step, including earlier complete steps. This covers unclosed calls, arrays, objects and strings, dangling operators or commas, and incomplete references such as `@Run(del`. Button labels supply a fallback message only when the action argument is absent. No URL opens automatically.
+- `setUrlOpener` receives links allowed by the URL policy. By default, URLs must use HTTP or HTTPS and have a host. `setUrlPolicy(Predicate<String>)` replaces that check for `@OpenUrl`, Markdown links and external images. The predicate receives the trimmed URL. Pass `null` to restore the default. Changing the policy refreshes rendered links on the next frame. After `finish()`, clicking a button with an incomplete or unknown action records a `RuntimeError` and skips every step, including earlier complete steps. This covers unclosed calls, arrays, objects and strings, dangling operators or commas, and incomplete references such as `@Run(del`. The check uses the frame on screen, so it also applies when a complete program is replaced by an unfinished one, and to a handler a custom component kept from an earlier frame. Button labels supply a fallback message only when the action argument is absent. No URL opens automatically.
 - `ToolProvider.call(name, args)` runs on the FX thread and should return promptly. Complete its future with JSON-compatible data from any thread. Return null for an unknown tool. `getQueryStatus()` includes results, mutation states, `__openui_loading`, `__openui_refetching` and `__openui_errors`. Polling uses seconds and pauses while the view has no visible window. Reset invalidates pending completions without cancelling host-owned futures.
 
 ### Theme
@@ -81,19 +79,13 @@ Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to
 
 Kotlin 1.3.0 checks action unions more strictly than section 6.3. `adapter.Catalog` admits an array in the compiled ActionExpression union so a plain action list stays data. Only an action plan is dispatchable. The original JSON stays intact. This adapter reads Kotlin module-internal schema and function accessors, so recheck it when upgrading the pinned dependency.
 
-See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage and the Rule 7 end-of-stream fix.
+Both 1.3.0 parsers inline a referenced literal before checking custom function arguments. With `x = 5`, `@Upper(x)` reports `type-mismatch` where §3.6 of the written spec asks for `runtime-error`. The adapter inherits this. A `$variable` argument reports `runtime-error` as written.
 
-### Known deviations
+See the [spec compatibility matrix](../docs/spec-compatibility.md) for section coverage, the Rule 7 end-of-stream fix and this inherited deviation. The [lang-core test inventory](../docs/upstream-tests/lang-core.md#port-conventions) lists where the ported tests use the Kotlin runtime's equivalent of a TypeScript API.
 
-These inputs give results that differ from the [written spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md). Each comes from the pinned parser and evaluator, `com.openui:openui-lang:1.3.0`. The TypeScript reference `@openuidev/lang-core` 1.3.0 gives the same result in all three cases. The adapter cannot change them without rewriting the parser's internal, already-lowered tree, so it leaves them alone. [KnownDeviationsTest](src/test/java/dev/openuifx/adapter/KnownDeviationsTest.java) pins the current behaviour, so an upgrade that changes it fails the build and prompts a review of this list.
+### Language rules enforced by the adapter
 
-| Input | Spec | Expected | Actual (Kotlin and TypeScript) |
-| --- | --- | --- | --- |
-| `root = Table([Col("p", [Count([1, 2]), 9])])` | §1.5 calls, §2.3 | `data` is `[9]`. `Count(...)` without `@` is the unresolved reference `Count`, which an array leaves out. | `data` is `[[1, 2], 9]`. The arguments survive as an array, and `Count` is listed as unresolved. |
-| `root = Stack([TextContent("" + @Count([a, b]))])` with only `a = 1` defined | §2.3 | `"1"`. An unresolved array element is left out, in computed expressions too. | `"2"`. The unresolved `b` is counted. |
-| `root = Stack(@Each(outer, "x", Stack(@Each(x.kids, "x", TextContent(x)))))` with `outer = [{kids: ["a", "b"]}, {kids: ["c"]}]` | §3.5 | Labels `a`, `b`, `c`. The inner `x` shadows the outer one. | Each `text` is the outer element (`{kids: [...]}`), so the standard `TextContent` shows three empty labels. The outer loop substitutes its element into the whole template, nested loop included. |
-
-To avoid the third case, give nested loops distinct variable names, such as `@Each(x.kids, "kid", TextContent(kid))`. That form renders `a`, `b`, `c`.
+[LanguageRulesTest](src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) checks bare builtins, omission of unresolved array entries and nested `@Each` scope. In all three cases OPENUI/FX matches the written spec and the TypeScript 1.3.0 reference differs. The [comparison table](../docs/spec-compatibility.md) records both outcomes. Recheck the Kotlin token, AST and lowered-value accessors when upgrading the parser.
 
 ## Verification
 
@@ -106,14 +98,15 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 | Level 1, including 58 programs and one 19-vector validation case | 59 | 0 | 0 |
 | Level 2, nine action and three state interactions | 12 | 0 | 0 |
 | Streaming, including every split of all 58 programs | 61 | 0 | 0 |
-| Actions, chat, diagnostics, embedding, program tails and runtime | 55 | 0 | 0 |
-| Known deviations of the pinned parser | 4 | 0 | 0 |
+| Actions, chat, diagnostics, embedding, program tails and runtime | 56 | 0 | 0 |
+| Language rules and inline streaming | 9 | 0 | 0 |
+| Serializer round trips over the demos and conformance inputs | 69 | 3 | 0 |
 | Streaming torture tests | 32 | 0 | 0 |
 | Layout and render boundaries | 18 | 0 | 0 |
 | Generic and production prefixes, typing and differential replay | 4 | 0 | 0 |
 | [lang-core ports](../docs/upstream-tests/lang-core.md) | 222 | 0 | 0 |
 | [Renderer ports](../docs/upstream-tests/renderers.md) | 67 | 0 | 0 |
-| **Total** | **534** | **0** | **0** |
+| **Total** | **609** | **3** | **0** |
 
 The table counts JUnit executions. The linked inventories count upstream declarations. One Java test can cover several declarations and one declaration can generate several tests.
 

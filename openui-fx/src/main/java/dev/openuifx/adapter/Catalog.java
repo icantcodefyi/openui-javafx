@@ -4,31 +4,52 @@ import com.openui.lang.*;
 
 import java.util.*;
 
-/** Kotlin 1.3 compatibility. Keep access to the pinned module's internal schema here. */
+/** Kotlin 1.3 compatibility: adapts the pinned module's schema through {@link LangInternals}. */
 final class Catalog {
     private Catalog() {}
 
     static Library forRenderer(Library source) {
-        // §6.3: an array in an action position remains data. Kotlin checks unions
-        // more strictly than lang-core, which would otherwise drop the whole prop.
-        var schema = source.getSchema$com_openui_openui_lang();
-        if (schema == null || !(schema.get("$defs") instanceof OpenUIObject defs)
-                || !(defs.get("ActionExpression") instanceof OpenUIObject action)
-                || !(action.get("anyOf") instanceof OpenUIArray options)) return source;
-        for (var option : options.getItems()) {
-            if (option instanceof OpenUIObject o && Values.of("array").equals(o.get("type"))) return source;
+        var schema = LangInternals.schema(source);
+        if (schema == null || !(schema.get("$defs") instanceof OpenUIObject defs)) return source;
+        var adapted = defs;
+        for (String name : source.getComponentNames()) {
+            if (!(defs.get(name) instanceof OpenUIObject component)
+                    || !(component.get("properties") instanceof OpenUIObject props)) continue;
+            var updated = props;
+            for (String key : props.getKeys()) {
+                if (props.get(key) instanceof OpenUIObject prop && prop.get("anyOf") instanceof OpenUIArray options
+                        && options.getItems().stream().allMatch(v -> v instanceof OpenUIObject o
+                        && o.get("type") != null && o.get("$ref") == null)) {
+                    // lang-core skips composite data checks. Keep component and action references intact.
+                    updated = with(updated, key, with(prop, "anyOf", List.of(Map.of())));
+                }
+            }
+            if (updated != props) adapted = with(adapted, name, with(component, "properties", updated));
         }
-        var alternatives = new ArrayList<>(options.getItems());
-        alternatives.add(Values.of(Map.of("type", "array")));
+        if (defs.get("ActionExpression") instanceof OpenUIObject action
+                && action.get("anyOf") instanceof OpenUIArray options) {
+            var alternatives = new ArrayList<>(options.getItems());
+            // §6.3 keeps arrays as data. Only admit custom-step literals to Kotlin's
+            // own-step filter. A fabricated builtin must not become dispatchable.
+            var custom = Map.of("type", "object", "required", List.of("type"),
+                    "properties", Map.of("type", Map.of("const", "custom_action")));
+            var plan = Map.of("type", "object", "required", List.of("steps"),
+                    "properties", Map.of("steps", Map.of("type", "array", "items", custom)));
+            for (var extra : List.of(Values.of(Map.of("type", "array")), Values.of(plan)))
+                if (!alternatives.contains(extra)) alternatives.add(extra);
+            if (alternatives.size() != options.getSize())
+                adapted = with(adapted, "ActionExpression", with(action, "anyOf", alternatives));
+        }
+        if (adapted == defs) return source;
         var components = new LinkedHashMap<String, Object>();
         for (String name : source.getComponentNames()) {
             var bindings = source.componentParams(name).stream().map(ParamDef::getName)
                     .filter(key -> source.isBindable(name, key)).toList();
             components.put(name, Map.of("bindable", bindings));
         }
-        var updated = with(schema, "$defs", with(defs, "ActionExpression", with(action, "anyOf", alternatives)));
+        var updated = with(schema, "$defs", adapted);
         var spec = Map.of("root", Values.of(source.getRootName()), "schema", updated, "components", components);
-        return Library.Companion.fromSpec((OpenUIObject) Values.of(spec), source.getFunctions$com_openui_openui_lang());
+        return Library.Companion.fromSpec((OpenUIObject) Values.of(spec), LangInternals.functions(source));
     }
 
     private static OpenUIObject with(OpenUIObject original, String key, Object value) {

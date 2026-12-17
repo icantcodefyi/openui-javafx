@@ -10,8 +10,11 @@ final class Values {
     static final OpenUIValue NIL = OpenUIValue.Companion.getNULL();
     static final OpenUIObject EMPTY = OpenUIObject.Companion.getEmpty();
 
-    record Plan(OpenUIActionPlanValue value) implements ActionRef {
+    /** An action plan and the frame whose {@link Safety} judged it. Equal plans compare equal across frames. */
+    record Plan(OpenUIActionPlanValue value, Safety frame) implements ActionRef {
         public String describe() { return value.toString(); }
+        @Override public boolean equals(Object other) { return other instanceof Plan p && value.equals(p.value); }
+        @Override public int hashCode() { return value.hashCode(); }
     }
 
     static OpenUIValue of(Object value) { return OpenUIValue.Companion.from(value); }
@@ -28,10 +31,10 @@ final class Values {
         return converter.object(value, "");
     }
 
-    static UINode node(OpenUIElement e, String path, Library lib, OpenUIElement openCall) {
+    static UINode node(OpenUIElement e, String path, Library lib, Safety safety) {
         String identity = identity(e);
         String key = path + (identity == null ? "" : "#" + identity);
-        return new UINode(e.getTypeName(), key, new Properties(e, key, lib, openCall));
+        return new UINode(e.getTypeName(), key, new Properties(e, key, lib, safety));
     }
 
     private static String identity(OpenUIElement element) {
@@ -48,26 +51,26 @@ final class Values {
     static final class Converter {
         static final int BUDGET = 100_000;
         private final Library lib;
-        private final OpenUIElement openCall;
+        private final Safety safety;
         private final Map<OpenUIValue, Boolean> plain = new IdentityHashMap<>(2);
         private final Map<OpenUIValue, Object> shared = new IdentityHashMap<>(2);
         private int work;
         private boolean data;
 
-        Converter(Library lib) { this(lib, null); }
+        Converter(Library lib) { this(lib, Safety.NONE); }
 
-        Converter(Library lib, OpenUIElement openCall) {
+        Converter(Library lib, Safety safety) {
             this.lib = lib;
-            this.openCall = openCall;
+            this.safety = safety;
         }
 
         Object convert(OpenUIValue value, String path) {
             if (value == null || value.isNull()) return null;
             if (data && (value instanceof OpenUIElement || value instanceof OpenUIActionPlanValue))
                 return convert(OpenUIValue.Companion.fromJson(value.toJson()), path);
-            if (value instanceof OpenUIElement e) return node(e, path, lib, openCall);
+            if (value instanceof OpenUIElement e) return node(e, path, lib, safety);
             if (value instanceof ReactiveAssign b) return new Binding(b.getTarget());
-            if (value instanceof OpenUIActionPlanValue a) return new Plan(a);
+            if (value instanceof OpenUIActionPlanValue a) return new Plan(a, safety);
             if (value instanceof OpenUIObject || value instanceof OpenUIArray) {
                 boolean independent = plain(value);
                 if (independent) {
@@ -133,50 +136,70 @@ final class Values {
         private final OpenUIElement element;
         private final String path;
         private final Library library;
-        private final OpenUIElement openCall;
+        private final Safety safety;
         private Map<String, Object> cache;
 
-        Properties(OpenUIElement element, String path, Library library, OpenUIElement openCall) {
-            this.openCall = openCall;
+        Properties(OpenUIElement element, String path, Library library, Safety safety) {
+            this.safety = safety;
             this.element = element;
             this.path = path;
             this.library = library;
         }
 
         OpenUIElement element() { return element; }
+        /** Verdicts of the frame that evaluated this element. */
+        Safety safety() { return safety; }
         // A shared DAG may have exponentially many paths. On large inputs prefer
         // an ordinary update over an unbounded recursive equality check.
         private int comparisons;
 
+        /**
+         * Same evaluated props, and the same verdicts on unfinished strings and actions. A value
+         * can be equal to the previous frame's yet no longer safe to act on, such as a complete
+         * URL whose closing quote was removed.
+         */
         boolean sameInputs(Properties other) {
             comparisons = 64;
+            Safety next = other.safety;
+            boolean judged = !safety.clean() || !next.clean();
             return isOpenInput() == other.isOpenInput()
-                    && same(element.getProps(), other.element.getProps(), other.openCall);
+                    && (!judged || safety.missingAction(element) == next.missingAction(other.element))
+                    && same(element.getProps(), other.element.getProps(), next, judged);
         }
 
-        private boolean same(OpenUIValue a, OpenUIValue b, OpenUIElement nextOpen) {
+        private boolean same(OpenUIValue a, OpenUIValue b, Safety next, boolean judged) {
             if (--comparisons < 0) return false;
             if (a instanceof OpenUIElement x) {
-                return b instanceof OpenUIElement y && (x == openCall) == (y == nextOpen)
+                return b instanceof OpenUIElement y && (x == safety.openInput) == (y == next.openInput)
                         && x.getTypeName().equals(y.getTypeName())
                         && Objects.equals(identity(x), identity(y))
-                        && same(x.getProps(), y.getProps(), nextOpen);
+                        && (!judged || safety.missingAction(x) == next.missingAction(y))
+                        && same(x.getProps(), y.getProps(), next, judged);
             }
             if (a instanceof OpenUIObject x) {
                 if (!(b instanceof OpenUIObject y) || !x.getKeys().equals(y.getKeys())) return false;
-                for (String key : x.getKeys()) if (!same(x.get(key), y.get(key), nextOpen)) return false;
+                for (String key : x.getKeys()) if (!same(x.get(key), y.get(key), next, judged)) return false;
                 return true;
             }
             if (a instanceof OpenUIArray x) {
                 if (!(b instanceof OpenUIArray y) || x.getItems().size() != y.getItems().size()) return false;
                 for (int i = 0; i < x.getItems().size(); i++)
-                    if (!same(x.getItems().get(i), y.getItems().get(i), nextOpen)) return false;
+                    if (!same(x.getItems().get(i), y.getItems().get(i), next, judged)) return false;
                 return true;
             }
-            return Objects.equals(a, b);
+            if (!Objects.equals(a, b)) return false;
+            if (!judged) return true;
+            if (a instanceof OpenUIActionPlanValue x)
+                return safety.unsafe(x) == next.unsafe((OpenUIActionPlanValue) b);
+            if (a instanceof OpenUIValue.Str x)
+                return safety.truncated(x.getValue()) == next.truncated(((OpenUIValue.Str) b).getValue());
+            return true;
         }
 
-        public boolean isOpenInput() { return element == openCall; }
+        /** Whether an action reachable from these props cannot run in their frame. */
+        boolean reachesUnsafe() { return safety.reachesUnsafe(element); }
+
+        public boolean isOpenInput() { return safety.openInput != null && element == safety.openInput; }
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
             // Most component reads are absent optional slots or immutable strings.
@@ -187,7 +210,7 @@ final class Values {
             if (cache == null) cache = new HashMap<>(4);
             Object known = cache.get(name);
             if (known != null) return known;
-            Object converted = new Converter(library, openCall).convert(value, path + "." + name);
+            Object converted = new Converter(library, safety).convert(value, path + "." + name);
             if (converted != null) cache.put(name, converted);
             return converted;
         }
