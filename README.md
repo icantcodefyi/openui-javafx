@@ -14,7 +14,7 @@ OpenUI/FX renders streaming [OpenUI Lang](https://github.com/thesysdev/openui) a
 
 ## Run the Playground
 
-[Download v0.4.3](https://github.com/icantcodefyi/openui-javafx/releases/tag/v0.4.3) for macOS (Apple silicon), Windows x64 or Linux x64. The [releases page](https://github.com/icantcodefyi/openui-javafx/releases) lists all builds.
+Download the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS (Apple silicon), Windows x64 or Linux x64.
 
 To run from source, use JDK 17 and a desktop session. Gradle downloads JavaFX 21.0.6 and the parser on the first build.
 
@@ -61,25 +61,62 @@ For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 585 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 885 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
 
 The fixtures cover a subset of the written rules. For example, nested loops that reuse a variable name can bind the wrong value. The [compatibility matrix](docs/spec-compatibility.md) lists known deviations and workarounds.
 
+### Upstream test suites
+
+These counts cover upstream test declarations at [d347e54](https://github.com/thesysdev/openui/tree/d347e54). Several cases can share one Java test. “Covered” means an existing test checks the behavior. “Not applicable” marks framework-specific or Cloud-specific cases.
+
+| Suite | Cases | Ported | Covered | Not applicable | Parser deviations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [lang-core](docs/upstream-tests/lang-core.md) | 263 | 215 | 3 | 42 | 3 |
+
+`./gradlew :openui-fx:test --tests 'dev.openuifx.upstream.core.*'`
+
+| Suite | Cases | Ported | Covered | Not applicable | Deviations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [React, Vue, Svelte and Angular](docs/upstream-tests/renderers.md) | 398 | 278 | 16 | 104 | 0 |
+
+`./gradlew :openui-fx:test --tests 'dev.openuifx.upstream.renderers.*'`
+
 ## Embed a view
+
+Generate the system prompt and parser from the same library. On the JavaFX thread, pass a method reference such as `client::stream` to `Model.render`. The client should send the system prompt with the user request, call `onChunk` for each text delta and call `onDone` at the end.
+
+```java
+import dev.openuifx.LibrarySpec;
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.StandardComponents;
+import java.util.function.Consumer;
+
+interface Model {
+    void stream(String systemPrompt, String request, Consumer<String> onChunk, Runnable onDone);
+
+    static OpenUIView render(Model model, String request) {
+        var spec = LibrarySpec.fromJson(StandardLibrary.spec());
+        var view = new OpenUIView(spec.library(), StandardComponents.createRegistry());
+        model.stream(spec.prompt(), request, view::push, view::finish);
+        return view;
+    }
+}
+```
 
 You can call `push`, `finish` and `setText` from any thread. Use `applyPatch` for an edit and `reset` to clear the session.
 
-Call `view.setDark(true)` on the FX thread to switch to Graphite. The [core guide](openui-fx/README.md) shows how to connect actions, tools and URL handlers and read `errorsProperty()` and `streamingProperty()`.
+Call `view.setDark(true)` on the FX thread to switch to Graphite. The [host API guide](openui-fx/README.md#host-apis) covers parse and edit listeners, serialization, validation rules and message bundles.
 
 For chat replies, use the [chat library](#standard-components). If a reply has errors, `view.correctionMessage()` gives the host a repair request to send back to the model.
 
 <details>
 <summary>Standalone Gradle project and complete Java example</summary>
 
-In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`.
+In a standalone Gradle project, add the following to `build.gradle.kts`. The components dependency brings in the core renderer. Set `openuiVersion` to the published Git tag, including the leading `v`. This example targets the next tag, `v0.4.4`.
 
 ```kotlin
 plugins {
@@ -97,7 +134,7 @@ repositories {
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
-val openuiVersion = "v0.4.3"
+val openuiVersion = "v0.4.4"
 dependencies {
     implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:$openuiVersion")
 }
@@ -147,7 +184,9 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 
 1. `OpenUIView` buffers incoming chunks. An on-demand `AnimationTimer` drains the queue on the FX thread.
 2. `StreamParser` reads the partial program. `Session` evaluates props, bindings and form fields into a tree keyed by statement identity and location.
-3. The [reconciler](openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) calls `update` when the key, component type and renderer match. It calls `create` for a new node or when `update` returns `false`.
+3. The [reconciler](openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) skips unchanged elements. It calls `update` when the key, component type and renderer match. It calls `create` for a new node or when `update` returns `false`.
+
+Reserving space for tabs and pending fields reduced cumulative vertical movement in the [paced replay](docs/benchmarks.md#first-keyboard-interaction-and-vertical-displacement). Flight booking went from 2,294 to 337 px and the ops dashboard from 1,169 to 46 px. Their first controls received a key after 1.41 s and 4.34 s respectively, including stream pacing.
 
 Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight booking GIF. The [renderer](examples/src/main/java/dev/openuifx/examples/HeroRenderer.java) streams a shorter version of the flight demo into a headless JavaFX stage using Monocle.
 
@@ -157,15 +196,19 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Component snapshots need a desktop toolkit.
 
-**585 tests passed locally** across `openui-fx` (245), `openui-fx-components` (288), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). Set `MONID_API_KEY` for one more live test. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**885 tests passed locally** across `openui-fx` (534), `openui-fx-components` (299), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+
+[CI](.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
 ### Conformance fixtures
 
-The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 checks interactions, state, host events and tools on a JavaFX stage. A [weekly run](.github/workflows/upstream.yml) checks the latest fixtures. See the [compatibility matrix](docs/spec-compatibility.md) and [parser notes](openui-fx/README.md#compatibility-with-openui-lang-130).
+The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 checks interactions, state, host events and tools on a JavaFX stage. See the [compatibility matrix](docs/spec-compatibility.md) and [parser notes](openui-fx/README.md#compatibility-with-openui-lang-130).
 
 ### Streaming verification
 
-All **17,286 prefixes** of the 58 programs and seven demos matched the TypeScript reference. The widget test checked node identity 89,634 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
+The [differential test](docs/differential-report.md) compared **290,871 frames across 311 programs** covering all 82 components. All 203,144 single-unit prefixes (UTF-16) and 26,903 frames from random chunks matched TypeScript. Of 60,824 streams finished at token boundaries, 330 differed on unfinished redefinitions. The test checks both outcomes against TypeScript. Streaming keeps the old value. On finish, the adapter follows rule 7 and matches the batch parse.
+
+The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos. It checked node identity 89,634 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
 The [streaming report](docs/streaming-report.md) describes the checks. Gradle writes `upstream-diff.json`, `prefix-production.json`, `prefix-streaming.json` and `typing-during-streaming.json` to the repository’s `build/reports/` directory.
 
@@ -173,19 +216,21 @@ Across 82 samples, [AccessibilityTest](openui-fx-components/src/test/java/dev/op
 
 ## Time per streamed push
 
+At 2,000 statements on an Apple M4 Pro, [skipping unchanged components](docs/benchmarks.md#skipping-unchanged-components) brought median p95 through layout from **4.449 to 3.978 ms**. Core p95 was **2.355 ms**. The FX thread allocated **3,779.3 KiB per push**, down from 4,280.0 KiB. The timing ranges overlapped across three runs per version.
+
+The [earlier pipeline benchmark](docs/benchmarks.md#focused-fleet-comparison) also measured total time through a 960 × 720 software snapshot. Its p95 was **10.069 ms**, including layout.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/pipeline-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/pipeline.svg">
-  <img alt="At 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot" src="docs/svg/pipeline.svg" width="880">
+  <img alt="In the earlier benchmark at 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot" src="docs/svg/pipeline.svg" width="880">
 </picture>
 
-In the [2,000-statement benchmark](docs/benchmarks.md) on an Apple M4 Pro, p95 time through layout fell from **6.126 to 4.297 ms**. Core processing took **2.943 ms** at p95. The FX thread allocated **4,260.2 KiB per push**, down 57% from 9,926.9 KiB.
-
-These headless runs used Monocle and software rendering. Including a 960 × 720 snapshot brought p95 to **10.069 ms**. At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks. See the [benchmark notes](docs/benchmarks.md) for the method and results at other sizes.
+At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks.
 
 ### Reproduce the measurements
 
-Run `./gradlew -q :benchmarks:tokenToFrame --args="200 2000"` to measure time through layout and the software snapshot. Use `--args=5000` for the larger report.
+Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` to measure time through layout and the software snapshot. Use `--args=5000` for the larger report.
 
 `./gradlew :benchmarks:run` measures parsing, evaluation and reconciliation per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push.
 
@@ -255,7 +300,7 @@ String prompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet
 
 ## Custom components
 
-Override a renderer by registering it under an existing name before creating the view. A new component name also needs a definition in the LibrarySpec JSON passed to `new OpenUIView(librarySpecJson, registry)`. The [standard library prompt](openui-fx/src/main/resources/dev/openuifx/prompt.txt) is available from `StandardLibrary.prompt()`. Include the new signature when prompting the model.
+Override a renderer by registering it under an existing name before creating the view. For a new name, use `spec.extend().add("StatusReadout", definition).build()` with an OpenUI component definition. Use the extended spec for both `prompt()` and `library()`.
 
 ```java
 import dev.openuifx.api.ComponentRegistry;

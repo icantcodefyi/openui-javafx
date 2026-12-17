@@ -7,6 +7,7 @@
 Construct the view on the JavaFX application thread. With the components module on the classpath, register the controls once and share the immutable catalog between views.
 
 ```java
+import dev.openuifx.LibrarySpec;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
@@ -16,7 +17,9 @@ import java.util.concurrent.CompletableFuture;
 
 var registry = new ComponentRegistry();
 StandardComponents.registerAll(registry);
-var view = new OpenUIView(StandardLibrary.load(), registry);
+var spec = LibrarySpec.fromJson(StandardLibrary.spec());
+String systemPrompt = spec.prompt();
+var view = new OpenUIView(spec.library(), registry);
 view.setState(Map.of("$city", "Paris"));
 view.addStateListener(snapshot -> System.out.println(snapshot.get("$city")));
 view.addActionListener(event -> System.out.println(event.type()));
@@ -33,13 +36,21 @@ view.push("lo\")");
 view.finish();
 ```
 
-Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Use `StandardLibrary.prompt()` for the model's system message. A custom catalog can be supplied as LibrarySpec JSON or as a compiled `com.openui.lang.Library`, including host functions.
+Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../README.md#embed-a-view). For the bundled prompt, use `StandardLibrary.prompt()`.
+
+### Host APIs
+
+- `LibrarySpec.extend()` returns a builder. Add, override or remove components, then call `build()`. Generate the prompt and parser from that result and register matching JavaFX renderers.
+- `OpenUISerializer.serialize(library, root, state)` writes OpenUI Lang from an element tree. Omit `state` if the program has no initial state.
+- `ValidationRules.parse(List.of("required", "minLength:3"))` converts compact strings into structured rules.
+- `OpenUIMessage.parse(raw, streaming)` reads framed content, context and attributes. Use `encode()` to write a message. `ResponseBundle.parse(raw, streaming)` extracts the program and script metadata without running scripts. Pass the whole prefix during streaming.
+- `view.setParseResultListener(...)` receives each new parse result after reconciliation. `view.setEditListener(...)` receives a state snapshot once per frame with component or action writes. Defaults and `setState` are silent. Pass `null` to detach either listener.
 
 ### Input and lifecycle
 
 - `push(delta)`, `finish()`, `setText(full)`, `applyPatch(patch)` and `reset()` accept calls from any thread. Calls are queued in order. Consecutive deltas share a buffer. An on-demand `AnimationTimer` drains it once per pulse. `flush()` on the FX thread applies queued work immediately for a snapshot or test.
 - `setText` installs a completed program and preserves user edits. `applyPatch` merges a completed edit by statement name with the official merger, including deletion and reachability pruning. `getText()` returns the last applied source. During streaming, patches wait for `finish()` and merge in order against the completed source. Replacing the stream with `setText` or `reset` discards them. Use `reset()` for an unrelated message. A push after finish starts a new message automatically.
-- The entry is `root` if present. Otherwise the parser picks the first value statement that directly calls the library’s root component (`Stack` by default), per [§2.2](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md#22-entry). OPENUI/FX extends §7 by pruning from that fallback when a patch replaces it without defining `root`. Other edits without `root` retain orphans, as in [editing/006](src/test/resources/conformance/editing/README.md).
+- The entry is `root` if present. Otherwise the parser picks the first value statement that directly calls the library’s root component (`Stack` by default), per [§2.2](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md#22-entry). OpenUI/FX extends §7 by pruning from that fallback when a patch replaces it without defining `root`. Other edits without `root` retain orphans, as in [editing/006](src/test/resources/conformance/editing/README.md).
 - Queue `setState(snapshot)` from any thread before the first push or at runtime. It restores JSON values by top-level key, replacing whole named forms. Restored form entries reapply when state declarations change. Unbound fields store only `value`. Submission adds `componentType` for registered fields. To restore values for the same program, pass the immutable `getState()` snapshot back unchanged, including `$` prefixes and nested form entries. It contains data values only. Focus, selection ranges and scroll position are local to the UI. Defaults fill missing keys and `@Reset` restores the declared default. For another stream, call `reset()`, then `setState`, then `push`.
 - `addStateListener` receives an immutable snapshot on the FX thread once per frame changed by user edits or actions, including `@Set` and `@Reset`. Defaults, `setState` and view resets are silent. Pass the same callback to `removeStateListener` to unsubscribe.
 - For a stored message beginning with `]]>openui:content`, `getText()` returns the latest program. The renderer ignores metadata, context and scripts.
@@ -95,10 +106,16 @@ The [pinned OpenUI 1.0 fixtures](src/test/resources/conformance/README.md) come 
 | Level 1, including 58 programs and one 19-vector validation case | 59 | 0 | 0 |
 | Level 2, nine action and three state interactions | 12 | 0 | 0 |
 | Streaming, including every split of all 58 programs | 61 | 0 | 0 |
-| Runtime and host integration, including action sequences across patches, content and cycle diagnostics, truncated actions, the embedding API, the chat library and correction messages | 55 | 0 | 0 |
+| Actions, chat, diagnostics, embedding, program tails and runtime | 55 | 0 | 0 |
 | Known deviations of the pinned parser | 4 | 0 | 0 |
-| Streaming torture suite, prefix equivalence, TypeScript comparison, keyboard, render limits, layout flips and error boundaries | 54 | 0 | 0 |
-| **Total** | **245** | **0** | **0** |
+| Streaming torture tests | 32 | 0 | 0 |
+| Layout and render boundaries | 18 | 0 | 0 |
+| Generic and production prefixes, typing and differential replay | 4 | 0 | 0 |
+| [lang-core ports](../docs/upstream-tests/lang-core.md) | 222 | 0 | 0 |
+| [Renderer ports](../docs/upstream-tests/renderers.md) | 67 | 0 | 0 |
+| **Total** | **534** | **0** | **0** |
+
+The table counts JUnit executions. The linked inventories count upstream declarations. One Java test can cover several declarations and one declaration can generate several tests.
 
 Streaming tests evaluate intermediate frames at every two-chunk boundary, one character at a time and with four seeded random chunk patterns. Editing cases use the merged program. Additional mounted checks cover end-of-stream redefinition, background coalescing, focus, caret, selection, scroll and edits across patches.
 

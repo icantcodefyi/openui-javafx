@@ -4,12 +4,12 @@
 
 ## Quick start
 
-Add the module alongside `openui-fx-components`:
+Use the same published tag for both modules. This example targets the next tag, `v0.4.4`.
 
 ```kotlin
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.3")
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-monid:v0.4.3")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.4")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-monid:v0.4.4")
 }
 ```
 

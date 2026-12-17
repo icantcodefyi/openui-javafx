@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="219" viewBox="0 0 880 219" role="img" aria-label="At 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot">
-  <title>At 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="219" viewBox="0 0 880 219" role="img" aria-label="In the earlier benchmark at 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot">
+  <title>In the earlier benchmark at 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot</title>
   <rect width="880" height="219" fill="#F8F8F6"/>
   <g font-family="Arial, Helvetica, Liberation Sans, sans-serif" fill="#1A1A18">
     <text x="28" y="99" font-size="90" font-weight="bold" letter-spacing="-0.045em">4.3 ms</text>
     <text x="33" y="140" font-size="21" font-weight="bold">Ready to draw at p95</text>
-    <text x="33" y="169" font-size="18">2,000 statements</text>
+    <text x="33" y="169" font-size="18">Earlier run, 2,000 statements</text>
     <text x="375" y="52" font-size="18">Through reconciliation</text>
     <text x="846" y="52" font-size="18" text-anchor="end">2.943 ms</text>
     <rect x="375" y="62" width="138" height="9" fill="#1A1A18"/>

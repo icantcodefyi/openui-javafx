@@ -1,4 +1,4 @@
-# Streaming Verification and Benchmark Report
+# Streaming verification and benchmarks
 
 The benchmark table comes from [revision 32fea46](https://github.com/icantcodefyi/openui-javafx/commit/32fea46), when the Playground bundled six demos. The coverage section below describes the current seven-demo suite.
 
@@ -12,7 +12,7 @@ This report records the streaming torture test coverage, defects fixed in `openu
 - Allocation metric: `com.sun.management.ThreadMXBean.getThreadAllocatedBytes` on the FX application thread
 - Component registry: full 82-component `StandardComponents.createRegistry()` wrapped with create/update counters
 
-## Benchmark Results
+## Benchmark results
 
 Measured with `./gradlew :benchmarks:run --console=plain`. Each flush times `view.push(delta); view.flush();` (and the final `view.finish(); view.flush();`) on the FX thread, covering incremental parsing, evaluation, and JavaFX node reconciliation. The first flush that mounts a root node also runs `applyCss()` and `layout()` on the scene root. “Ready to draw” sums flush times through that layout pass. The benchmark does not observe pixels reaching the display. Each row is the median of 5 timed runs for the bundled demos (after 2 warmups) and 3 timed runs for `synthetic-large` (after 1 warmup), following a global JIT warmup pass.
 
@@ -54,11 +54,13 @@ Observations:
 
 ## Streaming comparisons
 
+The [differential replay](differential-report.md) checks 290,871 frames from 311 programs across all 82 standard components. All 203,144 single-unit prefixes and 26,903 random-chunk frames matched TypeScript. Of 60,824 truncated streams finished at token boundaries, 330 differed under rule 7. The test verifies the streaming and batch results separately.
+
 The [compatibility matrix](spec-compatibility.md) breaks down the differences between streaming controls and fresh renders. The widget test checks which tab or accordion section should be open before comparing the two views.
 
 The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. It matched **17,247 of 17,286** one-shot trees, with nine pending redefinitions (rule 7) and 30 deferred notices. All 65 final trees matched.
 
-## Torture Suite Coverage
+## Torture suite coverage
 
 `openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java` runs 32 headless Monocle tests exercising `OpenUIView` directly against `StandardLibrary.load()`:
 
@@ -77,7 +79,7 @@ The widget test uses the production registry with each program’s own schema. T
 13. **Background-thread concurrency**: concurrent chunked `push()` + `finish()` from a background producer thread while the FX thread flushes concurrently, plus concurrent mid-stream `reset()` and restart from a background thread.
 14. **Fault isolation and lifecycle regression tests**: renderer `RuntimeException` isolation (`RenderError` placeholder without breaking siblings), empty `push("")` session start, and `streamingProperty()` observer consistency.
 
-## Bugs Found and Fixed
+## Bugs found and fixed
 
 All fixes are in `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` with regression tests in `StreamingTortureTest.java`:
 
@@ -85,13 +87,13 @@ All fixes are in `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` with reg
 2. **`streamingProperty()` fired before rendering and diagnostics**: `flush()` called `streaming.set(session.streaming())` before `session.render()`, scene updates, and `diagnostics.setAll(problems)`. Observers listening to `streamingProperty()` saw an unmounted/stale tree on stream start and pre-finish nodes with empty `getErrors()` on stream completion. Fixed by updating `streaming` at the end of `flush()`, after the scene graph, placeholders, and diagnostics reflect the frame.
 3. **Queued work was not discarded on `reset()` and null component guard**: `reset()` previously flushed buffered deltas into `session.push(...)` before running `session::reset`, wasting a parse on discarded input when resetting mid-burst. `reset()` now clears queued `deltas` and `commands` under `lock` before queueing `session::reset`. Also guarded `problem.getComponent() != null` when constructing `UnknownComponent` placeholder labels.
 
-## Upstream Conformance Automation
+## Upstream conformance automation
 
 `.github/workflows/upstream.yml` runs weekly (`0 6 * * 1` UTC) and on manual dispatch (`workflow_dispatch`). It shallow-clones `thesysdev/openui` `main`, replaces `openui-fx/src/test/resources/conformance` with upstream `spec/fixtures/1.0` in the CI workspace, runs `ProgramConformanceTest`, `InteractionConformanceTest`, and `StreamingTest`, uploads test reports, and opens a GitHub issue via `gh issue create` (deduplicated by upstream short SHA) if any test fails.
 
-## How to Reproduce
+## How to reproduce
 
-Run the full build and all 585 JUnit tests (245 in `openui-fx`, 288 in `openui-fx-components`, 45 in `examples`, 6 in `openui-fx-monid`, 1 in `examples-hello`):
+The build passed 885 tests across `openui-fx` (534), `openui-fx-components` (299), `examples` (45), `openui-fx-monid` (6) and `examples-hello` (1). One live Monid test was skipped without `MONID_API_KEY`.
 
 ```sh
 ./gradlew build
