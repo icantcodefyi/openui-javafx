@@ -5,6 +5,11 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.ChatComponents;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.stage.Stage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.control.Button;
@@ -80,6 +85,55 @@ class ChatLibraryTest {
             ((Hyperlink) view.lookup(".hyperlink")).fire();
             assertEquals(List.of("Show_more?", "https://example.org", "https://example.org"), events);
         });
+    }
+
+    @Test void citationsBelowTheViewportAreWired() throws Exception {
+        var opened = new ArrayList<String>();
+        var view = fx(() -> new OpenUIView(ChatLibrary.load(), ChatComponents.createRegistry()));
+        var scroll = fx(() -> new ScrollPane(view));
+        var stage = fx(() -> {
+            scroll.setFitToWidth(true);
+            var window = new Stage();
+            window.setScene(new Scene(scroll, 600, 260));
+            window.show();
+            view.setUrlOpener(opened::add);
+            var source = new StringBuilder("root = Card([");
+            for (int i = 0; i < 30; i++) source.append(i == 0 ? "" : ", ").append("t").append(i);
+            source.append("], srcs)\n");
+            for (int i = 0; i < 29; i++) source.append("t").append(i).append(" = TextContent(\"Paragraph ").append(i).append("\")\n");
+            source.append("t29 = TextContent(\"Bottom citation [1]\")\n");
+            view.push(source.toString());
+            view.flush();
+            layout(window);
+            return window;
+        });
+        fx(() -> {
+            layout(stage);
+            assertNull(view.lookup(".openui-md-citation"), "the bottom paragraph is outside the viewport");
+            view.push("srcs = [{title: \"Ref\", sourceName: \"Wiki\", url: \"https://example.com/streamref\"}]\n");
+            view.finish();
+            view.flush();
+            layout(stage);
+        });
+        fx(() -> {
+            scroll.setVvalue(scroll.getVmax());
+            layout(stage);
+        });
+        fx(() -> {
+            layout(stage);
+            var cite = (Label) view.lookup(".openui-md-citation");
+            assertNotNull(cite);
+            assertTrue(cite.isFocusTraversable());
+            cite.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, true, false, false, true, false, false, null));
+            assertEquals(List.of("https://example.com/streamref"), opened);
+            stage.close();
+        });
+    }
+
+    private static void layout(Stage stage) {
+        stage.getScene().getRoot().applyCss();
+        stage.getScene().getRoot().layout();
     }
 
     @Test void partialSourcesAndFollowUpsStayInert() throws Exception {

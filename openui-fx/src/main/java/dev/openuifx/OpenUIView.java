@@ -25,21 +25,41 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Native, pulse-paced OpenUI surface. Construct and configure on the FX thread.
- * The text operations may be called on any thread and take effect in submission order.
+ * A JavaFX node that renders streaming OpenUI Lang as native controls.
+ *
+ * <pre>{@code
+ * OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+ * stage.setScene(new Scene(view, 640, 480));
+ * stage.show();
+ * model.stream(StandardLibrary.prompt(), request, view::push, view::finish);
+ * }</pre>
+ *
+ * <p>Create and configure the view on the JavaFX application thread. {@link #push},
+ * {@link #finish}, {@link #setText}, {@link #applyPatch}, {@link #reset} and
+ * {@link #setState} may be called from any thread. They take effect in the order they were
+ * called, on the next pulse. Read properties and receive callbacks on the JavaFX thread.
+ *
+ * <p>The view is a {@code VBox}. Put it in a {@code ScrollPane} with
+ * {@code setFitToWidth(true)} for long replies.
  */
 public final class OpenUIView extends VBox {
+    /** Whether a message is streaming. */
     private final ReadOnlyBooleanWrapper streaming = new ReadOnlyBooleanWrapper(this, "streaming");
     private final ObservableList<OpenUIError> diagnostics = FXCollections.observableArrayList();
+    /** Diagnostics for the finished message. */
     private final ReadOnlyListWrapper<OpenUIError> errors = new ReadOnlyListWrapper<>(this, "errors",
             FXCollections.unmodifiableObservableList(diagnostics));
     private final ObservableList<String> references = FXCollections.observableArrayList();
+    /** Names used but never defined. */
     private final ReadOnlyListWrapper<String> unresolved = new ReadOnlyListWrapper<>(this, "unresolvedReferences",
             FXCollections.unmodifiableObservableList(references));
     private final ObservableList<String> cycleMembers = FXCollections.observableArrayList();
+    /** Names that cannot resolve because they reach themselves. */
     private final ReadOnlyListWrapper<String> cyclic = new ReadOnlyListWrapper<>(this, "cyclicReferences",
             FXCollections.unmodifiableObservableList(cycleMembers));
+    /** Whether the rendered tree shows something. */
     private final ReadOnlyBooleanWrapper renderable = new ReadOnlyBooleanWrapper(this, "content");
+    /** Whether the program is cut off. */
     private final ReadOnlyBooleanWrapper incomplete = new ReadOnlyBooleanWrapper(this, "incomplete");
     private final Map<String, Consumer<Map<String, Object>>> actions = new HashMap<>();
     private final Session session;
@@ -58,7 +78,7 @@ public final class OpenUIView extends VBox {
     private AssistantListener assistant;
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
-    private Node content;
+    private Node mountedRoot;
     private final Map<String, Label> unknown = new LinkedHashMap<>();
     private Theme theme = Themes.LIGHT;
     private String themeStyle = "";
@@ -72,11 +92,28 @@ public final class OpenUIView extends VBox {
         @Override public void handle(long now) { flush(); }
     };
 
+    /**
+     * Creates a view from a library spec in JSON.
+     *
+     * @param librarySpecJson a spec such as {@code StandardLibrary.spec()}
+     * @param registry        the renderers, such as {@code StandardComponents.createRegistry()}
+     */
     public OpenUIView(String librarySpecJson, ComponentRegistry registry) {
-        this(Program.library(librarySpecJson), registry);
+        this(Program.library(Objects.requireNonNull(librarySpecJson,
+                "librarySpecJson is null. Pass StandardLibrary.spec(), or use StandardLibrary.load().")), registry);
     }
 
+    /**
+     * Creates a view. Call it on the JavaFX application thread.
+     *
+     * @param library  the parser library, such as {@code StandardLibrary.load()} or {@code spec.library()}
+     * @param registry the renderers, such as {@code StandardComponents.createRegistry()}
+     * @throws NullPointerException if either argument is null, with a message that names the fix
+     */
     public OpenUIView(Library library, ComponentRegistry registry) {
+        Objects.requireNonNull(library, "library is null. Pass StandardLibrary.load() or spec.library().");
+        Objects.requireNonNull(registry, "registry is null. Pass StandardComponents.createRegistry() "
+                + "from openui-fx-components, or a ComponentRegistry with your own renderers.");
         session = new Session(library, registry, this::invalidateFrame, this::emit);
         setFillWidth(true);
         getStyleClass().addAll("openui-fx", "openui-root");
@@ -91,7 +128,12 @@ public final class OpenUIView extends VBox {
         });
     }
 
-    /** Begin or continue a message. A push after finish starts a fresh session. */
+    /**
+     * Appends model output to the current message, or starts a new one after {@link #finish}.
+     * Call it from any thread. Chunks that arrive before the next pulse are parsed together.
+     *
+     * @param delta the next piece of text; may be empty
+     */
     public void push(String delta) {
         synchronized (lock) {
             deltas.append(Objects.requireNonNull(delta));
@@ -100,12 +142,24 @@ public final class OpenUIView extends VBox {
         }
     }
 
-    /** Replace the complete program, preserving user edits. Use reset for an unrelated message. */
+    /**
+     * Replaces the program with complete text, keeping user edits. Use {@link #reset} first
+     * for an unrelated message. Call it from any thread.
+     *
+     * @param full the whole program
+     */
     public void setText(String full) {
         Objects.requireNonNull(full);
         submit(() -> session.set(full));
     }
+    /**
+     * Ends the current message. Errors and queries become final, and actions may run.
+     * Call it from any thread.
+     */
     public void finish() { submit(session::finish); }
+    /**
+     * Clears the message, its state and any queued input. Call it from any thread.
+     */
     public void reset() {
         // Discard any unapplied commands and deltas so resetting mid-burst skips obsolete parses.
         synchronized (lock) {
@@ -116,7 +170,13 @@ public final class OpenUIView extends VBox {
             schedule();
         }
     }
-    /** During a stream, merge edits in order at finish. Reset or setText discards pending edits. */
+    /**
+     * Merges an edit into the program, such as a redefined statement. During a stream, patches
+     * wait and merge in order at {@link #finish}. {@link #reset} or {@link #setText} discards
+     * waiting patches. Call it from any thread.
+     *
+     * @param patch OpenUI Lang statements
+     */
     public void applyPatch(String patch) {
         Objects.requireNonNull(patch);
         submit(() -> session.patch(patch));
@@ -144,14 +204,29 @@ public final class OpenUIView extends VBox {
     private void schedule() {
         if (scheduled) return;
         scheduled = true;
-        Platform.runLater(() -> {
-            synchronized (lock) { if (scheduled) pulse.start(); }
-        });
+        try {
+            Platform.runLater(() -> {
+                synchronized (lock) { if (scheduled) pulse.start(); }
+            });
+        } catch (IllegalStateException notStarted) {
+            scheduled = false;
+            throw new IllegalStateException("The JavaFX toolkit is not running, so the view cannot render. "
+                    + "Create and feed the view from Application.start, or call Platform.startup first "
+                    + "(in tests, once per JVM).", notStarted);
+        }
     }
 
-    /** Apply queued input immediately on the FX thread, e.g. before taking a snapshot. */
+    /**
+     * Applies queued input and renders now, instead of on the next pulse. Use it in tests and
+     * before taking a snapshot.
+     *
+     * @throws IllegalStateException if called off the JavaFX application thread
+     */
     public void flush() {
-        if (!Platform.isFxApplicationThread()) throw new IllegalStateException("flush requires the FX thread");
+        if (!Platform.isFxApplicationThread()) throw new IllegalStateException(
+                "flush() must run on the JavaFX application thread, but was called on \""
+                + Thread.currentThread().getName() + "\". Wrap it in Platform.runLater(...). "
+                + "push, finish, setText, applyPatch and reset work from any thread.");
         pulse.stop();
         List<Runnable> work;
         synchronized (lock) {
@@ -165,10 +240,10 @@ public final class OpenUIView extends VBox {
         Node root = session.render();
         boolean edited = session.takeEdit();
         var problems = session.errors();
-        if (root != content) {
-            if (content != null) getChildren().remove(content);
+        if (root != mountedRoot) {
+            if (mountedRoot != null) getChildren().remove(mountedRoot);
             if (root != null) getChildren().add(0, root);
-            content = root;
+            mountedRoot = root;
         }
         // The parser drops out-of-catalog calls. Keep their notices outside the
         // evaluated tree, so valid siblings retain both their position and focus.
@@ -221,11 +296,23 @@ public final class OpenUIView extends VBox {
         }
     }
 
+    /**
+     * Tells whether a message is streaming.
+     *
+     * @return {@code true} between the first {@link #push} and {@link #finish}
+     */
     public boolean isStreaming() { return streaming.get(); }
+    /**
+     * Streaming state, updated after the frame that changes it has rendered.
+     *
+     * @return the property
+     */
     public ReadOnlyBooleanProperty streamingProperty() { return streaming.getReadOnlyProperty(); }
     /**
-     * Upstream renderer's self-correction message for the last flushed frame.
-     * Returns an empty string while streaming or when there is nothing to repair.
+     * Returns a repair request for the model, in the upstream renderer's format, for the last
+     * rendered frame. Send it back for a bounded retry. The view never retries by itself.
+     *
+     * @return the message, or an empty string while streaming or when nothing needs repair
      */
     public String correctionMessage() {
         if (isStreaming()) return "";
@@ -251,57 +338,133 @@ public final class OpenUIView extends VBox {
         return lines.toString();
     }
 
-    /** FX thread only. Snapshot of provisional diagnostics, empty outside a stream. */
+    /**
+     * Returns provisional diagnostics for the text streamed so far.
+     *
+     * @return a snapshot, empty outside a stream
+     */
     public List<OpenUIError> getStreamingErrors() { return session.streamingErrors(); }
 
+    /**
+     * Returns diagnostics for the finished message: parse, evaluation, render, tool and action errors.
+     *
+     * @return a read-only list, empty while streaming
+     */
     public ObservableList<OpenUIError> getErrors() { return errors.get(); }
+    /**
+     * Diagnostics for the finished message.
+     *
+     * @return the property
+     * @see #getErrors()
+     */
     public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }
     /**
      * Sorted names the program references but never defines, such as {@code missing} in
      * {@code root = Stack([missing])}. A defined name that cannot resolve because it reaches
      * itself is listed in {@link #getCyclicReferences()} instead. While streaming this includes
      * forward references to statements that have not arrived yet, and names in a cycle.
+     *
+     * @return a read-only sorted list
      */
     public ObservableList<String> getUnresolvedReferences() { return unresolved.get(); }
+    /**
+     * Names used but never defined.
+     *
+     * @return the property
+     * @see #getUnresolvedReferences()
+     */
     public ReadOnlyListProperty<String> unresolvedReferencesProperty() { return unresolved.getReadOnlyProperty(); }
     /**
      * Sorted names that are defined but cannot resolve because they reach themselves, such as
      * {@code a} and {@code b} in {@code a = Stack([b])} and {@code b = Stack([a])}. Each cycle
      * also appears in {@link #getErrors()} as a {@code RuntimeError} that lists its path, e.g.
      * {@code Reference cycle: a → b → a}. Empty while streaming.
+     *
+     * @return a read-only sorted list
      */
     public ObservableList<String> getCyclicReferences() { return cyclic.get(); }
+    /**
+     * Names that cannot resolve because they reach themselves.
+     *
+     * @return the property
+     * @see #getCyclicReferences()
+     */
     public ReadOnlyListProperty<String> cyclicReferencesProperty() { return cyclic.getReadOnlyProperty(); }
     /**
      * True when the rendered tree shows something: text, data, an action, or a component
      * that needs no arguments. False for no program, a program with no entry, and a tree
      * of containers whose children all failed to resolve. Layout options and closed
      * modals do not count as content.
+     *
+     * @return {@code true} if the last frame shows content
      */
     public boolean hasContent() { return renderable.get(); }
+    /**
+     * Whether the rendered tree shows something.
+     *
+     * @return the property
+     * @see #hasContent()
+     */
     public ReadOnlyBooleanProperty contentProperty() { return renderable.getReadOnlyProperty(); }
-    /** True when the parser reports the program as incomplete, such as an unclosed call. */
+    /**
+     * Tells whether the program is cut off, such as an unclosed call or string.
+     *
+     * @return {@code true} if the parser reports it incomplete
+     */
     public boolean isIncomplete() { return incomplete.get(); }
+    /**
+     * Whether the program is cut off.
+     *
+     * @return the property
+     * @see #isIncomplete()
+     */
     public ReadOnlyBooleanProperty incompleteProperty() { return incomplete.getReadOnlyProperty(); }
-    /** Current parse result, or null before parsing or after reset. */
+    /**
+     * Returns the latest parser output.
+     *
+     * @return the parse result, or {@code null} before the first parse or after a reset
+     */
     public ParseResult getParseResult() { return session.result(); }
 
-    /** Receives each newly displayed parse result once after reconciliation. Pass null to detach. */
+    /**
+     * Receives each newly displayed parse result once, after it has rendered, while the view
+     * is showing.
+     *
+     * @param callback the listener, or {@code null} to remove it
+     */
     public void setParseResultListener(Consumer<ParseResult> callback) { parseListener = callback; }
 
-    /** Receives component and action writes once per frame, excluding setState and declared defaults. */
+    /**
+     * Receives the state after each frame with component or action writes. Restores through
+     * {@link #setState} and declared defaults do not count.
+     *
+     * @param callback the listener, or {@code null} to remove it
+     */
     public void setEditListener(Consumer<Map<String, Object>> callback) {
         editListener = callback;
         deliveredEdit = session.editRevision();
     }
 
+    /**
+     * Returns the program text received so far.
+     *
+     * @return the text
+     */
     public String getText() { return session.text(); }
+    /**
+     * Returns a snapshot of state: {@code $variables} with their prefix, and named forms. Read it
+     * after pending edits have rendered.
+     *
+     * @return an immutable JSON-compatible map
+     */
     public Map<String, Object> getState() { return StreamingEdits.snapshot(session); }
     /**
      * Queue a top-level merge of restored JSON values. Use getState() keys, including
      * the $ prefix. A named form replaces its entire object. May be called on any thread.
      * During streaming, synchronously echoing a listener snapshot without intervening
      * submissions leaves provisional defaults pristine.
+     *
+     * @param values entries to restore, keyed as in {@link #getState()}
      */
     public void setState(Map<String, ?> values) {
         if (values.isEmpty()) return;
@@ -316,21 +479,51 @@ public final class OpenUIView extends VBox {
         submit(StreamingEdits.hostUpdate(session, values));
     }
 
-    /** Receive immutable snapshots on the FX thread for edits and actions. Defaults and restores are silent. */
+    /**
+     * Receives an immutable snapshot on the FX thread when an edit or an action changes state
+     * in a frame. Defaults and restores are silent.
+     *
+     * @param callback the listener
+     */
     public void addStateListener(Consumer<Map<String, Object>> callback) {
         Objects.requireNonNull(callback);
         if (stateListeners.isEmpty()) lastState = getState();
         stateListeners.add(callback);
     }
 
+    /**
+     * Removes a state listener.
+     *
+     * @param callback the listener to remove
+     */
     public void removeStateListener(Consumer<Map<String, Object>> callback) {
         stateListeners.remove(callback);
         if (stateListeners.isEmpty()) lastState = Map.of();
     }
 
+    /**
+     * Returns the data and loading status of each query.
+     *
+     * @return a JSON-compatible snapshot keyed by query statement
+     */
     public Map<String, Object> getQueryStatus() { return session.status(); }
+    /**
+     * Returns the current theme.
+     *
+     * @return the theme, {@link Themes#LIGHT} by default
+     */
     public Theme getTheme() { return theme; }
+    /**
+     * Switches between the built-in Graphite and Paper themes, replacing any custom theme.
+     *
+     * @param dark {@code true} for Graphite
+     */
     public void setDark(boolean dark) { setTheme(dark ? Themes.DARK : Themes.LIGHT); }
+    /**
+     * Applies a theme and re-renders. Call it on the JavaFX thread.
+     *
+     * @param next a built-in or custom theme
+     */
     public void setTheme(Theme next) {
         theme = Objects.requireNonNull(next);
         session.theme(theme);
@@ -343,27 +536,98 @@ public final class OpenUIView extends VBox {
         invalidateFrame();
     }
 
-    /** Replace the default callback (null clears it). Added listeners remain registered. */
+    /**
+     * Sets the main listener for {@code @ToAssistant} and follow-up messages. Listeners added
+     * with {@link #addAssistantListener} stay registered.
+     *
+     * @param callback the listener, or {@code null} to clear it
+     */
     public void setAssistantListener(AssistantListener callback) { assistant = callback; }
+
+    /**
+     * Adds a listener for {@code @ToAssistant} and follow-up messages.
+     *
+     * @param callback the listener
+     */
     public void addAssistantListener(AssistantListener callback) { assistants.add(Objects.requireNonNull(callback)); }
+
+    /**
+     * Removes an added assistant listener.
+     *
+     * @param callback the listener to remove
+     */
     public void removeAssistantListener(AssistantListener callback) { assistants.remove(callback); }
 
-    /** Replace the default callback (null clears it). Added listeners remain registered. */
+    /**
+     * Sets the main handler for URLs from {@code @OpenUrl} and Markdown links that pass the
+     * URL policy. Handlers added with {@link #addUrlOpener} stay registered.
+     *
+     * @param callback the handler, or {@code null} to clear it
+     */
     public void setUrlOpener(Consumer<String> callback) { urlOpener = callback; }
+
+    /**
+     * Adds a URL handler.
+     *
+     * @param callback the handler
+     */
     public void addUrlOpener(Consumer<String> callback) { urlOpeners.add(Objects.requireNonNull(callback)); }
+
+    /**
+     * Removes an added URL handler.
+     *
+     * @param callback the handler to remove
+     */
     public void removeUrlOpener(Consumer<String> callback) { urlOpeners.remove(callback); }
 
-    /** Optional predicate controlling which URLs may be opened by @OpenUrl and Markdown links (default: http/https with host). */
-    public void setUrlPolicy(Predicate<String> policy) { session.urlPolicy(policy); }
-    /** Replace the default callback (null clears it). Added listeners remain registered. */
+    /**
+     * Decides which URLs {@code @OpenUrl} and Markdown links may open. The default allows
+     * http and https addresses with a host.
+     *
+     * @param policy returns {@code true} for allowed URLs
+     */
+    public void setUrlPolicy(Predicate<String> policy) {
+        session.urlPolicy(policy);
+        invalidateFrame();
+    }
+
+    /**
+     * Sets the main listener for every action event. Listeners added with
+     * {@link #addActionListener} stay registered.
+     *
+     * @param callback the listener, or {@code null} to clear it
+     */
     public void setActionListener(Consumer<ActionEvent> callback) { listener = callback; }
+
+    /**
+     * Adds an action listener.
+     *
+     * @param callback the listener
+     */
     public void addActionListener(Consumer<ActionEvent> callback) { actionListeners.add(Objects.requireNonNull(callback)); }
+
+    /**
+     * Removes an added action listener.
+     *
+     * @param callback the listener to remove
+     */
     public void removeActionListener(Consumer<ActionEvent> callback) { actionListeners.remove(callback); }
 
+    /**
+     * Handles a custom action step declared with {@code LibrarySpec.Builder.action}.
+     *
+     * @param name     the action name
+     * @param callback receives the step's arguments, or {@code null} to remove the handler
+     */
     public void setActionHandler(String name, Consumer<Map<String, Object>> callback) {
         if (callback == null) actions.remove(name);
         else actions.put(name, callback);
     }
+    /**
+     * Serves {@code Query} and {@code Mutation} statements. Replacing the provider clears cached results.
+     *
+     * @param provider the provider, or {@code null} for none
+     */
     public void setToolProvider(ToolProvider provider) {
         session.provider(provider);
         invalidateFrame();

@@ -1,40 +1,57 @@
 package dev.openuifx.hello;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.openuifx.OpenUIView;
-import java.util.concurrent.CompletableFuture;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.StandardComponents;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
-import javafx.stage.Stage;
+import javafx.scene.Node;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 class HelloStreamTest {
-    @Test void streamsCardWithoutPlaceholders() throws Exception {
-        var finished = new CompletableFuture<OpenUIView>();
-        Platform.startup(() -> {
-            try {
-                var stage = new Stage();
-                new HelloStream().start(stage);
-                var view = (OpenUIView) stage.getScene().getRoot();
-                view.streamingProperty().addListener((observable, wasStreaming, streaming) -> {
-                    if (!streaming) finished.complete(view);
-                });
-            } catch (Throwable failure) {
-                finished.completeExceptionally(failure);
-            }
-        });
+    @BeforeAll
+    static void startJavaFx() throws InterruptedException {
+        var started = new CountDownLatch(1);
         try {
-            // Let the pulse that cleared the streaming flag finish mounting the card.
-            finished.thenAcceptAsync(view -> {
-                assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
-                assertNull(view.lookup(".openui-placeholder"));
-                assertNotNull(view.lookup(".openui-card"));
-                // TextContent renders markdown, as upstream; its accessible text is the source text.
-                assertEquals("Hello from JavaFX!", view.lookup(".openui-text-content").getAccessibleText());
-            }, Platform::runLater).get(15, TimeUnit.SECONDS);
-        } finally {
-            Platform.exit();
+            Platform.startup(started::countDown);
+        } catch (IllegalStateException alreadyRunning) {
+            started.countDown();
         }
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void textGrowsAsChunksArrive() throws Exception {
+        List<String> seen = onFxThread(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            var texts = new ArrayList<String>();
+            for (String chunk : HelloStream.CHUNKS) {
+                view.push(chunk);
+                view.flush(); // render now instead of on the next pulse
+                // TextContent renders markdown; its accessible text is the source text so far.
+                Node text = view.lookup(".openui-text-content");
+                if (text != null) texts.add(text.getAccessibleText());
+            }
+            view.finish();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
+            return texts;
+        });
+        assertEquals(List.of("Hello", "Hello from", "Hello from JavaFX!"), seen);
+    }
+
+    private static <T> T onFxThread(Callable<T> work) throws Exception {
+        var task = new FutureTask<>(work);
+        Platform.runLater(task);
+        return task.get(10, TimeUnit.SECONDS);
     }
 }

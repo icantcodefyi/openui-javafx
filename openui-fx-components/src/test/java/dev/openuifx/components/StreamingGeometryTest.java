@@ -51,8 +51,8 @@ class StreamingGeometryTest {
 
     // Same sampling as InteractionBenchmark, without the clock, Robot or entrance fades.
     @ParameterizedTest
-    @CsvSource({"01-ops-dashboard,180", "02-flight-booking,530", "03-trip-itinerary,32",
-            "04-analytics-report,300", "05-settings-panel,185", "06-product-catalog,240",
+    @CsvSource({"01-ops-dashboard,180", "02-flight-booking,300", "03-trip-itinerary,32",
+            "04-analytics-report,100", "05-settings-panel,185", "06-product-catalog,240",
             "07-monid-live-data,18"})
     void displacementBudget(String demo, int budget) throws IOException {
         String source = Files.readString(Path.of("../examples/src/main/resources/dev/openuifx/examples/demos",
@@ -77,22 +77,81 @@ class StreamingGeometryTest {
         });
     }
 
+    private static java.util.List<Region> placeholders(OpenUIView view) {
+        return view.lookupAll(".openui-pending-slot").stream().map(Region.class::cast).toList();
+    }
+
+    private static double top(Node node) {
+        return node.localToScene(node.getLayoutBounds()).getMinY();
+    }
+
     @Test
     void pendingFormReservesSpaceThenReleasesIt() {
         FxTestSupport.runOnFxAndWait(() -> {
             var view = view();
             frame(view, "root = Card([Form(\"demo\", actions, [field]), TextContent(\"Waiting\")])\n");
-            var slot = (Region) view.lookup(".openui-pending-slot");
-            assertTrue(VBox.getMargin(slot).getTop() >= 100);
+            var slots = placeholders(view);
+            assertEquals(1, slots.size());
+            var slot = slots.get(0);
+            assertTrue(slot.getHeight() >= 100, "held " + slot.getHeight());
             assertFalse(slot.isFocusTraversable());
+            assertTrue(slot.isMouseTransparent());
             Node status = view.lookup(".openui-text-content");
+            assertTrue(top(status) > top(slot));
             frame(view, "field = FormControl(\"Name\", Input(\"name\"))\nactions = Buttons([Button(\"Save\")])\n");
-            assertNull(view.lookup(".openui-pending-slot"));
+            assertTrue(placeholders(view).isEmpty());
             assertNotNull(view.lookup(".openui-form"));
             assertSame(status, view.lookup(".openui-text-content"));
             frame(view, null);
             assertEquals(Region.USE_COMPUTED_SIZE, ((Region) view.lookup(".openui-form")
                     .getProperties().get("openui.form.buttons")).getMinHeight());
+        });
+    }
+
+    @Test
+    void resolvedInlineChildrenHoldNoPlace() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Card([Buttons([Button(\"A\")]), TextContent(\"Trailing\")])\n");
+            assertTrue(placeholders(view).isEmpty());
+            Node trailing = view.lookup(".openui-text-content");
+            double before = top(trailing);
+            frame(view, null);
+            assertEquals(before, top(trailing));
+        });
+    }
+
+    @Test
+    void unresolvedReferencesHoldTheirPlacesInOrder() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Stack([hdr, chart, tbl, note])\nnote = TextContent(\"Footnote\")\n");
+            var slots = placeholders(view);
+            assertEquals(3, slots.size());
+            Node note = view.lookup(".openui-text-content");
+            for (var slot : slots) {
+                assertFalse(slot.isFocusTraversable());
+                assertTrue(top(slot) < top(note));
+            }
+            frame(view, "hdr = TextContent(\"Heading\")\n");
+            assertEquals(2, placeholders(view).size());
+            frame(view, "chart = BarChart([\"A\"], [Series(\"Units\", [5])])\n");
+            var held = placeholders(view);
+            assertEquals(1, held.size());
+            assertTrue(top(held.get(0)) > top(view.lookup(".openui-chart-container")));
+            frame(view, null);
+            assertTrue(placeholders(view).isEmpty(), "the stream ended with tbl undefined");
+        });
+    }
+
+    @Test
+    void placeholderSurvivesFramesWhileItsReferenceIsPending() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Stack([a, b])\nb = TextContent(\"B");
+            var slot = placeholders(view).get(0);
+            frame(view, "ee\")\n");
+            assertSame(slot, placeholders(view).get(0));
         });
     }
 

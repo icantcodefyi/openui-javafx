@@ -89,3 +89,23 @@ jobs:
           fi
           xvfb-run -a ./gradlew -p "$project" "${args[@]}" build run | tee "$project/result.log"
           grep -Fx 'Consumer check passed' "$project/result.log"
+      - name: Follow the getting started guide with Gradle and Maven
+        # examples-hello holds the exact files that docs/getting-started.md shows,
+        # and DocSnippetsTest keeps the two in sync. Branch builds resolve this
+        # checkout from mavenLocal; tag builds resolve the pinned release from JitPack.
+        shell: bash
+        run: |
+          project="$(mktemp -d)"
+          cp -R examples-hello/{settings.gradle.kts,build.gradle.kts,pom.xml,src} "$project/"
+          gradle_args=()
+          maven_args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            gradle_args+=("-Dorg.gradle.internal.http.socketTimeout=300000")
+            grep -Fq ":$GITHUB_REF_NAME\")" "$project/build.gradle.kts" \
+              || { echo "Pin $GITHUB_REF_NAME in examples-hello and docs/getting-started.md"; exit 1; }
+          else
+            gradle_args+=("--init-script" "$PWD/.github/local-release.init.gradle.kts")
+            maven_args+=("-Dopenui.version=consumer-test")
+          fi
+          xvfb-run -a ./gradlew -p "$project" "${gradle_args[@]}" build
+          (cd "$project" && mvn -B "${maven_args[@]}" test)

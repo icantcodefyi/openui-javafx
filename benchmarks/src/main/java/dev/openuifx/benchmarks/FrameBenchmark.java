@@ -61,6 +61,10 @@ public final class FrameBenchmark {
         stage.setScene(scene);
         stage.show();
         try (var paths = Files.list(resolveDemosDir())) {
+            if (Arrays.equals(args, new String[]{"--unfinished"})) {
+                unfinished();
+                return;
+            }
             if (Arrays.equals(args, new String[]{"--heap"})) {
                 measureHeap();
                 return;
@@ -82,6 +86,27 @@ public final class FrameBenchmark {
         } finally {
             stage.close();
         }
+    }
+
+    private void unfinished() {
+        root.setContent(null);
+        scene.setRoot(view);
+        String prefix = "root = Stack([" + "TextContent(\"x\"),".repeat(5000) + "TextContent(\"";
+        long[] samples = new long[100];
+        for (int i = -1; i < samples.length; i++) {
+            long start = System.nanoTime();
+            view.push(i < 0 ? prefix : "a");
+            view.flush();
+            view.applyCss();
+            view.layout();
+            long elapsed = System.nanoTime() - start;
+            if (i < 0) System.out.printf("First render %.2f ms%n", elapsed / 1e6);
+            else samples[i] = elapsed;
+        }
+        Arrays.sort(samples);
+        System.out.printf("Large unfinished expression, 100 single-character updates including CSS/layout, "
+                + "p50 %.2f ms, p95 %.2f ms, max %.2f ms%n",
+                samples[49] / 1e6, samples[94] / 1e6, samples[99] / 1e6);
     }
 
     private void measureFleet(int n) {

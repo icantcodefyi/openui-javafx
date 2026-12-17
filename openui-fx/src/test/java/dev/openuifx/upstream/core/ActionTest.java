@@ -225,10 +225,7 @@ class ActionTest extends CoreProbe {
     @Test @DisplayName("keeps data with a null in its steps array as data")
     void keepsDataWithANullInItsStepsArrayAsData() throws Exception {
         parse("root = Text({title: \"Recipe\", steps: [\"Boil\", null]})");
-        // TypeScript preserves the recipe object. Kotlin 1.3.0 interprets steps as a plan.
-        var plan = assertInstanceOf(OpenUIActionPlanValue.class, root().getProps().get("text"));
-        assertEquals(2, plan.getSteps().size());
-        assertTrue(plan.getSteps().stream().allMatch(ActionStep.Unknown.class::isInstance));
+        assertEquals(Map.of("title", "Recipe", "steps", Arrays.asList("Boil", null)), prop("text"));
         assertTrue(errors().isEmpty());
     }
 
@@ -259,9 +256,7 @@ class ActionTest extends CoreProbe {
         assertEquals(Map.of("text", "a"), params(steps("$ok || @CopyToClipboard(\"a\")")));
         assertEquals(List.of(), steps("$forged || @CopyToClipboard(\"a\")"));
         assertEquals(Map.of("text", "a"), params(steps("Action([@CopyToClipboard(\"a\"), $forged])")));
-        // Kotlin prunes the literal instead of returning an empty plan.
-        parse("root = Button(\"Go\", " + FORGED + ")");
-        assertNull(root().getProps().get("action"));
+        assertEquals(List.of(), steps(FORGED));
     }
 
     // runtime/__tests__/actions.test.ts:137

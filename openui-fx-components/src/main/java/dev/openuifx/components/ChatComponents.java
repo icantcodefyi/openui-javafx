@@ -1,8 +1,10 @@
 package dev.openuifx.components;
 
 import dev.openuifx.ChatLibrary;
+import dev.openuifx.OpenUIView;
 import dev.openuifx.api.*;
 import dev.openuifx.components.content.ContentComponents;
+import dev.openuifx.components.layout.LayoutComponents;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ViewportVBox;
 import javafx.scene.AccessibleRole;
@@ -18,10 +20,36 @@ import java.util.Set;
 
 import static dev.openuifx.components.support.ComponentSupport.*;
 
-/** Native renderers for the Card-rooted OpenUI chat catalog. */
+/**
+ * JavaFX renderers for the chat catalog, where every reply has a {@code Card} root.
+ *
+ * <pre>{@code
+ * OpenUIView chat = ChatComponents.createView();
+ * chat.setAssistantListener((message, context, form) -> sendToModel(message));
+ * // System prompt for the model: ChatLibrary.prompt()
+ * }</pre>
+ */
 public final class ChatComponents {
     private ChatComponents() {}
 
+    /**
+     * Creates a view that parses the chat library and renders it with these components.
+     * Same as {@code new OpenUIView(ChatLibrary.load(), createRegistry())}.
+     *
+     * @return a new, empty view; call it on the JavaFX application thread
+     * @since 0.4.5
+     */
+    public static OpenUIView createView() {
+        return new OpenUIView(ChatLibrary.load(), createRegistry());
+    }
+
+    /**
+     * Returns a new registry with the 84 chat components: 80 shared with the standard
+     * registry, without {@code Stack} and {@code Modal}, with a chat card in place of the
+     * standard one, plus sections and follow-ups.
+     *
+     * @return a registry the caller may extend
+     */
     public static ComponentRegistry createRegistry() {
         var standard = StandardComponents.createRegistry();
         var chat = new ComponentRegistry();
@@ -61,8 +89,9 @@ public final class ChatComponents {
             var card = (VBox) existing;
             var content = (ViewportVBox) card.getChildren().get(0);
             var sources = (VBox) card.getChildren().get(1);
-            content.setLogicalChildren(node.props().children("children").stream()
-                    .map(ctx::render).filter(java.util.Objects::nonNull).toList());
+            var rendered = node.props().children("children").stream()
+                    .map(ctx::render).filter(java.util.Objects::nonNull).toList();
+            content.setLogicalChildren(LayoutComponents.holdPendingSlots(content, node, "children", rendered, ctx));
             int count = 0;
             for (Object entry : node.props().list("sources")) {
                 if (!(entry instanceof Map<?, ?> source)) continue;
@@ -85,8 +114,12 @@ public final class ChatComponents {
             sources.getChildren().remove(count + 1, sources.getChildren().size());
             sources.setManaged(count > 0);
             sources.setVisible(count > 0);
-            for (Node child : content.lookupAll(".openui-md-citation")) {
-                if (child instanceof Label cite) connectCitation(cite, sources);
+            // Walk the logical children: the column detaches rows outside the viewport, and a lookup on the
+            // column itself would only reach the attached ones.
+            for (Node row : content.getLogicalChildren()) {
+                for (Node child : row.lookupAll(".openui-md-citation")) {
+                    if (child instanceof Label cite) connectCitation(cite, sources);
+                }
             }
             return true;
         }

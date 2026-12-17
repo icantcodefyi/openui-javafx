@@ -452,8 +452,7 @@ class SchemaTest extends CoreProbe {
     void skipsDynamicValuesCompositesNullOmittedArgsAndExtraKeys() throws Exception {
         check("TagBox([\"a\", $x])");
         check("ObjBox({author: \"a\", views: Sum([1, 2])})");
-        // Kotlin 1.3.0 validates anyOf here. TypeScript skips composites.
-        check("AnyBox({anything: true})", "type-mismatch:/combo");
+        check("AnyBox({anything: true})");
         check("ObjBox(null)");
         check("ObjBox()");
         check("ObjBox({author: \"a\", bonus: 99})");

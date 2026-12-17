@@ -5,22 +5,70 @@ import javafx.scene.Node;
 /**
  * Renders one OpenUI component type as a native JavaFX node.
  *
- * Streaming contract: the reconciler calls {@link #create} once per (type, key), then
- * {@link #update} on the same node when inputs change. Unchanged updates may be skipped.
- * Updates must patch the node in place
- * (set text, replace children via ctx.render) and must never steal focus, reset caret, scroll or
- * selection. Return false from update only if the node cannot be patched; it is then recreated.
+ * <p>The reconciler calls {@link #create} once for each key, then {@link #update} on the same
+ * node whenever its inputs change. When nothing it depends on changed, the node is skipped.
+ * Updates patch the node in place: set text, restyle, and render children with
+ * {@link RenderContext#render(UINode)}. They must never steal focus or reset the caret,
+ * scroll position or selection. Return {@code false} from {@code update} only when the node
+ * cannot be patched; it is then recreated.
+ *
+ * <pre>{@code
+ * registry.register("TextContent", new FxComponent() {
+ *     public Node create(UINode node, RenderContext ctx) {
+ *         Label label = new Label();
+ *         update(label, node, ctx);
+ *         return label;
+ *     }
+ *
+ *     public boolean update(Node existing, UINode node, RenderContext ctx) {
+ *         if (!(existing instanceof Label label)) return false;
+ *         label.setText(node.props().string("text"));
+ *         return true;
+ *     }
+ * });
+ * }</pre>
+ *
+ * <p>There is no dispose step. A renderer that starts timers or listens to outside objects
+ * stops them when the node's {@code sceneProperty()} becomes {@code null}. See
+ * {@code docs/custom-components.md} for a complete example.
  */
 public interface FxComponent {
+    /**
+     * Creates the node for a component that appears for the first time.
+     *
+     * @param node the evaluated component
+     * @param ctx  render services for this node
+     * @return a new JavaFX node, never {@code null}
+     */
     Node create(UINode node, RenderContext ctx);
 
-    /** Called when update declines a same-key replacement, while the old node is still attached. */
+    /**
+     * Replaces a node after {@link #update} declined, while the old node is still attached.
+     *
+     * @param previous the node being replaced
+     * @param node     the evaluated component
+     * @param ctx      render services for this node
+     * @return the replacement node
+     */
     default Node recreate(Node previous, UINode node, RenderContext ctx) {
         return create(node, ctx);
     }
 
-    /** Observation hook for reuse counters. The mounted node needs no update. */
+    /**
+     * Observes a frame in which the node needed no update, for example to count reuse in tests.
+     *
+     * @param existing the mounted node
+     * @param node     the evaluated component
+     */
     default void skipped(Node existing, UINode node) {}
 
+    /**
+     * Patches a mounted node with new inputs.
+     *
+     * @param existing the node this renderer created for the same key
+     * @param node     the evaluated component
+     * @param ctx      render services for this node
+     * @return {@code true} if {@code existing} now shows {@code node}, {@code false} to recreate it
+     */
     boolean update(Node existing, UINode node, RenderContext ctx);
 }

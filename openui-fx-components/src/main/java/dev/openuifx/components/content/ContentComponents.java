@@ -20,7 +20,9 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -104,11 +106,11 @@ public final class ContentComponents {
                 overlay.setVisible(showChrome);
             }
 
-            if (!LayoutComponents.updateFlexContainer(inner, node.props(), ctx, "column", "m")) {
+            if (!LayoutComponents.updateFlexContainer(inner, node, ctx, "column", "m")) {
                 Pane nextInner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
                 nextInner.getStyleClass().add("openui-card-inner");
                 nextInner.setMaxWidth(Double.MAX_VALUE);
-                LayoutComponents.updateFlexContainer(nextInner, node.props(), ctx, "column", "m");
+                LayoutComponents.updateFlexContainer(nextInner, node, ctx, "column", "m");
                 frame.getProperties().put("openui.card.inner", nextInner);
                 frame.getChildren().setAll(nextInner, overlay);
                 inner = nextInner;
@@ -192,12 +194,23 @@ public final class ContentComponents {
             if (!(existing instanceof VBox box) || !box.getStyleClass().contains("openui-text-content")) return false;
             String text = ComponentSupport.str(node.props(), "text", "");
             MarkdownBuilder.update(box, text, ctx);
+            ViewportVBox.setTextOnly(box, textOnly(box));
             box.setAccessibleRole(AccessibleRole.TEXT);
             AccessibilitySupport.setAccessibleText(box, text);
             String size = ComponentSupport.str(node.props(), "size", "default");
             ComponentSupport.setVariantClass(box, "openui-text-", size, TEXT_SIZES);
             return true;
         }
+    }
+
+    /** Whether rendered markdown holds only text: no links, citations, scrollers or other controls. */
+    private static boolean textOnly(Node node) {
+        if (node.isFocusTraversable() || node.getStyleClass().contains("openui-md-citation")) return false;
+        if (node instanceof Control && !(node instanceof Label)) return false;
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) if (!textOnly(child)) return false;
+        }
+        return true;
     }
 
     // ── 14. MarkDownRenderer ─────────────────────────────────────────────────

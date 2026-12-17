@@ -11,7 +11,15 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
-tasks.test { useJUnitPlatform() }
+val headless = providers.gradleProperty("monocle").isPresent
+val headlessArgs = listOf("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
+tasks.test {
+    useJUnitPlatform()
+    // DocSnippetsTest compares code blocks in the guides with the files they show.
+    systemProperty("repoRoot", rootProject.projectDir.absolutePath)
+    inputs.files(fileTree(rootProject.file("docs")) { include("*.md") })
+    inputs.dir(rootProject.file("examples-hello")).withPropertyName("helloProject")
+}
 application { mainClass.set("dev.openuifx.examples.Playground") }
 
 tasks.register<JavaExec>("screenshots") {
@@ -85,5 +93,15 @@ tasks.register<JavaExec>("componentGallery") {
         }
         val bytes = out.listFiles { f -> f.name.endsWith(".png") }!!.sumOf { it.length() }
         logger.lifecycle("docs/components: %.1f MB".format(bytes / 1_048_576.0))
+    }
+}
+
+// `-Pmonocle` (or `monocle=true` in ~/.gradle/gradle.properties) keeps tests and the smoke run off the desktop.
+if (headless) {
+    tasks.test { classpath += monocle; jvmArgs(headlessArgs) }
+    tasks.named<JavaExec>("run") {
+        jvmArgs(headlessArgs)
+        // The app runs on the module path, so Monocle is patched into javafx.graphics.
+        jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("--patch-module", "javafx.graphics=${monocle.singleFile}") })
     }
 }

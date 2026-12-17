@@ -2,8 +2,17 @@ package dev.openuifx.api;
 
 import java.util.List;
 
-/** Design tokens used by both the stylesheet and custom drawings. */
+/**
+ * The built-in themes: {@link #LIGHT} (Paper) and {@link #DARK} (Graphite). Their colors match
+ * the bundled stylesheets.
+ *
+ * <pre>{@code
+ * view.setTheme(Themes.DARK);   // same as view.setDark(true)
+ * Color accent = Color.web(ctx.theme().accent());
+ * }</pre>
+ */
 public enum Themes implements Theme {
+    /** Paper: dark ink on a warm white surface. */
     LIGHT("#E0482C", "#1A1A18", "#5C5A54", "#FBF9F4", "#CFCABD",
             List.of(
                     "#1A1A18", // ink
@@ -15,6 +24,7 @@ public enum Themes implements Theme {
                     "#8A5A44", // sienna
                     "#5C5A54"  // warm gray
             )),
+    /** Graphite: light text on a near-black surface. */
     DARK("#F0603F", "#ECE8DE", "#A8A499", "#1C1C1A", "#3A3934",
             List.of(
                     "#ECE8DE", // paper ink
@@ -27,11 +37,23 @@ public enum Themes implements Theme {
                     "#A8A396"  // warm gray
             ));
 
+    /**
+     * Returns the built-in theme with the same brightness.
+     *
+     * @param theme any theme, or {@code null}
+     * @return {@link #DARK} for a dark theme, otherwise {@link #LIGHT}
+     */
     public static Themes defaults(Theme theme) {
         return theme != null && theme.dark() ? DARK : LIGHT;
     }
 
-    /** Inline overrides for a view or a separate dialog scene. */
+    /**
+     * Returns inline CSS that applies a custom theme's colors to a view or a separate dialog scene.
+     *
+     * @param theme the theme
+     * @return CSS declarations such as {@code -oui-accent: #0B6E4F;}, or an empty string for a
+     *         built-in theme, whose colors are in the stylesheet
+     */
     public static String cssTokens(Theme theme) {
         if (theme == null || theme instanceof Themes) return "";
         StringBuilder css = new StringBuilder();
@@ -63,11 +85,11 @@ public enum Themes implements Theme {
         this.palette = palette;
     }
 
-    public String accent() { return accent; }
-    public String foreground() { return foreground; }
-    public String muted() { return muted; }
-    public String surface() { return surface; }
-    public String border() { return border; }
-    public List<String> palette() { return palette; }
-    public boolean dark() { return this == DARK; }
+    @Override public String accent() { return accent; }
+    @Override public String foreground() { return foreground; }
+    @Override public String muted() { return muted; }
+    @Override public String surface() { return surface; }
+    @Override public String border() { return border; }
+    @Override public List<String> palette() { return palette; }
+    @Override public boolean dark() { return this == DARK; }
 }

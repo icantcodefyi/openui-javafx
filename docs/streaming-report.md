@@ -54,7 +54,7 @@ Observations:
 
 ## Streaming comparisons
 
-The [differential replay](differential-report.md) checks 290,871 frames from 311 programs across all 82 standard components. All 203,144 single-unit prefixes and 26,903 random-chunk frames matched TypeScript. Of 60,824 truncated streams finished at token boundaries, 330 differed under rule 7. The test verifies the streaming and batch results separately.
+The [differential replay](differential-report.md) checks 290,871 frames from 311 programs across all 82 standard components. Of these, 288,820 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
 The [compatibility matrix](spec-compatibility.md) breaks down the differences between streaming controls and fresh renders. The widget test checks which tab or accordion section should be open before comparing the two views.
 
@@ -93,7 +93,7 @@ All fixes are in `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` with reg
 
 ## How to reproduce
 
-The build passed 885 tests across `openui-fx` (534), `openui-fx-components` (299), `examples` (45), `openui-fx-monid` (6) and `examples-hello` (1). One live Monid test was skipped without `MONID_API_KEY`.
+The build passed 1,234 tests across `openui-fx` (609), `openui-fx-components` (573), `examples` (45), `openui-fx-monid` (6) and `examples-hello` (1). One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

@@ -1,17 +1,69 @@
 package dev.openuifx.api;
 
-/** Field registry of the enclosing Form. Inputs register so validation and @ToAssistant can collect values. */
+/**
+ * The fields of the enclosing {@code Form}. Input renderers register here so that validation
+ * and {@code @ToAssistant} can collect their values. Outside a form, the scope still stores
+ * values, and {@link #formName()} is {@code null}.
+ *
+ * <pre>{@code
+ * FormScope form = ctx.form();
+ * form.registerField("email", node.props().raw("rules"));
+ * field.textProperty().addListener((o, was, now) -> form.setValue("email", now));
+ * }</pre>
+ */
 public interface FormScope {
+    /**
+     * Returns the name of the enclosing form.
+     *
+     * @return the form name, or {@code null} outside a form
+     */
     String formName();
-    /** Current value of a named field (or null). */
+
+    /**
+     * Returns the current value of a field.
+     *
+     * @param field field name
+     * @return the value, or {@code null} if none is stored
+     */
     Object value(String field);
-    /** Whether a value is stored, including an explicit null. */
+
+    /**
+     * Tells whether a value is stored, including an explicit {@code null}.
+     *
+     * @param field field name
+     * @return {@code true} if the field has a value
+     */
     default boolean hasValue(String field) { return value(field) != null; }
-    /** Show an uncommitted field edit in the host snapshot until a binding arrives. */
+
+    /**
+     * Shows an uncommitted edit in the host snapshot until a binding arrives.
+     *
+     * @param field field name
+     * @param value the edited value
+     */
     default void previewValue(String field, Object value) {}
+
+    /**
+     * Stores a user edit.
+     *
+     * @param field field name
+     * @param value JSON-compatible value
+     */
     void setValue(String field, Object value);
-    /** Validation error message for the field after the last submit attempt, or null. */
+
+    /**
+     * Returns the validation message from the last submit attempt.
+     *
+     * @param field field name
+     * @return the message, or {@code null} if the field is valid or was not checked
+     */
     String error(String field);
-    /** Register rules (the evaluated rules object, may be null) for a field. */
+
+    /**
+     * Registers a field and its validation rules for this frame.
+     *
+     * @param field field name
+     * @param rules the evaluated rules object or list, or {@code null}
+     */
     void registerField(String field, Object rules);
 }
