@@ -26,7 +26,7 @@ In **Replay**, pause *Cloud operations* and press **Step**. Watch the source adv
 
 In **Gallery**, search for `BarChart` to see a component beside its source. Switch between Paper and Graphite to check the same data in both themes.
 
-To try your own OpenUI Lang, open **Paste & stream** (`⌘4`, or `Ctrl+4` on Windows and Linux). Type or paste a program, then **Render** it at once or **Stream** it at a chunk size and speed you choose, down to one character at a time. Problems are listed with line numbers under the source. It runs without an API key.
+To try your own OpenUI Lang, open **Paste & stream** (`⌘4`, or `Ctrl+4` on Windows and Linux). Type or paste a program, then **Render** it at once or **Stream** it at a chunk size and speed you choose, down to one character at a time. Problems are listed under the source, with line numbers where the statement can be located. It runs without an API key.
 
 **Live** connects to a streaming endpoint [configured below](#live-mode).
 
@@ -139,7 +139,7 @@ The local build passed **405 tests** with no failures. One more live Monid integ
 | `openui-fx-components` | 160 | 82 render samples, 2 registry and resource checks, 22 core behavior tests, 21 per-family behavior tests, 12 node-identity and focus tests, 5 incremental Markdown tests, 7 modal, image-policy and Tab traversal tests (range slider endpoints, chart curve geometries, markdown link activation/tables/nesting, changed-prop updates, binding round-trips, streaming and malformed inputs), 5 accessibility checks and 4 visual and font checks |
 | `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
 | `examples` | 42 | Playground demos, Paste & stream, fence and SSE delta parsing, diagnostics, offline Monid replay with live subreddit switching, Live Monid wiring, gallery and transport |
-| `examples-hello` | 1 | The 40-line hello app renders without placeholders |
+| `examples-hello` | 1 | The hello app (about 40 lines of application code) renders without placeholders |
 
 ### Streaming verification
 
@@ -153,7 +153,7 @@ The widget test uses the production registry with each program’s own schema. T
 
 [AccessibilityTest](openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) audits all 82 component samples on a laid-out scene graph: **40/40 focusable controls named, 19/19 images and charts described** (`openui-fx-components/build/reports/accessibility.json`).
 
-On an Apple M4 Pro, [p95 per streamed push](docs/benchmarks.md) stays nearly flat as answers grow: a 200-statement report is ready to draw (reconciled, styled and laid out) in **1.9 ms**, and a 2,000-statement report in **4.6 ms**, or **10.3 ms** including a 960 × 720 software snapshot. These are headless Monocle runs with synthetic chunks that grow from 64 to 512 characters with the report; [the benchmark notes](docs/benchmarks.md) give the method and the Markdown streaming numbers. Content scrolled out of view is not laid out or drawn, and focus and typed input are kept.
+On an Apple M4 Pro, [p95 per streamed push](docs/benchmarks.md) grows slowly with answer size: a 200-statement report is ready to draw (reconciled, styled and laid out) in **1.9 ms**, and a 2,000-statement report in **4.6 ms**, or **10.3 ms** including a 960 × 720 software snapshot. These are headless Monocle runs with synthetic chunks that grow from 64 to 512 characters with the report; [the benchmark notes](docs/benchmarks.md) give the method and the Markdown streaming numbers. Long vertical stacks skip layout and drawing for children well outside the viewport (a 160 px band around it stays live, and the focused field and its neighbours stay attached), so those costs stay close to flat.
 
 `./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push. A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
 
@@ -191,7 +191,7 @@ OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_MODEL=llama3.1 ./gradlew :examp
 
 ## Monid
 
-`openui-fx-monid` wires OpenUI Lang `Query()` directly to the [Monid](https://monid.ai) tool gateway so a model's streaming layout fills native JavaFX tables and charts with live data. Curated free `sft` tools (`reddit_top`, `reddit_post`, `reddit_comments`, `reddit_search`, `youtube_search`, `youtube_video`) normalize provider payloads into flat rows with an in-memory cache, per-call `maxCost` cap, timeout and clear `429` error handling. In Playground **Live** mode, setting `MONID_API_KEY` automatically registers `MonidToolProvider`, displays a `[ MONID ]` status tag and appends the tool catalog to the system prompt; sheet **07 · Live data via Monid** replays recorded fixtures offline without a key. See [docs/monid.md](docs/monid.md) for the full tool list and configuration options.
+`openui-fx-monid` wires OpenUI Lang `Query()` directly to the [Monid](https://monid.ai) tool gateway so a model's layout fills native JavaFX tables and charts with live data. Queries run once the streamed program is complete. Curated free `sft` tools (`reddit_top`, `reddit_post`, `reddit_comments`, `reddit_search`, `youtube_search`, `youtube_video`) normalize provider payloads into flat rows with an in-memory cache, per-call `maxCost` cap, timeout and clear `429` error handling. In Playground **Live** mode, setting `MONID_API_KEY` automatically registers `MonidToolProvider`, displays a `[ MONID ]` status tag and appends the tool catalog to the system prompt; sheet **07 · Live data via Monid** replays recorded fixtures offline without a key. See [docs/monid.md](docs/monid.md) for the full tool list and configuration options.
 
 ```java
 MonidToolProvider.fromEnv().ifPresent(view::setToolProvider);
