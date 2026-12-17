@@ -36,9 +36,15 @@ Add `view` to a scene, for example as the content of a width-fitting `ScrollPane
 
 - `push(delta)`, `finish()`, `setText(full)`, `applyPatch(patch)` and `reset()` accept calls from any thread. Calls are queued in order. Consecutive deltas share a buffer. An on-demand `AnimationTimer` drains it once per pulse. `flush()` on the FX thread applies queued work immediately for a snapshot or test.
 - `setText` installs a completed program and preserves user edits. `applyPatch` merges a completed edit by statement name with the official merger, including deletion and reachability pruning. `getText()` returns the last applied source. Use `reset()` for an unrelated message. A push after finish starts a new message automatically.
-- Configure callbacks and read snapshots on the FX thread. Observe `streamingProperty()` and `errorsProperty()`, or read `isStreaming()` and `getErrors()`. Diagnostics clear during streaming and publish only when the completed list changes. `unresolvedReferencesProperty()`, `contentProperty()` and `incompleteProperty()` tell an unusable reply from an empty one (see [Detect an unusable reply](../docs/getting-started.md#detect-an-unusable-reply)). `getState()` returns an immutable snapshot. `setDark(true)` or `setTheme(theme)` updates the mounted controls.
+- Configure callbacks and read snapshots on the FX thread. Observe `streamingProperty()` and `errorsProperty()`, or read `isStreaming()` and `getErrors()`. Diagnostics clear during streaming and publish only when the completed list changes. `unresolvedReferencesProperty()`, `contentProperty()` and `incompleteProperty()` tell an unusable reply from an empty one (see [Detect an unusable reply](../docs/getting-started.md#detect-an-unusable-reply)). `getState()` returns an immutable snapshot.
 - `setActionListener` receives all host events with type, message, params, form name and form state. `setAssistantListener` receives the message, arbitrary context and form snapshot for `@ToAssistant`. `setUrlOpener` receives HTTP and HTTPS links only. Register a named custom action with `setActionHandler(name, params -> ...)`. No URL opens automatically.
 - `ToolProvider.call(name, args)` runs on the FX thread and should return promptly. Complete its future with JSON-compatible data from any thread. Return null for an unknown tool. `getQueryStatus()` includes results, mutation states, `__openui_loading`, `__openui_refetching` and `__openui_errors`. Polling uses seconds and pauses while the view has no visible window. Reset invalidates pending completions without cancelling host-owned futures.
+
+### Theme
+
+The view loads its CSS automatically. On the FX thread, call `view.setTheme(theme)` with a `dev.openuifx.api.Theme` to update mounted controls, open modal dialogs and canvas drawings. The theme supplies accent, foreground, muted, surface and border colors. Primary buttons use the custom accent, and chart series use `palette()`.
+
+Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to Graphite.
 
 ## How a frame works
 

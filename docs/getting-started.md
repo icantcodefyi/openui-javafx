@@ -132,9 +132,14 @@ public final class HelloStream extends Application {
 - Create the view, register callbacks and read properties on the JavaFX application thread. Observe `streamingProperty()` for progress and `errorsProperty()` for diagnostics.
 - Call `push(delta)` from any thread. The view batches consecutive chunks until the next pulse. Call `finish()` once at the end. The next push starts a new message. For tests, call `flush()` on the FX thread to apply pending changes immediately.
 - Use `setText(program)` for a complete message, `applyPatch(patch)` for an edit and `reset()` to clear the session. All three accept calls from any thread.
-- The view loads its CSS automatically. Call `view.setDark(true)` for Graphite or `view.setDark(false)` for Paper on the FX thread. Use `view.setTheme(theme)` for a custom `dev.openuifx.api.Theme`.
 
 For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
+
+### Theme
+
+The view loads its CSS automatically. On the FX thread, call `view.setTheme(theme)` with a `dev.openuifx.api.Theme` to update mounted controls, open modal dialogs and canvas drawings. The theme supplies accent, foreground, muted, surface and border colors. Primary buttons use the custom accent, and chart series use `palette()`.
+
+Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to Graphite.
 
 ### Detect an unusable reply
 
