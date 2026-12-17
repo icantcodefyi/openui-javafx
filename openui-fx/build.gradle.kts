@@ -16,6 +16,7 @@ dependencies {
 }
 tasks.test {
     useJUnitPlatform()
+    inputs.file(rootProject.file("docs/monid.md"))
     inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples/demos"))
     inputs.file(rootProject.file("tools/upstream-diff/prefixes.jsonl.gz"))
     val reports = rootProject.layout.buildDirectory.dir("reports")
