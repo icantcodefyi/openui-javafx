@@ -50,7 +50,13 @@ public final class OpenAICompatibleSseClient {
 
     /** The official OpenUI system prompt for the 82-component standard library. */
     public static String systemPrompt() {
-        return dev.openuifx.StandardLibrary.prompt();
+        return systemPrompt("");
+    }
+
+    /** Official OpenUI system prompt with an optional tool-documentation addendum appended. */
+    public static String systemPrompt(String addendum) {
+        String base = dev.openuifx.StandardLibrary.prompt();
+        return (addendum == null || addendum.isBlank()) ? base : base + addendum;
     }
 
     public CompletableFuture<Void> streamCompletion(
@@ -62,12 +68,25 @@ public final class OpenAICompatibleSseClient {
             Runnable onCompleteFx,
             Consumer<String> onErrorFx
     ) {
+        return streamCompletion(baseUrl, apiKey, model, history, "", onDeltaFx, onCompleteFx, onErrorFx);
+    }
+
+    public CompletableFuture<Void> streamCompletion(
+            String baseUrl,
+            String apiKey,
+            String model,
+            List<Message> history,
+            String systemPromptAddendum,
+            Consumer<String> onDeltaFx,
+            Runnable onCompleteFx,
+            Consumer<String> onErrorFx
+    ) {
         String normalizedBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         String endpoint = normalizedBase.endsWith("/chat/completions")
                 ? normalizedBase
                 : normalizedBase + "/chat/completions";
 
-        String payload = buildRequestJson(model, history);
+        String payload = buildRequestJson(model, history, systemPromptAddendum);
         HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(endpoint))
                 .timeout(Duration.ofSeconds(120))
@@ -122,10 +141,10 @@ public final class OpenAICompatibleSseClient {
         return stream;
     }
 
-    private static String buildRequestJson(String model, List<Message> history) {
+    private static String buildRequestJson(String model, List<Message> history, String systemPromptAddendum) {
         StringBuilder sb = new StringBuilder();
         sb.append("{\"model\":").append(jsonStr(model)).append(",\"stream\":true,\"messages\":[");
-        sb.append("{\"role\":\"system\",\"content\":").append(jsonStr(systemPrompt())).append("}");
+        sb.append("{\"role\":\"system\",\"content\":").append(jsonStr(systemPrompt(systemPromptAddendum))).append("}");
         for (Message m : history) {
             sb.append(",{\"role\":").append(jsonStr(m.role()))
                     .append(",\"content\":").append(jsonStr(m.content())).append("}");

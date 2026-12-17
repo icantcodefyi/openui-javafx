@@ -1,0 +1,133 @@
+{
+  "provider": "sft",
+  "endpoint": "/free/youtube/search",
+  "status": "COMPLETED",
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "output": {
+    "query": "java 21 virtual threads",
+    "videos": [
+      {
+        "id": "0NtIcbSsjBc",
+        "url": "https://www.youtube.com/watch?v=0NtIcbSsjBc",
+        "author": {
+          "handle": "ByteMonk",
+          "displayName": "ByteMonk"
+        },
+        "title": "Java Threads vs Virtual Threads | Why This Changes Everything",
+        "channel": {
+          "id": "UCzCsyvyrq38R6TnztEzOmgg",
+          "name": "ByteMonk"
+        },
+        "text": "In this video, we compare Java threads vs virtual threads, breaking down how they work, why virtual threads are more scalable.",
+        "likes": 3004,
+        "comments": 82,
+        "views": 92028,
+        "durationSeconds": 482,
+        "postedAt": "2025-05-31T10:00:01.000Z",
+        "thumbnailUrl": "https://i.ytimg.com/vi/0NtIcbSsjBc/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAEzB_mITR3_xjb24ODVaJMuLX95A"
+      },
+      {
+        "id": "5E0LU85EnTI",
+        "url": "https://www.youtube.com/watch?v=5E0LU85EnTI",
+        "author": {
+          "handle": "java",
+          "displayName": "Java"
+        },
+        "title": "Java 21 new feature: Virtual Threads #RoadTo21",
+        "channel": {
+          "id": "UCmRtPmgnQ04CMUpSUqPfhxQ",
+          "name": "Java"
+        },
+        "text": "Learn about Virtual Threads, how to use them and how they are working under the hood, a new feature brought to you by the JDK ...",
+        "likes": 3573,
+        "comments": 185,
+        "views": 118975,
+        "durationSeconds": 2015,
+        "postedAt": "2023-08-30T10:00:31.000Z",
+        "thumbnailUrl": "https://i.ytimg.com/vi/5E0LU85EnTI/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDcAIzH2QaYvlMVfF20miDVt3H07w"
+      },
+      {
+        "id": "gqs6IjSqYVA",
+        "url": "https://www.youtube.com/watch?v=gqs6IjSqYVA",
+        "author": {
+          "handle": "CodingWithJohn",
+          "displayName": "Coding with John"
+        },
+        "title": "Java Virtual Threads Explained in 9 Minutes",
+        "channel": {
+          "id": "UC42pOSNg804f1wCcj7qL0mA",
+          "name": "Coding with John"
+        },
+        "text": "Virtual threads are a game changer for Java performance. ☕ JAVA COURSE: https://codingwithjohn.com/javacourse Stop piecing ...",
+        "likes": 587,
+        "comments": 40,
+        "views": 33048,
+        "durationSeconds": 552,
+        "postedAt": "2026-11-16T14:00:12.000Z",
+        "thumbnailUrl": "https://i.ytimg.com/vi/gqs6IjSqYVA/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDCfWgE8DI33TjUvYcqYoJ3EOEwKg"
+      },
+      {
+        "id": "bOnIYy3Y5OA",
+        "url": "https://www.youtube.com/watch?v=bOnIYy3Y5OA",
+        "author": {
+          "handle": "java",
+          "displayName": "Java"
+        },
+        "title": "Virtual Threads Explained",
+        "channel": {
+          "id": "UCmRtPmgnQ04CMUpSUqPfhxQ",
+          "name": "Java"
+        },
+        "text": "Virtual Threads were the big new feature added in Java 21. So why do they have so many Java developers excited? Let's take a ...",
+        "likes": 832,
+        "comments": 22,
+        "views": 35440,
+        "durationSeconds": 146,
+        "postedAt": "2023-10-30T09:00:24.000Z",
+        "thumbnailUrl": "https://i.ytimg.com/vi/bOnIYy3Y5OA/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCmG7JW-v78_ej7ukCxv8uUU70D_g"
+      },
+      {
+        "id": "aXGrR8Q9_ak",
+        "url": "https://www.youtube.com/watch?v=aXGrR8Q9_ak",
+        "author": {
+          "handle": "willtollefson",
+          "displayName": "Will Tollefson"
+        },
+        "title": "Virtual Threads in Java 21",
+        "channel": {
+          "id": "UC2xs0Eq2GkywzGnU3bbe_yA",
+          "name": "Will Tollefson"
+        },
+        "text": "In this video we'll cover a relatively new feature to the Java language, VIRTUAL THREADS. We'll talk about some current BEST ...",
+        "likes": 453,
+        "comments": 28,
+        "views": 13905,
+        "durationSeconds": 1042,
+        "postedAt": "2024-02-09T18:00:01.000Z",
+        "thumbnailUrl": "https://i.ytimg.com/vi/aXGrR8Q9_ak/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAZTj_KRI7_g4AJNyPKc0hEgd9gVQ"
+      },
+      {
+        "id": "tThwoWRTY5E",
+        "url": "https://www.youtube.com/watch?v=tThwoWRTY5E",
+        "author": {
+          "handle": "amigoscode",
+          "displayName": "Amigoscode"
+        },
+        "title": "Java Virtual Threads Explained",
+        "channel": {
+          "id": "UC2KfmYEM4KCuA1ZurravgYw",
+          "name": "Amigoscode"
+        },
+        "text": "Become the software engineer AI can't replace. Join Amigoscode Academy: https://skool.com/amigoscode-academy ...",
+        "likes": 175,
+        "comments": 5,
+        "views": 18251,
+        "durationSeconds": 536,
+        "postedAt": "2026-09-24T15:23:29.000Z",
+        "thumbnailUrl": "https://i.ytimg.com/vi/tThwoWRTY5E/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCcJMq-i2pTznsGMpWlOSsNEsFydg"
+      }
+    ]
+  }
+}

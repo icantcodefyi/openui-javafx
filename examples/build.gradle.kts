@@ -6,6 +6,7 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 dependencies {
     implementation(project(":openui-fx-components"))
+    implementation(project(":openui-fx-monid"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -33,7 +34,7 @@ tasks.register<JavaExec>("screenshots") {
 tasks.register<JavaExec>("video") {
     description = "Render the Playground demo, README loop and poster with FFmpeg"
     group = "documentation"
-    val suites = listOf(project(":openui-fx"), project(":openui-fx-components"), project, project(":examples-hello"))
+    val suites = listOf(project(":openui-fx"), project(":openui-fx-components"), project(":openui-fx-monid"), project, project(":examples-hello"))
     dependsOn(suites.map { "${it.path}:test" })
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("dev.openuifx.examples.VideoRenderer")

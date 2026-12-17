@@ -55,7 +55,7 @@ class StreamingTortureTest {
                     .filter(p -> p.getFileName().toString().endsWith(".openui"))
                     .sorted()
                     .toList();
-            assertEquals(6, files.size(), () -> "Expected 6 demo files in " + DEMOS_DIR + ", found " + files);
+            assertEquals(7, files.size(), () -> "Expected 7 demo files in " + DEMOS_DIR + ", found " + files);
             return files;
         }
     }
