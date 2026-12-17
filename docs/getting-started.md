@@ -160,7 +160,7 @@ A model can return text that parses but shows nothing. `root = Stack([missing])`
 
 | Property | Meaning |
 | --- | --- |
-| `contentProperty()` / `hasContent()` | True when the tree shows something: text, data, an action, or a component that needs no arguments. False for `garbage`, `Stack([])` and `Stack([missing])`. |
+| `contentProperty()` / `hasContent()` | True when the tree shows something: text, data, an action, or a component that needs no arguments. False for `garbage`, `Stack([])` and `Stack([missing], "row")`. Layout options and closed modals do not count as content. |
 | `unresolvedReferencesProperty()` / `getUnresolvedReferences()` | Sorted names that are used but never defined, such as `[missing]`. While streaming it also lists statements that have not arrived yet, and names in a cycle. |
 | `cyclicReferencesProperty()` / `getCyclicReferences()` | Sorted names that are defined but cannot resolve because they reach themselves, such as `[root]` for `root = Stack([root])`, or `[a, b]` for `a = Stack([b])` and `b = Stack([a])`. Each cycle also adds a `RuntimeError` to `getErrors()` that lists its path, such as `Reference cycle: a → b → a`. Empty while streaming. |
 | `incompleteProperty()` / `isIncomplete()` | True when the reply ended mid-statement, such as an unclosed call or string. What did arrive still renders. |

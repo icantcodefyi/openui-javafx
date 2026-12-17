@@ -220,7 +220,8 @@ public final class OpenUIView extends VBox {
     /**
      * True when the rendered tree shows something: text, data, an action, or a component
      * that needs no arguments. False for no program, a program with no entry, and a tree
-     * of containers whose children all failed to resolve.
+     * of containers whose children all failed to resolve. Layout options and closed
+     * modals do not count as content.
      */
     public boolean hasContent() { return renderable.get(); }
     public ReadOnlyBooleanProperty contentProperty() { return renderable.getReadOnlyProperty(); }

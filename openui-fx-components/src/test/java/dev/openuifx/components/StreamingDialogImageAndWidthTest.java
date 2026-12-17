@@ -17,6 +17,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -42,6 +43,121 @@ class StreamingDialogImageAndWidthTest {
     static void setup() {
         FxTestSupport.ensureToolkit();
         registry = StandardComponents.createRegistry();
+    }
+
+    private static final String MODAL = "$open = true\nroot = Stack([Modal(\"M\",$open,[Input(\"b\")])])";
+    private static final String CONCAT = "root = Image(\"a\",\"https://example.org/b\" + \"";
+    private static final String SAME = "root = Stack([Image(\"a\",\"https://example.org/a\"),TextContent(\"https://example.org/a";
+
+    private static void pushCharacters(OpenUIView view, String source) {
+        for (int i = 0; i < source.length(); i++) {
+            view.push(source.substring(i, i + 1));
+            view.flush();
+        }
+    }
+
+    @Test
+    void finishMakesPreviewModalAndPreservesEditing() {
+        onFx(() -> {
+            Fixture fixture = open();
+            try {
+                pushCharacters(fixture.view, MODAL);
+                Stage preview = newStage(fixture.before);
+                assertEquals(Modality.NONE, preview.getModality());
+                TextField field = all(preview.getScene().getRoot(), TextField.class).get(0);
+                field.requestFocus();
+                field.setText("typing");
+                field.selectRange(5, 2);
+                fixture.view.finish();
+                fixture.view.flush();
+                Stage dialog = newStage(fixture.before);
+                assertEquals(Modality.WINDOW_MODAL, dialog.getModality());
+                assertSame(fixture.host, dialog.getOwner());
+                assertFalse(preview.isShowing());
+                assertSame(field, dialog.getScene().getFocusOwner());
+                assertEquals("typing", field.getText());
+                assertEquals(5, field.getAnchor());
+                assertEquals(2, field.getCaretPosition());
+            } finally {
+                close(fixture);
+            }
+        });
+    }
+
+    @Test
+    void onlyTheUnfinishedExpressionSuppressesAnImage() {
+        withLoader(loads -> {
+            Result partial = render(CONCAT, true, loads);
+            assertTrue(partial.incomplete());
+            assertEquals(List.of(), partial.loads());
+            assertEquals(List.of("https://example.org/a"), render(SAME, true, loads).loads());
+            assertEquals(List.of("https://example.org/b"), render(CONCAT + "\")", true, loads).loads());
+        });
+    }
+
+    @Test
+    void emptyLayoutOptionsAndClosedModalsAreNotContent() {
+        withLoader(loads -> {
+            for (String source : List.of("root = Stack([missing],\"row\")",
+                    "root = Stack([Modal(\"M\",false,[Input(\"b\")])])",
+                    MODAL.replace("true", "false"))) {
+                assertFalse(render(source, true, loads).content(), source);
+                assertFalse(render(source, false, loads).content(), source);
+            }
+            assertTrue(render(MODAL, true, loads).content());
+        });
+    }
+
+    @Test
+    void finishedStreamsMatchBatchOnShownStages() {
+        withLoader(loads -> {
+            for (String source : List.of(MODAL, MODAL.replace("true", "false"), CONCAT, SAME,
+                    "root = Image(\"a\",\"https://example.org/a\")",
+                    "root = Stack([Button(\"Go\"),Chips(\"sky\",\"multiple\",[ChipItem(\"fog\",\"Fog\",null,true),ChipItem(\"sun\",\"Sun\")],null,[\"sun\"])])",
+                    "$show = false\nroot = Callout(\"info\",\"Note\",\"Details\",$show)",
+                    "root = Tabs([TabItem(\"a\",\"First\",[Input(\"one\")]),TabItem(\"b\",\"Second\",[Button(\"Next\")])])",
+                    "$note = \"hello\"\nroot = Form(\"ops\",Buttons([]),[FormControl(\"Note\",Input(\"note\",\"Note\",\"text\",{},$note))])")) {
+                assertEquals(render(source, false, loads), render(source, true, loads), source);
+            }
+        });
+    }
+
+    private record Result(boolean content, boolean incomplete, List<String> windows, List<String> loads) {}
+
+    private static Result render(String source, boolean stream, List<String> loads) {
+        Fixture fixture = open();
+        try {
+            ComponentSupport.clearImageCache();
+            loads.clear();
+            if (stream) {
+                pushCharacters(fixture.view, source);
+                assertTrue(loads.isEmpty(), source);
+                fixture.view.finish();
+            } else fixture.view.setText(source);
+            fixture.view.flush();
+            List<String> windows = new ArrayList<>();
+            for (Window window : Window.getWindows()) {
+                if (!(window instanceof Stage stage) || !stage.isShowing()
+                        || stage != fixture.host && fixture.before.contains(stage)) continue;
+                Parent root = stage.getScene().getRoot();
+                root.applyCss();
+                root.layout();
+                windows.add(stage.getTitle() + "/" + stage.getModality() + "/" + (stage.getOwner() == fixture.host));
+                for (Node node : all(root, Node.class)) {
+                    var styles = node.getStyleClass();
+                    if (node instanceof Button || node instanceof TextField || styles.contains("openui-chip")
+                            || styles.contains("openui-callout") || styles.contains("openui-tab-trigger")) {
+                        String text = node instanceof TextField f ? f.getText() : node instanceof Button b ? b.getText() : "";
+                        windows.add(node.getClass().getSimpleName() + "/" + text + "/" + node.isDisabled()
+                                + "/" + node.isVisible() + "/" + styles.contains("openui-tab-trigger-active")
+                                + "/" + styles.contains("openui-chip-selected"));
+                    }
+                }
+            }
+            return new Result(fixture.view.hasContent(), fixture.view.isIncomplete(), windows, List.copyOf(loads));
+        } finally {
+            close(fixture);
+        }
     }
 
     @Test
@@ -85,8 +201,13 @@ class StreamingDialogImageAndWidthTest {
             });
             settle(fixture);
             onFx(() -> {
+                ScrollPane preview = (ScrollPane) fixture.root().lookup(".openui-dialog-scroll");
+                preview.setVvalue(0.6);
                 fixture.view.finish();
                 fixture.view.flush();
+                fixture.dialog = newStage(fixture.before);
+                assertSame(preview, fixture.root().lookup(".openui-dialog-scroll"));
+                assertEquals(0.6, preview.getVvalue(), 0.01);
             });
             settle(fixture);
 

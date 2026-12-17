@@ -185,7 +185,7 @@ class ProductionPrefixTest {
 
         // Check the history-dependent selections independently, then open the same
         // content in the one-shot view to compare every cell, label and series inside.
-        assertEquals(expected.latest, actual.active, where);
+        assertEquals(live ? expected.latest : expected.active, actual.active, where);
         boolean changeTab = !Objects.equals(expected.active, actual.active);
         if (changeTab) {
             expected.tabs.get(actual.active).fire();
