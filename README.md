@@ -85,21 +85,23 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="Local build results — 59/59 Level 1, 12/12 Level 2, 82/82 component samples and 282 passing tests overall" src="docs/svg/coverage.svg" width="880">
+  <img alt="Local build results — 59/59 Level 1, 12/12 Level 2, 82/82 component samples and 286 passing tests overall" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **282 tests** with no failures or skips. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **286 tests** with no failures or skips. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
 | `openui-fx` | 173 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 11 runtime tests and a 30-test streaming torture suite (every byte-boundary split of all six demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
-| `openui-fx-components` | 97 | 82 render samples, 2 registry and resource checks, 9 behavior tests and 4 visual and font checks |
+| `openui-fx-components` | 101 | 82 render samples, 2 registry and resource checks, 13 behavior tests and 4 visual and font checks |
 | `examples` | 11 | Playground demos |
 | `examples-hello` | 1 | The 40-line hello app renders without placeholders |
 
-`./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. On an Apple-silicon Mac the six demos stay under 0.4 ms per flush at p95 with 16-character chunks, and a 200-statement program reuses 99.6% of nodes. Full tables are in the [streaming report](docs/streaming-report.md). A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
+On an Apple M4 Pro, [p95 per 64-character push](docs/benchmarks.md) for a 200-statement report was **0.56 ms through reconciliation**, **3.41 ms through layout** and **17.02 ms through a 960 × 720 software snapshot**.
+
+`./gradlew :benchmarks:run` measures parse, evaluate and reconcile time per chunk. The earlier [streaming report](docs/streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push. A [weekly workflow](.github/workflows/upstream.yml) reruns conformance against the latest upstream fixtures.
 
 The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) come from [upstream revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 uses test renderers on a JavaFX stage to check clicks, typing, state, host events and tool calls.
 
