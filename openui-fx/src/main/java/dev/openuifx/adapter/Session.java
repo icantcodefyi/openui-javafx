@@ -38,6 +38,8 @@ public final class Session {
     private Program program;
     private Reconciler reconciler;
     private Predicate<String> urlPolicy;
+    private final PendingSlots pendingSlots = new PendingSlots(this);
+    private boolean holdPendingSlots;
     private final Map<String, OpenUIValue> restoredForms = new LinkedHashMap<>();
     private OpenUIObject declarations;
     private boolean edited;
@@ -94,6 +96,14 @@ public final class Session {
     public void patch(String patch) { program.patch(patch); }
     public String text() { return program.text(); }
     public boolean streaming() { return program.streaming(); }
+
+    /** Whether containers hold the places of children that wait on later statements. Off by default (§4 rule 5). */
+    public void holdPendingSlots(boolean hold) { holdPendingSlots = hold; }
+    public boolean holdsPendingSlots() { return holdPendingSlots; }
+
+    List<dev.openuifx.api.PendingSlot> pendingSlots(dev.openuifx.api.UINode node, String slot) {
+        return pendingSlots.find(node, slot);
+    }
     public void theme(Theme value) { theme = value; }
     public void urlPolicy(Predicate<String> policy) { this.urlPolicy = policy; }
     public void provider(ToolProvider value) { tools.provider(value); }

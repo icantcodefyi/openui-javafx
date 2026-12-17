@@ -7,6 +7,7 @@ import javafx.scene.control.TextInputControl;
 
 import java.net.URI;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -94,17 +95,29 @@ public interface RenderContext {
 
     /**
      * While streaming, returns the entries of the children slot {@code slot} of {@code node} that wait
-     * on statements the stream has not defined yet, in source order. A container can hold their places
-     * so content that arrives later does not push its siblings. Empty when nothing waits and after the
-     * stream finishes.
+     * on statements the stream has not defined yet, in source order. Empty unless the host opted in with
+     * {@code OpenUIView.setHoldPendingSlots(true)}, and always empty after the stream finishes. Spec §4
+     * rule 5 leaves unresolved entries out without a hole or skeleton, so use this only to hold space
+     * the host asked for.
      *
      * @param node the container node
      * @param slot the children slot name
      * @return the waiting entries, possibly empty
      */
     default List<PendingSlot> pendingSlots(UINode node, String slot) {
-        return dev.openuifx.adapter.PendingSlots.find(this, node, slot);
+        return List.of();
     }
+
+    /**
+     * Returns the 1-based position of the node being rendered among the nodes of the evaluated tree
+     * whose component type {@code types} accepts, in document order. Numbering such as figure captions
+     * then depends only on the tree, not on the order statements arrived in. The node renders again when
+     * its position changes. Pass the same predicate instance on every frame.
+     *
+     * @param types accepts the component types to count
+     * @return the position, or 0 when {@code types} does not accept this node's type
+     */
+    default int position(Predicate<String> types) { return 0; }
 
     /**
      * Returns the revision of the last {@code setState} from the host. Parser and control

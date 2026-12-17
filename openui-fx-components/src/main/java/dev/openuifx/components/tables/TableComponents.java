@@ -240,9 +240,9 @@ public final class TableComponents {
             GridPane grid = state.grid;
             List<Node> children = new ArrayList<>();
             if (cols.isEmpty()) {
-                AccessibilitySupport.setAccessibleText(grid, streaming ? "Table awaiting columns" : "Empty table");
+                AccessibilitySupport.setAccessibleText(grid, streaming ? "Table" : "Empty table");
                 grid.getColumnConstraints().clear();
-                HBox empty = emptyRow(state, streaming ? "[ AWAITING COLUMNS ]" : "[ NO COLUMNS ]");
+                HBox empty = emptyRow(state);
                 // Reserve the header band until the first Col resolves.
                 GridPane.setMargin(empty, streaming ? new Insets(33, 0, 0, 0) : null);
                 GridPane.setConstraints(empty, 0, 0, 1, 1);
@@ -285,7 +285,7 @@ public final class TableComponents {
             int pageRows = Math.max(0, end - start);
             while (state.cells.size() > pageRows) state.cells.remove(state.cells.size() - 1);
             if (totalRows == 0) {
-                HBox empty = emptyRow(state, streaming ? "[ AWAITING ROWS ]" : "[ NO RECORDS ]");
+                HBox empty = emptyRow(state);
                 GridPane.setMargin(empty, null);
                 GridPane.setConstraints(empty, 0, 1, cols.size(), 1);
                 children.add(empty);
@@ -381,7 +381,8 @@ public final class TableComponents {
             }
         }
 
-        private HBox emptyRow(TableState state, String message) {
+        /** The band an empty table keeps for its body. It has no text: the model wrote none. */
+        private HBox emptyRow(TableState state) {
             if (state.emptyRow == null) {
                 state.emptyLabel = new Label();
                 state.emptyLabel.getStyleClass().add("openui-table-empty");
@@ -389,7 +390,6 @@ public final class TableComponents {
                 state.emptyRow.setAlignment(Pos.CENTER);
                 GridPane.setHgrow(state.emptyRow, Priority.ALWAYS);
             }
-            if (!message.equals(state.emptyLabel.getText())) state.emptyLabel.setText(message);
             return state.emptyRow;
         }
 

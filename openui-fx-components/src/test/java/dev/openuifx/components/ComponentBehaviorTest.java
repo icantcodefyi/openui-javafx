@@ -204,16 +204,8 @@ class ComponentBehaviorTest {
     }
 
     @Test
-    void figureNumberingAndContrastInkHelpersAreDeterministic() {
+    void contrastInkHelperIsDeterministic() {
         FxTestSupport.runOnFxAndWait(() -> {
-            VBox root = new VBox();
-            root.getStyleClass().add("openui-root");
-            VBox ch1 = new VBox(); ch1.getStyleClass().add("openui-chart-container");
-            VBox ch2 = new VBox(); ch2.getStyleClass().add("openui-chart-container");
-            root.getChildren().addAll(ch1, ch2);
-
-            assertEquals(1, ChartDataSupport.resolveFigureNumber(ch1));
-            assertEquals(2, ChartDataSupport.resolveFigureNumber(ch2));
             assertEquals(Color.web("#141413"), ChartDataSupport.contrastInkFor(Color.web("#ECE8DE")));
             for (String fill : List.of("#E0482C", "#F0603F", "#B7791F")) {
                 assertEquals(Color.web("#141413"), ChartDataSupport.contrastInkFor(Color.web(fill)));
@@ -331,7 +323,9 @@ class ComponentBehaviorTest {
             Node plot = ctx.render(waiting);
             Node placeholder = plot.lookup(".openui-chart-empty");
             assertTrue(placeholder.isManaged());
-            assertNotNull(findLabelWithText(plot, "[ AWAITING DATA ]"));
+            // The empty plot keeps its place and says nothing the model did not write.
+            assertTrue(((javafx.scene.Parent) placeholder).getChildrenUnmodifiable().isEmpty());
+            assertFalse(plot.getAccessibleText().contains("data"), plot.getAccessibleText());
             assertSame(plot, ctx.render(new UINode("AreaChart", "plot", MapProps.of(
                     "labels", List.of("Mon"), "series", List.of(Map.of("category", "Visits", "values", List.of(0)))))));
             assertFalse(placeholder.isManaged());
@@ -339,7 +333,8 @@ class ComponentBehaviorTest {
             ctx.streaming = false;
             assertSame(plot, ctx.render(waiting));
             assertTrue(placeholder.isManaged());
-            assertNotNull(findLabelWithText(plot, "[ NO DATA ]"));
+            assertTrue(((javafx.scene.Parent) placeholder).getChildrenUnmodifiable().isEmpty());
+            assertTrue(plot.getAccessibleText().endsWith(", no data"), plot.getAccessibleText());
         });
     }
 
@@ -349,13 +344,17 @@ class ComponentBehaviorTest {
             FakeRenderContext ctx = new FakeRenderContext(registry);
             ctx.streaming = true;
             Node table = ctx.render(new UINode("Table", "table", MapProps.of("columns", List.of())));
-            assertNotNull(findLabelWithText(table, "[ AWAITING COLUMNS ]"));
+            Label band = (Label) table.lookup(".openui-table-empty");
+            assertEquals("", band.getText(), "no invented banner");
+            assertEquals("Table", table.lookup(".openui-table-grid").getAccessibleText());
             UINode col = new UINode("Col", "c", MapProps.of("label", "Name", "data", List.of()));
             UINode withColumn = new UINode("Table", "table", MapProps.of("columns", List.of(col)));
             assertSame(table, ctx.render(withColumn));
-            assertNotNull(findLabelWithText(table, "[ AWAITING ROWS ]"));
+            assertNotNull(findLabelWithText(table, "NAME"));
+            assertEquals("", band.getText());
             ctx.streaming = false;
-            assertNotNull(findLabelWithText(ctx.render(withColumn), "[ NO RECORDS ]"));
+            assertSame(table, ctx.render(withColumn));
+            assertEquals("", band.getText());
         });
     }
 

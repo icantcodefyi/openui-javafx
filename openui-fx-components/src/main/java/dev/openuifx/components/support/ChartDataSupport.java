@@ -5,7 +5,6 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -242,95 +241,50 @@ public final class ChartDataSupport {
         if (legend.isManaged() != hasItems) legend.setManaged(hasItems);
     }
 
-    /** Builds a technical figure caption ("FIG. 1 — ..."), auto-numbered structurally within the view. */
-    public static Label buildCaption(Node chartContainer) {
+    /** The chart components that carry a numbered figure caption. */
+    private static final java.util.Set<String> FIGURES = java.util.Set.of("BarChart", "LineChart", "AreaChart",
+            "HorizontalBarChart", "RadarChart", "PieChart", "RadialChart", "SingleStackedBarChart", "ScatterChart");
+    /** Counts figures in the evaluated tree. One instance, so the view can track it across frames. */
+    private static final java.util.function.Predicate<String> FIGURE = FIGURES::contains;
+
+    /** Builds a technical figure caption ("FIG. 1 — ..."). */
+    public static Label buildCaption() {
         Label caption = new Label();
         caption.getStyleClass().add("openui-chart-caption");
         caption.setMaxWidth(Double.MAX_VALUE);
         caption.setWrapText(true);
-        chartContainer.sceneProperty().addListener((obs, o, n) -> {
-            if (n != null) {
-                Object summary = caption.getProperties().get("openui.fig.summary");
-                if (summary instanceof String s) {
-                    applyCaptionText(caption, chartContainer, s);
-                }
-            }
-        });
         return caption;
     }
 
-    public static void updateCaption(Label caption, Node chartContainer, String summary) {
+    /**
+     * Numbers the caption by the chart's place among the charts of the evaluated tree, in document order, so
+     * a streamed answer and the same answer rendered at once number their figures alike.
+     */
+    public static void updateCaption(Label caption, RenderContext ctx, String summary) {
         String safe = summary == null ? "" : summary.trim();
-        caption.getProperties().put("openui.fig.summary", safe);
-        applyCaptionText(caption, chartContainer, safe);
+        int figure = ctx == null ? 0 : ctx.position(FIGURE);
+        String number = "FIG. " + Math.max(1, figure);
+        String text = safe.isEmpty() ? number : number + " \u2014 " + safe.toUpperCase(Locale.ROOT);
+        if (!text.equals(caption.getText())) caption.setText(text);
     }
 
-    private static void applyCaptionText(Label caption, Node chartContainer, String summary) {
-        int figNum = resolveFigureNumber(chartContainer);
-        String text = summary.isEmpty()
-                ? "FIG. " + figNum
-                : "FIG. " + figNum + " \u2014 " + summary.toUpperCase(Locale.ROOT);
-        if (!text.equals(caption.getText())) {
-            caption.setText(text);
-        }
-    }
-
-    /** Computes deterministic 1-based figure index among all chart containers under the view root. */
-    public static int resolveFigureNumber(Node target) {
-        Parent root = null;
-        Parent p = target.getParent();
-        while (p != null) {
-            root = p;
-            if (p.getStyleClass().contains("openui-root")) break;
-            p = p.getParent();
-        }
-        if (root == null) return 1;
-        int[] counter = {0};
-        int found = findChartIndex(root, target, counter);
-        return found > 0 ? found : 1;
-    }
-
-    private static int findChartIndex(Node node, Node target, int[] counter) {
-        if (node.getStyleClass().contains("openui-chart-container")) {
-            counter[0]++;
-            if (node == target) return counter[0];
-        }
-        if (node instanceof ViewportVBox vvb) {
-            for (Node child : vvb.getLogicalChildren()) {
-                int idx = findChartIndex(child, target, counter);
-                if (idx > 0) return idx;
-            }
-        } else if (node instanceof Parent parent) {
-            for (Node child : parent.getChildrenUnmodifiable()) {
-                int idx = findChartIndex(child, target, counter);
-                if (idx > 0) return idx;
-            }
-        }
-        return -1;
-    }
-
-    /** Builds a drafted empty/streaming placeholder box for charts awaiting data. */
+    /**
+     * Builds the empty plot box a chart shows while it has no samples. It keeps the plot's place and says
+     * nothing: the model did not write a message, and the reference renderer shows none.
+     */
     public static StackPane buildEmptyPlaceholder(double height) {
-        Label lbl = new Label("[ AWAITING DATA ]");
-        lbl.getStyleClass().add("openui-chart-empty-label");
-        StackPane box = new StackPane(lbl);
+        StackPane box = new StackPane();
         box.getStyleClass().add("openui-chart-empty");
         box.setFocusTraversable(false);
         box.setMinHeight(48);
         box.setPrefHeight(height);
-        lbl.setWrapText(true);
         box.setMaxWidth(Double.MAX_VALUE);
-        box.getProperties().put("openui.empty.label", lbl);
         box.setVisible(false);
         box.setManaged(false);
         return box;
     }
 
     public static void setEmptyState(StackPane placeholder, Node chartBody, boolean empty, RenderContext ctx) {
-        if (placeholder.getProperties().get("openui.empty.label") instanceof Label lbl) {
-            String nextText = ctx != null && ctx.isStreaming() ? "[ AWAITING DATA ]" : "[ NO DATA ]";
-            if (!nextText.equals(lbl.getText())) lbl.setText(nextText);
-        }
         if (placeholder.isVisible() != empty) placeholder.setVisible(empty);
         if (placeholder.isManaged() != empty) placeholder.setManaged(empty);
         if (chartBody != null) {
@@ -389,7 +343,7 @@ public final class ChartDataSupport {
             sb.append(" (").append(xLabel.trim()).append(')');
         }
         if (data == null || !data.hasSamples()) {
-            return sb.append(streaming ? ", awaiting data" : ", no data").toString();
+            return streaming ? sb.toString() : sb.append(", no data").toString();
         }
         int seriesCount = data.series().size();
         sb.append(", ").append(seriesCount).append(seriesCount == 1 ? " series: " : " series: ");
@@ -420,11 +374,11 @@ public final class ChartDataSupport {
     /** Builds a concise, data-driven screen-reader summary for 1D charts (pie, donut, radial, stacked bar). */
     public static String describe1D(String chartType, List<SliceData> slices, boolean showPercent, boolean streaming) {
         if (slices == null || slices.isEmpty()) {
-            return chartType + (streaming ? ", awaiting data" : ", no data");
+            return streaming ? chartType : chartType + ", no data";
         }
         double total = slices.stream().mapToDouble(SliceData::value).sum();
         if (showPercent && total <= 0) {
-            return chartType + (streaming ? ", awaiting data" : ", no data");
+            return streaming ? chartType : chartType + ", no data";
         }
         StringBuilder sb = new StringBuilder(chartType);
         sb.append(", ").append(slices.size()).append(slices.size() == 1 ? " item: " : " items: ");
@@ -457,7 +411,7 @@ public final class ChartDataSupport {
             sb.append(" (").append(xLabel.trim()).append(')');
         }
         if (datasets == null || datasets.isEmpty() || datasets.stream().allMatch(ds -> ds.points().isEmpty())) {
-            return sb.append(streaming ? ", awaiting data" : ", no data").toString();
+            return streaming ? sb.toString() : sb.append(", no data").toString();
         }
         int seriesCount = datasets.size();
         sb.append(", ").append(seriesCount).append(seriesCount == 1 ? " series: " : " series: ");

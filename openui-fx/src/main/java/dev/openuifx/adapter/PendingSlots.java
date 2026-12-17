@@ -18,22 +18,19 @@ import java.util.regex.Pattern;
  * statement the stream is writing, or when it is a component that names such a statement, directly or
  * through other statements. Anything else that did not render, such as an invalid call, is not held.
  *
- * <p>The session that is rendering is published at the start of each reconciliation ({@link Fields#begin}),
- * and the analysis is kept for one parse result. Rendering happens on the FX thread, one view at a time.
+ * <p>Spec §4 rule 5 leaves such entries out without a hole or skeleton, so this answers only for a session
+ * whose host opted in ({@code OpenUIView.setHoldPendingSlots}). Each session owns one instance, which keeps
+ * the analysis for one parse result.
  */
-public final class PendingSlots {
-    private static Session frame;
-    private static Analysis analysis;
+final class PendingSlots {
+    private final Session session;
+    private Analysis analysis;
 
-    private PendingSlots() {}
+    PendingSlots(Session session) { this.session = session; }
 
-    /** Marks {@code session} as the one rendering now. */
-    static void frame(Session session) { frame = session; }
-
-    /** The implementation behind {@link RenderContext#pendingSlots}. */
-    public static List<PendingSlot> find(RenderContext ctx, UINode node, String slot) {
-        Session session = frame;
-        if (session == null || node == null || !ctx.isStreaming() || !session.streaming()) return List.of();
+    /** The implementation behind {@link RenderContext#pendingSlots}, for a session that holds them. */
+    List<PendingSlot> find(UINode node, String slot) {
+        if (node == null || !session.streaming()) return List.of();
         ParseResult result = session.result();
         if (result == null) return List.of();
         Analysis current = analysis;

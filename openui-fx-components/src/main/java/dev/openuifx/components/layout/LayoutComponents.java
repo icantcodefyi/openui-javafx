@@ -547,7 +547,10 @@ public final class LayoutComponents {
             state.lastCtx = ctx;
 
             if (!state.userInteracted) {
-                if (state.prevItemCount < 0) {
+                if (!state.streaming) {
+                    // A finished answer opens its first section, as the same answer rendered at once does.
+                    state.autoOpenIndex = items.isEmpty() ? -1 : 0;
+                } else if (state.prevItemCount < 0) {
                     if (!items.isEmpty()) state.autoOpenIndex = 0;
                 } else if (items.size() > state.prevItemCount) {
                     state.autoOpenIndex = items.size() - 1;

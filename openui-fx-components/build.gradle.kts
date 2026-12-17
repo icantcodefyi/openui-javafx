@@ -38,6 +38,8 @@ tasks.test {
     // GallerySweepTest and the docs check read the canonical examples from the examples module.
     inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples")).withPropertyName("galleryExamples")
     inputs.files(rootProject.file("docs/components.md")).withPropertyName("componentsDoc")
+    // StreamingFidelityTest streams the conformance programs too.
+    inputs.dir(rootProject.file("openui-fx/src/test/resources/conformance")).withPropertyName("conformanceFixtures")
     val updateDocs = providers.gradleProperty("openui.updateDocs").isPresent
     systemProperty("openui.updateDocs", updateDocs)
     if (updateDocs) outputs.upToDateWhen { false }

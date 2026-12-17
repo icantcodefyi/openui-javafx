@@ -24,8 +24,11 @@ import java.util.concurrent.CompletableFuture;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StreamingGeometryTest {
-    private static OpenUIView view() {
+    private static OpenUIView view() { return view(false); }
+
+    private static OpenUIView view(boolean hold) {
         var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        view.setHoldPendingSlots(hold);
         view.setToolProvider((name, params) -> CompletableFuture.completedFuture("ok"));
         new Scene(view, 960, 1800);
         return view;
@@ -51,14 +54,17 @@ class StreamingGeometryTest {
 
     // Same sampling as InteractionBenchmark, without the clock, Robot or entrance fades.
     @ParameterizedTest
-    @CsvSource({"01-ops-dashboard,180", "02-flight-booking,300", "03-trip-itinerary,32",
-            "04-analytics-report,100", "05-settings-panel,185", "06-product-catalog,240",
-            "07-monid-live-data,18"})
-    void displacementBudget(String demo, int budget) throws IOException {
+    @CsvSource({"01-ops-dashboard,180,false", "02-flight-booking,300,false", "03-trip-itinerary,32,false",
+            "04-analytics-report,100,false", "05-settings-panel,185,false", "06-product-catalog,240,false",
+            "07-monid-live-data,18,false",
+            "01-ops-dashboard,180,true", "02-flight-booking,300,true", "03-trip-itinerary,32,true",
+            "04-analytics-report,100,true", "05-settings-panel,185,true", "06-product-catalog,240,true",
+            "07-monid-live-data,18,true"})
+    void displacementBudget(String demo, int budget, boolean hold) throws IOException {
         String source = Files.readString(Path.of("../examples/src/main/resources/dev/openuifx/examples/demos",
                 demo + ".openui"));
         FxTestSupport.runOnFxAndWait(() -> {
-            var view = view();
+            var view = view(hold);
             Map<Control, Double> previous = Map.of();
             double movement = 0;
             for (int i = 0; ; i += 4) {
@@ -73,6 +79,7 @@ class StreamingGeometryTest {
                 if (i >= source.length()) break;
             }
             assertTrue(previous.size() > 3);
+            System.out.println("Displacement " + demo + " hold=" + hold + ": " + movement + " px");
             assertTrue(movement <= budget, demo + " moved " + movement + " px");
         });
     }
@@ -88,7 +95,7 @@ class StreamingGeometryTest {
     @Test
     void pendingFormReservesSpaceThenReleasesIt() {
         FxTestSupport.runOnFxAndWait(() -> {
-            var view = view();
+            var view = view(true);
             frame(view, "root = Card([Form(\"demo\", actions, [field]), TextContent(\"Waiting\")])\n");
             var slots = placeholders(view);
             assertEquals(1, slots.size());
@@ -109,6 +116,17 @@ class StreamingGeometryTest {
     }
 
     @Test
+    void unresolvedReferencesHoldNoPlaceByDefault() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Stack([hdr, chart, form, note])\nnote = TextContent(\"Footnote\")\n");
+            assertTrue(placeholders(view).isEmpty(), "spec §4 rule 5");
+            frame(view, "root2 = Card([Form(\"demo\", actions, [field]), TextContent(\"Waiting\")])\n");
+            assertTrue(placeholders(view).isEmpty());
+        });
+    }
+
+    @Test
     void resolvedInlineChildrenHoldNoPlace() {
         FxTestSupport.runOnFxAndWait(() -> {
             var view = view();
@@ -124,7 +142,7 @@ class StreamingGeometryTest {
     @Test
     void unresolvedReferencesHoldTheirPlacesInOrder() {
         FxTestSupport.runOnFxAndWait(() -> {
-            var view = view();
+            var view = view(true);
             frame(view, "root = Stack([hdr, chart, tbl, note])\nnote = TextContent(\"Footnote\")\n");
             var slots = placeholders(view);
             assertEquals(3, slots.size());
@@ -147,7 +165,7 @@ class StreamingGeometryTest {
     @Test
     void placeholderSurvivesFramesWhileItsReferenceIsPending() {
         FxTestSupport.runOnFxAndWait(() -> {
-            var view = view();
+            var view = view(true);
             frame(view, "root = Stack([a, b])\nb = TextContent(\"B");
             var slot = placeholders(view).get(0);
             frame(view, "ee\")\n");

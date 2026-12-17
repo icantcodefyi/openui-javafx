@@ -441,20 +441,22 @@ public final class ContentComponents {
         }
 
         Image img = streaming ? null : ComponentSupport.loadImageAsync(src, ctx);
-        Label status = new Label(streaming ? "[ LOADING ]" : (img == null ? "[ NO IMAGE ]" : "[ LOADING ]"));
+        // No invented status. An image that cannot load shows the model's alt text, as a browser does.
+        String fallback = alt == null ? "" : alt.trim();
+        Label status = new Label(!streaming && img == null ? fallback : "");
         status.setWrapText(true);
         status.getStyleClass().add("openui-image-caption");
         status.setFocusTraversable(false);
         Node placeholderIcon = IconGlyphs.createIcon("image", null, 24);
         AccessibilitySupport.markDecorative(placeholderIcon);
         VBox placeholder = new VBox(6, placeholderIcon);
-        if (maxHeight >= 80) placeholder.getChildren().add(status);
+        if (maxHeight >= 80 && !fallback.isEmpty()) placeholder.getChildren().add(status);
         placeholder.setAlignment(Pos.CENTER);
         placeholder.getStyleClass().add("openui-image-placeholder");
         if (maxHeight < 80) placeholder.setPadding(Insets.EMPTY);
 
         if (img == null) {
-            AccessibilitySupport.setAccessibleHelp(frame, streaming ? "Image loading" : "Image unavailable");
+            AccessibilitySupport.setAccessibleHelp(frame, streaming ? null : "Image unavailable");
             frame.getChildren().setAll(placeholder);
             return;
         }
@@ -484,7 +486,7 @@ public final class ContentComponents {
             view.setVisible(ready);
             placeholder.setVisible(!ready);
             if (img.isError()) {
-                status.setText("[ UNAVAILABLE ]");
+                status.setText(fallback);
                 AccessibilitySupport.setAccessibleHelp(frame, "Image unavailable");
             } else {
                 AccessibilitySupport.setAccessibleHelp(frame, ready ? null : "Image loading");

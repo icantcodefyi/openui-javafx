@@ -335,7 +335,7 @@
     -fx-padding: 0;
 }
 
-/* Holds the place of a child that waits on a later statement. Static: no shimmer, nothing to reduce. */
+/* Opt-in (OpenUIView.setHoldPendingSlots): holds the place of a child that waits on a later statement. Static: no shimmer. */
 .openui-pending-slot {
     -fx-background-color: -oui-surface-sunk;
     -fx-background-radius: 4;
@@ -1630,12 +1630,6 @@
     -fx-padding: 12 16;
     -fx-alignment: center;
 }
-.openui-chart-empty-label {
-    -fx-font-family: "IBM Plex Mono", monospace;
-    -fx-font-size: 11px;
-    -fx-text-fill: -oui-fg-secondary;
-}
-
 .openui-chart .chart-plot-background {
     -fx-background-color: transparent;
 }
