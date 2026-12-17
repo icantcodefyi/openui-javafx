@@ -100,7 +100,8 @@ public final class Session {
         actionErrors.clear();
     }
 
-    ParseResult result() { return program.result(); }
+    /** Most recent parser output, before evaluation. */
+    public ParseResult result() { return program.result(); }
     void changed() { invalidate.run(); }
 
     EvaluationContext context() {
@@ -183,8 +184,16 @@ public final class Session {
                 error.toString(), null, ui.type(), ui.key(), null, null, null));
     }
 
+    private long editRevision;
+
+    /** Counts actual component and action writes, excluding host restoration and declarations. */
+    public long editRevision() { return editRevision; }
+
     void write(String name, OpenUIValue value, boolean pristine) {
-        if (store.set(name, value, pristine)) changed();
+        if (store.set(name, value, pristine)) {
+            editRevision++;
+            changed();
+        }
     }
 
     Map<String, Object> pageState() {

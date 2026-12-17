@@ -1,6 +1,7 @@
 package dev.openuifx;
 
 import com.openui.lang.Library;
+import com.openui.lang.ParseResult;
 import com.openui.lang.OpenUIError;
 import com.openui.lang.OpenUIErrorCode;
 import dev.openuifx.adapter.Program;
@@ -50,6 +51,10 @@ public final class OpenUIView extends VBox {
     private final List<Consumer<Map<String, Object>>> stateListeners = new ArrayList<>();
     private Map<String, Object> publishingState;
     private Map<String, Object> lastState = Map.of();
+    private Consumer<ParseResult> parseListener;
+    private ParseResult delivered;
+    private Consumer<Map<String, Object>> editListener;
+    private long deliveredEdit;
     private AssistantListener assistant;
     private Consumer<String> urlOpener;
     private Consumer<ActionEvent> listener;
@@ -190,6 +195,15 @@ public final class OpenUIView extends VBox {
         incomplete.set(session.incomplete());
         // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
         streaming.set(session.streaming());
+        if (session.result() == null) delivered = null;
+        if (showing.getValue() && delivered != session.result()) {
+            delivered = session.result();
+            if (delivered != null && parseListener != null) parseListener.accept(delivered);
+        }
+        if (deliveredEdit != session.editRevision()) {
+            deliveredEdit = session.editRevision();
+            if (editListener != null) editListener.accept(getState());
+        }
         if (!stateListeners.isEmpty()) {
             var snapshot = StreamingEdits.snapshot(session);
             if (!snapshot.equals(lastState)) {
@@ -267,6 +281,18 @@ public final class OpenUIView extends VBox {
     /** True when the parser reports the program as incomplete, such as an unclosed call. */
     public boolean isIncomplete() { return incomplete.get(); }
     public ReadOnlyBooleanProperty incompleteProperty() { return incomplete.getReadOnlyProperty(); }
+    /** Current parse result, or null before parsing or after reset. */
+    public ParseResult getParseResult() { return session.result(); }
+
+    /** Receives each newly displayed parse result once after reconciliation. Pass null to detach. */
+    public void setParseResultListener(Consumer<ParseResult> callback) { parseListener = callback; }
+
+    /** Receives component and action writes once per frame, excluding setState and declared defaults. */
+    public void setEditListener(Consumer<Map<String, Object>> callback) {
+        editListener = callback;
+        deliveredEdit = session.editRevision();
+    }
+
     public String getText() { return session.text(); }
     public Map<String, Object> getState() { return StreamingEdits.snapshot(session); }
     /**

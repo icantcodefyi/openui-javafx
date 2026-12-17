@@ -337,4 +337,119 @@ class ViewTest {
             });
         }
     }
+
+    private static final String FORM = "$count = 0\nroot = Stack([Form(\"form\", [field])])\nfield = Input(\"g\", \"G\")";
+
+    private void restored(boolean mounted) {
+        var changes = new ArrayList<Map<String, Object>>();
+        app.view.setEditListener(changes::add);
+        var window = app.view.getScene().getWindow();
+        if (!mounted) window.hide();
+        app.view.setState(Map.of("$count", 3, "form", Map.of("f", Map.of("value", 1))));
+        app.load(COUNTER);
+        if (!mounted) app.remount();
+        assertTrue(changes.isEmpty());
+        assertEquals(Map.of("f", Map.of("value", 1.0)), app.view.getState().get("form"));
+        app.load(FORM);
+        ((javafx.scene.control.TextField) app.find("field")).setText("x");
+        app.view.flush();
+        assertEquals(1, changes.size());
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:101
+    @Test @DisplayName("does nothing on commit before mount")
+    void doesNothingOnCommitBeforeMount() throws Exception {
+        app.run(() -> {
+            app.view.getScene().getWindow().hide();
+            app.view.setParseResultListener(ignored -> fail("before mount"));
+            app.load(COUNTER);
+            app.view.setParseResultListener(null);
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:109
+    @Test @DisplayName("commit is keyed: a repeated commit delivers the parse result once")
+    void commitIsKeyedARepeatedCommitDeliversTheParseResultOnce() throws Exception {
+        app.run(() -> {
+            var results = new ArrayList<com.openui.lang.ParseResult>();
+            app.view.setParseResultListener(results::add);
+            app.load(COUNTER);
+            app.view.flush();
+            assertEquals(1, results.size());
+            assertSame(app.view.getParseResult(), results.get(0));
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:120
+    @Test @DisplayName("reads callbacks live")
+    void readsCallbacksLive() throws Exception {
+        app.run(() -> {
+            var results = new ArrayList<com.openui.lang.ParseResult>();
+            app.view.setParseResultListener(ignored -> {});
+            app.load(COUNTER);
+            app.view.setParseResultListener(results::add);
+            app.load(COUNTER + "\n");
+            assertEquals(1, results.size());
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:191
+    @Test @DisplayName("applies state defaults at mount without firing onStateUpdate")
+    void appliesStateDefaultsAtMountWithoutFiringOnstateupdate() throws Exception {
+        app.run(() -> {
+            app.view.setEditListener(ignored -> fail("declared default"));
+            app.load(COUNTER);
+            assertEquals("Count: 0", app.text());
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:625
+    @Test @DisplayName("restored form entries and declared defaults fire no onStateUpdate (react-lang's effect order)")
+    void restoredFormEntriesAndDeclaredDefaultsFireNoOnstateupdateReactLangSEffectOrder() throws Exception {
+        app.run(() -> {
+            restored(true);
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:636
+    @Test @DisplayName("a new initialState on a mounted renderer fires no onStateUpdate")
+    void aNewInitialstateOnAMountedRendererFiresNoOnstateupdate() throws Exception {
+        app.run(() -> {
+            app.view.setEditListener(ignored -> fail("restored state"));
+            app.view.setState(Map.of("$count", 3, "form", Map.of("f", Map.of("value", 1))));
+            app.load(COUNTER);
+            app.view.setState(Map.of("$count", 7, "form", Map.of("f", Map.of("value", 2))));
+            app.load(COUNTER);
+            assertEquals(Map.of("$count", 7.0, "form", Map.of("f", Map.of("value", 2.0))), app.view.getState());
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:781
+    @Test @DisplayName("a render error set before the commit never mixes with the previous frame's errors")
+    void aRenderErrorSetBeforeTheCommitNeverMixesWithThePreviousFrameSErrors() throws Exception {
+        app.run(() -> {
+            var reports = new ArrayList<List<String>>();
+            app.view.getErrors().addListener((javafx.beans.InvalidationListener) ignored ->
+                    reports.add(app.view.getErrors().stream().map(e -> e.getCode().getWire()).toList()));
+            app.load("root = Stack([Nope(\"x\")])");
+            var previous = reports.get(reports.size() - 1);
+            assertFalse(previous.isEmpty());
+            assertFalse(previous.contains("render-error"));
+            app.failText();
+            app.load(COUNTER);
+            for (var report : reports) assertFalse(report.contains("render-error") && previous.stream().anyMatch(report::contains));
+            assertEquals(List.of("render-error"), reports.get(reports.size() - 1));
+        });
+    }
+
+    // runtime/renderer/__tests__/runtime.test.ts:824
+    @Test @DisplayName("restored state and declared defaults fire no onStateUpdate: %s")
+    void restoredStateAndDeclaredDefaultsFireNoOnstateupdateS() throws Exception {
+        app.run(() -> {
+            restored(false);
+            app.view.reset();
+            app.view.flush();
+            restored(true);
+        });
+    }
 }

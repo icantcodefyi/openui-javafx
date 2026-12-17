@@ -1,0 +1,93 @@
+package dev.openuifx;
+
+import com.openui.lang.OpenUIValue;
+import java.net.*;
+import java.util.*;
+import java.util.regex.Pattern;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** A stored assistant message. Context may be JSON or raw text. */
+public record OpenUIMessage(String content, OpenUIValue context, Map<String, String> attributes, boolean end) {
+    private static final String PREFIX = "]]>openui:";
+    private static final Pattern MARKER = Pattern.compile("]]>openui:([a-z]+)(?:\\?(.*))?");
+    private static final Pattern CUT = Pattern.compile("[^\\n](]]>[a-z:]*)$");
+
+    public OpenUIMessage {
+        attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
+    }
+
+    /** Writes the message with form-encoded attributes. */
+    public String encode() {
+        var query = new StringJoiner("&", "?", "").setEmptyValue("");
+        attributes.forEach((k,v) -> query.add(URLEncoder.encode(k, UTF_8) + "=" + URLEncoder.encode(v, UTF_8)));
+        String out = PREFIX + "content" + query + "\n" + content;
+        if (context != null && !context.isNull())
+            out += "\n" + PREFIX + "context\n" + (context.stringOrNull() != null ? context.stringOrNull() : context.toJson());
+        return end ? out + "\n" + PREFIX + "end" : out;
+    }
+
+    private static String decode(String s) {
+        try { return URLDecoder.decode(s, UTF_8); }
+        catch (IllegalArgumentException e) { return s; }
+    }
+
+    /** Decodes the latest attempt, withholding incomplete marker lines while streaming. */
+    public static OpenUIMessage parse(String raw, boolean streaming) {
+        if (!raw.contains("]]>")) {
+            int newline = raw.lastIndexOf('\n');
+            String last = raw.substring(newline + 1);
+            boolean held = streaming && !last.isEmpty() && PREFIX.startsWith(last);
+            String content = held ? raw.substring(0, Math.max(0, newline)).replaceFirst("\\r$", "") : raw;
+            return new OpenUIMessage(content, null, Map.of(), false);
+        }
+        String text = raw.replaceAll("([^\\n])(?=]]>openui:content(?:\\?|\\r?\\n|$))", "$1\n");
+        var cut = CUT.matcher(text);
+        if (streaming && cut.find() && (PREFIX + "content").startsWith(cut.group(1)))
+            text = text.substring(0, cut.start(1));
+        String[] lines = text.split("\n", -1);
+        String last = lines[lines.length - 1];
+        boolean held = streaming && !last.isEmpty() && (last.startsWith(PREFIX) || PREFIX.startsWith(last));
+        int size = lines.length - (held ? 1 : 0);
+        var attrs = new LinkedHashMap<String, String>();
+        List<String> body = new ArrayList<>(), content = body, context = null;
+        boolean end = false;
+        for (int i = 0; i < size; i++) {
+            var marker = MARKER.matcher(lines[i].replaceFirst("\\r$", ""));
+            if (!marker.matches()) {
+                body.add(lines[i]);
+                continue;
+            }
+            close(body);
+            if ("end".equals(marker.group(1))) {
+                end = true;
+                if (i == size - 2 && lines[i + 1].isEmpty()) break;
+                continue;
+            }
+            body = new ArrayList<>();
+            if ("context".equals(marker.group(1))) context = body;
+            if ("content".equals(marker.group(1))) {
+                content = body;
+                context = null;
+                end = false;
+                attrs.clear();
+                for (String pair : Objects.toString(marker.group(2), "").split("&")) {
+                    var kv = pair.split("=", 2);
+                    if (!kv[0].isEmpty()) attrs.put(decode(kv[0]), kv.length == 1 ? "" : decode(kv[1]));
+                }
+            }
+        }
+        if (held) close(body);
+        OpenUIValue data = null;
+        if (context != null) {
+            String json = String.join("\n", context);
+            try { data = OpenUIValue.Companion.fromJson(json); }
+            catch (Exception ex) { data = OpenUIValue.Companion.of(json); }
+        }
+        return new OpenUIMessage(String.join("\n", content), data, attrs, end);
+    }
+
+    private static void close(List<String> lines) {
+        int i = lines.size() - 1;
+        if (i >= 0) lines.set(i, lines.get(i).replaceFirst("\\r$", ""));
+    }
+}
