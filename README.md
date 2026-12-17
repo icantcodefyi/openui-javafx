@@ -90,12 +90,12 @@ The [streaming example test](openui-fx-components/src/test/java/dev/openuifx/com
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux with Xvfb installed. The core tests use Monocle. Component snapshots use the desktop toolkit.
 
-The local build passed **298 tests** with no failures (plus 1 live Monid integration test that runs when `MONID_API_KEY` is set, for **299 passed** and 0 skipped). The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
+The local build passed **302 tests** with no failures. One more live Monid integration test runs when `MONID_API_KEY` is set, for **303**. The [CI workflow](.github/workflows/ci.yml) sums the JUnit XML files under `*/build/test-results/test/` and publishes the reports.
 
 | Module | Passed | What the tests exercise |
 | --- | ---: | --- |
 | `openui-fx` | 176 | 59 Level 1 cases, 12 Level 2 cases, 61 streaming tests, 1 prefix equivalence test, 11 runtime tests and a 32-test streaming torture suite (every byte-boundary split of all seven demos, fenced and truncated model output, a 5,000-row table, typing and tab selection mid-stream, concurrent pushes) |
-| `openui-fx-components` | 102 | 82 render samples, 2 registry and resource checks, 9 behavior tests, 5 accessibility checks and 4 visual and font checks |
+| `openui-fx-components` | 106 | 82 render samples, 2 registry and resource checks, 13 behavior tests, 5 accessibility checks and 4 visual and font checks |
 | `openui-fx-monid` | 6 | Request shape, auth header, error mapping, caching, output normalization and prompt snippet (+1 live integration test when `MONID_API_KEY` is set) |
 | `examples` | 13 | Playground demos, offline Monid replay with live subreddit switching, Live Monid wiring, gallery, transport and SSE client |
 | `examples-hello` | 1 | The 40-line hello app renders without placeholders |
