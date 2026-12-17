@@ -14,6 +14,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -55,6 +56,65 @@ class RenderBoundaryTest {
             assertSame(first, find(view, n -> n instanceof Label l && "leaf".equals(l.getText())));
             assertTrue(count(view, n -> true) <= 4 * Reconciler.NODE_BUDGET);
         });
+    }
+
+    @Test
+    @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void sharedEmptySubtreesStayLinearPerFrame() throws Exception {
+        // Each level references the next twice and the bottom is empty: 2^40 occurrences,
+        // 41 distinct elements. Every per-frame walk must visit each shared value once.
+        int depth = 40;
+        StringBuilder src = new StringBuilder("root = Stack([n0])\n");
+        for (int i = 0; i < depth; i++) src.append("n").append(i).append(" = Stack([n").append(i + 1)
+                .append(", n").append(i + 1).append("])\n");
+        src.append("n").append(depth).append(" = Stack([])\n");
+
+        long elapsed = fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            long start = System.nanoTime();
+            view.setText(src.toString());
+            view.flush();
+            view.setText(src + "\n");
+            view.flush();
+            long took = System.nanoTime() - start;
+            assertFalse(view.hasContent(), "Only empty containers");
+            assertTrue(view.getUnresolvedReferences().isEmpty(), view.getUnresolvedReferences()::toString);
+            return took;
+        });
+        assertTrue(elapsed < 1_000_000_000L, "two frames took " + elapsed / 1_000_000 + " ms");
+    }
+
+    @Test
+    @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void sharedDataSubtreesConvertOncePerValue() throws Exception {
+        // State, query status and element arrays all convert language values for Java callers.
+        int depth = 40;
+        StringBuilder src = new StringBuilder("""
+                $s = d0
+                root = Stack(e0)
+                """);
+        for (int i = 0; i < depth; i++) {
+            src.append("d").append(i).append(" = [d").append(i + 1).append(", d").append(i + 1).append("]\n");
+            src.append("e").append(i).append(" = [e").append(i + 1).append(", e").append(i + 1).append("]\n");
+        }
+        src.append("d").append(depth).append(" = []\n");
+        src.append("e").append(depth).append(" = [TextContent(\"leaf\")]\n");
+
+        long elapsed = fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            long start = System.nanoTime();
+            view.setText(src.toString());
+            view.flush();
+            Object state = view.getState().get("$s");
+            view.getQueryStatus();
+            long took = System.nanoTime() - start;
+            // A shared value converts to one shared, immutable Java value.
+            var outer = assertInstanceOf(List.class, state);
+            assertSame(outer.get(0), outer.get(1));
+            assertTrue(count(view, n -> n instanceof Label l && "leaf".equals(l.getText())) <= Reconciler.NODE_BUDGET);
+            return took;
+        });
+        assertTrue(elapsed < 1_000_000_000L, "frame and conversions took " + elapsed / 1_000_000 + " ms");
     }
 
     @Test

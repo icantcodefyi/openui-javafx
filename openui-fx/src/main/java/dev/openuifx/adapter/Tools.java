@@ -9,6 +9,7 @@ import javafx.util.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import static dev.openuifx.adapter.Values.*;
 
@@ -33,6 +34,8 @@ final class Tools {
     private final Map<String, Request> queries = new LinkedHashMap<>();
     final Map<String, OpenUIValue> data = new HashMap<>();
     final Map<String, MutationResult> mutations = new HashMap<>();
+    // What each mutation statement runs, as Session.target describes it. A change voids its result.
+    private final Map<String, String> definitions = new HashMap<>();
     final Map<String, OpenUIError> errors = new LinkedHashMap<>();
     private ToolProvider provider;
     private boolean polling = true;
@@ -51,6 +54,7 @@ final class Tools {
         queries.values().forEach(Request::stop);
         queries.clear();
         mutations.clear();
+        definitions.clear();
         errors.clear();
         data.clear();
     }
@@ -134,9 +138,17 @@ final class Tools {
         for (var m : program.getMutationStatements()) {
             String id = m.getStatementId();
             mutationIds.add(id);
-            mutations.putIfAbsent(id, new MutationResult(MutationResult.Status.Idle, NIL, NIL));
+            String target = session.target(id);
+            String previous = definitions.put(id, target);
+            // A redefined mutation has not run yet. Whatever its old definition returned, or
+            // still returns, belongs to an operation the program no longer describes.
+            if (previous != null && !previous.equals(target)) {
+                mutations.put(id, idle());
+                errors.remove(id);
+            } else mutations.putIfAbsent(id, idle());
         }
         mutations.keySet().retainAll(mutationIds);
+        definitions.keySet().retainAll(mutationIds);
         active.addAll(mutationIds);
         errors.keySet().retainAll(active);
     }
@@ -209,11 +221,14 @@ final class Tools {
         });
     }
 
+    private static MutationResult idle() { return new MutationResult(MutationResult.Status.Idle, NIL, NIL); }
+
     /**
-     * Run a mutation. onSuccess continues the action sequence. onRemoved reports a
-     * completion whose statement a patch removed in the meantime. A reset drops both.
+     * Run a mutation whose current target is {@code target}. onSuccess continues the action
+     * sequence. onStale receives why a completion was discarded: a patch removed or redefined
+     * the statement in the meantime. A reset drops both.
      */
-    void mutate(String id, Runnable onSuccess, Runnable onRemoved) {
+    void mutate(String id, String target, Runnable onSuccess, Consumer<String> onStale) {
         var previous = mutations.get(id);
         if (previous != null && previous.getStatus() == MutationResult.Status.Loading) return;
         var program = session.result();
@@ -222,11 +237,14 @@ final class Tools {
             var node = program.toMutationNode(m, session.context());
             var loading = new MutationResult(MutationResult.Status.Loading, NIL, NIL);
             mutations.put(id, loading);
+            definitions.put(id, target);
             errors.remove(id);
             session.changed();
             call(id, node.getToolName(), node.getArgs(), OpenUIErrorSource.Mutation, (value, failure) -> {
-                if (mutations.get(id) != loading) {
-                    onRemoved.run();
+                String now = session.target(id);
+                if (mutations.get(id) != loading || !target.equals(now)) {
+                    if (mutations.get(id) == loading) mutations.put(id, idle());
+                    onStale.accept(now == null ? "removed" : "redefined");
                     return;
                 }
                 if (failure == null) {

@@ -26,6 +26,10 @@ public final class Session {
     // suspended action sequence survives edits to unrelated statements.
     private long epoch;
     private List<String> unresolved = List.of();
+    private List<String> cyclic = List.of();
+    private List<OpenUIError> cycleErrors = List.of();
+    private ParseResult parsed;
+    private Definitions definitions;
     private boolean content;
     private Program program;
     private Reconciler reconciler;
@@ -72,6 +76,8 @@ public final class Session {
     public List<OpenUIError> errors() { return streaming() ? List.of() : List.copyOf(errors); }
     /** Sorted names the program references without defining, as of the last render. */
     public List<String> unresolved() { return unresolved; }
+    /** Sorted names that are defined but cannot resolve because they reach themselves, as of the last render. */
+    public List<String> cyclic() { return cyclic; }
     /** Whether the last render produced at least one element that shows something. */
     public boolean hasContent() { return content; }
     /** Whether the parser reported the current program as incomplete. */
@@ -95,18 +101,67 @@ public final class Session {
         var result = result();
         if (result == null) {
             unresolved = List.of();
+            cyclic = List.of();
             content = false;
             return null;
         }
         errors.addAll(result.getMeta().getErrors());
         store.initialize(result.getStateDeclarations(), EMPTY);
         var element = result.evaluateRoot(context());
-        unresolved = result.getMeta().getUnresolved().stream().sorted().toList();
+        references(result.getMeta().getUnresolved());
+        errors.addAll(cycleErrors);
         content = Content.shows(element, library);
         if (!streaming()) tools.sync();
         errors.addAll(tools.errors.values());
         errors.addAll(actionErrors);
         return reconciler.reconcile(element == null ? null : Values.node(element, "root", library));
+    }
+
+    /**
+     * The parser reports a name that closes a reference cycle as unresolved, although it is
+     * defined. Once the text is complete, report such names as a cycle instead. While streaming,
+     * a name may still be defined later, so every reported name stays unresolved until the end.
+     */
+    private void references(List<String> reported) {
+        cyclic = List.of();
+        cycleErrors = List.of();
+        if (reported.isEmpty() || streaming()) {
+            unresolved = reported.stream().sorted().toList();
+            return;
+        }
+        var members = new TreeSet<String>();
+        var problems = new ArrayList<OpenUIError>();
+        for (var cycle : definitions().cycles(reported)) {
+            members.addAll(cycle);
+            problems.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
+                    "Reference cycle: " + String.join(" → ", cycle), cycle.get(0), null, null, null,
+                    "Each of these statements needs itself to resolve, so none renders. Break the cycle.", null));
+        }
+        unresolved = reported.stream().filter(name -> !members.contains(name)).sorted().toList();
+        cyclic = List.copyOf(members);
+        cycleErrors = List.copyOf(problems);
+    }
+
+    /** Statements of the current text, read once per parse. */
+    Definitions definitions() {
+        if (parsed != result()) {
+            parsed = result();
+            definitions = Definitions.of(program.text());
+        }
+        return definitions;
+    }
+
+    /**
+     * What {@code @Run(id)} names in the current program: the kind of statement and its source,
+     * ignoring layout and comments. Null when id names no query or mutation. Only a change to the
+     * program changes it, so a sequence that sets state its tool reads still runs that tool.
+     */
+    String target(String id) {
+        var result = result();
+        if (result == null) return null;
+        String kind = result.getMutationStatements().stream().anyMatch(m -> m.getStatementId().equals(id)) ? "mutation"
+                : result.getQueryStatements().stream().anyMatch(q -> q.getStatementId().equals(id)) ? "query" : null;
+        return kind == null ? null : kind + "\n" + definitions().source(id);
     }
 
     void renderError(UINode ui, Exception error) {
@@ -140,11 +195,21 @@ public final class Session {
             changed();
             return;
         }
-        run(steps, 0, fields, null);
+        // Capture what each @Run names now. A patch while a mutation runs may redefine a later
+        // target, and the sequence must not run a different operation in its place.
+        var targets = new HashMap<String, String>();
+        for (var step : steps) if (step instanceof ActionStep.Run run) targets.putIfAbsent(run.getStatementId(),
+                target(run.getStatementId()));
+        run(steps, 0, fields, null, targets);
     }
 
-    /** §6.3: steps run in order, and a mutation suspends the rest until it succeeds. */
-    private void run(List<ActionStep> steps, int start, Fields fields, String awaited) {
+    /**
+     * §6.3: steps run in order, and a mutation suspends the rest until it succeeds.
+     * A target that a patch removed or redefined since the sequence started is skipped with a
+     * diagnostic and the steps after it still run. A running mutation that a patch removed or
+     * redefined discards its result and ends the sequence, also with a diagnostic.
+     */
+    private void run(List<ActionStep> steps, int start, Fields fields, String awaited, Map<String, String> targets) {
         for (int i = start; i < steps.size(); i++) {
             var step = steps.get(i);
             if (step instanceof ActionStep.SetState set) {
@@ -153,24 +218,31 @@ public final class Session {
                 for (String name : reset.getTargets())
                     write(name, Objects.requireNonNullElse(result().getStateDeclarations().get(name), NIL), true);
             } else if (step instanceof ActionStep.Run run) {
-                // Resolve the target against the current program. A patch may have
-                // removed it while an earlier mutation in this sequence was running.
+                // Resolve the target against the current program. A patch may have removed or
+                // redefined it while an earlier mutation in this sequence was running.
                 String id = run.getStatementId();
-                var current = result();
-                if (current.getMutationStatements().stream().anyMatch(m -> m.getStatementId().equals(id))) {
+                String now = target(id);
+                if (now == null) {
+                    skipped(id, "no longer exists", 1, awaited);
+                    continue;
+                }
+                String then = targets.get(id);
+                if (!now.equals(then)) {
+                    skipped(id, then == null ? "was defined after the action started"
+                            : !kind(then).equals(kind(now)) ? "now names a " + kind(now) + ", not the " + kind(then) + " it named"
+                            : "was redefined after the action started", 1, awaited);
+                    continue;
+                }
+                if (kind(now).equals("mutation")) {
                     int next = i + 1;
                     long started = epoch;
-                    tools.mutate(id, () -> {
-                        if (epoch == started) run(steps, next, fields, id);
-                    }, () -> {
-                        if (epoch == started) skipped(id, "removed while it was running",
+                    tools.mutate(id, now, () -> {
+                        if (epoch == started) run(steps, next, fields, id, targets);
+                    }, reason -> {
+                        if (epoch == started) skipped(id, reason + " while it was running",
                                 steps.size() - next, id);
                     });
                     return;
-                }
-                if (current.getQueryStatements().stream().noneMatch(q -> q.getStatementId().equals(id))) {
-                    skipped(id, "no longer exists", 1, awaited);
-                    continue;
                 }
                 tools.invalidate(id);
                 changed();
@@ -185,6 +257,8 @@ public final class Session {
             }
         }
     }
+
+    private static String kind(String target) { return target.substring(0, target.indexOf('\n')); }
 
     private void skipped(String id, String reason, int count, String awaited) {
         String message = "@Run(" + id + ") " + reason + "; " + (count == 0 ? "its result was discarded"
