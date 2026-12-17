@@ -13,31 +13,31 @@ import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-final class FxHarness implements AutoCloseable {
+public final class FxHarness implements AutoCloseable {
     static {
         Platform.startup(() -> {});
         Platform.setImplicitExit(false);
     }
 
-    static <T> T fx(Callable<T> operation) throws Exception {
+    public static <T> T fx(Callable<T> operation) throws Exception {
         var task = new FutureTask<>(operation);
         Platform.runLater(task);
         return task.get(10, TimeUnit.SECONDS);
     }
 
-    static void fx(Runnable operation) throws Exception {
+    public static void fx(Runnable operation) throws Exception {
         fx(() -> { operation.run(); return null; });
     }
 
-    final List<Map<String, Object>> events = new ArrayList<>();
-    final List<Map<String, Object>> calls = new ArrayList<>();
-    final Map<String, Object> responses = new HashMap<>();
-    final ComponentRegistry registry = new ComponentRegistry();
-    final OpenUIView view;
-    final Stage stage = new Stage();
+    public final List<Map<String, Object>> events = new ArrayList<>();
+    public final List<Map<String, Object>> calls = new ArrayList<>();
+    public final Map<String, Object> responses = new HashMap<>();
+    public final ComponentRegistry registry = new ComponentRegistry();
+    public final OpenUIView view;
+    public final Stage stage = new Stage();
     int frames;
 
-    FxHarness() {
+    public FxHarness() {
         registry.register("Stack", new Box()).register("Card", new Box()).register("Form", new Box())
                 .register("Input", new Input()).register("Button", new Click())
                 .register("Text", new Text()).register("Metric", new Text());
@@ -61,23 +61,23 @@ final class FxHarness implements AutoCloseable {
         stage.show();
     }
 
-    void load(String text) {
+    public void load(String text) {
         view.setText(text);
         view.flush();
     }
 
-    Node find(String statement) {
+    public Node find(String statement) {
         Node node = view.lookup("#" + statement);
         assertNotNull(node, () -> "Missing " + statement + " " + view.getErrors());
         assertSame(stage.getScene(), node.getScene());
         return node;
     }
 
-    void click(String id) { ((Button) find(id)).fire(); }
-    void type(String id, String text) { ((TextField) find(id)).setText(text); }
+    public void click(String id) { ((Button) find(id)).fire(); }
+    public void type(String id, String text) { ((TextField) find(id)).setText(text); }
 
     /** Drain already-completed mock tool callbacks and their subsequent render. */
-    void settle() throws Exception {
+    public void settle() throws Exception {
         fx(view::flush);
         fx(view::flush);
     }
