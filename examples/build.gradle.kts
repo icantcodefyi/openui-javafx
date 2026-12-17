@@ -13,7 +13,13 @@ dependencies {
 }
 val headless = providers.gradleProperty("monocle").isPresent
 val headlessArgs = listOf("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // DocSnippetsTest compares code blocks in the guides with the files they show.
+    systemProperty("repoRoot", rootProject.projectDir.absolutePath)
+    inputs.files(fileTree(rootProject.file("docs")) { include("*.md") })
+    inputs.dir(rootProject.file("examples-hello")).withPropertyName("helloProject")
+}
 application { mainClass.set("dev.openuifx.examples.Playground") }
 
 tasks.register<JavaExec>("screenshots") {

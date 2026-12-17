@@ -18,7 +18,9 @@ subprojects {
         }
         tasks.withType<Javadoc>().configureEach {
             options.encoding = "UTF-8"
+            // Javadoc warnings fail the build. Modules can widen the lint, as openui-fx does.
             (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
+            (options as StandardJavadocDocletOptions).addBooleanOption("Werror", true)
         }
         extensions.configure<PublishingExtension> {
             publications.create<MavenPublication>("mavenJava") {

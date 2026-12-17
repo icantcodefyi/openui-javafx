@@ -3,11 +3,25 @@ package dev.openuifx;
 import com.openui.lang.*;
 import java.util.*;
 
-/** Converts compact rules to the same representation as structured form rules. */
+/**
+ * Converts compact rules such as {@code ["required", "minLength:3"]} to the same form as
+ * structured rules such as {@code {required: true, minLength: 3}}.
+ *
+ * <pre>{@code
+ * List<ParsedRule> rules = ValidationRules.parse(List.of("required", "max:10"));
+ * }</pre>
+ */
 public final class ValidationRules {
     private ValidationRules() {}
 
-    /** Parses a list of strings, ignoring non-string entries. Only the first colon separates the argument. */
+    /**
+     * Parses a list of strings, ignoring other entries. Only the first colon separates a rule
+     * from its argument. Numeric arguments of {@code min}, {@code max}, {@code minLength} and
+     * {@code maxLength} become numbers.
+     *
+     * @param rules a {@code List}, an array or an {@code OpenUIArray}
+     * @return the parsed rules, empty for any other input
+     */
     public static List<ParsedRule> parse(Object rules) {
         if (rules instanceof OpenUIArray array)
             return parse(array.getItems().stream().map(OpenUIValue::stringOrNull).toList());

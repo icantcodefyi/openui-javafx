@@ -5,50 +5,114 @@ import java.util.*;
 import java.util.stream.Collectors;
 import static dev.openuifx.SpecValues.*;
 
-/** Immutable OpenUI library definition shared by the prompt generator and parser.
- * Register the corresponding JavaFX renderers separately in ComponentRegistry. */
+/**
+ * An immutable library definition, shared by the system prompt and the parser. Extend the
+ * standard spec to add a component, then build the view from the same spec. Register the
+ * component's renderer separately in a {@code ComponentRegistry}.
+ *
+ * <pre>{@code
+ * LibrarySpec spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
+ *         .add("Rating", ratingSchema, "Card.children")
+ *         .build();
+ * String systemPrompt = spec.prompt();
+ * OpenUIView view = new OpenUIView(spec.library(), registry);
+ * }</pre>
+ */
 public final class LibrarySpec {
     private final OpenUIObject spec;
 
-    /** Imports a generated spec, retaining signatures, groups and parser metadata. */
+    /**
+     * Imports a generated spec, keeping signatures, groups and parser metadata.
+     *
+     * @param spec the wire spec object
+     */
     public LibrarySpec(OpenUIObject spec) {
         this.spec = Objects.requireNonNull(spec);
     }
 
-    /** Reads a JSON spec such as StandardLibrary.spec(). */
+    /**
+     * Reads a JSON spec such as {@code StandardLibrary.spec()}.
+     *
+     * @param json the spec JSON
+     * @return the spec
+     */
     public static LibrarySpec fromJson(String json) {
         return new LibrarySpec((OpenUIObject) OpenUIValue.Companion.fromJson(json));
     }
 
-    /** Starts a library with a named root. Add its definition before building. */
+    /**
+     * Starts a new library. Add the root component's definition before building.
+     *
+     * @param root name of the root component
+     * @return a builder
+     */
     public static Builder builder(String root) {
         return new Builder(object(Map.of("root", root)));
     }
 
-    /** Starts an independent revision. A derived library has no id unless explicitly assigned. */
+    /**
+     * Starts a derived library. This spec stays unchanged. The derived one has no id unless
+     * you set one.
+     *
+     * @return a builder seeded with this spec
+     */
     public Builder extend() { return new Builder(with(spec, "id", null)); }
 
-    /** Returns the complete wire spec. */
+    /**
+     * Returns the complete wire spec. Call {@code toJson()} on it to store the definition.
+     *
+     * @return the spec object
+     */
     public OpenUIObject toSpec() { return spec; }
 
-    /** Returns the JSON schema with named definitions and references. */
+    /**
+     * Returns the JSON Schema with named definitions and references.
+     *
+     * @return the schema object
+     */
     public OpenUIObject schema() { return obj(spec, "schema"); }
 
-    /** Compiles the spec for a view. For custom function implementations use Library.Companion.fromSpec. */
+    /**
+     * Compiles the spec for a view. For custom function implementations, use
+     * {@code Library.Companion.fromSpec} instead.
+     *
+     * @return the parser library
+     */
     public Library library() { return Library.Companion.fromSpec(spec, Map.of()); }
 
-    /** Generates a self-hosted system prompt. */
+    /**
+     * Generates a system prompt for a model you host.
+     *
+     * @return the prompt text
+     */
     public String prompt() { return prompt(Map.of()); }
 
-    /** Accepts lang-core flags, preamble, examples, additionalRules and lists of tool names. */
+    /**
+     * Generates a system prompt with options.
+     *
+     * @param options lang-core flags such as {@code bindings} and {@code toolCalls}, and
+     *                {@code preamble}, {@code examples}, {@code additionalRules} and tool name lists
+     * @return the prompt text
+     */
     public String prompt(Map<String, ?> options) { return Prompts.local(spec, object(options)); }
 
-    /** Encodes the Cloud request config and optional instructions. A null library selects built-in chat. */
+    /**
+     * Encodes the request config for OpenUI Cloud.
+     *
+     * @param library      the library, or {@code null} for the built-in chat library
+     * @param options      the same options as {@link #prompt(Map)}
+     * @param instructions extra instructions, or {@code null}
+     * @return the encoded config
+     */
     public static String cloudPrompt(LibrarySpec library, Map<String, ?> options, String instructions) {
         return Prompts.cloud(library == null ? null : library.spec, object(options), instructions);
     }
 
-    /** Builds from ordered JSON Schema property definitions. Slots are component unions. */
+    /**
+     * Builds a library from JSON Schema definitions. Property order is argument order.
+     * A slot is a union of component references in {@code anyOf}, optionally under
+     * {@code items}.
+     */
     public static final class Builder {
         private static final OpenUIObject ACTION_DEFS = (OpenUIObject) OpenUIValue.Companion.fromJson(
                 StandardLibrary.resource("action-definitions.json"));
@@ -71,10 +135,24 @@ public final class LibrarySpec {
             groups = new ArrayList<>(items(base, "componentGroups"));
         }
 
-        /** Sets a public version identifier. */
+        /**
+         * Sets a public version identifier.
+         *
+         * @param id the identifier
+         * @return this builder
+         */
         public Builder id(String id) { this.id = id; return this; }
 
-        /** Adds a JSON Schema object, optionally inserting it into Parent or Parent.prop slots. */
+        /**
+         * Adds a component and allows it in the given slots.
+         *
+         * @param name       component name
+         * @param definition JSON Schema object with ordered {@code properties}
+         * @param targets    slots such as {@code "Card.children"}, or {@code "Card"} when the
+         *                   parent has one slot
+         * @return this builder
+         * @throws IllegalArgumentException if the name exists; use {@link #override}
+         */
         public Builder add(String name, OpenUIObject definition, String... targets) {
             if (components.putIfAbsent(name, definition) != null)
                 throw new IllegalArgumentException("Component \"" + name + "\" already exists. Use override.");
@@ -82,7 +160,13 @@ public final class LibrarySpec {
             return this;
         }
 
-        /** Replaces a definition. All references resolve by name. */
+        /**
+         * Replaces a definition. References to it resolve by name.
+         *
+         * @param name       existing component name
+         * @param definition the new JSON Schema object
+         * @return this builder
+         */
         public Builder override(String name, OpenUIObject definition) {
             if (!components.containsKey(name)) throw new IllegalArgumentException("Cannot override \"" + name + "\"");
             if (!overridden.add(name)) throw new IllegalArgumentException(name + " is overridden twice");
@@ -90,19 +174,41 @@ public final class LibrarySpec {
             return this;
         }
 
-        /** Removes components from unions and groups at build time. */
+        /**
+         * Removes components from every union and group when the library is built.
+         *
+         * @param names component names
+         * @return this builder
+         */
         public Builder remove(String... names) { removed.addAll(List.of(names)); return this; }
 
-        /** Adds a prompt group with name, components and optional notes. */
+        /**
+         * Adds a prompt group.
+         *
+         * @param group object with {@code name}, {@code components} and optional {@code notes}
+         * @return this builder
+         */
         public Builder group(OpenUIObject group) { groups.add(group); return this; }
 
-        /** Declares a function with params, description and optional returns schemas. */
+        /**
+         * Declares a function the model may call in expressions.
+         *
+         * @param name function name
+         * @param call object with {@code params}, {@code description} and optional {@code returns}
+         * @return this builder
+         */
         public Builder function(String name, OpenUIObject call) {
             if (functions.putIfAbsent(name, call) != null) collision("Function", name);
             return this;
         }
 
-        /** Declares an action with params and description. */
+        /**
+         * Declares a custom action step. The view sends it to {@code setActionHandler(name, ...)}.
+         *
+         * @param name action name
+         * @param call object with {@code params} and {@code description}
+         * @return this builder
+         */
         public Builder action(String name, OpenUIObject call) {
             if (actions.putIfAbsent(name, call) != null) collision("Action", name);
             return this;
@@ -112,7 +218,12 @@ public final class LibrarySpec {
             throw new IllegalArgumentException(kind + " \"" + name + "\" collides with another call or component");
         }
 
-        /** Validates names and applies all slot changes together, including recursive references. */
+        /**
+         * Validates names and applies all slot changes together, including recursive references.
+         *
+         * @return the new spec
+         * @throws IllegalArgumentException if a slot target does not exist or loses its only type
+         */
         public LibrarySpec build() {
             String root = str(base, "root");
             var schema = obj(base, "schema");
@@ -249,8 +360,13 @@ public final class LibrarySpec {
             var props = obj(def, "properties");
             var required = strings(def, "required");
             var args = new StringJoiner(", ", name + "(", ")");
-            for (String key : props.getKeys())
-                args.add(key + (required.contains(key) ? ": " : "?: ") + type(obj(props, key)));
+            for (String key : props.getKeys()) {
+                var prop = obj(props, key);
+                // Same marker as lang-core: a bindable prop accepts a $variable for two-way binding.
+                String type = OpenUIValue.Companion.of(true).equals(prop.get("x-openui-binding"))
+                        ? "$binding<" + type(prop) + ">" : type(prop);
+                args.add(key + (required.contains(key) ? ": " : "?: ") + type);
+            }
             return args.toString();
         }
 

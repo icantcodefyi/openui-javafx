@@ -1,11 +1,18 @@
 package dev.openuifx.api;
 
 /**
- * One evaluated component instance, as handed to a renderer.
+ * One evaluated component call, as a renderer receives it.
  *
- * @param type  component name, e.g. "Card"
- * @param key   stable identity across streaming updates (statement id + path); the reconciler
- *              reuses the existing JavaFX node when type and key match
- * @param props evaluated props, in the library's positional order
+ * <pre>{@code
+ * public boolean update(Node existing, UINode node, RenderContext ctx) {
+ *     String title = node.props().string("title");
+ *     ...
+ * }
+ * }</pre>
+ *
+ * @param type  component name, such as {@code "Card"}
+ * @param key   identity across frames, built from the statement name and the path from the
+ *              root. The reconciler reuses a node while its type and key stay the same.
+ * @param props evaluated arguments, in the library's positional order
  */
 public record UINode(String type, String key, Props props) {}

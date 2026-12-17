@@ -6,17 +6,42 @@ import java.util.*;
 import java.util.regex.Pattern;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** A stored assistant message. Context may be JSON or raw text. */
+/**
+ * A stored assistant message in the OpenUI envelope: the program, optional context and
+ * attributes, framed by {@code ]]>openui:} marker lines.
+ *
+ * <pre>{@code
+ * OpenUIMessage message = OpenUIMessage.parse(stored, false);
+ * view.setText(message.content());
+ * }</pre>
+ *
+ * @param content    the program text
+ * @param context    JSON context, a raw string if it was not JSON, or {@code null}
+ * @param attributes attributes from the content marker line, in order
+ * @param end        {@code true} if the message carried an end marker
+ */
 public record OpenUIMessage(String content, OpenUIValue context, Map<String, String> attributes, boolean end) {
     private static final String PREFIX = "]]>openui:";
     private static final Pattern MARKER = Pattern.compile("]]>openui:([a-z]+)(?:\\?(.*))?");
     private static final Pattern CUT = Pattern.compile("[^\\n](]]>[a-z:]*)$");
 
+    /**
+     * Creates a message. The attributes are copied.
+     *
+     * @param content    the program text
+     * @param context    context value, or {@code null}
+     * @param attributes attributes to encode
+     * @param end        whether to write an end marker
+     */
     public OpenUIMessage {
         attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
     }
 
-    /** Writes the message with form-encoded attributes. */
+    /**
+     * Writes the message with form-encoded attributes.
+     *
+     * @return the envelope text
+     */
     public String encode() {
         var query = new StringJoiner("&", "?", "").setEmptyValue("");
         attributes.forEach((k,v) -> query.add(URLEncoder.encode(k, UTF_8) + "=" + URLEncoder.encode(v, UTF_8)));
@@ -31,7 +56,14 @@ public record OpenUIMessage(String content, OpenUIValue context, Map<String, Str
         catch (IllegalArgumentException e) { return s; }
     }
 
-    /** Decodes the latest attempt, withholding incomplete marker lines while streaming. */
+    /**
+     * Decodes the latest attempt in a stored or streaming message. While streaming, a marker
+     * line that may still be incomplete is held back.
+     *
+     * @param raw       the whole message so far
+     * @param streaming {@code true} if more text may follow
+     * @return the decoded message; plain text without markers becomes its content
+     */
     public static OpenUIMessage parse(String raw, boolean streaming) {
         if (!raw.contains("]]>")) {
             int newline = raw.lastIndexOf('\n');

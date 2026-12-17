@@ -1,7 +1,20 @@
 package dev.openuifx.api;
 
-/** Opaque handle to an evaluated action plan (@ToAssistant, @Set, @Run, Action([...]) ...). Run it via RenderContext.dispatch. */
+/**
+ * Handle to an evaluated action, such as {@code @ToAssistant("Book it")}, {@code @Set(...)}
+ * or {@code Action([...])}. Renderers receive it from {@link Props#action(String)} and run
+ * it with {@link RenderContext#dispatch(ActionRef)}.
+ *
+ * <pre>{@code
+ * ActionRef action = node.props().action("action");
+ * button.setOnAction(e -> { if (action != null) ctx.dispatch(action); });
+ * }</pre>
+ */
 public interface ActionRef {
-    /** Human-readable summary for debugging, e.g. "ToAssistant(\"Book it\")". */
+    /**
+     * Returns a short summary for debugging.
+     *
+     * @return text such as {@code ToAssistant("Book it")}
+     */
     String describe();
 }
