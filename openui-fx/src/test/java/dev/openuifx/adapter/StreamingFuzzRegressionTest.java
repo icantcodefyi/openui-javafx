@@ -637,4 +637,19 @@ class StreamingFuzzRegressionTest {
                 type(3, 1, 13, "12.5"),
                 finish());
     }
+
+    /**
+     * The draft check wanted the typed "012.5" in a number cell after the user left it. The cell
+     * shows 12.5 then, as react-ui does (seeds 8001407, 8001755 and 8002009).
+     */
+    @Test void leftNumberCellMayShowItsNumber() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([EditableTable(\"t\", [{type: \"number\", key: \"n\", header: \"N\"}], [{id: \"r1\", values: [0]}]), Input(\"x\")])\n"),
+                flush(),
+                type(0, 1, 0, "12.5"),
+                focus(1),
+                flush(),
+                finish(),
+                flush());
+    }
 }

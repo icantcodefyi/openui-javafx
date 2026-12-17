@@ -650,7 +650,8 @@ final class FuzzRunner {
                             && (Object) rendered.get(node).props().string("name") instanceof String name
                             && !name.startsWith(e.path.get(e.path.size() - 1))) node = null;
                     // While a binding name streams the control shows that binding, and the draft waits for the name.
-                    if (node != null && !bindingOpen && !node.getText().equals(e.typed) && covers(actual, e.value)) {
+                    if (node != null && !bindingOpen && !node.getText().equals(e.typed) && covers(actual, e.value)
+                            && !numberShown(node, e.typed)) {
                         fail(DRAFT, "control for " + e.path + " shows " + FuzzStep.quote(node.getText())
                                 + " instead of the typed " + FuzzStep.quote(e.typed));
                         return;
@@ -809,6 +810,20 @@ final class FuzzRunner {
             if (drafts.stream().anyMatch(a -> a.step > e.step && meaningful(a.typed) && deepContains(actual, a.typed))) return true;
             return expects.values().stream().anyMatch(o -> o != e && o.step > e.step && meaningful(o.value)
                     && (covers(actual, o.value) || o.value instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(actual, m.get("value"))));
+        }
+
+        /**
+         * A number cell the user left shows the number its text parsed to, as react-ui shows a
+         * saved cell: the typed " 12.5" or "012.5" reads "12.5".
+         */
+        static boolean numberShown(TextInputControl node, String typed) {
+            if (node.isFocused() || !node.getStyleClass().contains("openui-inline-number")) return false;
+            String shown = node.getText();
+            try {
+                return shown.equals(shown.trim()) && Double.parseDouble(shown) == Double.parseDouble(typed.trim());
+            } catch (NumberFormatException e) {
+                return false;
+            }
         }
 
         /** Rows with the same ids where every cell that differs is one the typed text is not in, and the typed cell kept it. */
