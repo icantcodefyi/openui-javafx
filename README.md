@@ -61,7 +61,7 @@ For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 1,234 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,548 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -194,7 +194,7 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**1,234 tests passed locally** across `openui-fx` (609), `openui-fx-components` (573), `openui-fx-monid` (6), `examples` (45) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**2,548 tests passed locally** across `openui-fx` (641), `openui-fx-components` (1,849), `openui-fx-monid` (6), `examples` (51) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -207,6 +207,8 @@ The [OpenUI 1.0 fixtures](openui-fx/src/test/resources/conformance/README.md) co
 The [differential test](docs/differential-report.md) compared **290,871 frames across 311 programs** covering all 82 components. Of these, 288,820 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
 The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos. It checked node identity 89,634 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
+
+A [fuzzer](docs/streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 4,400 cases and 930,000 user events. It found 13 bugs, each now fixed and pinned by a regression test. Seven seeds still fail, and the report lists them.
 
 The [streaming report](docs/streaming-report.md) describes the checks. Gradle writes `upstream-diff.json`, `prefix-production.json`, `prefix-streaming.json` and `typing-during-streaming.json` to the repository’s `build/reports/` directory.
 
