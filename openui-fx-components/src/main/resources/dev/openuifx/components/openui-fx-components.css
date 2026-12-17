@@ -230,7 +230,7 @@
     -fx-background-color: transparent;
     -fx-border-color: transparent;
 }
-.openui-card-clear .openui-card-inner {
+.openui-card-clear > .openui-card-inner {
     -fx-padding: 4;
 }
 
@@ -279,11 +279,11 @@
 .openui-separator {
     -fx-padding: 4 0;
 }
-.openui-separator .line {
+.openui-separator > .line {
     -fx-border-color: -oui-border;
     -fx-border-width: 0.75 0 0 0;
 }
-.openui-separator:vertical .line {
+.openui-separator:vertical > .line {
     -fx-border-width: 0 0 0 0.75;
 }
 
@@ -546,10 +546,10 @@
 .openui-md-italic {
     -fx-font-style: italic;
 }
-.openui-md-h1 .openui-md-text { -fx-font-size: 19px; -fx-font-weight: bold; }
-.openui-md-h2 .openui-md-text { -fx-font-size: 16px; -fx-font-weight: bold; }
-.openui-md-h3 .openui-md-text { -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace; -fx-font-size: 12.5px; }
-.openui-md-h4 .openui-md-text { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; -fx-font-size: 12px; }
+.openui-md-h1 > .openui-md-text { -fx-font-size: 19px; -fx-font-weight: bold; }
+.openui-md-h2 > .openui-md-text { -fx-font-size: 16px; -fx-font-weight: bold; }
+.openui-md-h3 > .openui-md-text { -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace; -fx-font-size: 12.5px; }
+.openui-md-h4 > .openui-md-text { -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace; -fx-font-size: 12px; }
 .openui-md-bullet {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-text-fill: -oui-link;
@@ -838,8 +838,8 @@
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
 }
-.openui-tag-sm .openui-tag-label { -fx-font-size: 11px; }
-.openui-tag-lg .openui-tag-label { -fx-font-size: 12px; }
+.openui-tag-sm > .openui-tag-label { -fx-font-size: 11px; }
+.openui-tag-lg > .openui-tag-label { -fx-font-size: 12px; }
 
 .openui-tag-bracket {
     -fx-font-family: "IBM Plex Mono", monospace;
@@ -851,32 +851,32 @@
 }
 
 .openui-tag-neutral { -fx-background-color: transparent; }
-.openui-tag-neutral .openui-tag-label { -fx-text-fill: -oui-fg-secondary; }
-.openui-tag-neutral .openui-tag-dot   { -fx-fill: -oui-muted; }
+.openui-tag-neutral > .openui-tag-label { -fx-text-fill: -oui-fg-secondary; }
+.openui-tag-neutral > .openui-tag-dot   { -fx-fill: -oui-muted; }
 .openui-tag-neutral .openui-icon-path { -fx-stroke: -oui-muted; }
 
 .openui-tag-info { -fx-background-color: transparent; }
-.openui-tag-info .openui-tag-label { -fx-text-fill: -oui-info; }
-.openui-tag-info .openui-tag-dot   { -fx-fill: -oui-info; }
+.openui-tag-info > .openui-tag-label { -fx-text-fill: -oui-info; }
+.openui-tag-info > .openui-tag-dot   { -fx-fill: -oui-info; }
 .openui-tag-info .openui-icon-path { -fx-stroke: -oui-info; }
 
 .openui-tag-success { -fx-background-color: transparent; }
-.openui-tag-success .openui-tag-label { -fx-text-fill: -oui-success; }
-.openui-tag-success .openui-tag-dot   { -fx-fill: -oui-success; }
+.openui-tag-success > .openui-tag-label { -fx-text-fill: -oui-success; }
+.openui-tag-success > .openui-tag-dot   { -fx-fill: -oui-success; }
 .openui-tag-success .openui-icon-path { -fx-stroke: -oui-success; }
 
 .openui-tag-warning { -fx-background-color: transparent; }
-.openui-tag-warning .openui-tag-label { -fx-text-fill: -oui-warning; }
-.openui-tag-warning .openui-tag-dot   { -fx-fill: -oui-warning; }
+.openui-tag-warning > .openui-tag-label { -fx-text-fill: -oui-warning; }
+.openui-tag-warning > .openui-tag-dot   { -fx-fill: -oui-warning; }
 .openui-tag-warning .openui-icon-path { -fx-stroke: -oui-warning; }
 
 .openui-tag-danger { -fx-background-color: transparent; }
-.openui-tag-danger .openui-tag-label { -fx-text-fill: -oui-danger; }
-.openui-tag-danger .openui-tag-dot   { -fx-fill: -oui-danger; }
+.openui-tag-danger > .openui-tag-label { -fx-text-fill: -oui-danger; }
+.openui-tag-danger > .openui-tag-dot   { -fx-fill: -oui-danger; }
 .openui-tag-danger .openui-icon-path { -fx-stroke: -oui-danger; }
 
 /* Tag overlaid on media frame gets subtle surface backing so it stays readable */
-.openui-image-frame .openui-tag {
+.openui-image-frame > .openui-tag {
     -fx-background-color: -oui-surface;
     -fx-border-color: -oui-border;
     -fx-border-width: 1;
@@ -900,7 +900,7 @@
 .openui-entity-row-last {
     -fx-border-width: 0;
 }
-.openui-entity-list-small .openui-entity-row {
+.openui-entity-list-small > .openui-entity-row {
     -fx-padding: 6 10;
 }
 .openui-entity-header {
@@ -908,8 +908,8 @@
     -fx-border-color: transparent transparent -oui-border-strong transparent;
     -fx-border-width: 0 0 1 0;
 }
-.openui-entity-header .openui-entity-left,
-.openui-entity-header .openui-entity-right {
+.openui-entity-header > .openui-entity-left,
+.openui-entity-header > .openui-entity-right {
     -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
     -fx-text-fill: -oui-muted;
@@ -919,8 +919,8 @@
     -fx-border-width: 1 0 0 0;
     -fx-border-color: -oui-border-strong transparent transparent transparent;
 }
-.openui-entity-footer .openui-entity-left,
-.openui-entity-footer .openui-entity-right {
+.openui-entity-footer > .openui-entity-left,
+.openui-entity-footer > .openui-entity-right {
     -fx-font-family: "IBM Plex Mono SmBld", "IBM Plex Mono", monospace;
     -fx-text-fill: -oui-fg;
 }
@@ -1376,7 +1376,7 @@
     -fx-arc-width: 1;
     -fx-arc-height: 1;
 }
-.openui-switch-track-on .openui-switch-thumb {
+.openui-switch-track-on > .openui-switch-thumb {
     -fx-fill: -oui-on-ink;
 }
 
@@ -1394,7 +1394,7 @@
     -fx-padding: 5 11;
     -fx-cursor: hand;
 }
-.openui-chip .label {
+.openui-chip > .label {
     -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
     -fx-font-size: 11.5px;
     -fx-text-fill: -oui-fg-secondary;
@@ -1410,7 +1410,7 @@
     -fx-background-color: -oui-ink-solid;
     -fx-border-color: -oui-ink-solid;
 }
-.openui-chip-selected .label { -fx-text-fill: -oui-on-ink; }
+.openui-chip-selected > .label { -fx-text-fill: -oui-on-ink; }
 .openui-chip-selected .openui-icon-path { -fx-stroke: -oui-on-ink; }
 
 /* OptionCards — ruled equal-width drafting frames */

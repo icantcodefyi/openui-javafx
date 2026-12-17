@@ -172,10 +172,15 @@ public final class FormComponents {
             if (label == null || inputSlot == null) return false;
 
             String lblText = ComponentSupport.str(node.props(), "label", "");
-            label.setText(lblText.toUpperCase(Locale.ROOT));
-            AccessibilitySupport.setAccessibleText(label, lblText);
-            label.setVisible(!lblText.isEmpty());
-            label.setManaged(!lblText.isEmpty());
+            if (!Objects.equals(box.getProperties().get("openui.fc.lbl"), lblText)) {
+                box.getProperties().put("openui.fc.lbl", lblText);
+                String upper = lblText.toUpperCase(Locale.ROOT);
+                if (!upper.equals(label.getText())) label.setText(upper);
+                AccessibilitySupport.setAccessibleText(label, lblText);
+                boolean hasLbl = !lblText.isEmpty();
+                if (label.isVisible() != hasLbl) label.setVisible(hasLbl);
+                if (label.isManaged() != hasLbl) label.setManaged(hasLbl);
+            }
 
             UINode inputNode = ComponentSupport.uiChild(node.props(), "input");
             String fieldName = inputNode != null ? ComponentSupport.str(inputNode.props(), "name", "") : "";
@@ -186,16 +191,18 @@ public final class FormComponents {
             );
 
             String hintText = ComponentSupport.str(node.props(), "hint", "");
-            hint.setText(hintText);
-            hint.setVisible(!hintText.isEmpty());
-            hint.setManaged(!hintText.isEmpty());
+            if (!Objects.equals(hint.getText(), hintText)) hint.setText(hintText);
+            boolean hasHint = !hintText.isEmpty();
+            if (hint.isVisible() != hasHint) hint.setVisible(hasHint);
+            if (hint.isManaged() != hasHint) hint.setManaged(hasHint);
 
             String error = ComponentSupport.fieldError(fieldName, ctx);
             boolean hasError = error != null && !error.isBlank();
-            errorLbl.setText(hasError ? error : "");
+            String errText = hasError ? error : "";
+            if (!Objects.equals(errorLbl.getText(), errText)) errorLbl.setText(errText);
             AccessibilitySupport.setAccessibleText(errorLbl, hasError ? "Error: " + error : "");
-            errorRow.setVisible(hasError);
-            errorRow.setManaged(hasError);
+            if (errorRow.isVisible() != hasError) errorRow.setVisible(hasError);
+            if (errorRow.isManaged() != hasError) errorRow.setManaged(hasError);
             if (renderedInput != null) {
                 ComponentSupport.setStyleFlag(renderedInput, "openui-input-error", hasError);
                 applyFormControlAccessibility(label, renderedInput, lblText, AccessibilitySupport.combineHelp(hintText, error));
@@ -867,11 +874,15 @@ public final class FormComponents {
 
     // ── 58. RadioGroup & 59. RadioItem ───────────────────────────────────────
 
+    private record RadioItemSpec(String value, String label, String desc) {}
+    private record RadioRenderKey(String selected, boolean streaming, List<RadioItemSpec> items) {}
+
     private static final class RadioState {
         String selected;
         Props lastProps;
         RenderContext lastCtx;
         String fieldName = "";
+        RadioRenderKey lastKey;
     }
 
     public static final class RadioGroupComponent implements FxComponent {
@@ -902,14 +913,28 @@ public final class FormComponents {
                 state.selected = ComponentSupport.strOrNull(node.props(), "defaultValue");
             }
 
-            ToggleGroup group = new ToggleGroup();
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
-            List<Node> rows = new ArrayList<>(items.size());
-            for (int idx = 0; idx < items.size(); idx++) {
-                UINode item = items.get(idx);
+            List<RadioItemSpec> specs = new ArrayList<>(items.size());
+            for (UINode item : items) {
                 String value = ComponentSupport.str(item.props(), "value", "");
                 String label = ComponentSupport.str(item.props(), "label", value);
                 String desc = ComponentSupport.str(item.props(), "description", "");
+                specs.add(new RadioItemSpec(value, label, desc));
+            }
+            var key = new RadioRenderKey(state.selected, ctx.isStreaming(), specs);
+            if (key.equals(state.lastKey)) {
+                ComponentSupport.applyStreamingState(box, ctx);
+                return true;
+            }
+            state.lastKey = key;
+
+            ToggleGroup group = new ToggleGroup();
+            List<Node> rows = new ArrayList<>(specs.size());
+            for (int idx = 0; idx < specs.size(); idx++) {
+                RadioItemSpec spec = specs.get(idx);
+                String value = spec.value();
+                String label = spec.label();
+                String desc = spec.desc();
 
                 RadioButton rb = new RadioButton();
                 rb.setToggleGroup(group);
@@ -935,10 +960,10 @@ public final class FormComponents {
                 HBox.setHgrow(text, Priority.ALWAYS);
                 HBox row = new HBox(10, rb, text);
                 row.getStyleClass().add("openui-choice-item");
-                if (idx == items.size() - 1) row.getStyleClass().add("openui-choice-item-last");
+                if (idx == specs.size() - 1) row.getStyleClass().add("openui-choice-item-last");
                 row.setAlignment(Pos.TOP_LEFT);
                 row.setOnMouseClicked(e -> {
-                    if (!ctx.isStreaming()) rb.setSelected(true);
+                    if (!state.lastCtx.isStreaming()) rb.setSelected(true);
                 });
                 rows.add(row);
             }
@@ -946,6 +971,7 @@ public final class FormComponents {
             group.selectedToggleProperty().addListener((obs, o, n) -> {
                 if (n != null && n.getUserData() != null) {
                     state.selected = String.valueOf(n.getUserData());
+                    state.lastKey = null;
                     ComponentSupport.writeFieldValue(state.lastProps, state.fieldName, state.selected, state.lastCtx);
                 }
             });

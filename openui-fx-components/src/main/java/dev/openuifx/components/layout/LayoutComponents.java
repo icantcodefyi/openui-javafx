@@ -10,6 +10,7 @@ import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
+import dev.openuifx.components.support.ViewportVBox;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -73,7 +74,7 @@ public final class LayoutComponents {
         } else if ("row".equalsIgnoreCase(direction)) {
             pane = new HBox();
         } else {
-            pane = new VBox();
+            pane = new ViewportVBox();
         }
         pane.getProperties().put("openui.flex.dir", direction.toLowerCase());
         pane.getProperties().put("openui.flex.wrap", wrap);
@@ -113,9 +114,10 @@ public final class LayoutComponents {
             hb.setFillHeight("stretch".equalsIgnoreCase(align));
             applyJustifiedChildren(hb, rendered, justify, true);
         } else if (pane instanceof VBox vb) {
-            vb.setSpacing(gap);
-            vb.setAlignment(pos);
-            vb.setFillWidth("stretch".equalsIgnoreCase(align));
+            if (vb.getSpacing() != gap) vb.setSpacing(gap);
+            if (vb.getAlignment() != pos) vb.setAlignment(pos);
+            boolean fillWidth = "stretch".equalsIgnoreCase(align);
+            if (vb.isFillWidth() != fillWidth) vb.setFillWidth(fillWidth);
             applyJustifiedChildren(vb, rendered, justify, false);
         }
 
@@ -139,7 +141,12 @@ public final class LayoutComponents {
                     }
                 }
             }
-            ComponentSupport.reconcileNodes(box.getChildren(), rendered);
+            if (box instanceof ViewportVBox vvb) {
+                vvb.setAllowVirtualize("start".equals(j) || j.isEmpty());
+                vvb.setLogicalChildren(rendered);
+            } else {
+                ComponentSupport.reconcileNodes(box.getChildren(), rendered);
+            }
             return;
         }
 
@@ -156,7 +163,12 @@ public final class LayoutComponents {
         if ("around".equals(j) || "evenly".equals(j)) {
             withSpacers.add(makeSpacer(isRow));
         }
-        box.getChildren().setAll(withSpacers);
+        if (box instanceof ViewportVBox vvb) {
+            vvb.setAllowVirtualize(false);
+            vvb.setLogicalChildren(withSpacers);
+        } else {
+            box.getChildren().setAll(withSpacers);
+        }
     }
 
     private static Region makeSpacer(boolean horizontal) {
@@ -272,50 +284,66 @@ public final class LayoutComponents {
         }
 
         private void renderTabs(TabsState state) {
-            List<Node> triggers = new ArrayList<>(state.lastItems.size());
+            int count = state.lastItems.size();
+            var barChildren = state.bar.getChildren();
             UINode activeItem = null;
 
-            for (int i = 0; i < state.lastItems.size(); i++) {
+            for (int i = 0; i < count; i++) {
                 UINode item = state.lastItems.get(i);
                 String val = ComponentSupport.str(item.props(), "value", "tab-" + i);
                 String label = ComponentSupport.str(item.props(), "trigger", val);
                 boolean isActive = val.equals(state.activeValue);
                 if (isActive) activeItem = item;
 
-                AccessibilitySupport.AccessibleTabButton btn =
-                        new AccessibilitySupport.AccessibleTabButton(label.toUpperCase(Locale.ROOT));
-                btn.getStyleClass().add("openui-tab-trigger");
-                btn.setMinWidth(Region.USE_PREF_SIZE);
-                if (isActive) btn.getStyleClass().add("openui-tab-trigger-active");
+                AccessibilitySupport.AccessibleTabButton btn;
+                if (i < barChildren.size() && barChildren.get(i) instanceof AccessibilitySupport.AccessibleTabButton existing) {
+                    btn = existing;
+                } else {
+                    btn = new AccessibilitySupport.AccessibleTabButton("");
+                    btn.getStyleClass().add("openui-tab-trigger");
+                    btn.setMinWidth(Region.USE_PREF_SIZE);
+                    if (i < barChildren.size()) barChildren.set(i, btn);
+                    else barChildren.add(btn);
+                }
+
+                String upper = label.toUpperCase(Locale.ROOT);
+                if (!Objects.equals(btn.getText(), upper)) btn.setText(upper);
+                ComponentSupport.setStyleFlag(btn, "openui-tab-trigger-active", isActive);
                 btn.setTabSelected(isActive);
                 AccessibilitySupport.setAccessibleText(btn, AccessibilitySupport.firstNonBlank(label, val, "Tab"));
-                final int tabIndex = i;
-                btn.setOnAction(e -> {
-                    state.userInteracted = true;
-                    state.activeValue = val;
-                    renderTabs(state);
-                });
-                btn.setOnKeyPressed(e -> {
-                    if (e.getCode() == KeyCode.RIGHT || e.getCode() == KeyCode.LEFT) {
-                        int count = state.bar.getChildren().size();
-                        if (count > 1) {
-                            int nextIdx = (tabIndex + (e.getCode() == KeyCode.RIGHT ? 1 : -1) + count) % count;
-                            Node target = state.bar.getChildren().get(nextIdx);
-                            target.requestFocus();
-                            if (target instanceof Button targetBtn) targetBtn.fire();
-                            e.consume();
-                        }
-                    }
-                });
-                triggers.add(btn);
-            }
 
-            state.bar.getChildren().setAll(triggers);
+                if (!Objects.equals(btn.getProperties().get("openui.tab.val"), val)
+                        || !Objects.equals(btn.getProperties().get("openui.tab.idx"), i)) {
+                    btn.getProperties().put("openui.tab.val", val);
+                    btn.getProperties().put("openui.tab.idx", i);
+                    final int tabIndex = i;
+                    btn.setOnAction(e -> {
+                        state.userInteracted = true;
+                        state.activeValue = val;
+                        renderTabs(state);
+                    });
+                    btn.setOnKeyPressed(e -> {
+                        if (e.getCode() == KeyCode.RIGHT || e.getCode() == KeyCode.LEFT) {
+                            int n = state.bar.getChildren().size();
+                            if (n > 1) {
+                                int nextIdx = (tabIndex + (e.getCode() == KeyCode.RIGHT ? 1 : -1) + n) % n;
+                                Node target = state.bar.getChildren().get(nextIdx);
+                                target.requestFocus();
+                                if (target instanceof Button targetBtn) targetBtn.fire();
+                                e.consume();
+                            }
+                        }
+                    });
+                }
+            }
+            if (barChildren.size() > count) {
+                barChildren.remove(count, barChildren.size());
+            }
 
             if (activeItem != null && state.lastCtx != null) {
                 List<UINode> content = ComponentSupport.uiChildren(activeItem.props(), "content");
                 ComponentSupport.reconcileChildren(state.body.getChildren(), content, state.lastCtx);
-            } else {
+            } else if (!state.body.getChildren().isEmpty()) {
                 state.body.getChildren().clear();
             }
         }
@@ -394,55 +422,94 @@ public final class LayoutComponents {
         }
 
         private void renderItems(AccordionState state) {
-            List<Node> sections = new ArrayList<>(state.lastItems.size());
-            for (int i = 0; i < state.lastItems.size(); i++) {
+            int count = state.lastItems.size();
+            var rootChildren = state.root.getChildren();
+            for (int i = 0; i < count; i++) {
                 UINode item = state.lastItems.get(i);
                 String val = ComponentSupport.str(item.props(), "value", "acc-" + i);
                 String title = ComponentSupport.str(item.props(), "trigger", val);
                 boolean expanded = val.equals(state.openValue);
+                boolean isLast = (i == count - 1);
 
-                VBox card = new VBox();
-                card.getStyleClass().add("openui-accordion-item");
-                if (i == state.lastItems.size() - 1) {
-                    card.getStyleClass().add("openui-accordion-item-last");
+                VBox card;
+                Label titleLbl;
+                StackPane chevron;
+                AccessibilitySupport.AccessibleHBox header;
+                VBox body;
+                if (i < rootChildren.size() && rootChildren.get(i) instanceof VBox existingCard
+                        && existingCard.getProperties().get("openui.acc.title") instanceof Label existingTitle) {
+                    card = existingCard;
+                    titleLbl = existingTitle;
+                    chevron = (StackPane) card.getProperties().get("openui.acc.chevron");
+                    header = (AccessibilitySupport.AccessibleHBox) card.getProperties().get("openui.acc.header");
+                    body = (VBox) card.getProperties().get("openui.acc.body");
+                } else {
+                    card = new VBox();
+                    card.getStyleClass().add("openui-accordion-item");
+                    titleLbl = new Label();
+                    titleLbl.getStyleClass().add("openui-accordion-title");
+                    titleLbl.setWrapText(true);
+                    titleLbl.setMaxWidth(Double.MAX_VALUE);
+                    HBox.setHgrow(titleLbl, Priority.ALWAYS);
+
+                    chevron = IconGlyphs.createIcon("chevron-down", null, 15);
+                    AccessibilitySupport.markDecorative(chevron);
+                    header = new AccessibilitySupport.AccessibleHBox(12, titleLbl, chevron);
+                    header.getStyleClass().add("openui-accordion-trigger");
+                    header.setAlignment(Pos.CENTER_LEFT);
+                    header.setFocusTraversable(true);
+                    header.setAccessibleRole(AccessibleRole.BUTTON);
+                    header.setAccessibleRoleDescription("accordion header");
+
+                    body = new VBox(8);
+                    body.getStyleClass().add("openui-accordion-body");
+                    card.getChildren().add(header);
+
+                    card.getProperties().put("openui.acc.title", titleLbl);
+                    card.getProperties().put("openui.acc.chevron", chevron);
+                    card.getProperties().put("openui.acc.header", header);
+                    card.getProperties().put("openui.acc.body", body);
+                    if (i < rootChildren.size()) rootChildren.set(i, card);
+                    else rootChildren.add(card);
                 }
 
-                Label titleLbl = new Label(title);
-                titleLbl.getStyleClass().add("openui-accordion-title");
-                titleLbl.setWrapText(true);
-                titleLbl.setMaxWidth(Double.MAX_VALUE);
-                HBox.setHgrow(titleLbl, Priority.ALWAYS);
+                ComponentSupport.setStyleFlag(card, "openui-accordion-item-last", isLast);
+                if (!Objects.equals(titleLbl.getText(), title)) titleLbl.setText(title);
 
-                Node chevron = IconGlyphs.createIcon(expanded ? "chevron-up" : "chevron-down", null, 15);
-                AccessibilitySupport.markDecorative(chevron);
-                AccessibilitySupport.AccessibleHBox header = new AccessibilitySupport.AccessibleHBox(12, titleLbl, chevron);
-                header.getStyleClass().add("openui-accordion-trigger");
-                if (expanded) header.getStyleClass().add("openui-accordion-trigger-open");
-                header.setAlignment(Pos.CENTER_LEFT);
-                header.setFocusTraversable(true);
-                header.setAccessibleRole(AccessibleRole.BUTTON);
-                header.setAccessibleRoleDescription("accordion header");
+                String iconName = expanded ? "chevron-up" : "chevron-down";
+                if (!Objects.equals(chevron.getProperties().get("openui.acc.icon"), iconName)) {
+                    chevron.getProperties().put("openui.acc.icon", iconName);
+                    IconGlyphs.updateIcon(chevron, iconName, null, 15);
+                }
+
+                ComponentSupport.setStyleFlag(header, "openui-accordion-trigger-open", expanded);
                 AccessibilitySupport.setAccessibleText(header, AccessibilitySupport.firstNonBlank(title, val, "Section"));
                 AccessibilitySupport.setAccessibleHelp(header, expanded ? "Expanded" : "Collapsed");
-                header.setExpandedSupplier(() -> expanded);
-                Runnable toggleSection = () -> {
-                    state.userInteracted = true;
-                    state.openValue = expanded ? "" : val;
-                    renderItems(state);
-                };
-                header.setOnMouseClicked(e -> toggleSection.run());
-                header.setOnFire(toggleSection);
-
-                card.getChildren().add(header);
-                if (expanded && state.lastCtx != null) {
-                    VBox body = new VBox(8);
-                    body.getStyleClass().add("openui-accordion-body");
-                    ComponentSupport.reconcileChildren(body.getChildren(), ComponentSupport.uiChildren(item.props(), "content"), state.lastCtx);
-                    card.getChildren().add(body);
+                final boolean exp = expanded;
+                header.setExpandedSupplier(() -> exp);
+                if (!Objects.equals(header.getProperties().get("openui.acc.val"), val)
+                        || !Objects.equals(header.getProperties().get("openui.acc.exp"), expanded)) {
+                    header.getProperties().put("openui.acc.val", val);
+                    header.getProperties().put("openui.acc.exp", expanded);
+                    Runnable toggleSection = () -> {
+                        state.userInteracted = true;
+                        state.openValue = exp ? "" : val;
+                        renderItems(state);
+                    };
+                    header.setOnMouseClicked(e -> toggleSection.run());
+                    header.setOnFire(toggleSection);
                 }
-                sections.add(card);
+
+                if (expanded && state.lastCtx != null) {
+                    ComponentSupport.reconcileChildren(body.getChildren(), ComponentSupport.uiChildren(item.props(), "content"), state.lastCtx);
+                    if (card.getChildren().size() < 2) card.getChildren().add(body);
+                } else {
+                    if (card.getChildren().size() > 1) card.getChildren().remove(1, card.getChildren().size());
+                }
             }
-            state.root.getChildren().setAll(sections);
+            if (rootChildren.size() > count) {
+                rootChildren.remove(count, rootChildren.size());
+            }
         }
     }
 
@@ -479,48 +546,87 @@ public final class LayoutComponents {
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box)) return false;
             List<UINode> items = ComponentSupport.uiChildren(node.props(), "items");
-            List<Node> rows = new ArrayList<>(items.size());
-            for (int i = 0; i < items.size(); i++) {
+            int count = items.size();
+            var children = box.getChildren();
+            for (int i = 0; i < count; i++) {
                 UINode item = items.get(i);
-                boolean isLast = (i == items.size() - 1);
+                boolean isLast = (i == count - 1);
                 String title = ComponentSupport.str(item.props(), "title", "Step " + (i + 1));
                 Object rawDetails = item.props().raw("details");
 
-                Label badge = new Label(String.format("%02d", i + 1));
-                badge.getStyleClass().add("openui-step-badge");
-                badge.setFocusTraversable(false);
-                badge.setAccessibleText("");
+                HBox row;
+                Label badge;
+                Region connector;
+                Label titleLbl;
+                VBox content;
+                VBox mdBox;
+                if (i < children.size() && children.get(i) instanceof HBox existingRow
+                        && existingRow.getProperties().get("openui.step.title") instanceof Label existingTitle) {
+                    row = existingRow;
+                    badge = (Label) row.getProperties().get("openui.step.badge");
+                    connector = (Region) row.getProperties().get("openui.step.connector");
+                    titleLbl = existingTitle;
+                    content = (VBox) row.getProperties().get("openui.step.content");
+                    mdBox = (VBox) row.getProperties().get("openui.step.md");
+                } else {
+                    badge = new Label(String.format("%02d", i + 1));
+                    badge.getStyleClass().add("openui-step-badge");
+                    badge.setFocusTraversable(false);
+                    badge.setAccessibleText("");
 
-                VBox gutter = new VBox(0, badge);
-                gutter.setAlignment(Pos.TOP_CENTER);
-                if (!isLast) {
-                    Region connector = new Region();
+                    connector = new Region();
                     connector.getStyleClass().add("openui-step-connector");
                     AccessibilitySupport.markDecorative(connector);
                     VBox.setVgrow(connector, Priority.ALWAYS);
-                    gutter.getChildren().add(connector);
+
+                    VBox gutter = new VBox(0, badge, connector);
+                    gutter.setAlignment(Pos.TOP_CENTER);
+
+                    titleLbl = new Label();
+                    titleLbl.getStyleClass().add("openui-step-title");
+                    titleLbl.setWrapText(true);
+
+                    mdBox = MarkdownBuilder.create("");
+                    content = new VBox(4, titleLbl);
+                    content.getStyleClass().add("openui-step-details");
+                    HBox.setHgrow(content, Priority.ALWAYS);
+
+                    row = new HBox(12, gutter, content);
+                    row.setAccessibleRole(AccessibleRole.LIST_ITEM);
+                    row.getProperties().put("openui.step.badge", badge);
+                    row.getProperties().put("openui.step.connector", connector);
+                    row.getProperties().put("openui.step.title", titleLbl);
+                    row.getProperties().put("openui.step.content", content);
+                    row.getProperties().put("openui.step.md", mdBox);
+                    if (i < children.size()) children.set(i, row);
+                    else children.add(row);
                 }
 
-                Label titleLbl = new Label(title);
-                titleLbl.getStyleClass().add("openui-step-title");
-                titleLbl.setWrapText(true);
-                AccessibilitySupport.markHeading(titleLbl, "Step " + (i + 1) + ": " + title, 0);
+                String badgeText = String.format("%02d", i + 1);
+                if (!Objects.equals(badge.getText(), badgeText)) badge.setText(badgeText);
+                boolean showConnector = !isLast;
+                if (connector.isVisible() != showConnector) connector.setVisible(showConnector);
+                if (connector.isManaged() != showConnector) connector.setManaged(showConnector);
 
-                VBox content = new VBox(4, titleLbl);
-                content.getStyleClass().add("openui-step-details");
-                HBox.setHgrow(content, Priority.ALWAYS);
+                if (!Objects.equals(titleLbl.getText(), title)) {
+                    titleLbl.setText(title);
+                    AccessibilitySupport.markHeading(titleLbl, "Step " + (i + 1) + ": " + title, 0);
+                }
+
                 if (rawDetails instanceof UINode detailNode) {
                     Node rendered = ctx.render(detailNode);
-                    if (rendered != null) content.getChildren().add(rendered);
+                    ComponentSupport.reconcileNodes(content.getChildren(),
+                            rendered != null ? List.of(titleLbl, rendered) : List.of(titleLbl));
                 } else if (rawDetails != null) {
-                    content.getChildren().add(MarkdownBuilder.create(String.valueOf(rawDetails)));
+                    MarkdownBuilder.update(mdBox, String.valueOf(rawDetails));
+                    ComponentSupport.reconcileNodes(content.getChildren(), List.of(titleLbl, mdBox));
+                } else {
+                    ComponentSupport.reconcileNodes(content.getChildren(), List.of(titleLbl));
                 }
-
-                HBox row = new HBox(12, gutter, content);
-                row.setAccessibleRole(AccessibleRole.LIST_ITEM);
-                rows.add(row);
             }
-            box.getChildren().setAll(rows);
+            if (children.size() > count) {
+                children.remove(count, children.size());
+            }
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
         }

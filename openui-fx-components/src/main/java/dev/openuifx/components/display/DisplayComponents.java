@@ -97,31 +97,34 @@ public final class DisplayComponents {
             ComponentSupport.setVariantClass(tag, "openui-tag-", variant,
                     "neutral", "info", "success", "warning", "danger");
 
-            List<Node> kids = new ArrayList<>(5);
-            Label open = new Label("[");
-            open.getStyleClass().add("openui-tag-bracket");
-            open.setFocusTraversable(false);
-            open.setAccessibleText("");
-            kids.add(open);
+            Label lbl;
+            if (tag.getProperties().get("openui.tag.lbl") instanceof Label existingLbl) {
+                lbl = existingLbl;
+            } else {
+                Label open = new Label("[");
+                open.getStyleClass().add("openui-tag-bracket");
+                open.setFocusTraversable(false);
+                open.setAccessibleText("");
 
-            Circle dot = new Circle(2.75);
-            dot.getStyleClass().add("openui-tag-dot");
-            AccessibilitySupport.markDecorative(dot);
-            kids.add(dot);
+                Circle dot = new Circle(2.75);
+                dot.getStyleClass().add("openui-tag-dot");
+                AccessibilitySupport.markDecorative(dot);
 
-            Label lbl = new Label(text.toUpperCase(Locale.ROOT));
-            lbl.getStyleClass().add("openui-tag-label");
-            lbl.setMinWidth(Region.USE_PREF_SIZE);
+                lbl = new Label();
+                lbl.getStyleClass().add("openui-tag-label");
+                lbl.setMinWidth(Region.USE_PREF_SIZE);
+
+                Label close = new Label("]");
+                close.getStyleClass().add("openui-tag-bracket");
+                close.setFocusTraversable(false);
+                close.setAccessibleText("");
+
+                tag.getChildren().setAll(open, dot, lbl, close);
+                tag.getProperties().put("openui.tag.lbl", lbl);
+            }
+            String upper = text.toUpperCase(Locale.ROOT);
+            if (!upper.equals(lbl.getText())) lbl.setText(upper);
             AccessibilitySupport.setAccessibleText(lbl, text);
-            kids.add(lbl);
-
-            Label close = new Label("]");
-            close.getStyleClass().add("openui-tag-bracket");
-            close.setFocusTraversable(false);
-            close.setAccessibleText("");
-            kids.add(close);
-
-            tag.getChildren().setAll(kids);
             AccessibilitySupport.setAccessibleText(tag, text);
             return true;
         }

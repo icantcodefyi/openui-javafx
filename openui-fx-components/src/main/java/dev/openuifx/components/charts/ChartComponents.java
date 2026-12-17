@@ -135,6 +135,37 @@ public final class ChartComponents {
     private record ChartInputs(ChartDataSupport.Chart2D data, String xLabel, String yLabel, double height,
                                List<String> palette, boolean dark, Locale numberLocale) {}
 
+    private record SliceInputs(List<ChartDataSupport.SliceData> slices, String variant, String appearance,
+                               List<String> palette, boolean dark, Locale numberLocale) {}
+
+    private record ScatterInputs(List<ChartDataSupport.ScatterSeriesData> datasets, String xLabel, String yLabel,
+                                 List<String> palette, boolean dark) {}
+
+    private static boolean canUpdateSeriesInPlace(XYChart<String, Number> chart, List<String> categories,
+                                                  List<ChartDataSupport.SeriesData> series) {
+        if (chart instanceof BarChart<?, ?> || chart instanceof StackedBarChart<?, ?>) return false;
+        var existing = chart.getData();
+        if (existing == null || existing.size() != series.size()) return false;
+        for (int s = 0; s < series.size(); s++) {
+            var fxSeries = existing.get(s);
+            var nextSeries = series.get(s);
+            if (!Objects.equals(fxSeries.getName(), nextSeries.category())) return false;
+            int validCount = 0;
+            for (int i = 0; i < categories.size() && i < nextSeries.values().size(); i++) {
+                if (nextSeries.values().get(i) != null) validCount++;
+            }
+            if (fxSeries.getData().size() != validCount) return false;
+            int idx = 0;
+            for (int i = 0; i < categories.size() && i < nextSeries.values().size(); i++) {
+                if (nextSeries.values().get(i) != null) {
+                    if (!Objects.equals(fxSeries.getData().get(idx).getXValue(), categories.get(i))) return false;
+                    idx++;
+                }
+            }
+        }
+        return true;
+    }
+
     private static void populateCategoryNumberChart(
             XYChart<String, Number> chart,
             ChartDataSupport.Chart2D data,
@@ -144,14 +175,19 @@ public final class ChartComponents {
             RenderContext ctx
     ) {
         // Replacing the series recreates every point, legend entry and bar readout.
-        var inputs = new ChartInputs(data, xLabel, yLabel, height, List.copyOf(ComponentSupport.palette(ctx)),
-                ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
-        if (inputs.equals(chart.getProperties().get(ChartInputs.class))) return;
+        var prev = (ChartInputs) chart.getProperties().get(ChartInputs.class);
+        var palette = List.copyOf(ComponentSupport.palette(ctx));
+        boolean dark = ComponentSupport.isDark(ctx);
+        var inputs = new ChartInputs(data, xLabel, yLabel, height, palette,
+                dark, Locale.getDefault(Locale.Category.FORMAT));
+        if (inputs.equals(prev)) return;
 
         CategoryAxis xAxis = (CategoryAxis) chart.getXAxis();
         NumberAxis yAxis = (NumberAxis) chart.getYAxis();
-        xAxis.setLabel(xLabel != null && !xLabel.isBlank() ? xLabel.toUpperCase(Locale.ROOT) : null);
-        yAxis.setLabel(yLabel != null && !yLabel.isBlank() ? yLabel.toUpperCase(Locale.ROOT) : null);
+        String nextX = xLabel != null && !xLabel.isBlank() ? xLabel.toUpperCase(Locale.ROOT) : null;
+        String nextY = yLabel != null && !yLabel.isBlank() ? yLabel.toUpperCase(Locale.ROOT) : null;
+        if (!Objects.equals(xAxis.getLabel(), nextX)) xAxis.setLabel(nextX);
+        if (!Objects.equals(yAxis.getLabel(), nextY)) yAxis.setLabel(nextY);
         xAxis.setAnimated(false);
         yAxis.setAnimated(false);
 
@@ -160,29 +196,49 @@ public final class ChartComponents {
             xAxis.setCategories(FXCollections.observableArrayList(categories));
         }
 
-        ObservableList<XYChart.Series<String, Number>> fxSeriesList = FXCollections.observableArrayList();
-        for (ChartDataSupport.SeriesData s : data.series()) {
-            XYChart.Series<String, Number> fxSeries = new XYChart.Series<>();
-            fxSeries.setName(s.category());
-            for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
-                Double v = s.values().get(i);
-                if (v != null) {
-                    XYChart.Data<String, Number> point = new XYChart.Data<>(categories.get(i), v);
-                    if (chart instanceof BarChart<?, ?> || chart instanceof StackedBarChart<?, ?>) {
-                        point.setNode(new ValueBar(v, ComponentSupport.paletteColor(ctx, fxSeriesList.size())));
+        if (canUpdateSeriesInPlace(chart, categories, data.series())) {
+            var existing = chart.getData();
+            for (int s = 0; s < data.series().size(); s++) {
+                var fxData = existing.get(s).getData();
+                var vals = data.series().get(s).values();
+                int idx = 0;
+                for (int i = 0; i < categories.size() && i < vals.size(); i++) {
+                    Double v = vals.get(i);
+                    if (v != null) {
+                        var pt = fxData.get(idx++);
+                        if (!Objects.equals(pt.getYValue(), v)) pt.setYValue(v);
                     }
-                    fxSeries.getData().add(point);
                 }
             }
-            fxSeriesList.add(fxSeries);
+        } else {
+            ObservableList<XYChart.Series<String, Number>> fxSeriesList = FXCollections.observableArrayList();
+            for (ChartDataSupport.SeriesData s : data.series()) {
+                XYChart.Series<String, Number> fxSeries = new XYChart.Series<>();
+                fxSeries.setName(s.category());
+                for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
+                    Double v = s.values().get(i);
+                    if (v != null) {
+                        XYChart.Data<String, Number> point = new XYChart.Data<>(categories.get(i), v);
+                        if (chart instanceof BarChart<?, ?> || chart instanceof StackedBarChart<?, ?>) {
+                            point.setNode(new ValueBar(v, ComponentSupport.paletteColor(ctx, fxSeriesList.size())));
+                        }
+                        fxSeries.getData().add(point);
+                    }
+                }
+                fxSeriesList.add(fxSeries);
+            }
+            chart.setData(fxSeriesList);
         }
 
-        chart.setData(fxSeriesList);
-        chart.setLegendVisible(fxSeriesList.size() != 1 || !fxSeriesList.get(0).getName().equalsIgnoreCase(yLabel));
+        boolean showLegend = chart.getData().size() != 1 || !chart.getData().get(0).getName().equalsIgnoreCase(yLabel);
+        if (chart.isLegendVisible() != showLegend) chart.setLegendVisible(showLegend);
         double h = height > 0 ? height : 260;
-        chart.setPrefHeight(h);
-        chart.setMinHeight(Math.min(190, h));
-        ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+        if (chart.getPrefHeight() != h) chart.setPrefHeight(h);
+        double minH = Math.min(190, h);
+        if (chart.getMinHeight() != minH) chart.setMinHeight(minH);
+        if (prev == null || prev.dark() != dark || !prev.palette().equals(palette)) {
+            ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+        }
         chart.getProperties().put(ChartInputs.class, inputs);
     }
 
@@ -394,36 +450,41 @@ public final class ChartComponents {
 
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
-                NumberAxis xAxis = (NumberAxis) chart.getXAxis();
-                CategoryAxis yAxis = (CategoryAxis) chart.getYAxis();
-                xAxis.setAnimated(false);
-                yAxis.setAnimated(false);
-                xAxis.setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
-                yAxis.setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
+                var inputs = new ChartInputs(data, xl, yl, 0, List.copyOf(ComponentSupport.palette(ctx)),
+                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                if (!inputs.equals(chart.getProperties().get(ChartInputs.class))) {
+                    NumberAxis xAxis = (NumberAxis) chart.getXAxis();
+                    CategoryAxis yAxis = (CategoryAxis) chart.getYAxis();
+                    xAxis.setAnimated(false);
+                    yAxis.setAnimated(false);
+                    xAxis.setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
+                    yAxis.setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
 
-                List<String> categories = data.labels();
-                if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {
-                    yAxis.setCategories(FXCollections.observableArrayList(categories));
-                }
-
-                ObservableList<XYChart.Series<Number, String>> fxSeriesList = FXCollections.observableArrayList();
-                for (ChartDataSupport.SeriesData s : data.series()) {
-                    XYChart.Series<Number, String> fxSeries = new XYChart.Series<>();
-                    fxSeries.setName(s.category());
-                    for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
-                        Double v = s.values().get(i);
-                        if (v != null) {
-                            XYChart.Data<Number, String> point = new XYChart.Data<>(v, categories.get(i));
-                            point.setNode(new ValueBar(v, ComponentSupport.paletteColor(ctx, fxSeriesList.size())));
-                            fxSeries.getData().add(point);
-                        }
+                    List<String> categories = data.labels();
+                    if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {
+                        yAxis.setCategories(FXCollections.observableArrayList(categories));
                     }
-                    fxSeriesList.add(fxSeries);
+
+                    ObservableList<XYChart.Series<Number, String>> fxSeriesList = FXCollections.observableArrayList();
+                    for (ChartDataSupport.SeriesData s : data.series()) {
+                        XYChart.Series<Number, String> fxSeries = new XYChart.Series<>();
+                        fxSeries.setName(s.category());
+                        for (int i = 0; i < categories.size() && i < s.values().size(); i++) {
+                            Double v = s.values().get(i);
+                            if (v != null) {
+                                XYChart.Data<Number, String> point = new XYChart.Data<>(v, categories.get(i));
+                                point.setNode(new ValueBar(v, ComponentSupport.paletteColor(ctx, fxSeriesList.size())));
+                                fxSeries.getData().add(point);
+                            }
+                        }
+                        fxSeriesList.add(fxSeries);
+                    }
+                    chart.setData(fxSeriesList);
+                    chart.setLegendVisible(fxSeriesList.size() != 1 || !fxSeriesList.get(0).getName().equalsIgnoreCase(xl));
+                    chart.setPrefHeight(Math.max(220, categories.size() * 38 + 76));
+                    ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+                    chart.getProperties().put(ChartInputs.class, inputs);
                 }
-                chart.setData(fxSeriesList);
-                chart.setLegendVisible(fxSeriesList.size() != 1 || !fxSeriesList.get(0).getName().equalsIgnoreCase(xl));
-                chart.setPrefHeight(Math.max(220, categories.size() * 38 + 76));
-                ChartDataSupport.applySeriesColorsToChart(chart, ctx);
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, yl, xl, "HORIZONTAL BAR"));
             String desc = ChartDataSupport.describe2D(
@@ -480,9 +541,14 @@ public final class ChartComponents {
             boolean isEmpty = data.labels().size() < 3 || !data.hasSamples();
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
-                drawRadar(canvas, data, ctx);
-                List<String> names = data.series().stream().map(ChartDataSupport.SeriesData::category).toList();
-                ChartDataSupport.updateLegend(legend, names, ctx, true);
+                var inputs = new ChartInputs(data, null, null, 0, List.copyOf(ComponentSupport.palette(ctx)),
+                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                if (!inputs.equals(canvas.getProperties().get(ChartInputs.class))) {
+                    canvas.getProperties().put(ChartInputs.class, inputs);
+                    drawRadar(canvas, data, ctx);
+                    List<String> names = data.series().stream().map(ChartDataSupport.SeriesData::category).toList();
+                    ChartDataSupport.updateLegend(legend, names, ctx, true);
+                }
             }
             ChartDataSupport.updateCaption(caption, box, summarize2D(data, null, null, "RADAR PROFILE"));
             String desc = ChartDataSupport.describe2D(
@@ -659,27 +725,32 @@ public final class ChartComponents {
 
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
-                if (wantNative) {
-                    PieChart chart = (PieChart) box.getProperties().get("openui.pie.fxchart");
-                    ObservableList<PieChart.Data> fxData = FXCollections.observableArrayList();
-                    for (ChartDataSupport.SliceData s : slices) {
-                        fxData.add(new PieChart.Data(s.category(), s.value()));
-                    }
-                    chart.setData(fxData);
-                    ChartDataSupport.applySeriesColorsToChart(chart, ctx);
-                } else {
-                    Canvas canvas = (Canvas) box.getProperties().get("openui.pie.canvas");
-                    FlowPane legend = (FlowPane) box.getProperties().get("openui.pie.legend");
-                    boolean isDonut = "donut".equals(variant);
-                    boolean isSemi = "semicircular".equals(appearance);
-                    drawPieCanvas(canvas, slices, isDonut, isSemi, ctx);
+                var inputs = new SliceInputs(slices, variant, appearance, List.copyOf(ComponentSupport.palette(ctx)),
+                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                if (!inputs.equals(body.getProperties().get(SliceInputs.class))) {
+                    body.getProperties().put(SliceInputs.class, inputs);
+                    if (wantNative) {
+                        PieChart chart = (PieChart) box.getProperties().get("openui.pie.fxchart");
+                        ObservableList<PieChart.Data> fxData = FXCollections.observableArrayList();
+                        for (ChartDataSupport.SliceData s : slices) {
+                            fxData.add(new PieChart.Data(s.category(), s.value()));
+                        }
+                        chart.setData(fxData);
+                        ChartDataSupport.applySeriesColorsToChart(chart, ctx);
+                    } else {
+                        Canvas canvas = (Canvas) box.getProperties().get("openui.pie.canvas");
+                        FlowPane legend = (FlowPane) box.getProperties().get("openui.pie.legend");
+                        boolean isDonut = "donut".equals(variant);
+                        boolean isSemi = "semicircular".equals(appearance);
+                        drawPieCanvas(canvas, slices, isDonut, isSemi, ctx);
 
-                    List<String> legendNames = new ArrayList<>(slices.size());
-                    for (ChartDataSupport.SliceData s : slices) {
-                        String pct = String.format(" (%.0f%%)", (s.value() / total) * 100.0);
-                        legendNames.add(s.category() + pct);
+                        List<String> legendNames = new ArrayList<>(slices.size());
+                        for (ChartDataSupport.SliceData s : slices) {
+                            String pct = String.format(" (%.0f%%)", (s.value() / total) * 100.0);
+                            legendNames.add(s.category() + pct);
+                        }
+                        ChartDataSupport.updateLegend(legend, legendNames, ctx, false);
                     }
-                    ChartDataSupport.updateLegend(legend, legendNames, ctx, false);
                 }
             }
             ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "PROPORTION SHARE"));
@@ -800,11 +871,16 @@ public final class ChartComponents {
             boolean isEmpty = slices.isEmpty();
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
-                drawRadial(canvas, slices, ctx);
-                List<String> names = slices.stream()
-                        .map(s -> s.category() + ": " + ComponentSupport.formatNumber(s.value()))
-                        .toList();
-                ChartDataSupport.updateLegend(legend, names, ctx, false);
+                var inputs = new SliceInputs(slices, "radial", "", List.copyOf(ComponentSupport.palette(ctx)),
+                        ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
+                if (!inputs.equals(canvas.getProperties().get(SliceInputs.class))) {
+                    canvas.getProperties().put(SliceInputs.class, inputs);
+                    drawRadial(canvas, slices, ctx);
+                    List<String> names = slices.stream()
+                            .map(s -> s.category() + ": " + ComponentSupport.formatNumber(s.value()))
+                            .toList();
+                    ChartDataSupport.updateLegend(legend, names, ctx, false);
+                }
             }
             ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "RADIAL COMPLETION"));
             String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ctx != null && ctx.isStreaming());
@@ -916,11 +992,17 @@ public final class ChartComponents {
             box.getProperties().put("openui.ssb.ctx", ctx);
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
             if (!isEmpty) {
-                drawStackedBar(canvas, slices, ctx);
-                List<String> names = slices.stream()
-                        .map(s -> s.category() + String.format(" %.0f%%", (s.value() / total) * 100.0))
-                        .toList();
-                ChartDataSupport.updateLegend(legend, names, ctx, false);
+                var inputs = new SliceInputs(slices, "ssb", Double.toString(canvas.getWidth()),
+                        List.copyOf(ComponentSupport.palette(ctx)), ComponentSupport.isDark(ctx),
+                        Locale.getDefault(Locale.Category.FORMAT));
+                if (!inputs.equals(canvas.getProperties().get(SliceInputs.class))) {
+                    canvas.getProperties().put(SliceInputs.class, inputs);
+                    drawStackedBar(canvas, slices, ctx);
+                    List<String> names = slices.stream()
+                            .map(s -> s.category() + String.format(" %.0f%%", (s.value() / total) * 100.0))
+                            .toList();
+                    ChartDataSupport.updateLegend(legend, names, ctx, false);
+                }
             }
             ChartDataSupport.updateCaption(caption, box, summarize1D(slices, "SEGMENT ALLOCATION"));
             String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ctx != null && ctx.isStreaming());
@@ -1008,22 +1090,27 @@ public final class ChartComponents {
 
             ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
             if (!isEmpty) {
-                chart.getXAxis().setAnimated(false);
-                chart.getYAxis().setAnimated(false);
-                chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
-                chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
+                var inputs = new ScatterInputs(datasets, xl, yl, List.copyOf(ComponentSupport.palette(ctx)),
+                        ComponentSupport.isDark(ctx));
+                if (!inputs.equals(chart.getProperties().get(ScatterInputs.class))) {
+                    chart.getProperties().put(ScatterInputs.class, inputs);
+                    chart.getXAxis().setAnimated(false);
+                    chart.getYAxis().setAnimated(false);
+                    chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl.toUpperCase(Locale.ROOT) : null);
+                    chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl.toUpperCase(Locale.ROOT) : null);
 
-                ObservableList<XYChart.Series<Number, Number>> fxSeriesList = FXCollections.observableArrayList();
-                for (ChartDataSupport.ScatterSeriesData ds : datasets) {
-                    XYChart.Series<Number, Number> s = new XYChart.Series<>();
-                    s.setName(ds.name());
-                    for (ChartDataSupport.ScatterPoint pt : ds.points()) {
-                        s.getData().add(new XYChart.Data<>(pt.x(), pt.y()));
+                    ObservableList<XYChart.Series<Number, Number>> fxSeriesList = FXCollections.observableArrayList();
+                    for (ChartDataSupport.ScatterSeriesData ds : datasets) {
+                        XYChart.Series<Number, Number> s = new XYChart.Series<>();
+                        s.setName(ds.name());
+                        for (ChartDataSupport.ScatterPoint pt : ds.points()) {
+                            s.getData().add(new XYChart.Data<>(pt.x(), pt.y()));
+                        }
+                        fxSeriesList.add(s);
                     }
-                    fxSeriesList.add(s);
+                    chart.setData(fxSeriesList);
+                    ChartDataSupport.applySeriesColorsToChart(chart, ctx);
                 }
-                chart.setData(fxSeriesList);
-                ChartDataSupport.applySeriesColorsToChart(chart, ctx);
             }
             String summary = (xl != null && yl != null) ? (yl + " VS " + xl)
                     : datasets.stream().map(ChartDataSupport.ScatterSeriesData::name).collect(Collectors.joining(" / "));

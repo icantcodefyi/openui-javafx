@@ -207,7 +207,13 @@ public final class ChartDataSupport {
         updateLegend(legend, names, ctx, false);
     }
 
+    private record LegendKey(List<String> names, boolean hollow, List<String> palette, boolean dark) {}
+
     public static void updateLegend(FlowPane legend, List<String> names, RenderContext ctx, boolean hollow) {
+        var key = new LegendKey(List.copyOf(names), hollow, List.copyOf(ComponentSupport.palette(ctx)), ComponentSupport.isDark(ctx));
+        if (key.equals(legend.getProperties().get(LegendKey.class))) return;
+        legend.getProperties().put(LegendKey.class, key);
+
         List<Node> items = new ArrayList<>(names.size());
         Color surface = ComponentSupport.themeSurface(ctx);
         for (int i = 0; i < names.size(); i++) {
@@ -232,8 +238,8 @@ public final class ChartDataSupport {
         }
         legend.getChildren().setAll(items);
         boolean hasItems = !items.isEmpty();
-        legend.setVisible(hasItems);
-        legend.setManaged(hasItems);
+        if (legend.isVisible() != hasItems) legend.setVisible(hasItems);
+        if (legend.isManaged() != hasItems) legend.setManaged(hasItems);
     }
 
     /** Builds a technical figure caption ("FIG. 1 — ..."), auto-numbered structurally within the view. */
@@ -264,7 +270,9 @@ public final class ChartDataSupport {
         String text = summary.isEmpty()
                 ? "FIG. " + figNum
                 : "FIG. " + figNum + " \u2014 " + summary.toUpperCase(Locale.ROOT);
-        caption.setText(text);
+        if (!text.equals(caption.getText())) {
+            caption.setText(text);
+        }
     }
 
     /** Computes deterministic 1-based figure index among all chart containers under the view root. */
@@ -287,7 +295,12 @@ public final class ChartDataSupport {
             counter[0]++;
             if (node == target) return counter[0];
         }
-        if (node instanceof Parent parent) {
+        if (node instanceof ViewportVBox vvb) {
+            for (Node child : vvb.getLogicalChildren()) {
+                int idx = findChartIndex(child, target, counter);
+                if (idx > 0) return idx;
+            }
+        } else if (node instanceof Parent parent) {
             for (Node child : parent.getChildrenUnmodifiable()) {
                 int idx = findChartIndex(child, target, counter);
                 if (idx > 0) return idx;
@@ -315,13 +328,15 @@ public final class ChartDataSupport {
 
     public static void setEmptyState(StackPane placeholder, Node chartBody, boolean empty, RenderContext ctx) {
         if (placeholder.getProperties().get("openui.empty.label") instanceof Label lbl) {
-            lbl.setText(ctx != null && ctx.isStreaming() ? "[ AWAITING DATA ]" : "[ NO DATA ]");
+            String nextText = ctx != null && ctx.isStreaming() ? "[ AWAITING DATA ]" : "[ NO DATA ]";
+            if (!nextText.equals(lbl.getText())) lbl.setText(nextText);
         }
-        placeholder.setVisible(empty);
-        placeholder.setManaged(empty);
+        if (placeholder.isVisible() != empty) placeholder.setVisible(empty);
+        if (placeholder.isManaged() != empty) placeholder.setManaged(empty);
         if (chartBody != null) {
-            chartBody.setVisible(!empty);
-            chartBody.setManaged(!empty);
+            boolean showBody = !empty;
+            if (chartBody.isVisible() != showBody) chartBody.setVisible(showBody);
+            if (chartBody.isManaged() != showBody) chartBody.setManaged(showBody);
         }
     }
 

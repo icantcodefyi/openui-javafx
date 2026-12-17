@@ -65,22 +65,24 @@ public final class FrameBenchmark {
             System.out.println("| Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |");
             System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
             for (var path : paths.filter(p -> p.toString().endsWith(".openui")).sorted().toList()) {
-                measure(path.getFileName().toString().replace(".openui", ""), Files.readString(path), 16);
+                measure(path.getFileName().toString().replace(".openui", ""), Files.readString(path), 16, false);
             }
             // Keep roughly 200 frames per synthetic stream as the answer grows.
             int chunk = 64;
             for (int n : new int[]{200, 500, 900, 2000}) {
                 String source = syntheticProgram(n);
                 if (source.lines().count() != n) throw new AssertionError("Wrong statement count");
-                measure("fleet-" + n, source, chunk);
+                measure("fleet-" + n, source, chunk, false);
                 chunk *= 2;
             }
+            // Long scrolling answer following the streaming tail (most content offscreen above).
+            measure("fleet-2000-bottom", syntheticProgram(2000), 512, true);
         } finally {
             stage.close();
         }
     }
 
-    private void measure(String name, String source, int chunk) {
+    private void measure(String name, String source, int chunk, boolean followBottom) {
         int pushes = (source.length() + chunk - 1) / chunk;
         long[] core = new long[pushes * RUNS];
         long[] layout = new long[core.length];
@@ -91,6 +93,7 @@ public final class FrameBenchmark {
         for (int run = -1; run < RUNS; run++) {
             view.reset();
             view.flush();
+            root.setVvalue(followBottom ? 1.0 : 0.0);
             scene.snapshot(image);
             if (run == 0) counters.reset();
             for (int i = 0; i < pushes; i++) {
@@ -99,6 +102,7 @@ public final class FrameBenchmark {
                 long start = System.nanoTime();
                 view.push(delta);
                 view.flush();
+                if (followBottom) root.setVvalue(1.0);
                 long flushed = System.nanoTime();
                 root.applyCss();
                 root.layout();

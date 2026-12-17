@@ -20,12 +20,15 @@ public final class FxTestSupport {
         if (STARTED.compareAndSet(false, true)) {
             CountDownLatch latch = new CountDownLatch(1);
             try {
-                Platform.startup(latch::countDown);
+                Platform.startup(() -> {
+                    Platform.setImplicitExit(false);
+                    latch.countDown();
+                });
                 if (!latch.await(10, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("JavaFX toolkit failed to start in 10s");
                 }
             } catch (IllegalStateException alreadyStarted) {
-                // Toolkit already initialized by another test
+                Platform.setImplicitExit(false);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new RuntimeException(e);
