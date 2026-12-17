@@ -135,7 +135,9 @@ A run from seed 4000000 ran the code after fix 13 for 10 minutes. It ran 4,365 c
 
 The next work replayed the eight seeds that were still open and resolved all of them: three were renderer bugs (14 to 16), and the rest came from checks that were wrong, described below. A 10-minute run from seed 5000000 then ran 4,668 cases: 5,758,475 steps, 2,364,163 flushes and 1,016,695 user events. 3,269 programs were generated, 1,105 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Six cases failed, and every one shrank to 10 steps or fewer. Seed 5004134 found bug 17. Seeds 5000029 and 5003865 were table edits whose column or row the program dropped, which the checks now accept as they accept a dropped field. Seeds 5000090, 5000237 and 5004430 came from a check rule added in this same round: it let a tab switch reveal a host value without a user edit, but it also matched a click that closed a modal. The rule now covers tab and accordion steps only.
 
-The last run started from seed 6000000 and ran that code for 10 minutes. It ran 5,467 cases: 6,599,149 steps, 2,735,413 flushes and 1,157,155 user events. 3,830 programs were generated, 1,292 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Four cases failed. Seed 6004376 was a check that judged a click by its label alone: a complete `@Each` button showed the label of a truncated `Button` literal in a statement that nothing rendered. The check now also requires the button to come from the statement that holds the open call. Seed 6001612 was the fixture library again: its input kept typed text after a newer host value replaced it in the state, and it now skips only the echo of its own edit, as the standard fields do. The other two seeds are listed below as open. All 18 seeds from the runs from 5000000 and 6000000 and from the earlier open list were replayed on the final code, and 16 pass.
+A run from seed 6000000 then ran that code for 10 minutes. It ran 5,467 cases: 6,599,149 steps, 2,735,413 flushes and 1,157,155 user events. 3,830 programs were generated, 1,292 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Four cases failed. Seed 6004376 was a check that judged a click by its label alone: a complete `@Each` button showed the label of a truncated `Button` literal in a statement that nothing rendered. The check now also requires the button to come from the statement that holds the open call. Seed 6001612 was the fixture library again: its input kept typed text after a newer host value replaced it in the state, and it now skips only the echo of its own edit, as the standard fields do. The other two seeds are listed below as open. All 18 seeds from the runs from 5000000 and 6000000 and from the earlier open list were replayed on that code, and 16 pass. The other two, 6001256 and 6004810, were renderer bugs 18 and 19 below, and both pass now.
+
+A run from seed 7000000 then ran the code with fixes 18 and 19 for 10 minutes. It ran 5,598 cases: 6,561,155 steps, 2,699,429 flushes and 1,157,469 user events. 3,917 programs were generated, 1,333 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Eleven cases failed, with five distinct failures. The runner prints only the first seed of each, so six of the eleven had no seed listed. Seed 7004153 found bug 20 and seed 7001603 found bug 21. The other three were checks that were wrong, described below. Seed 7000978 shrank to 588 steps with the default budget and to 12 with `-Pfuzz.shrinkBudget=6000`. A second run over the same seeds, after fixes 20 and 21 and the three check corrections, ran 5,401 cases and three failed. Seed 7000864 found bug 22. Two cases failed the final-tree check, and the first, seed 7001956, found bug 23. A third run from seed 7000000 then ran the final code for 10 minutes. It ran 5,736 cases: 6,752,664 steps, 2,785,172 flushes and 1,194,414 user events. 4,011 programs were generated, 1,369 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. No case failed. Its seeds include all 5,598 of the first run, so its eleven failing cases pass now.
 
 ### Bugs found and fixed
 
@@ -158,6 +160,12 @@ Each fix has a test in `StreamingFuzzRegressionTest`. Every one of these tests f
 15. A second `OptionCards` or `Chips` on the same field, whose type had not streamed in yet, narrowed the user's multiple choice to one value. Only a control whose own type turns from `"multiple"` to `"single"` narrows the value now (seed 3006798).
 16. A complete field name counted as provisional again when a later call of the same component streamed an open literal with the same text, as in a second `CheckBoxGroup("phone2`. The user's toggle left `getState()`. A name seen complete now stays complete for its control while the stream only grows (seed 2004131).
 17. A range DatePicker that became single kept only its start date, so an end date the user picked alone was lost. It now keeps the end date when there is no start date (seed 5004134).
+18. Text typed into an input without a binding disappeared from `getState()` when its `$binding` then streamed in and its accordion section closed before the binding name completed. The draft waited, hidden, for a control to move it, and nothing moved it until `finish()`. A hidden field now hands its draft to the binding once the name completes, as a shown one does (seed 6004810).
+19. The state listener fired with no user edit. A draft that reached its binding counted as an edit even when the binding already held the same value, so a host `setState` of another key in the same flush notified the listener. A draft that reaches its key now counts only if it changes what `getState()` shows for that key (seed 6001256).
+20. A response that ended inside a string in a mutation's arguments, as in `m = Mutation("save", {value: "Rocket `, let a complete button run that mutation with the cut-off text. The action is now skipped with a diagnostic, as other actions built from truncated text are (seed 7004153).
+21. A container that a redefinition gave another type, such as a `Card` redefined as a `Stack`, showed none of the children it reused. The old column still held them, and the new column dropped every child another column held. The new column now takes them over (seed 7001603). This affected any redefinition between `Card`, `Stack` and the other components drawn with the same column, streamed or not.
+22. Two text fields that took the same `$binding` while it streamed each held a draft. Both reached the binding in one render, and the field drawn last won, even when its draft was the older one. The newer draft now wins in either order (seed 7000864).
+23. An `EditableTable` number cell drawn from the state printed `1.036016125E8` where the user had typed `103601612.5`, so the finished view differed from a fresh render. Cells now print numbers as JavaScript does (seed 7001956).
 
 Most failures in the long runs came from the checks being too strict, not from the renderer. For example, a newer host write correctly replaces a draft, a redefinition can drop a field, and a choice group that moves to its binding keeps only the items the user toggled. Each of these rules is now part of the checks, and each has a comment in `FuzzRunner`.
 
@@ -169,12 +177,17 @@ Six of the eight seeds that were open before came, at least in part, from checks
 - Seed 3003494: a tab switch mounted a text area whose binding still streamed, which hides its draft until the binding completes. The host's older value showed meanwhile, and the check counted that as a user edit that must notify the listener. The draft reaches the binding once its name completes.
 - Seed 3002081: each modal is its own window, and windows stack in the order they open. The check's fresh render opens modals from state declarations before those its copied state opens, so two open modals could stack differently with the same content. The check now compares the open modal windows without their stacking order.
 
-The eight seeds that this list held before (3000899, 4004350, 3001471, 3002081, 3003494, 3006798, 2004131 and 4004051) now pass. The following seeds still fail. They are open, and the checks were not weakened to hide them:
+The eight seeds that this list held before (3000899, 4004350, 3001471, 3002081, 3003494, 3006798, 2004131 and 4004051) now pass.
 
-- Seed 6001256: the state listener fires without a user edit. Its shortest repro has 62 steps.
-- Seed 6004810: a value the user typed into a field is lost. Its shortest repro has 129 steps and ends with the field's entry gone from `getState()`.
+Three failures of the run from 7000000 also came from checks that were wrong. Each corrected rule has a comment in `FuzzRunner` and a test in `StreamingFuzzRegressionTest` that fails with the old check:
 
-Replay any of them with `-Pfuzz.only=<seed>`.
+- Seed 7003391: a redefinition put an input for another field where the focused password input had been. The focus check took the new field for the old one because it renders under the same key. Like the draft check, it now treats a control for another field as a dropped control.
+- Seed 7000808: text typed into a field whose name was streaming gave way to a later edit the user made in another input, once the field's binding arrived and named the same `$variable`. The renderer keeps the newer edit (bug 8). The check of drafts in provisional fields now accepts it, as the check of other edits already did.
+- Seed 7000978: the same, after a host `setState` of another key. A host write made the check stop tracking drafts, so it no longer knew the draft had been typed. It now remembers every draft for this rule.
+
+No seed is open. Seeds 6001256 and 6004810, which this list held before, pass, and so does every failing seed of the three runs from 7000000. A longer run may still find more.
+
+Replay any seed with `-Pfuzz.only=<seed>`.
 
 ## Upstream conformance automation
 
@@ -182,7 +195,7 @@ Replay any of them with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build ran 2,649 tests across `openui-fx` (708), `openui-fx-components` (1,882), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 2,661 tests across `openui-fx` (720), `openui-fx-components` (1,882), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build
