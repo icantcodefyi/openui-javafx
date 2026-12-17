@@ -133,6 +133,8 @@ public final class HelloStream extends Application {
 - Call `push(delta)` from any thread. The view batches consecutive chunks until the next pulse. Call `finish()` once at the end. The next push starts a new message. For tests, call `flush()` on the FX thread to apply pending changes immediately.
 - Use `setText(program)` for a complete message, `applyPatch(patch)` for an edit and `reset()` to clear the session. All three accept calls from any thread. During streaming, patches merge in order at `finish()`. Replacing the stream with `setText` or `reset` discards waiting patches.
 
+The [flight booking test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) keeps the same passenger field mounted as chunks arrive. It checks focus, caret and selection through `finish()`. If a renderer replaces a field, the new control can lose those details.
+
 For an OpenAI-compatible stream, send `StandardLibrary.prompt()` as the system message. Pass each decoded `choices[0].delta.content` string to `view.push`. Call `view.finish()` on completion. The [hello source](../examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java) shows how to replace the timer with the [Playground SSE client](../examples/src/main/java/dev/openuifx/examples/OpenAICompatibleSseClient.java). The client lives in the examples module.
 
 ### Render a chat reply
@@ -159,7 +161,7 @@ Send `ChatLibrary.prompt()` as the system message. Selecting the suggestion send
 
 The view loads its CSS automatically. On the FX thread, `view.setTheme(theme)` installs the CSS colors from `dev.openuifx.api.Theme` and schedules a render. Standard primary buttons use the accent color, and cards use the surface color, including cards in an open modal. Chart series use `palette()`. Custom renderers can read `ctx.theme()` during updates.
 
-Call `view.setDark(false)` to restore Paper or `view.setDark(true)` to switch to Graphite.
+On the FX thread, call `view.setDark(true)` for Graphite or `view.setDark(false)` for Paper. Each call replaces the current theme, including a custom one. The next render also updates an open modal.
 
 ### Restore state and observe edits
 
@@ -172,7 +174,7 @@ view.addStateListener(save);
 // When the host stops observing, call view.removeStateListener(save).
 ```
 
-`setState` also updates a live view. It replaces each supplied top-level value, including whole named forms. Restored edits override defaults until changed or reset by `@Reset`. Listeners receive one immutable snapshot per changed frame on the FX thread, including defaults and `@Set` updates.
+You can call `setState` after the view has rendered. It queues an update for the next frame. Each supplied key replaces its entire value, including a named form. Other keys stay unchanged. In tests, call `view.flush()` on the FX thread before checking a bound field. Restored edits override defaults until changed or reset by `@Reset`. Listeners receive one immutable snapshot per changed frame on the FX thread, including defaults and `@Set` updates.
 
 ### Detect an unusable reply
 

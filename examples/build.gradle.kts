@@ -56,3 +56,12 @@ tasks.register<JavaExec>("hero") {
     jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
     args(rootProject.file("docs/media/hero.gif").absolutePath)
 }
+
+tasks.register<JavaExec>("playgroundScreenshots") {
+    description = "Capture the finished flight booking replay in both themes with Monocle"
+    group = "documentation"
+    classpath = sourceSets["main"].runtimeClasspath + monocle
+    mainClass.set("dev.openuifx.examples.Screenshots")
+    jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
+    args(rootProject.file("docs/media").absolutePath, "--playground")
+}

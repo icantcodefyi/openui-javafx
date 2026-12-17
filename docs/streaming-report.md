@@ -52,6 +52,12 @@ Observations:
 - The first root is ready to draw after 0.080-0.634 ms (chunks 1-5 depending on chunk size and root statement length).
 - Note that in live execution, `OpenUIView` coalesces all `push()` calls arriving between JavaFX pulses into a single flush per 60 Hz frame, reducing total flushes and total allocation relative to this uncoalesced per-chunk stress test.
 
+## Streaming comparisons
+
+The [compatibility matrix](spec-compatibility.md) breaks down the differences between streaming controls and fresh renders. The widget test checks which tab or accordion section should be open before comparing the two views.
+
+The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. It matched **17,247 of 17,286** one-shot trees, with nine pending redefinitions (rule 7) and 30 deferred notices. All 65 final trees matched.
+
 ## Torture Suite Coverage
 
 `openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java` runs 32 headless Monocle tests exercising `OpenUIView` directly against `StandardLibrary.load()`:
