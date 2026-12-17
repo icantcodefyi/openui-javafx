@@ -1,0 +1,206 @@
+package dev.openuifx.components;
+
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.support.ViewportVBox;
+import dev.openuifx.components.testdouble.FxTestSupport;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.text.Text;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Spec §4: no placeholders while streaming, and a finished stream looks exactly like a batch render. */
+class StreamingFidelityTest {
+    private static final Path DEMOS = Path.of("../examples/src/main/resources/dev/openuifx/examples/demos");
+    private static final Path FIXTURES = Path.of("../openui-fx/src/test/resources/conformance");
+    private static final Pattern INVENTED = Pattern.compile("AWAITING|NO DATA|NO RECORDS|NO COLUMNS|NO IMAGE|LOADING|\\[ ");
+
+    private static OpenUIView view(String libraryJson) {
+        var view = libraryJson == null
+                ? new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry())
+                : new OpenUIView(libraryJson, StandardComponents.createRegistry());
+        view.setToolProvider((name, params) -> CompletableFuture.completedFuture("ok"));
+        new Scene(view, 960, 1800);
+        return view;
+    }
+
+    private static OpenUIView view() { return view(null); }
+
+    private static void frame(OpenUIView view, String chunk) {
+        if (chunk == null) view.finish();
+        else view.push(chunk);
+        view.flush();
+        view.applyCss();
+        view.layout();
+    }
+
+    /** Visible text and accessible text in scene order. Offscreen rows of a viewport column count too. */
+    static List<String> visibleText(Node root) {
+        var out = new ArrayList<String>();
+        collect(root, out);
+        return out;
+    }
+
+    private static void collect(Node node, List<String> out) {
+        if (!node.isVisible()) return;
+        if (node.getAccessibleText() != null) out.add("a11y:" + node.getAccessibleText());
+        if (node.getAccessibleHelp() != null) out.add("help:" + node.getAccessibleHelp());
+        if (node instanceof Labeled labeled) {
+            if (!labeled.getText().isEmpty()) out.add(labeled.getText());
+            if (labeled.getGraphic() != null) collect(labeled.getGraphic(), out);
+            return;
+        }
+        if (node instanceof TextInputControl input) {
+            out.add("input:" + input.getText());
+            return;
+        }
+        if (node instanceof Text text) {
+            if (!text.getText().isEmpty()) out.add(text.getText());
+            return;
+        }
+        List<Node> children = node instanceof ViewportVBox column ? column.getLogicalChildren()
+                : node instanceof Parent parent ? parent.getChildrenUnmodifiable() : List.of();
+        for (Node child : children) collect(child, out);
+    }
+
+    private static List<String> labels(Node root) {
+        return visibleText(root).stream().filter(s -> !s.startsWith("a11y:") && !s.startsWith("help:")).toList();
+    }
+
+    @Test
+    void unresolvedReferencesLeaveNoHoleOrSkeleton() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Stack([title, chart, form, tbl])\ntitle = TextContent(\"Hi\")\n");
+            assertTrue(view.lookupAll(".openui-pending-slot").isEmpty(), "rule 5: no skeleton");
+            var stack = (ViewportVBox) view.lookup(".openui-text-content").getParent();
+            assertEquals(1, stack.getLogicalChildren().size(), "only the resolved child is laid out");
+        });
+    }
+
+    @Test
+    void emptyTablesAndChartsInventNoText() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Stack([tbl, Table([Col(\"Name\", [])]), BarChart([], []), PieChart([], []), "
+                    + "Image(\"\", \"Alt\")])\ntbl = Table([])\n");
+            for (String text : labels(view)) assertFalse(INVENTED.matcher(text).find(), "streaming: " + text);
+            frame(view, null);
+            for (String text : labels(view)) assertFalse(INVENTED.matcher(text).find(), "finished: " + text);
+        });
+    }
+
+    @Test
+    void figureNumbersFollowTheTreeNotTheArrivalOrder() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            frame(view, "root = Stack([first, second])\nsecond = BarChart([\"a\"],[Series(\"Second\",[1])])\n");
+            assertEquals(List.of("FIG. 1 \u2014 SECOND"), captions(view));
+            frame(view, "first = BarChart([\"a\"],[Series(\"First\",[2])])\n");
+            assertEquals(List.of("FIG. 1 \u2014 FIRST", "FIG. 2 \u2014 SECOND"), captions(view), "while streaming");
+            frame(view, null);
+            assertEquals(List.of("FIG. 1 — FIRST", "FIG. 2 — SECOND"), captions(view));
+        });
+    }
+
+    private static List<String> captions(OpenUIView view) {
+        return labels(view).stream().filter(s -> s.startsWith("FIG.")).toList();
+    }
+
+    @Test
+    void finishedStreamMatchesBatchRender() throws IOException {
+        var sources = new ArrayList<Case>();
+        try (Stream<Path> demos = Files.list(DEMOS)) {
+            demos.filter(p -> p.toString().endsWith(".openui")).sorted()
+                    .forEach(p -> sources.add(new Case(p.getFileName().toString(), read(p), null)));
+        }
+        String fixtureLibrary = read(FIXTURES.resolve("library.json"));
+        try (Stream<Path> dirs = Files.walk(FIXTURES, 2)) {
+            dirs.filter(Files::isDirectory).filter(p -> p.getParent().getParent() != null
+                            && p.getParent().getParent().equals(FIXTURES)).sorted()
+                    .forEach(dir -> {
+                        String source = fixtureSource(dir);
+                        if (source != null) sources.add(new Case(FIXTURES.relativize(dir).toString(), source, fixtureLibrary));
+                    });
+        }
+        assertEquals(7, sources.stream().filter(c -> c.library == null).count());
+        assertEquals(65, sources.size(), "demos and conformance programs");
+        for (Case c : sources) {
+            for (long seed = 1; seed <= 4; seed++) {
+                long s = seed;
+                FxTestSupport.runOnFxAndWait(() -> {
+                    var batch = view(c.library);
+                    batch.push(c.source);
+                    frame(batch, null);
+                    var expected = visibleText(batch);
+
+                    var stream = view(c.library);
+                    var random = new Random(s * 7919 + c.name.hashCode());
+                    for (int i = 0; i < c.source.length(); ) {
+                        int end = Math.min(c.source.length(), i + 1 + random.nextInt(s == 1 ? 4 : 48));
+                        frame(stream, c.source.substring(i, end));
+                        i = end;
+                    }
+                    frame(stream, null);
+                    assertEquals(expected, visibleText(stream), c.name + " seed " + s);
+                });
+            }
+        }
+    }
+
+    private record Case(String name, String source, String library) {}
+
+    private static String fixtureSource(Path dir) {
+        try {
+            if (Files.exists(dir.resolve("chunks.json"))) return String.join("", strings(read(dir.resolve("chunks.json"))));
+            return Files.exists(dir.resolve("input.oui")) ? read(dir.resolve("input.oui")) : null;
+        } catch (RuntimeException e) {
+            throw new AssertionError(dir.toString(), e);
+        }
+    }
+
+    /** The strings of a JSON array of strings. */
+    private static List<String> strings(String json) {
+        var out = new ArrayList<String>();
+        for (int i = 0; i < json.length(); i++) {
+            if (json.charAt(i) != '"') continue;
+            var text = new StringBuilder();
+            for (i++; json.charAt(i) != '"'; i++) {
+                char c = json.charAt(i);
+                if (c != '\\') { text.append(c); continue; }
+                char e = json.charAt(++i);
+                switch (e) {
+                    case 'n' -> text.append('\n');
+                    case 't' -> text.append('\t');
+                    case 'r' -> text.append('\r');
+                    case 'b' -> text.append('\b');
+                    case 'f' -> text.append('\f');
+                    case 'u' -> { text.append((char) Integer.parseInt(json.substring(i + 1, i + 5), 16)); i += 4; }
+                    default -> text.append(e);
+                }
+            }
+            out.add(text.toString());
+        }
+        return out;
+    }
+
+    private static String read(Path path) {
+        try { return Files.readString(path); }
+        catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+}

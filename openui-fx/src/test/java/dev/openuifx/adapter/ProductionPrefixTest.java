@@ -17,12 +17,8 @@ import static dev.openuifx.adapter.FxHarness.fx;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProductionPrefixTest {
-    private int compared, equal, identities, followed, waiting, notices, pending;
+    private int compared, equal, identities, followed, notices, pending;
     private int aligned, accordion;
-    private static final Map<List<String>, List<String>> EMPTY_MESSAGES = Map.of(
-            List.of("[ AWAITING COLUMNS ]"), List.of("[ NO COLUMNS ]"),
-            List.of("[ AWAITING ROWS ]"), List.of("[ NO RECORDS ]"),
-            List.of("[ AWAITING DATA ]"), List.of("[ NO DATA ]"));
 
     @Test void everyProductionPrefix() throws Exception {
         var cases = StreamingCases.all();
@@ -30,13 +26,14 @@ class ProductionPrefixTest {
         for (var test : cases) compare(test, registry);
         var counts = Map.of("compared", compared, "equal", equal, "identities", identities,
                 "aligned", aligned, "accordion", accordion, "finished", cases.size(),
-                "autoFollow", followed, "waiting", waiting, "deferredNotice", notices, "rule7", pending);
+                "autoFollow", followed, "deferredNotice", notices, "rule7", pending);
         StreamingCases.report("prefix-production", counts);
         System.out.println("Production prefixes " + counts);
-        assertEquals(compared, aligned + waiting + notices + pending);
+        // No prefix shows a message the one-shot render lacks: an empty table or chart says nothing.
+        assertEquals(compared, aligned + notices + pending);
         assertEquals(30, notices);
         assertEquals(1, pending);
-        assertTrue(identities > 0 && followed > 0 && accordion > 0 && waiting > 0);
+        assertTrue(identities > 0 && followed > 0 && accordion > 0);
     }
 
     // Record the key on each real component root. Leave all rendering and update decisions to the catalog.
@@ -79,8 +76,6 @@ class ProductionPrefixTest {
             Key key = (Key) node.getProperties().get(Key.class);
             if (key != null) assertNull(nodes.put(key, node), () -> "Duplicate " + key);
             if (!node.isVisible()) return;
-            // A held place for a child that waits on a later statement exists only while streaming.
-            if (node.getStyleClass().contains("openui-pending-slot")) return;
             var value = new ArrayList<>();
             if (key != null) value.add(key);
             if (node.getProperties().get("test.items") instanceof List<?> items) {
@@ -135,11 +130,7 @@ class ProductionPrefixTest {
     }
 
     private void compare(StreamingCases test, ComponentRegistry registry) throws Exception {
-        var stream = fx(() -> {
-            var view = new OpenUIView(test.library(), registry);
-            new Scene(view); // Figure captions are numbered on scene attachment.
-            return view;
-        });
+        var stream = fx(() -> new OpenUIView(test.library(), registry));
         Frame last = fx(() -> new Frame(stream));
         // Yield between frames so runLater tasks don't retain thousands of complete views.
         for (int i = 1; i <= test.source().length(); i++) {
@@ -175,9 +166,6 @@ class ProductionPrefixTest {
         String prefix = test.source().substring(0, end);
         batch.setText(prefix);
         batch.flush();
-        // A single chart always has caption number one. Only multiple charts
-        // need attachment to compute their structural figure numbers.
-        if (batch.lookupAll(".openui-chart-container").size() > 1) new Scene(batch);
         var expected = new Frame(batch);
         boolean live = stream.isStreaming();
         if (live) {
@@ -193,7 +181,8 @@ class ProductionPrefixTest {
             expected.tabs.get(actual.active).fire();
             if (live) followed++;
         }
-        if (expected.sections.size() > 1) {
+        // While streaming, the newest accordion section is open. A finished answer opens the first, as batch does.
+        if (live && expected.sections.size() > 1) {
             var last = expected.sections.get(expected.sections.size() - 1);
             last.executeAccessibleAction(AccessibleAction.FIRE);
             if (live) accordion++;
@@ -218,17 +207,8 @@ class ProductionPrefixTest {
             assertEquals(expected.widgets, actual.widgets, where);
             notices++;
         } else {
-            assertEquals(expected.widgets.size(), actual.widgets.size(), where);
-            for (int j = 0; j < actual.widgets.size(); j++)
-                assertEquals(expected.widgets.get(j), completed(actual.widgets.get(j)), where + " widget " + j);
-            waiting++;
+            assertEquals(expected.widgets, actual.widgets, where);
         }
         return actual;
-    }
-
-    private static Widget completed(Widget widget) {
-        if (!widget.type.equals(Label.class.getName())) return widget;
-        if (!EMPTY_MESSAGES.containsKey(widget.value)) return widget;
-        return new Widget(widget.depth, widget.type, EMPTY_MESSAGES.get(widget.value), widget.row, widget.col);
     }
 }

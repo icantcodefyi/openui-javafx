@@ -540,6 +540,27 @@ public final class OpenUIView extends VBox {
     }
 
     /**
+     * Holds space while streaming for children that wait on statements the stream has not defined yet.
+     * A vertical {@code Stack} or {@code Card} then shows a quiet, non-interactive block where each such
+     * child will render, so content that arrives later does not push its siblings down. Off by default:
+     * spec §4 rule 5 leaves unresolved references out, with no hole or skeleton. The blocks leave when
+     * their content renders or the stream finishes. Set it before pushing a message.
+     *
+     * @param hold {@code true} to reserve the space
+     */
+    public void setHoldPendingSlots(boolean hold) {
+        session.holdPendingSlots(hold);
+        invalidateFrame();
+    }
+
+    /**
+     * Tells whether the view holds space for children that wait on later statements.
+     *
+     * @return {@code true} after {@code setHoldPendingSlots(true)}
+     */
+    public boolean isHoldPendingSlots() { return session.holdsPendingSlots(); }
+
+    /**
      * Sets the main listener for {@code @ToAssistant} and follow-up messages. Listeners added
      * with {@link #addAssistantListener} stay registered.
      *

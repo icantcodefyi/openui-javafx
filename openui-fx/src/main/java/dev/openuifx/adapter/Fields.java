@@ -27,11 +27,7 @@ final class Fields implements FormScope {
         this.session = session;
     }
 
-    void begin() {
-        registered.clear();
-        // Every reconciliation begins here, so this is where the rendering session is published.
-        PendingSlots.frame(session);
-    }
+    void begin() { registered.clear(); }
     public String formName() { return name; }
     public String error(String field) { return errors.get(field); }
 

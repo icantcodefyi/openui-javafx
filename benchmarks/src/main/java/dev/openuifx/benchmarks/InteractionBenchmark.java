@@ -22,6 +22,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 public final class InteractionBenchmark {
+    private static boolean HOLD;
     private final OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
     private final Stage stage = new Stage();
     private final Robot robot = new Robot();
@@ -33,6 +34,8 @@ public final class InteractionBenchmark {
 
     private InteractionBenchmark() {
         view.setToolProvider((name, params) -> CompletableFuture.completedFuture("ok"));
+        // --args=--hold measures the opt-in held child slots; the default follows spec §4 rule 5.
+        view.setHoldPendingSlots(HOLD);
         stage.setScene(new Scene(view, 960, 1800));
         stage.show();
         stage.requestFocus();
@@ -84,6 +87,7 @@ public final class InteractionBenchmark {
     }
 
     public static void main(String[] args) throws Exception {
+        HOLD = java.util.Arrays.asList(args).contains("--hold");
         Platform.startup(() -> Platform.setImplicitExit(false));
         try (var files = Files.list(StreamingBenchmark.resolveDemosDir())) {
             for (var path : files.filter(p -> p.toString().endsWith(".openui")).sorted().toList()) {

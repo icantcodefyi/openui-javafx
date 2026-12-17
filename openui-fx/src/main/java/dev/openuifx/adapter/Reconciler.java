@@ -9,6 +9,7 @@ import java.util.function.UnaryOperator;
 import javafx.scene.control.Label;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /** A frame visits every mounted child. Dropping the old map releases unvisited nodes. */
 final class Reconciler {
@@ -34,6 +35,10 @@ final class Reconciler {
     private record Editor(String path, String part) {}
     private record Selection(String text, int anchor, int caret) {}
     private final Map<Editor, Selection> selections = new HashMap<>();
+    // The evaluated tree of this frame, and node positions by type filter, computed on first use.
+    private UINode root;
+    private List<UINode> documentOrder;
+    private final Map<Predicate<String>, Map<String, Integer>> positions = new IdentityHashMap<>();
 
     void watchHostSnapshot() {
         if (active != null) active.dynamic = true;
@@ -66,6 +71,9 @@ final class Reconciler {
     Node reconcile(UINode root) {
         streamSource = null;
         openCall = null;
+        this.root = root;
+        documentOrder = null;
+        positions.clear();
         page.begin();
         forms.values().forEach(Fields::begin);
         next = new HashMap<>();
@@ -104,6 +112,35 @@ final class Reconciler {
             Object child = node.props().raw(name);
             if (child instanceof UINode ui) reconcileHidden(ui, hidden);
             else for (UINode ui : node.props().children(name)) reconcileHidden(ui, hidden);
+        }
+    }
+
+    /** The 1-based position of the node with {@code key} among the nodes {@code types} accepts, or 0. */
+    int position(Predicate<String> types, String key) {
+        return positions.computeIfAbsent(types, accepted -> {
+            var found = new HashMap<String, Integer>();
+            for (UINode ui : documentOrder()) if (accepted.test(ui.type())) found.putIfAbsent(ui.key(), found.size() + 1);
+            return found;
+        }).getOrDefault(key, 0);
+    }
+
+    /** Every node of the frame's tree in document order, up to the frame's node budget. */
+    private List<UINode> documentOrder() {
+        if (documentOrder != null) return documentOrder;
+        documentOrder = new ArrayList<>();
+        if (root != null) collect(root, documentOrder);
+        return documentOrder;
+    }
+
+    private static void collect(Object value, List<UINode> out) {
+        if (out.size() >= NODE_BUDGET) return;
+        if (value instanceof UINode ui) {
+            out.add(ui);
+            for (String name : ui.props().names()) collect(ui.props().raw(name), out);
+        } else if (value instanceof List<?> list) {
+            for (Object item : list) if (item instanceof UINode || item instanceof List<?> || item instanceof Map<?, ?>) collect(item, out);
+        } else if (value instanceof Map<?, ?> map) {
+            for (Object item : map.values()) if (item instanceof UINode || item instanceof List<?> || item instanceof Map<?, ?>) collect(item, out);
         }
     }
 
@@ -257,6 +294,7 @@ final class Reconciler {
         Theme theme;
         Map<String, OpenUIValue> bindings, values;
         Map<String, String> errors;
+        Map<Predicate<String>, Integer> places;
         List<Mounted> children;
         int descendants;
 
@@ -268,6 +306,7 @@ final class Reconciler {
             if (bindings != null) bindings.clear();
             if (values != null) values.clear();
             if (errors != null) errors.clear();
+            if (places != null) places.clear();
         }
 
         boolean unchanged(UINode ui, Fields scope) {
@@ -293,6 +332,8 @@ final class Reconciler {
                 if (!Objects.equals(e.getValue(), fields.current(e.getKey()))) return false;
             if (errors != null) for (var e : errors.entrySet())
                 if (!Objects.equals(e.getValue(), fields.error(e.getKey()))) return false;
+            if (places != null) for (var e : places.entrySet())
+                if (e.getValue() != Reconciler.this.position(e.getKey(), current.key())) return false;
             return true;
         }
 
@@ -416,6 +457,19 @@ final class Reconciler {
             fields.registerField(name, rules);
         }
         public Theme theme() { return session.theme; }
+        public int position(Predicate<String> types) {
+            int place = Reconciler.this.position(types, current.key());
+            if (active == this) {
+                if (places == null) places = new IdentityHashMap<>(2);
+                places.put(types, place);
+            }
+            return place;
+        }
+        public List<PendingSlot> pendingSlots(UINode node, String slot) {
+            // Reading the streaming flag re-renders the container at finish, which drops its blocks.
+            if (!session.holdsPendingSlots() || !isStreaming()) return List.of();
+            return session.pendingSlots(node, slot);
+        }
         public void dispatch(ActionRef action) {
             String label = current.props().string("label");
             if (label == null) label = current.props().string("name");

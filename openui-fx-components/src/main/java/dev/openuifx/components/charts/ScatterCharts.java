@@ -47,7 +47,7 @@ public final class ScatterCharts {
             chart.setPrefHeight(260);
             chart.getStyleClass().add("openui-chart");
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(260);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.scatter.chart", chart);
@@ -137,7 +137,7 @@ public final class ScatterCharts {
             }
             String summary = (xl != null && yl != null) ? (yl + " VS " + xl)
                     : datasets.stream().map(ChartDataSupport.ScatterSeriesData::name).collect(Collectors.joining(" / "));
-            ChartDataSupport.updateCaption(caption, box, summary.isEmpty() ? "SCATTER CORRELATION" : summary);
+            ChartDataSupport.updateCaption(caption, ctx, summary.isEmpty() ? "SCATTER CORRELATION" : summary);
             String desc = ChartDataSupport.describeScatter(datasets, xl, yl, ctx != null && ctx.isStreaming());
             AccessibilitySupport.setAccessibleText(box, desc);
             AccessibilitySupport.setAccessibleText(chart, desc);

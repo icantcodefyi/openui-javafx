@@ -447,7 +447,7 @@ public final class CartesianCharts {
             String variant = ComponentSupport.str(node.props(), "variant", "grouped");
             XYChart<String, Number> chart = buildBarChart(variant);
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.bar.chart", chart);
@@ -497,7 +497,7 @@ public final class CartesianCharts {
             if (!isEmpty) {
                 populateCategoryNumberChart(chart, data, variant, xl, yl, plotHeight, ctx);
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, xl, yl, "BAR PLOT"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "BAR PLOT"));
             String desc = ChartDataSupport.describe2D(
                     "stacked".equals(variant) ? "Stacked bar chart" : "Bar chart",
                     data, xl, yl, ctx != null && ctx.isStreaming());
@@ -637,7 +637,7 @@ public final class CartesianCharts {
             chart.setCreateSymbols(true);
             chart.getStyleClass().add("openui-chart");
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.line.chart", chart);
@@ -670,7 +670,7 @@ public final class CartesianCharts {
             if (!isEmpty) {
                 populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, xl, yl, "LINE TRACE"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "LINE TRACE"));
             String desc = ChartDataSupport.describe2D(
                     "Line chart", data, xl, yl, ctx != null && ctx.isStreaming());
             AccessibilitySupport.setAccessibleText(box, desc);
@@ -691,7 +691,7 @@ public final class CartesianCharts {
             chart.setCreateSymbols(true);
             chart.getStyleClass().add("openui-chart");
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.area.chart", chart);
@@ -724,7 +724,7 @@ public final class CartesianCharts {
             if (!isEmpty) {
                 populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
             String desc = ChartDataSupport.describe2D(
                     "Area chart", data, xl, yl, ctx != null && ctx.isStreaming());
             AccessibilitySupport.setAccessibleText(box, desc);
@@ -759,7 +759,7 @@ public final class CartesianCharts {
             box.getStyleClass().add("openui-chart-container");
             XYChart<Number, String> chart = buildChart(ComponentSupport.str(node.props(), "variant", "grouped"));
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(chart, empty, caption);
             box.getProperties().put("openui.hbar.chart", chart);
@@ -830,7 +830,7 @@ public final class CartesianCharts {
                     chart.getProperties().put(ChartComponents.ChartInputs.class, inputs);
                 }
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, yl, xl, "HORIZONTAL BAR"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, yl, xl, "HORIZONTAL BAR"));
             String desc = ChartDataSupport.describe2D(
                     "stacked".equals(variant) ? "Horizontal stacked bar chart" : "Horizontal bar chart",
                     data, yl, xl, ctx != null && ctx.isStreaming());

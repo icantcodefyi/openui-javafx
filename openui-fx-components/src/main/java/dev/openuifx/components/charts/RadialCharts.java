@@ -66,7 +66,7 @@ public final class RadialCharts {
             body.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(260);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(body, empty, caption);
             box.getProperties().put("openui.radar.canvas", canvas);
@@ -102,7 +102,7 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, true);
                 }
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize2D(data, null, null, "RADAR PROFILE"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, null, null, "RADAR PROFILE"));
             String desc = ChartDataSupport.describe2D(
                     "Radar chart", data, null, null, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
@@ -275,7 +275,7 @@ public final class RadialCharts {
             box.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(250);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
             box.getChildren().addAll(empty, caption);
             box.getProperties().put("openui.pie.empty", empty);
             box.getProperties().put("openui.pie.caption", caption);
@@ -363,7 +363,7 @@ public final class RadialCharts {
                     }
                 }
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize1D(slices, "PROPORTION SHARE"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "PROPORTION SHARE"));
             String chartLabel = "donut".equals(variant) ? "Donut chart" : "Pie chart";
             String desc = ChartDataSupport.describe1D(chartLabel, slices, true, ctx != null && ctx.isStreaming());
             AccessibilitySupport.setAccessibleText(box, desc);
@@ -453,7 +453,7 @@ public final class RadialCharts {
             body.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(220);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(body, empty, caption);
             box.getProperties().put("openui.radial.canvas", canvas);
@@ -491,7 +491,7 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, false);
                 }
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize1D(slices, "RADIAL COMPLETION"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "RADIAL COMPLETION"));
             String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
             AccessibilitySupport.setAccessibleText(box, desc);
@@ -567,7 +567,7 @@ public final class RadialCharts {
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
             VBox body = new VBox(8, barHost, legend);
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(70);
-            Label caption = ChartDataSupport.buildCaption(box);
+            Label caption = ChartDataSupport.buildCaption();
 
             box.getChildren().addAll(body, empty, caption);
             box.getProperties().put("openui.ssb.canvas", canvas);
@@ -610,7 +610,7 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, false);
                 }
             }
-            ChartDataSupport.updateCaption(caption, box, ChartComponents.summarize1D(slices, "SEGMENT ALLOCATION"));
+            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "SEGMENT ALLOCATION"));
             String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
             AccessibilitySupport.setAccessibleText(box, desc);

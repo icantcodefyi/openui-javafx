@@ -419,10 +419,10 @@ class ModalImageAndViewportTraversalTest {
                         """);
                 restricted.flush();
                 assertEquals(List.of("https://trusted.example/ok.png"), attempted);
-                // Blocked image frame shows [ NO IMAGE ], not cached image
-                List<Label> labels = findAll(restricted, Label.class);
-                assertEquals(2, labels.stream().filter(l -> "[ NO IMAGE ]".equals(l.getText())).count(),
-                        "Blocked images (including previously cached URLs) must render [ NO IMAGE ]");
+                // A blocked image frame shows its alt text, as a browser does, not the cached image
+                List<String> labels = findAll(restricted, Label.class).stream().map(Label::getText).toList();
+                assertTrue(labels.containsAll(List.of("cached-but-blocked", "blocked")),
+                        "Blocked images (including previously cached URLs) must show their alt text: " + labels);
 
                 // Custom policy explicitly allowing a file: prefix is respected
                 attempted.clear();

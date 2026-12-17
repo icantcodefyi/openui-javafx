@@ -178,11 +178,11 @@ class AccessibilityTest {
             assertSame(img1, img2);
             assertEquals("Kyoto station map", img2.getAccessibleText());
 
-            // 6. BarChart transitions from awaiting data to populated summary in place
+            // 6. BarChart transitions from no samples to populated summary in place
             Node chart1 = ctx.render(ui("BarChart", "bc1",
                     "labels", List.of("Q1", "Q2"),
                     "series", List.of(ui("Series", "s1", "category", "Revenue", "values", List.of()))));
-            assertTrue(chart1.getAccessibleText().toLowerCase().contains("awaiting data"));
+            assertEquals("Bar chart", chart1.getAccessibleText(), "nothing invented while streaming");
             ctx.streaming = false;
             Node chart2 = ctx.render(ui("BarChart", "bc1",
                     "labels", List.of("Q1", "Q2"),
