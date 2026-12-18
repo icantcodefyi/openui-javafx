@@ -27,6 +27,21 @@ final class MonidJson {
         throw new IllegalArgumentException("Expected JSON object");
     }
 
+    /** JSON with object keys sorted at every depth, so equal inputs give equal cache keys. */
+    static String canonical(Object value) {
+        return encode(sorted(value));
+    }
+
+    private static Object sorted(Object value) {
+        if (value instanceof java.util.Map<?, ?> map) {
+            var out = new java.util.TreeMap<String, Object>();
+            map.forEach((k, v) -> out.put(String.valueOf(k), sorted(v)));
+            return out;
+        }
+        if (value instanceof java.util.List<?> list) return list.stream().map(MonidJson::sorted).toList();
+        return value;
+    }
+
     static String encode(Object value) {
         StringBuilder out = new StringBuilder();
         writeValue(value, out);

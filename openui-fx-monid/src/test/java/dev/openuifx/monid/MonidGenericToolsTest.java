@@ -192,6 +192,29 @@ class MonidGenericToolsTest {
     }
 
     @Test
+    void identicalCallsAtOnceShareOnePaidRun() throws Exception {
+        var monid = provider((method, path, body) -> path.equals("/v1/run")
+                ? fixture("run-crawl4ai-maps-reviews.json") : null).build();
+        int callers = 16;
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(callers);
+        try {
+            List<java.util.concurrent.Future<CompletableFuture<Map<String, Object>>>> calls = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    return monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+                }));
+            }
+            start.countDown();
+            for (var call : calls) call.get().join();
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(1, posts("/v1/run"));
+    }
+
+    @Test
     void cancellingStopsPolling() throws Exception {
         var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(20))
                 .httpClient(recorded((method, path, body) -> path.startsWith("/v1/run")

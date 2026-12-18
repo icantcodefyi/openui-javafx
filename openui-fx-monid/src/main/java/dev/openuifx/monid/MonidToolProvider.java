@@ -374,21 +374,22 @@ public final class MonidToolProvider implements ToolProvider {
         Objects.requireNonNull(endpoint, "endpoint");
         Map<String, Object> runInput = shapeInput(input);
         String label = provider + " " + endpoint;
-        String key = label + " " + MonidJson.encode(runInput);
+        String key = label + " " + MonidJson.canonical(runInput);
         Map<String, Object> hit = cached(key);
-        if (hit != null) {
-            Map<String, Object> receipt = MonidGeneric.map(hit.get("receipt"));
-            var copy = new MonidReceipt(provider, endpoint, "COMPLETED", 0,
-                    receipt.get("estimateUsd") instanceof Number n ? n.doubleValue() : null, 0, "", true, clock.instant());
-            emit(copy);
-            return CompletableFuture.completedFuture(MonidGeneric.withReceipt(hit, copy));
-        }
-        CompletableFuture<Map<String, Object>> active = running.get(key);
-        if (active != null && !active.isDone()) return active;
-
+        if (hit != null) return CompletableFuture.completedFuture(fromCache(provider, endpoint, hit));
         CompletableFuture<Map<String, Object>> result = new CompletableFuture<>();
-        running.put(key, result);
+        // Claim the key atomically, so two callers at once share one paid run.
+        for (CompletableFuture<Map<String, Object>> active; (active = running.putIfAbsent(key, result)) != null; ) {
+            if (!active.isDone()) return active;
+            running.remove(key, active);
+        }
         result.whenComplete((v, e) -> running.remove(key, result));
+        // A run that finished between the cache check and the claim is in the cache now.
+        hit = cached(key);
+        if (hit != null) {
+            result.complete(fromCache(provider, endpoint, hit));
+            return result;
+        }
         long started = System.nanoTime();
         inspect(provider, endpoint).thenAccept(inspection -> {
             String unsafe = writeRefusal(label, inspection);
@@ -429,6 +430,15 @@ public final class MonidToolProvider implements ToolProvider {
             return null;
         });
         return result;
+    }
+
+    /** A cached result with a receipt of its own, marked as cached and costing nothing. */
+    private Map<String, Object> fromCache(String provider, String endpoint, Map<String, Object> hit) {
+        Map<String, Object> receipt = MonidGeneric.map(hit.get("receipt"));
+        var copy = new MonidReceipt(provider, endpoint, "COMPLETED", 0,
+                receipt.get("estimateUsd") instanceof Number n ? n.doubleValue() : null, 0, "", true, clock.instant());
+        emit(copy);
+        return MonidGeneric.withReceipt(hit, copy);
     }
 
     private void handle(String label, String key, int httpStatus, String body, MonidPricing.Quote quote,
@@ -642,7 +652,7 @@ public final class MonidToolProvider implements ToolProvider {
         String endpoint = TOOLS.get(tool);
         Map<String, Object> inputBody = buildInputBody(tool, safeArgs);
 
-        String cacheKey = tool + ":" + MonidJson.encode(inputBody);
+        String cacheKey = tool + ":" + MonidJson.canonical(inputBody);
         Map<String, Object> hit = cached(cacheKey);
         if (hit != null) return CompletableFuture.completedFuture(hit);
 
