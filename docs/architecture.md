@@ -2,6 +2,24 @@
 
 This page explains how a string of OpenUI Lang becomes JavaFX controls, and where to look when you want to change something. Read [getting started](getting-started.md) first if you have not rendered anything yet.
 
+## The pipeline in brief
+
+```text
+text → parser → language rules → session and evaluation → reconciler → component registry → JavaFX nodes
+```
+
+1. **Text.** The host calls `OpenUIView.push` or `setText`, from any thread. `Program` keeps the text of one message.
+2. **Parser.** The official Kotlin `openui-lang` 1.3.0 parser turns the text into a parse result, incrementally while streaming.
+3. **Language rules.** `LanguageRules` corrects the few inputs where 1.3.0 differs from the written spec. `InlineTail` speeds up one large streaming shape and gives the same result.
+4. **Session and evaluation.** `Session` holds state, forms, actions and tools. `Values` turns the evaluated program into a tree of keyed `UINode`s.
+5. **Reconciler.** `Reconciler` compares the tree with the last frame and skips, updates or creates each node by key.
+6. **Component registry.** `ComponentRegistry` maps each component name to an `FxComponent`. `StandardComponents` fills it.
+7. **JavaFX nodes.** The renderers build and patch controls, which `OpenUIView` shows.
+
+### Why the official parser
+
+OPENUI/FX uses the official JVM parser, `com.openui:openui-lang`, instead of writing its own. OpenUI's Solid and official Compose renderers make the same choice: build on the reference implementation for parity with it. A bug fixed upstream is fixed here by a version bump, and the upstream fixtures and differential tests compare like with like. Where the reference differs from the written spec, the adapter corrects it in one place, `LanguageRules`, and [spec compatibility](spec-compatibility.md) lists each difference. Where 1.3.0 has no public accessor for data the renderer needs, `LangInternals` reads the internal member, also in one place.
+
 ## Layers
 
 | Layer | Where | Role | Public |
@@ -92,6 +110,8 @@ Because keys are stable and updates patch in place, a text field keeps focus, ca
 ## Components: ComponentRegistry and FxComponent
 
 `ComponentRegistry` maps component names to renderers. `StandardComponents.createRegistry()` fills it with all 82 standard components, and `register` replaces or adds one.
+
+Each family in `openui-fx-components` has a class that registers its components, such as `layout/LayoutComponents.java`, and holds the helpers they share. The layout, card and Cartesian chart families keep one class per component, such as `layout/TabsComponent.java` or `charts/BarChartComponent.java`.
 
 | Method | When | Must |
 | --- | --- | --- |
