@@ -4,12 +4,12 @@
 
 ## Quick start
 
-Use the same published tag for both modules. The example uses `v0.4.6`.
+Use the same published tag for both modules. The example uses `v0.4.7`.
 
 ```kotlin
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.6")
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-monid:v0.4.6")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.7")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-monid:v0.4.7")
 }
 ```
 

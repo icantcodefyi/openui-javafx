@@ -17,7 +17,7 @@ hello-openui/
   src/test/java/dev/openuifx/hello/HelloStreamTest.java
 ```
 
-The renderer is published on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Versions are Git tags and keep the leading `v`. This guide uses `v0.4.6`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
+The renderer is published on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Versions are Git tags and keep the leading `v`. This guide uses `v0.4.7`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
 
 ### Gradle
 
@@ -44,7 +44,7 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.6")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.7")
 
     // Tests render without a window through Monocle, a headless JavaFX platform.
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -80,7 +80,7 @@ If you have no Gradle wrapper yet, run `gradle wrapper --gradle-version 8.14.3` 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <openui.version>v0.4.6</openui.version>
+    <openui.version>v0.4.7</openui.version>
   </properties>
 
   <repositories>
@@ -201,7 +201,7 @@ Three calls do the work:
 - `view.push(chunk)` appends model output. Call it from any thread. The view renders on the next JavaFX pulse.
 - `view.finish()` ends the message. The next `push` starts a new one.
 
-From v0.4.6, `StandardComponents.createView()` does the same as the first line.
+From v0.4.7, `StandardComponents.createView()` does the same as the first line.
 
 ## 3. Test without a window
 
@@ -280,9 +280,9 @@ Four habits keep JavaFX tests simple:
 | What you see | Why | What to do |
 | --- | --- | --- |
 | `JavaFX runtime components are missing` | The IDE ran `main` of a class that extends `Application`, with JavaFX on the class path. | Run `./gradlew run` or `mvn javafx:run`. In the IDE, launch from a separate class whose `main` calls `Application.launch(HelloStream.class, args)`. |
-| `Toolkit not initialized`, or from v0.4.6 `The JavaFX toolkit is not running` | `push` or `setText` ran before JavaFX started, for example in `main` or a plain unit test. | Create the view in `Application.start`, or call `Platform.startup` first, as in the test. |
+| `Toolkit not initialized`, or from v0.4.7 `The JavaFX toolkit is not running` | `push` or `setText` ran before JavaFX started, for example in `main` or a plain unit test. | Create the view in `Application.start`, or call `Platform.startup` first, as in the test. |
 | `Toolkit already initialized` | A second test class called `Platform.startup`. | Catch the `IllegalStateException`, as `startJavaFx` does. |
-| `flush requires the FX thread`, or from v0.4.6 `flush() must run on the JavaFX application thread` | `flush()` ran on the test thread. | Wrap the call in `Platform.runLater`, or use `onFxThread`. |
+| `flush requires the FX thread`, or from v0.4.7 `flush() must run on the JavaFX application thread` | `flush()` ran on the test thread. | Wrap the call in `Platform.runLater`, or use `onFxThread`. |
 | A gray `Unsupported component · Name` label | The library does not define that name, or the registry has no renderer for it. | Use `StandardComponents.createRegistry()`, or register a renderer. To show something else for names the model invents, call `setUnknownComponentRenderer`. See [custom components](custom-components.md). |
 | A window opens during tests, or `Unable to open DISPLAY` on Linux | Monocle is missing from the test runtime or its properties are not set. | Add `org.testfx:openjfx-monocle:17.0.10` and the three system properties shown above. Version 17.0.10 works with JavaFX 21 on JDK 17. |
 | `Unsupported JavaFX configuration: classes were loaded from 'unnamed module'` | Tests put JavaFX on the class path. | Nothing. The warning is harmless in tests. |
@@ -292,7 +292,7 @@ Four habits keep JavaFX tests simple:
 
 - [Architecture](architecture.md) explains how text becomes controls and where to change what.
 - [Custom components](custom-components.md) builds a rating widget with streaming updates, state, an action, theming and a test.
-- The [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.6/javadoc/) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `v0.4.6` with another tag, for other modules and versions.
+- The [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.7/javadoc/) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `v0.4.7` with another tag, for other modules and versions.
 
 The rest of this page covers common host tasks.
 
