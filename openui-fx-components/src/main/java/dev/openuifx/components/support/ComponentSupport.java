@@ -43,8 +43,6 @@ import java.util.function.Function;
  */
 public final class ComponentSupport {
 
-    // Instrument / Technical Drawing plotter-pen categorical palettes
-    // Order: ink, vermilion signal, muted graphite, ochre, muted forest, slate ink
     private static final int IMAGE_CACHE_MAX = 64;
     private static final Map<String, Image> IMAGE_CACHE = Collections.synchronizedMap(
             new LinkedHashMap<>(32, 0.75f, true) {
@@ -84,13 +82,8 @@ public final class ComponentSupport {
     // ── Prop extraction ──────────────────────────────────────────────────────
 
     public static String str(Props props, String name, String fallback) {
-        if (props == null) return fallback;
-        String s = props.string(name);
-        if (s != null) return s;
-        Object raw = props.raw(name);
-        if (raw instanceof String rs) return rs;
-        if (raw instanceof Number || raw instanceof Boolean) return jsText(raw);
-        return fallback;
+        String s = strOrNull(props, name);
+        return s != null ? s : fallback;
     }
 
     public static String str(Props props, String name) {
@@ -108,11 +101,8 @@ public final class ComponentSupport {
     }
 
     public static double num(Props props, String name, double fallback) {
-        if (props == null) return fallback;
-        Double d = props.number(name);
-        if (d != null && !d.isNaN()) return d;
-        Double parsed = toDouble(props.raw(name));
-        return parsed != null ? parsed : fallback;
+        Double d = numOrNull(props, name);
+        return d != null ? d : fallback;
     }
 
     public static Double numOrNull(Props props, String name) {
@@ -184,25 +174,6 @@ public final class ComponentSupport {
         List<String> out = new ArrayList<>(raw.size());
         for (Object item : raw) {
             if (item != null) out.add(jsText(item));
-        }
-        return out;
-    }
-
-    public static List<Double> numberList(Props props, String name) {
-        if (props == null) return List.of();
-        List<Object> raw = props.list(name);
-        if (raw == null || raw.isEmpty()) {
-            Object r = props.raw(name);
-            if (r instanceof List<?> l) {
-                raw = new ArrayList<>(l);
-            } else {
-                return List.of();
-            }
-        }
-        List<Double> out = new ArrayList<>(raw.size());
-        for (Object item : raw) {
-            Double d = toDouble(item);
-            if (d != null) out.add(d);
         }
         return out;
     }
@@ -280,60 +251,28 @@ public final class ComponentSupport {
         return gapPx(String.valueOf(raw), fallback);
     }
 
+    private static final Pos[] GRID = {
+            Pos.TOP_LEFT, Pos.TOP_CENTER, Pos.TOP_RIGHT,
+            Pos.CENTER_LEFT, Pos.CENTER, Pos.CENTER_RIGHT,
+            Pos.BOTTOM_LEFT, Pos.BOTTOM_CENTER, Pos.BOTTOM_RIGHT};
+
     public static Pos alignmentPos(String align, String justify, boolean isRow) {
         String a = align == null ? "start" : align.toLowerCase();
         String j = justify == null ? "start" : justify.toLowerCase();
-        if (isRow) {
-            // horizontal = justify, vertical = align
-            int h = switch (j) {
-                case "center" -> 1;
-                case "end" -> 2;
-                default -> 0;
-            };
-            int v = switch (a) {
-                case "center" -> 1;
-                case "end" -> 2;
-                case "baseline" -> 3;
-                default -> 0;
-            };
-            if (v == 3) {
-                return h == 1 ? Pos.BASELINE_CENTER : (h == 2 ? Pos.BASELINE_RIGHT : Pos.BASELINE_LEFT);
-            }
-            return switch (v * 3 + h) {
-                case 0 -> Pos.TOP_LEFT;
-                case 1 -> Pos.TOP_CENTER;
-                case 2 -> Pos.TOP_RIGHT;
-                case 3 -> Pos.CENTER_LEFT;
-                case 4 -> Pos.CENTER;
-                case 5 -> Pos.CENTER_RIGHT;
-                case 6 -> Pos.BOTTOM_LEFT;
-                case 7 -> Pos.BOTTOM_CENTER;
-                default -> Pos.BOTTOM_RIGHT;
-            };
-        } else {
-            // column: horizontal = align, vertical = justify
-            int h = switch (a) {
-                case "center" -> 1;
-                case "end" -> 2;
-                default -> 0;
-            };
-            int v = switch (j) {
-                case "center" -> 1;
-                case "end" -> 2;
-                default -> 0;
-            };
-            return switch (v * 3 + h) {
-                case 0 -> Pos.TOP_LEFT;
-                case 1 -> Pos.TOP_CENTER;
-                case 2 -> Pos.TOP_RIGHT;
-                case 3 -> Pos.CENTER_LEFT;
-                case 4 -> Pos.CENTER;
-                case 5 -> Pos.CENTER_RIGHT;
-                case 6 -> Pos.BOTTOM_LEFT;
-                case 7 -> Pos.BOTTOM_CENTER;
-                default -> Pos.BOTTOM_RIGHT;
-            };
+        // A row places along x by justify and across y by align; a column the other way round.
+        int h = axisIndex(isRow ? j : a);
+        if (isRow && a.equals("baseline")) {
+            return h == 1 ? Pos.BASELINE_CENTER : (h == 2 ? Pos.BASELINE_RIGHT : Pos.BASELINE_LEFT);
         }
+        return GRID[axisIndex(isRow ? a : j) * 3 + h];
+    }
+
+    private static int axisIndex(String value) {
+        return switch (value) {
+            case "center" -> 1;
+            case "end" -> 2;
+            default -> 0;
+        };
     }
 
     // ── In-place DOM/scene-graph reconciliation ──────────────────────────────
@@ -571,11 +510,6 @@ public final class ComponentSupport {
     public static Color themeSurface(RenderContext ctx) {
         Theme t = theme(ctx);
         return parseColor(t.surface(), Color.web(Themes.defaults(t).surface()));
-    }
-
-    public static Color themeAccent(RenderContext ctx) {
-        Theme t = theme(ctx);
-        return parseColor(t.accent(), Color.web(Themes.defaults(t).accent()));
     }
 
     public static boolean isDark(RenderContext ctx) {
