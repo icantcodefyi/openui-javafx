@@ -373,13 +373,6 @@ public final class Session {
         }
         if (!(action instanceof Plan plan)) return;
         var steps = plan.value().getSteps();
-        boolean submits = steps.stream().anyMatch(step -> step instanceof ActionStep.ContinueConversation
-                || step instanceof ActionStep.Custom
-                || step instanceof ActionStep.Run run && run.getRefType() == RefType.Mutation);
-        if (submits && !fields.validate()) {
-            changed();
-            return;
-        }
         // Capture what each @Run names now. A patch while a mutation runs may redefine a later
         // target, and the sequence must not run a different operation in its place.
         var targets = new HashMap<String, String>();
@@ -416,8 +409,17 @@ public final class Session {
         return plan.frame() == safety || !(props instanceof Values.Properties p) || !p.reachesUnsafe();
     }
 
+    /** A step that submits the form: a message, a custom action or a mutation run, as react-ui counts them. */
+    private static boolean submits(ActionStep step) {
+        return step instanceof ActionStep.ContinueConversation || step instanceof ActionStep.Custom
+                || step instanceof ActionStep.Run run && run.getRefType() == RefType.Mutation;
+    }
+
     /**
      * §6.3: steps run in order, and a mutation suspends the rest until it succeeds.
+     * The form is validated right before the first step that submits it, so the @Set and @Reset
+     * steps before that one count (§5.4, §6.3 form state timing). If a field fails, that step and
+     * the rest do not run; the steps before it have already run.
      * A target that a patch removed or redefined since the sequence started is skipped with a
      * diagnostic and the steps after it still run. A running mutation that a patch removed or
      * redefined discards its result and ends the sequence, also with a diagnostic.
@@ -426,6 +428,10 @@ public final class Session {
                      Safety safety, Map<String, Object> item) {
         for (int i = start; i < steps.size(); i++) {
             var step = steps.get(i);
+            if (submits(step) && steps.subList(0, i).stream().noneMatch(Session::submits) && !fields.validate()) {
+                changed();
+                return;
+            }
             if (step instanceof ActionStep.SetState set) {
                 write(set.getTarget(), result().evaluate(set.getValueAst(), context()), false);
             } else if (step instanceof ActionStep.Reset reset) {

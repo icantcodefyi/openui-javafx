@@ -260,6 +260,7 @@ public final class Program {
         String[] merged = {source};
         RuntimeException e = pendingPatches.isEmpty() ? null
                 : attempt(() -> { for (String patch : pendingPatches) merged[0] = merge(merged[0], patch); });
+        if (e == null && !pendingPatches.isEmpty()) patched(merged[0]);
         load(e == null ? merged[0] : source);
         if (e != null) fail(e);
     }
@@ -322,7 +323,19 @@ public final class Program {
         String[] merged = {null};
         RuntimeException e = attempt(() -> merged[0] = merge(text(), patch));
         if (e != null) fail(e);
-        else load(merged[0]);
+        else {
+            patched(merged[0]);
+            load(merged[0]);
+        }
+    }
+
+    /**
+     * A merged program is the response from now on, as when a react-lang host renders the text
+     * mergeStatements returns. A patch that deletes every statement, such as {@code root = null}
+     * on a one-statement program, leaves no text, so there is nothing to report as unparsed (§7, §8.2).
+     */
+    private void patched(String merged) {
+        responded = !merged.isEmpty();
     }
 
     private String merge(String source, String patch) {

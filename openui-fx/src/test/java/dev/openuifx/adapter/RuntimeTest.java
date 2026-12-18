@@ -174,6 +174,38 @@ class RuntimeTest {
         });
     }
 
+    /**
+     * §5.4 and §6.3's form state timing: the form is validated right before its first submitting
+     * step, after the {@code @Set} steps before it, so the event and the check see the same state.
+     */
+    @Test void formValidatesAfterTheStepsBeforeTheSubmission() throws Exception {
+        fx(() -> {
+            app.load("""
+                    $email = ""
+                    $note = ""
+                    root = Stack([Form("contact", [email, fill, bad])])
+                    email = Input("email", "Email", $email, {required: true, email: true})
+                    fill = Button("Fill & Submit", Action([@Set($email, "ok@example.com"), @ToAssistant("Submitted")]))
+                    bad = Button("Bad", Action([@Set($note, "tried"), @Set($email, "nope"), @ToAssistant("Bad"),
+                      @Set($note, "sent")]))
+                    """);
+            app.click("bad");
+            app.view.flush();
+            assertTrue(app.events.isEmpty());
+            assertEquals("tried", app.view.getState().get("$note"));
+            assertEquals("nope", app.view.getState().get("$email"));
+            assertNotNull(((TextField) app.find("email")).getPromptText());
+
+            app.click("fill");
+            app.view.flush();
+            assertEquals(1, app.events.size(), app.events::toString);
+            assertEquals("Submitted", app.events.get(0).get("humanFriendlyMessage"));
+            assertEquals(Map.of("contact", Map.of("email", Map.of("value", "ok@example.com",
+                    "componentType", "input"))), app.events.get(0).get("formState"));
+            assertNull(((TextField) app.find("email")).getPromptText());
+        });
+    }
+
     @Test void freshMessageClearsEditsAndErrorsAreObservableOnlyOnChange() throws Exception {
         fx(() -> {
             var changes = new AtomicInteger();
