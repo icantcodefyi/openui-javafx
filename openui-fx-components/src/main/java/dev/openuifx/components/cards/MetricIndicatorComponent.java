@@ -117,24 +117,13 @@ public final class MetricIndicatorComponent implements FxComponent {
             l.setMinWidth(Region.USE_PREF_SIZE);
             return l;
         });
-        Label fresh = buildTrendBadge(trend);
-        ComponentSupport.setText(badge, fresh.getText());
-        boolean down = fresh.getStyleClass().contains("openui-trend-down");
+        boolean down = "down".equals(ComponentSupport.mapStr(trend, "direction", "up").toLowerCase());
+        Double tv = ComponentSupport.toDouble(trend.get("value"));
+        String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
+        ComponentSupport.setText(badge, (down ? "\u2193 " : "\u2191 ") + formatted);
         ComponentSupport.setStyleFlag(badge, "openui-trend-down", down);
         ComponentSupport.setStyleFlag(badge, "openui-trend-up", !down);
-        AccessibilitySupport.setAccessibleText(badge, fresh.getAccessibleText());
-        return badge;
-    }
-
-    private Label buildTrendBadge(Map<String, Object> trend) {
-        String dir = ComponentSupport.mapStr(trend, "direction", "up").toLowerCase();
-        Double tv = ComponentSupport.toDouble(trend.get("value"));
-        String arrow = "down".equals(dir) ? "\u2193 " : "\u2191 ";
-        String formatted = tv != null ? ComponentSupport.formatNumber(tv) + "%" : "";
-        Label badge = new Label(arrow + formatted);
-        badge.getStyleClass().add("down".equals(dir) ? "openui-trend-down" : "openui-trend-up");
-        badge.setMinWidth(Region.USE_PREF_SIZE);
-        AccessibilitySupport.setAccessibleText(badge, ("down".equals(dir) ? "down " : "up ") + formatted);
+        AccessibilitySupport.setAccessibleText(badge, (down ? "down " : "up ") + formatted);
         return badge;
     }
 }

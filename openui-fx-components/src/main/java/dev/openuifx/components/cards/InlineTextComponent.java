@@ -8,7 +8,6 @@ import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
-import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 
 /** Text and BoldText: a value with optional subtext, in plain or bold type. */

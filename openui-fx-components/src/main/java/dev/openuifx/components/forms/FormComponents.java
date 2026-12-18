@@ -19,7 +19,6 @@ import javafx.scene.layout.VBox;
 import javafx.scene.layout.Region;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -183,31 +182,16 @@ public final class FormComponents {
             if (renderedInput instanceof TextField || renderedInput instanceof TextArea || renderedInput instanceof ComboBox<?>) {
                 renderedInput.getProperties().put(AccessibilitySupport.FORM_LABEL, lblText);
                 if (!lblText.isBlank()) AccessibilitySupport.setAccessibleText(renderedInput, lblText);
-                Object typeHint = renderedInput.getProperties().get(TextInputComponents.TYPE_HINT);
-                String type = typeHint instanceof String t && !t.isBlank() ? t : null;
-                AccessibilitySupport.setAccessibleHelp(renderedInput,
-                        type == null ? help : help == null || help.isBlank() ? type : help + ". " + type);
+                AccessibilitySupport.setAccessibleHelp(renderedInput, withTypeHint(renderedInput, help));
                 label.setLabelFor(renderedInput);
             } else if (renderedInput instanceof HBox
                     && renderedInput.getProperties().get("openui.date.state") instanceof DatePickerComponents.DateState ds) {
+                boolean named = !lblText.isBlank();
                 if (ds.range) {
-                    if (!lblText.isBlank()) {
-                        AccessibilitySupport.setAccessibleText(ds.from, lblText + " start date");
-                        AccessibilitySupport.setAccessibleText(ds.from.getEditor(), lblText + " start date");
-                        AccessibilitySupport.setAccessibleText(ds.to, lblText + " end date");
-                        AccessibilitySupport.setAccessibleText(ds.to.getEditor(), lblText + " end date");
-                    }
-                    AccessibilitySupport.setAccessibleHelp(ds.from, help);
-                    AccessibilitySupport.setAccessibleHelp(ds.from.getEditor(), help);
-                    AccessibilitySupport.setAccessibleHelp(ds.to, help);
-                    AccessibilitySupport.setAccessibleHelp(ds.to.getEditor(), help);
+                    DatePickerComponents.describePicker(ds.from, named ? lblText + " start date" : null, help);
+                    DatePickerComponents.describePicker(ds.to, named ? lblText + " end date" : null, help);
                 } else {
-                    if (!lblText.isBlank()) {
-                        AccessibilitySupport.setAccessibleText(ds.from, lblText);
-                        AccessibilitySupport.setAccessibleText(ds.from.getEditor(), lblText);
-                    }
-                    AccessibilitySupport.setAccessibleHelp(ds.from, help);
-                    AccessibilitySupport.setAccessibleHelp(ds.from.getEditor(), help);
+                    DatePickerComponents.describePicker(ds.from, named ? lblText : null, help);
                 }
                 label.setLabelFor(ds.from);
             } else if (renderedInput instanceof VBox
@@ -233,12 +217,16 @@ public final class FormComponents {
                 if (!lblText.isBlank()) {
                     renderedInput.setAccessibleRoleDescription(lblText + " group");
                 }
-                Object typeHint = renderedInput.getProperties().get(TextInputComponents.TYPE_HINT);
-                String type = typeHint instanceof String t && !t.isBlank() ? t : null;
-                AccessibilitySupport.setAccessibleHelp(renderedInput,
-                        type == null ? help : help == null || help.isBlank() ? type : help + ". " + type);
+                AccessibilitySupport.setAccessibleHelp(renderedInput, withTypeHint(renderedInput, help));
                 label.setLabelFor(renderedInput);
             }
+        }
+
+        /** The help text followed by an Input's type hint, such as {@code Email address}. */
+        private static String withTypeHint(Node input, String help) {
+            Object typeHint = input.getProperties().get(TextInputComponents.TYPE_HINT);
+            String type = typeHint instanceof String t && !t.isBlank() ? t : null;
+            return type == null ? help : help == null || help.isBlank() ? type : help + ". " + type;
         }
     }
 

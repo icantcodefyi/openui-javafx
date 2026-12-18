@@ -22,9 +22,7 @@ import static dev.openuifx.components.cards.CardComponents.extractSummary;
 public final class ContextCardItemComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        VBox tile = new VBox(8);
-        tile.getStyleClass().add("openui-card-tile");
-        tile.setMaxWidth(Double.MAX_VALUE);
+        VBox tile = CardComponents.cardTile(new VBox(8));
         update(tile, node, ctx);
         PlotterMotion.animateEntrance(tile, ctx);
         return tile;
@@ -54,8 +52,7 @@ public final class ContextCardItemComponent implements FxComponent {
         }
 
         if (titleNode != null) {
-            Node tn = ctx.render(titleNode);
-            if (tn != null) kids.add(tn);
+            CardComponents.addRendered(kids, titleNode, ctx);
         } else if (!titleStr.isEmpty()) {
             Label lbl = (Label) tile.getProperties().get("openui.ctx.titleLbl");
             if (lbl == null) {

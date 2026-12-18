@@ -128,26 +128,16 @@ public final class TableComponents {
             state.grid.setMaxWidth(Double.MAX_VALUE);
             state.grid.setAccessibleRole(AccessibleRole.TABLE_VIEW);
 
-            state.prevBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
-            state.prevBtn.setAccessibleText("Previous page");
-            Node prevIcon = IconGlyphs.createIcon("chevron-left", null, 14);
-            AccessibilitySupport.markDecorative(prevIcon);
-            state.prevBtn.setGraphic(prevIcon);
+            setUpPagerButton(state.prevBtn, "chevron-left", "Previous page");
             state.prevBtn.setOnAction(e -> {
                 if (state.currentPage > 0) {
                     state.currentPage--;
                     renderPage(state);
                 }
             });
-
-            state.nextBtn.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
-            state.nextBtn.setAccessibleText("Next page");
-            Node nextIcon = IconGlyphs.createIcon("chevron-right", null, 14);
-            AccessibilitySupport.markDecorative(nextIcon);
-            state.nextBtn.setGraphic(nextIcon);
+            setUpPagerButton(state.nextBtn, "chevron-right", "Next page");
             state.nextBtn.setOnAction(e -> {
-                int totalPages = totalPages(state.lastCols);
-                if (state.currentPage < totalPages - 1) {
+                if (state.currentPage < totalPages(state.lastCols) - 1) {
                     state.currentPage++;
                     renderPage(state);
                 }
@@ -190,12 +180,16 @@ public final class TableComponents {
             return true;
         }
 
+        private static void setUpPagerButton(Button button, String icon, String accessibleText) {
+            button.getStyleClass().addAll("openui-btn", "openui-btn-secondary", "openui-btn-small");
+            button.setAccessibleText(accessibleText);
+            Node glyph = IconGlyphs.createIcon(icon, null, 14);
+            AccessibilitySupport.markDecorative(glyph);
+            button.setGraphic(glyph);
+        }
+
         private int rowCount(List<ColDef> cols) {
-            int max = 0;
-            for (ColDef c : cols) {
-                max = Math.max(max, c.data().size());
-            }
-            return max;
+            return cols.stream().mapToInt(c -> c.data().size()).max().orElse(0);
         }
 
         private int totalPages(List<ColDef> cols) {
@@ -257,7 +251,6 @@ public final class TableComponents {
             while (state.headers.size() < cols.size()) state.headers.add(new HeaderSlot());
             while (state.headers.size() > cols.size()) state.headers.remove(state.headers.size() - 1);
             List<ColumnConstraints> constraints = new ArrayList<>(cols.size());
-            List<String> colNames = new ArrayList<>(cols.size());
             for (int c = 0; c < cols.size(); c++) {
                 HeaderSlot header = state.headers.get(c);
                 boolean isNum = "number".equalsIgnoreCase(cols.get(c).type());
@@ -265,10 +258,8 @@ public final class TableComponents {
                 constraints.add(header.constraints);
 
                 String colLabel = cols.get(c).label();
-                if (!colLabel.isBlank()) colNames.add(colLabel);
                 Label hdr = header.label;
-                String text = colLabel;
-                if (!text.equals(hdr.getText())) hdr.setText(text);
+                if (!colLabel.equals(hdr.getText())) hdr.setText(colLabel);
                 AccessibilitySupport.setAccessibleText(hdr, colLabel);
                 hdr.setAlignment(isNum ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 hdr.setTextAlignment(isNum ? javafx.scene.text.TextAlignment.RIGHT : javafx.scene.text.TextAlignment.LEFT);
@@ -277,10 +268,6 @@ public final class TableComponents {
                 children.add(header.wrap);
             }
             if (!grid.getColumnConstraints().equals(constraints)) grid.getColumnConstraints().setAll(constraints);
-
-            String colsSummary = colNames.isEmpty() ? "" : ": " + String.join(", ", colNames);
-            AccessibilitySupport.setAccessibleText(grid,
-                    "Table with " + cols.size() + " columns and " + totalRows + " rows" + colsSummary);
 
             int pageRows = Math.max(0, end - start);
             while (state.cells.size() > pageRows) state.cells.remove(state.cells.size() - 1);
@@ -331,7 +318,8 @@ public final class TableComponents {
                                 }
                             }
                         } else {
-                            String text = formatCell(cell, col.type());
+                            // As the reference prints a cell: String(cell ?? ""), whatever the column type.
+                            String text = cell == null ? "" : ComponentSupport.jsText(cell);
                             Label l = slot.label();
                             if (!text.equals(l.getText())) l.setText(text);
                             AccessibilitySupport.setAccessibleText(l,
@@ -392,11 +380,6 @@ public final class TableComponents {
             }
             return state.emptyRow;
         }
-
-        /** As the reference prints a cell: {@code String(cell ?? "")}, whatever the column type. */
-        private String formatCell(Object cell, String type) {
-            return cell == null ? "" : ComponentSupport.jsText(cell);
-        }
     }
 
     public static final class ColComponent implements FxComponent {
@@ -423,6 +406,13 @@ public final class TableComponents {
 
     private record EditCol(String type, String key, String header, Double width, List<SelectOpt> options) {}
     private record SelectOpt(String value, String label) {}
+
+    private static final class OptionCell extends ListCell<SelectOpt> {
+        @Override protected void updateItem(SelectOpt item, boolean empty) {
+            super.updateItem(item, empty);
+            setText(empty || item == null ? null : item.label());
+        }
+    }
 
     private record EditRow(String id, List<Object> values, boolean local) {}
     // Disambiguate unkeyed columns and temporarily duplicated IDs in a streaming prefix.
@@ -521,8 +511,9 @@ public final class TableComponents {
             state.lastCtx = ctx;
             state.name = ComponentSupport.str(node.props(), "name", "editable-table");
             ComponentSupport.registerFormField(node.props(), state.name, ctx);
-            state.addRowBtn.setDisable(ctx != null && ctx.isStreaming());
-            state.saveBtn.setDisable(ctx != null && ctx.isStreaming());
+            boolean streaming = ctx != null && ctx.isStreaming();
+            state.addRowBtn.setDisable(streaming);
+            state.saveBtn.setDisable(streaming);
             String readableName = AccessibilitySupport.humanizeName(state.name);
             AccessibilitySupport.setAccessibleText(state.addRowBtn,
                     readableName.isBlank() ? "Add row" : "Add row to " + readableName);
@@ -813,18 +804,8 @@ public final class TableComponents {
                     ComboBox<SelectOpt> cb = new ComboBox<>();
                     cb.getStyleClass().add("openui-select");
                     cb.setMaxWidth(Double.MAX_VALUE);
-                    cb.setCellFactory(lv -> new ListCell<>() {
-                        @Override protected void updateItem(SelectOpt item, boolean empty) {
-                            super.updateItem(item, empty);
-                            setText(empty || item == null ? null : item.label());
-                        }
-                    });
-                    cb.setButtonCell(new ListCell<>() {
-                        @Override protected void updateItem(SelectOpt item, boolean empty) {
-                            super.updateItem(item, empty);
-                            setText(empty || item == null ? null : item.label());
-                        }
-                    });
+                    cb.setCellFactory(lv -> new OptionCell());
+                    cb.setButtonCell(new OptionCell());
                     cb.valueProperty().addListener((obs, o, n) -> onChange.accept(n == null ? "" : n.value()));
                     yield cb;
                 }

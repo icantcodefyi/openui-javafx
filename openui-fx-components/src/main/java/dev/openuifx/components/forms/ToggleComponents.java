@@ -175,8 +175,7 @@ public final class ToggleComponents {
                 ComponentSupport.setStyleFlag(box, "openui-card", !"clear".equalsIgnoreCase(variant));
                 ComponentSupport.setVariantClass(box, "openui-card-", variant, "clear", "card", "sunk");
             } else {
-                String err = ComponentSupport.fieldError(state.fieldName, ctx);
-                ComponentSupport.setStyleFlag(box, "openui-input-error", err != null && !err.isBlank());
+                state.flagError(box, ctx);
             }
 
             // Siblings the pending edit did not touch follow their streamed default, unless a

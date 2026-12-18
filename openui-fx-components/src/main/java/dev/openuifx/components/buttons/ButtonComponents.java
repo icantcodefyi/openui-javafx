@@ -31,6 +31,16 @@ public final class ButtonComponents {
         registry.register("IconButton", new IconButtonComponent());
     }
 
+    /** Dispatches the node's action on click, and disables the button while it streams. */
+    private static void bindAction(Button btn, UINode node, RenderContext ctx) {
+        ActionRef action = node.props().action("action");
+        btn.setDisable(ctx.isStreaming());
+        ComponentSupport.applyStreamingState(btn, ctx);
+        btn.setOnAction(e -> {
+            if (!ctx.isStreaming()) ctx.dispatch(action);
+        });
+    }
+
     // ── 22. Button ───────────────────────────────────────────────────────────
 
     public static final class ButtonComponent implements FxComponent {
@@ -74,14 +84,7 @@ public final class ButtonComponents {
             ComponentSupport.setStyleFlag(btn, "openui-btn-destructive", "destructive".equalsIgnoreCase(type));
             ComponentSupport.setVariantClass(btn, "openui-btn-", size, "extra-small", "small", "medium", "large");
 
-            ActionRef action = node.props().action("action");
-            btn.setDisable(ctx.isStreaming());
-            ComponentSupport.applyStreamingState(btn, ctx);
-            btn.setOnAction(e -> {
-                if (ctx != null && !ctx.isStreaming()) {
-                    ctx.dispatch(action);
-                }
-            });
+            bindAction(btn, node, ctx);
             return true;
         }
     }
@@ -166,14 +169,7 @@ public final class ButtonComponents {
             AccessibilitySupport.markDecorative(graphic);
             btn.setGraphic(graphic);
 
-            ActionRef action = node.props().action("action");
-            btn.setDisable(ctx.isStreaming());
-            ComponentSupport.applyStreamingState(btn, ctx);
-            btn.setOnAction(e -> {
-                if (ctx != null && !ctx.isStreaming()) {
-                    ctx.dispatch(action);
-                }
-            });
+            bindAction(btn, node, ctx);
             return true;
         }
     }

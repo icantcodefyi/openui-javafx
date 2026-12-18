@@ -3,7 +3,9 @@ package dev.openuifx.components.forms;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
+import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
+import javafx.scene.Node;
 
 /** Per-control state shared by fields that accept a two-way value binding. */
 class FieldState {
@@ -76,6 +78,26 @@ class FieldState {
     final void validate() {
         if (lastCtx == null || fieldName.isBlank() || lastCtx.form() == null || lastCtx.isStreaming()) return;
         lastCtx.form().validateField(fieldName);
+    }
+
+    /** Flags {@code control} while the field has a message, and returns the message or null. */
+    final String flagError(Node control, RenderContext ctx) {
+        String err = ComponentSupport.fieldError(fieldName, ctx);
+        ComponentSupport.setStyleFlag(control, "openui-input-error", err != null && !err.isBlank());
+        return err;
+    }
+
+    /**
+     * Flags an input-like control's error and names it for assistive technology: by its FormControl
+     * label, else its placeholder, field name or {@code fallback}. Outside a FormControl, which
+     * otherwise supplies it, the control also carries the hint and the message as help text.
+     */
+    final void describeInput(Node control, RenderContext ctx, String placeholder, String fallback, String hint) {
+        String err = flagError(control, ctx);
+        String formLabel = AccessibilitySupport.formLabel(control);
+        AccessibilitySupport.setAccessibleText(control, AccessibilitySupport.firstNonBlank(formLabel, placeholder,
+                AccessibilitySupport.humanizeName(fieldName), fallback));
+        if (formLabel == null) AccessibilitySupport.setAccessibleHelp(control, AccessibilitySupport.combineHelp(hint, err));
     }
 
     /** Hides the field's message while the user works in it, as react-ui does on focus. */

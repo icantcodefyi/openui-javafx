@@ -38,22 +38,10 @@ public final class CarouselComponent implements FxComponent {
         scroller.setPannable(true);
         scroller.setAccessibleText("Carousel");
 
-        Button prev = new Button();
-        prev.getStyleClass().add("openui-carousel-nav-btn");
-        Node prevIcon = IconGlyphs.createIcon("chevron-left", null, 15);
-        AccessibilitySupport.markDecorative(prevIcon);
-        prev.setGraphic(prevIcon);
-        prev.setAccessibleText("Previous slide");
+        Button prev = navButton("chevron-left", "Previous slide");
         prev.setOnAction(e -> scroller.setHvalue(Math.max(0.0, scroller.getHvalue() - 0.35)));
-
-        Button next = new Button();
-        next.getStyleClass().add("openui-carousel-nav-btn");
-        Node nextIcon = IconGlyphs.createIcon("chevron-right", null, 15);
-        AccessibilitySupport.markDecorative(nextIcon);
-        next.setGraphic(nextIcon);
-        next.setAccessibleText("Next slide");
+        Button next = navButton("chevron-right", "Next slide");
         next.setOnAction(e -> scroller.setHvalue(Math.min(1.0, scroller.getHvalue() + 0.35)));
-
         HBox controls = new HBox(6, prev, next);
         controls.setAlignment(Pos.CENTER_RIGHT);
 
@@ -66,6 +54,16 @@ public final class CarouselComponent implements FxComponent {
         wrapper.getProperties().put("openui.carousel.controls", controls);
         update(wrapper, node, ctx);
         return wrapper;
+    }
+
+    private static Button navButton(String icon, String accessibleText) {
+        Button button = new Button();
+        button.getStyleClass().add("openui-carousel-nav-btn");
+        Node glyph = IconGlyphs.createIcon(icon, null, 15);
+        AccessibilitySupport.markDecorative(glyph);
+        button.setGraphic(glyph);
+        button.setAccessibleText(accessibleText);
+        return button;
     }
 
     private static void fitCarouselSlides(HBox track, double viewportWidth, HBox controls) {
@@ -110,16 +108,12 @@ public final class CarouselComponent implements FxComponent {
             slideBox.setAccessibleRoleDescription("slide " + (idx + 1) + " of " + rawSlides.size());
 
             List<Node> content = new ArrayList<>();
-            if (slideObj instanceof List<?> list) {
-                for (Object item : list) {
-                    if (item instanceof UINode child) {
-                        Node rendered = ctx.render(child);
-                        if (rendered != null) content.add(rendered);
-                    }
+            List<?> children = slideObj instanceof List<?> list ? list : List.of(slideObj);
+            for (Object item : children) {
+                if (item instanceof UINode child) {
+                    Node rendered = ctx.render(child);
+                    if (rendered != null) content.add(rendered);
                 }
-            } else if (slideObj instanceof UINode singleChild) {
-                Node rendered = ctx.render(singleChild);
-                if (rendered != null) content.add(rendered);
             }
             ComponentSupport.reconcileNodes(slideBox.getChildren(), content);
             slides.add(slideBox);

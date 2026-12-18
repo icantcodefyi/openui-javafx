@@ -18,17 +18,19 @@ import dev.openuifx.components.support.ResponsiveGridPane;
 import dev.openuifx.components.support.ViewportVBox;
 import javafx.animation.PauseTransition;
 import javafx.beans.binding.Bindings;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -36,6 +38,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
@@ -77,9 +81,7 @@ public final class ContentComponents {
             frame.getStyleClass().add("openui-card");
             frame.setMaxWidth(Double.MAX_VALUE);
 
-            Pane inner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
-            inner.getStyleClass().add("openui-card-inner");
-            inner.setMaxWidth(Double.MAX_VALUE);
+            Pane inner = newInner(node);
 
             PlotterMotion.DraftingOverlay overlay = new PlotterMotion.DraftingOverlay();
 
@@ -115,9 +117,7 @@ public final class ContentComponents {
             }
 
             if (!LayoutComponents.updateFlexContainer(inner, node, ctx, "column", "m")) {
-                Pane nextInner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
-                nextInner.getStyleClass().add("openui-card-inner");
-                nextInner.setMaxWidth(Double.MAX_VALUE);
+                Pane nextInner = newInner(node);
                 LayoutComponents.updateFlexContainer(nextInner, node, ctx, "column", "m");
                 frame.getProperties().put("openui.card.inner", nextInner);
                 frame.getChildren().setAll(nextInner, overlay);
@@ -133,6 +133,13 @@ public final class ContentComponents {
                 }
             }
             return true;
+        }
+
+        private static Pane newInner(UINode node) {
+            Pane inner = LayoutComponents.createFlexContainer(node.props(), "column");
+            inner.getStyleClass().add("openui-card-inner");
+            inner.setMaxWidth(Double.MAX_VALUE);
+            return inner;
         }
     }
 
@@ -412,10 +419,15 @@ public final class ContentComponents {
 
     // ── 17. Image ────────────────────────────────────────────────────────────
 
-    public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
+    private static StackPane emptyImageFrame() {
         StackPane frame = new StackPane();
         frame.getStyleClass().add("openui-image-frame");
         frame.setAlignment(Pos.CENTER);
+        return frame;
+    }
+
+    public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
+        StackPane frame = emptyImageFrame();
         updateImageFrame(frame, src, alt, prefWidth, maxHeight, ctx);
         return frame;
     }
@@ -545,9 +557,7 @@ public final class ContentComponents {
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(6);
-            StackPane frame = new StackPane();
-            frame.getStyleClass().add("openui-image-frame");
-            frame.setAlignment(Pos.CENTER);
+            StackPane frame = emptyImageFrame();
             Label caption = new Label();
             caption.getStyleClass().add("openui-image-caption");
             caption.setWrapText(true);
@@ -633,7 +643,7 @@ public final class ContentComponents {
         /** One gallery tile, kept across frames; its handlers read the latest image. */
         private static final class GalleryTile {
             final AccessibilitySupport.AccessibleVBox tile = new AccessibilitySupport.AccessibleVBox(6);
-            final StackPane frame = new StackPane();
+            final StackPane frame = emptyImageFrame();
             final Label altLabel = new Label();
             final Label detailsLabel = new Label();
             RenderContext ctx;
@@ -648,8 +658,6 @@ public final class ContentComponents {
                 tile.setMaxWidth(Double.MAX_VALUE);
                 tile.setFocusTraversable(true);
                 tile.setAccessibleRole(AccessibleRole.BUTTON);
-                frame.getStyleClass().add("openui-image-frame");
-                frame.setAlignment(Pos.CENTER);
                 frame.setMaxWidth(Double.MAX_VALUE);
                 altLabel.getStyleClass().add("openui-list-title");
                 altLabel.setWrapText(true);
@@ -668,11 +676,11 @@ public final class ContentComponents {
             String title = slot.title;
             String details = slot.details;
             RenderContext ctx = slot.ctx;
-            javafx.scene.Scene ownerScene = owner.getScene();
+            Scene ownerScene = owner.getScene();
             if (ownerScene == null || ownerScene.getWindow() == null) return;
-            javafx.stage.Stage stage = new javafx.stage.Stage();
+            Stage stage = new Stage();
             stage.initOwner(ownerScene.getWindow());
-            stage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            stage.initModality(Modality.WINDOW_MODAL);
             stage.setTitle(title);
 
             VBox sheet = new VBox(10);
@@ -706,12 +714,12 @@ public final class ContentComponents {
             BoundedDialog.applyTheme(wrapper, ctx);
             slot.preview = wrapper;
             wrapper.setPadding(new Insets(16));
-            javafx.scene.Scene modalScene = new javafx.scene.Scene(wrapper);
+            Scene modalScene = new Scene(wrapper);
             modalScene.getStylesheets().addAll(ComponentSupport.collectStylesheets(owner));
             modalScene.setOnKeyPressed(ke -> {
-                if (ke.getCode() == javafx.scene.input.KeyCode.ESCAPE) stage.close();
+                if (ke.getCode() == KeyCode.ESCAPE) stage.close();
             });
-            javafx.beans.value.ChangeListener<javafx.scene.Scene> detachListener = (obs, oldS, newS) -> {
+            ChangeListener<Scene> detachListener = (obs, oldS, newS) -> {
                 if (newS == null && stage.isShowing()) stage.close();
             };
             owner.sceneProperty().addListener(detachListener);

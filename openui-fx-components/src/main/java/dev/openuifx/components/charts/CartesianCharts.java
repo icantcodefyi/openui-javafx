@@ -13,10 +13,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
-import javafx.scene.chart.AreaChart;
+import javafx.scene.chart.Axis;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
-import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.StackedBarChart;
 import javafx.scene.chart.XYChart;
@@ -29,11 +28,14 @@ import javafx.scene.text.Text;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 /**
  * Cartesian 2D chart components: BarChart, LineChart, AreaChart, and HorizontalBarChart.
@@ -136,18 +138,15 @@ public final class CartesianCharts {
             var fxSeries = existing.get(s);
             var nextSeries = series.get(s);
             if (!Objects.equals(fxSeries.getName(), nextSeries.category())) return false;
-            int validCount = 0;
-            for (int i = 0; i < categories.size() && i < nextSeries.values().size(); i++) {
-                if (nextSeries.values().get(i) != null) validCount++;
-            }
-            if (fxSeries.getData().size() != validCount) return false;
+            // The series must hold one point per present value, at the same categories.
+            var points = fxSeries.getData();
             int idx = 0;
             for (int i = 0; i < categories.size() && i < nextSeries.values().size(); i++) {
-                if (nextSeries.values().get(i) != null) {
-                    if (!Objects.equals(fxSeries.getData().get(idx).getXValue(), categories.get(i))) return false;
-                    idx++;
-                }
+                if (nextSeries.values().get(i) == null) continue;
+                if (idx >= points.size() || !Objects.equals(points.get(idx).getXValue(), categories.get(i))) return false;
+                idx++;
             }
+            if (idx != points.size()) return false;
         }
         return true;
     }
@@ -221,7 +220,14 @@ public final class CartesianCharts {
     }
 
     private static boolean distinct(List<String> values) {
-        return new java.util.HashSet<>(values).size() == values.size();
+        return new HashSet<>(values).size() == values.size();
+    }
+
+    /** Labels an axis, or removes its label when {@code label} is blank, and turns off its animation. */
+    static void labelAxis(Axis<?> axis, String label) {
+        String next = label != null && !label.isBlank() ? label : null;
+        if (!Objects.equals(axis.getLabel(), next)) axis.setLabel(next);
+        axis.setAnimated(false);
     }
 
     /**
@@ -233,11 +239,11 @@ public final class CartesianCharts {
         int seriesCount = data.series().size();
         List<List<Integer>> slots;
         if (chart instanceof StackedBarChart<?, ?>) {
-            slots = List.of(java.util.stream.IntStream.range(0, seriesCount).boxed().toList());
+            slots = List.of(IntStream.range(0, seriesCount).boxed().toList());
         } else if (chart instanceof GroupedBarChart grouped && grouped.getData().size() == seriesCount) {
             slots = grouped.slots();
         } else {
-            slots = java.util.stream.IntStream.range(0, seriesCount).mapToObj(List::of).toList();
+            slots = IntStream.range(0, seriesCount).mapToObj(List::of).toList();
         }
         double min = Double.POSITIVE_INFINITY;
         double max = Double.NEGATIVE_INFINITY;
@@ -286,12 +292,8 @@ public final class CartesianCharts {
 
         CategoryAxis xAxis = (CategoryAxis) chart.getXAxis();
         NumberAxis yAxis = (NumberAxis) chart.getYAxis();
-        String nextX = xLabel != null && !xLabel.isBlank() ? xLabel : null;
-        String nextY = yLabel != null && !yLabel.isBlank() ? yLabel : null;
-        if (!Objects.equals(xAxis.getLabel(), nextX)) xAxis.setLabel(nextX);
-        if (!Objects.equals(yAxis.getLabel(), nextY)) yAxis.setLabel(nextY);
-        xAxis.setAnimated(false);
-        yAxis.setAnimated(false);
+        labelAxis(xAxis, xLabel);
+        labelAxis(yAxis, yLabel);
 
         List<String> categories = data.labels();
         if (chart instanceof BarChart<String, Number> bars && prev != null && prev.dark() == dark
@@ -412,7 +414,7 @@ public final class CartesianCharts {
             for (String c : categories.getCategories()) order.putIfAbsent(c, order.size());
         }
         for (XYChart.Series<String, Number> series : chart.getData()) {
-            java.util.Set<Integer> present = new java.util.HashSet<>();
+            Set<Integer> present = new HashSet<>();
             for (XYChart.Data<String, Number> d : series.getData()) {
                 if (d.getYValue() != null && order.containsKey(d.getXValue())) present.add(order.get(d.getXValue()));
             }

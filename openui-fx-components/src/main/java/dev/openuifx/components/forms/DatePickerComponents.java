@@ -40,6 +40,20 @@ public final class DatePickerComponents {
         final Label dash = new Label("to");
     }
 
+    /**
+     * Describes a picker and its text editor alike, as either can hold focus.
+     *
+     * @param name the accessible name, or null to keep the current one
+     */
+    static void describePicker(DatePicker picker, String name, String help) {
+        if (name != null) {
+            AccessibilitySupport.setAccessibleText(picker, name);
+            AccessibilitySupport.setAccessibleText(picker.getEditor(), name);
+        }
+        AccessibilitySupport.setAccessibleHelp(picker, help);
+        AccessibilitySupport.setAccessibleHelp(picker.getEditor(), help);
+    }
+
     public static final class DatePickerComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
@@ -47,19 +61,10 @@ public final class DatePickerComponents {
             box.setAlignment(Pos.CENTER_LEFT);
 
             DateState state = new DateState();
-            state.from = new DatePicker();
-            lenient(state.from);
-            state.from.getStyleClass().add("openui-datepicker");
-            state.from.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(state.from, Priority.ALWAYS);
-
+            state.from = newPicker();
             box.getChildren().add(state.from);
-            state.to = new DatePicker();
-            lenient(state.to);
-            state.to.getStyleClass().add("openui-datepicker");
+            state.to = newPicker();
             state.to.setPromptText("End date");
-            state.to.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(state.to, Priority.ALWAYS);
             state.dash.getStyleClass().add("openui-form-hint");
 
             Runnable emitRange = () -> {
@@ -76,24 +81,14 @@ public final class DatePickerComponents {
                     return;
                 }
                 if (n != null && state.to.getValue() != null && n.isAfter(state.to.getValue())) {
-                    state.syncing = true;
-                    try {
-                        state.to.setValue(n);
-                    } finally {
-                        state.syncing = false;
-                    }
+                    setQuietly(state, state.to, n);
                 }
                 emitRange.run();
             });
             state.to.valueProperty().addListener((obs, o, n) -> {
                 if (state.syncing) return;
                 if (n != null && state.from.getValue() != null && n.isBefore(state.from.getValue())) {
-                    state.syncing = true;
-                    try {
-                        state.from.setValue(n);
-                    } finally {
-                        state.syncing = false;
-                    }
+                    setQuietly(state, state.from, n);
                 }
                 emitRange.run();
             });
@@ -102,6 +97,25 @@ public final class DatePickerComponents {
             box.getProperties().put("openui.date.state", state);
             update(box, node, ctx);
             return box;
+        }
+
+        private static DatePicker newPicker() {
+            DatePicker picker = new DatePicker();
+            lenient(picker);
+            picker.getStyleClass().add("openui-datepicker");
+            picker.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(picker, Priority.ALWAYS);
+            return picker;
+        }
+
+        /** Sets a picker's date without writing it back to the form. */
+        private static void setQuietly(DateState state, DatePicker picker, LocalDate date) {
+            state.syncing = true;
+            try {
+                picker.setValue(date);
+            } finally {
+                state.syncing = false;
+            }
         }
 
         /**
@@ -185,29 +199,16 @@ public final class DatePickerComponents {
                 state.syncing = false;
             }
 
-            String err = ComponentSupport.fieldError(state.fieldName, ctx);
-            boolean hasErr = err != null && !err.isBlank();
-            ComponentSupport.setStyleFlag(state.from, "openui-input-error", hasErr);
-            if (range) {
-                ComponentSupport.setStyleFlag(state.to, "openui-input-error", hasErr);
-            }
+            String err = state.flagError(state.from, ctx);
+            if (range) state.flagError(state.to, ctx);
 
             String baseName = AccessibilitySupport.firstNonBlank(AccessibilitySupport.humanizeName(state.fieldName), "Date");
             String errHelp = AccessibilitySupport.combineHelp(null, err);
             if (range) {
-                AccessibilitySupport.setAccessibleText(state.from, baseName + " start date");
-                AccessibilitySupport.setAccessibleText(state.from.getEditor(), baseName + " start date");
-                AccessibilitySupport.setAccessibleHelp(state.from, errHelp);
-                AccessibilitySupport.setAccessibleHelp(state.from.getEditor(), errHelp);
-                AccessibilitySupport.setAccessibleText(state.to, baseName + " end date");
-                AccessibilitySupport.setAccessibleText(state.to.getEditor(), baseName + " end date");
-                AccessibilitySupport.setAccessibleHelp(state.to, errHelp);
-                AccessibilitySupport.setAccessibleHelp(state.to.getEditor(), errHelp);
+                describePicker(state.from, baseName + " start date", errHelp);
+                describePicker(state.to, baseName + " end date", errHelp);
             } else {
-                AccessibilitySupport.setAccessibleText(state.from, baseName);
-                AccessibilitySupport.setAccessibleText(state.from.getEditor(), baseName);
-                AccessibilitySupport.setAccessibleHelp(state.from, errHelp);
-                AccessibilitySupport.setAccessibleHelp(state.from.getEditor(), errHelp);
+                describePicker(state.from, baseName, errHelp);
             }
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
@@ -254,12 +255,7 @@ public final class DatePickerComponents {
                 if (!(dp.getProperties().remove(DEFERRED) instanceof Object[] deferred)) return;
                 // A commit of valid typed text changed the value and wins.
                 if (!Objects.equals(dp.getValue(), deferred[1])) return;
-                state.syncing = true;
-                try {
-                    dp.setValue((LocalDate) deferred[0]);
-                } finally {
-                    state.syncing = false;
-                }
+                setQuietly(state, dp, (LocalDate) deferred[0]);
             });
         }
     }

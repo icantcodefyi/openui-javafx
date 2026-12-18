@@ -50,35 +50,25 @@ public final class LayoutComponents {
 
     // ── Flex helper shared by Stack & Card ───────────────────────────────────
 
-    public static Pane createFlexContainer(Props props, String defaultDirection, String defaultGap) {
+    /** The pane for a flex container: a FlowPane when it wraps, else a row or a column. */
+    public static Pane createFlexContainer(Props props, String defaultDirection) {
         String direction = ComponentSupport.str(props, "direction", defaultDirection);
-        boolean wrap = ComponentSupport.bool(props, "wrap", false);
-        Pane pane;
-        if (wrap) {
+        if (ComponentSupport.bool(props, "wrap", false)) {
             FlowPane fp = new FlowPane();
             fp.setOrientation("column".equalsIgnoreCase(direction) ? Orientation.VERTICAL : Orientation.HORIZONTAL);
-            pane = fp;
-        } else if ("row".equalsIgnoreCase(direction)) {
-            pane = new HBox();
-        } else {
-            pane = new ViewportVBox();
+            return fp;
         }
-        return pane;
+        return "row".equalsIgnoreCase(direction) ? new HBox() : new ViewportVBox();
     }
 
-    public static boolean updateFlexContainer(Pane pane, Props props, RenderContext ctx,
-                                              String defaultDirection, String defaultGap) {
-        return updateFlexContainer(pane, null, props, ctx, defaultDirection, defaultGap);
-    }
-
-    /** As above, and while streaming, holds the places of children that still wait on later statements. */
+    /**
+     * Lays out the node's children in {@code pane}, and while streaming, holds the places of
+     * children that still wait on later statements. Returns false, having emptied the pane, when
+     * the direction or wrap changed so that another kind of pane is needed.
+     */
     public static boolean updateFlexContainer(Pane pane, UINode node, RenderContext ctx,
                                               String defaultDirection, String defaultGap) {
-        return updateFlexContainer(pane, node, node.props(), ctx, defaultDirection, defaultGap);
-    }
-
-    static boolean updateFlexContainer(Pane pane, UINode node, Props props, RenderContext ctx,
-                                               String defaultDirection, String defaultGap) {
+        Props props = node.props();
         String direction = ComponentSupport.str(props, "direction", defaultDirection).toLowerCase();
         boolean wrap = ComponentSupport.bool(props, "wrap", false);
         // A partially streamed enum can change spelling without changing the pane type.
@@ -101,7 +91,7 @@ public final class LayoutComponents {
             Node n = ctx.render(child);
             if (n != null) rendered.add(n);
         }
-        if (node != null && pane instanceof ViewportVBox) rendered = holdPendingSlots(pane, node, "children", rendered, ctx);
+        if (pane instanceof ViewportVBox) rendered = holdPendingSlots(pane, node, "children", rendered, ctx);
 
         if (pane instanceof FlowPane fp) {
             fp.setOrientation("column".equals(direction) ? Orientation.VERTICAL : Orientation.HORIZONTAL);
@@ -249,15 +239,17 @@ public final class LayoutComponents {
         return r;
     }
 
+    /** A Tabs or Accordion item's value: its {@code value} argument, else {@code prefix} and its index. */
+    static String itemValue(List<UINode> items, int index, String prefix) {
+        return ComponentSupport.str(items.get(index).props(), "value", prefix + index);
+    }
+
     /** Keeps the same Tabs or Accordion item selected, by key, when the item list changes. */
     static String remapSelection(List<UINode> previous, List<UINode> items, String value, String prefix) {
         for (int i = 0; i < previous.size(); i++) {
-            UINode selected = previous.get(i);
-            if (!ComponentSupport.str(selected.props(), "value", prefix + i).equals(value)) continue;
+            if (!itemValue(previous, i, prefix).equals(value)) continue;
             for (int j = 0; j < items.size(); j++) {
-                if (items.get(j).key().equals(selected.key())) {
-                    return ComponentSupport.str(items.get(j).props(), "value", prefix + j);
-                }
+                if (items.get(j).key().equals(previous.get(i).key())) return itemValue(items, j, prefix);
             }
             break;
         }

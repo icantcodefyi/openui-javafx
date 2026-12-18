@@ -4,7 +4,6 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
-import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -196,11 +195,6 @@ public final class TextInputComponents {
                 tf.setPromptText(placeholder);
             }
 
-            String err = ComponentSupport.fieldError(state.fieldName, ctx);
-            ComponentSupport.setStyleFlag(tf, "openui-input-error", err != null && !err.isBlank());
-            String formLabel = AccessibilitySupport.formLabel(tf);
-            AccessibilitySupport.setAccessibleText(tf, AccessibilitySupport.firstNonBlank(formLabel, placeholder,
-                    AccessibilitySupport.humanizeName(state.fieldName), "Text input"));
             String typeHint = switch (type) {
                 case "email" -> "Email address";
                 case "number" -> "Numeric value";
@@ -209,7 +203,7 @@ public final class TextInputComponents {
                 default -> null;
             };
             tf.getProperties().put(TYPE_HINT, typeHint);
-            if (formLabel == null) AccessibilitySupport.setAccessibleHelp(tf, AccessibilitySupport.combineHelp(typeHint, err));
+            state.describeInput(tf, ctx, placeholder, "Text input", typeHint);
             ComponentSupport.applyStreamingState(tf, ctx);
             return true;
         }
@@ -244,12 +238,7 @@ public final class TextInputComponents {
             int rows = (int) ComponentSupport.num(node.props(), "rows", 4);
             ta.setPrefRowCount(Math.max(1, rows));
 
-            String err = ComponentSupport.fieldError(state.fieldName, ctx);
-            ComponentSupport.setStyleFlag(ta, "openui-input-error", err != null && !err.isBlank());
-            String formLabel = AccessibilitySupport.formLabel(ta);
-            AccessibilitySupport.setAccessibleText(ta, AccessibilitySupport.firstNonBlank(formLabel, placeholder,
-                    AccessibilitySupport.humanizeName(state.fieldName), "Text area"));
-            if (formLabel == null) AccessibilitySupport.setAccessibleHelp(ta, AccessibilitySupport.combineHelp(null, err));
+            state.describeInput(ta, ctx, placeholder, "Text area", null);
             ComponentSupport.applyStreamingState(ta, ctx);
             return true;
         }

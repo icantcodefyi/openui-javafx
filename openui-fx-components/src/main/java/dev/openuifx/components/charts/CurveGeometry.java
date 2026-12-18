@@ -1,7 +1,6 @@
 package dev.openuifx.components.charts;
 
 import dev.openuifx.components.charts.CartesianCharts.CurveVariant;
-import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.chart.Axis;
 import javafx.scene.chart.CategoryAxis;
@@ -59,27 +58,17 @@ final class CurveGeometry {
     static void applyRuns(ObservableList<PathElement> elements, List<List<double[]>> runs,
                           CurveVariant variant, boolean fill, double baseY) {
         List<PathElement> out = new ArrayList<>();
-        for (List<double[]> run : runs) {
-            ObservableList<PathElement> piece = FXCollections.observableArrayList();
-            applyCurveElements(piece, run, variant, fill, baseY);
-            out.addAll(piece);
-        }
+        for (List<double[]> run : runs) appendCurve(out, run, variant, fill, baseY);
         elements.setAll(out);
     }
 
     /**
-     * Rewrites {@code elements} with {@link CurveVariant#LINEAR}, {@link CurveVariant#STEP}
-     * (step-after), or {@link CurveVariant#NATURAL} (Fritsch-Carlson monotone cubic spline)
-     * path elements. When {@code fill} is true, closes the path along {@code baseY}.
+     * Appends {@link CurveVariant#LINEAR}, {@link CurveVariant#STEP} (step-after), or
+     * {@link CurveVariant#NATURAL} (Fritsch-Carlson monotone cubic spline) path elements through
+     * {@code pts} to {@code elements}. When {@code fill} is true, closes the path along {@code baseY}.
      */
-    static void applyCurveElements(
-            ObservableList<PathElement> elements,
-            List<double[]> pts,
-            CurveVariant variant,
-            boolean fill,
-            double baseY
-    ) {
-        elements.clear();
+    private static void appendCurve(List<PathElement> elements, List<double[]> pts,
+                                    CurveVariant variant, boolean fill, double baseY) {
         int n = pts.size();
         if (n == 0) return;
 

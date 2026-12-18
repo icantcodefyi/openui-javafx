@@ -4,7 +4,6 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
-import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
 import dev.openuifx.components.support.ChartFormat;
 import dev.openuifx.components.support.ChartHover;
@@ -57,8 +56,7 @@ public final class RadialCharts {
     public static final class RadarChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-chart-container");
+            VBox box = ChartComponents.chartBox();
             box.setAlignment(Pos.CENTER);
 
             Canvas canvas = new Canvas(380, 260);
@@ -102,14 +100,12 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, true);
                 }
             }
-            if (isEmpty) ChartHover.install(canvas, ctx, null);
-            else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
-                    : CartesianCharts.categoryPayload(data, radarAxisAt(canvas, data.labels().size(), sceneX, sceneY), ctx));
+            ChartComponents.hover(canvas, ctx, isEmpty, (sceneX, sceneY) ->
+                    CartesianCharts.categoryPayload(data, radarAxisAt(canvas, data.labels().size(), sceneX, sceneY), ctx));
             String desc = ChartDataSupport.describe2D(
-                    "Radar chart", data, null, null, ctx != null && ctx.isStreaming());
+                    "Radar chart", data, null, null, ChartComponents.streaming(ctx));
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-            AccessibilitySupport.setAccessibleText(box, desc);
-            AccessibilitySupport.setAccessibleText(canvas, desc);
+            ChartComponents.describe(box, canvas, desc);
             return true;
         }
 
@@ -145,7 +141,7 @@ public final class RadialCharts {
                 double[] xs = new double[n];
                 double[] ys = new double[n];
                 for (int i = 0; i < n; i++) {
-                    double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
+                    double angle = radarAngle(i, n);
                     xs[i] = cx + Math.cos(angle) * rad;
                     ys[i] = cy + Math.sin(angle) * rad;
                 }
@@ -158,7 +154,7 @@ public final class RadialCharts {
             gc.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.MEDIUM, 10.5));
             gc.setFill(textColor);
             for (int i = 0; i < n; i++) {
-                double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
+                double angle = radarAngle(i, n);
                 double cos = Math.cos(angle);
                 double sin = Math.sin(angle);
                 double ex = cx + cos * radius;
@@ -193,7 +189,7 @@ public final class RadialCharts {
                     present[i] = raw != null && Double.isFinite(raw);
                     double val = present[i] ? raw : 0.0;
                     double frac = Math.max(0.0, Math.min(1.0, val / maxVal));
-                    double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
+                    double angle = radarAngle(i, n);
                     xs[i] = cx + Math.cos(angle) * (radius * frac);
                     ys[i] = cy + Math.sin(angle) * (radius * frac);
                 }
@@ -243,6 +239,9 @@ public final class RadialCharts {
     /** How far an axis label sits beyond the end of its axis. */
     private static final double RADAR_LABEL_GAP = 14;
 
+    /** The angle of axis {@code i} of {@code n}, clockwise from the top. */
+    private static double radarAngle(int i, int n) { return -Math.PI / 2 + (2 * Math.PI * i / n); }
+
     static double radarCenterX(double w) { return w / 2.0; }
     static double radarRadius(double w) { return Math.min(w * 0.27, 88.4); }
 
@@ -257,7 +256,7 @@ public final class RadialCharts {
         double lowest = 0;
         double lowestCos = 1;
         for (int i = 0; i < n; i++) {
-            double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
+            double angle = radarAngle(i, n);
             if (Math.sin(angle) > lowest + 1e-9) {
                 lowest = Math.sin(angle);
                 lowestCos = Math.cos(angle);
@@ -288,7 +287,7 @@ public final class RadialCharts {
         int nearest = -1;
         double best = Double.POSITIVE_INFINITY;
         for (int i = 0; i < n; i++) {
-            double axis = -Math.PI / 2 + (2 * Math.PI * i / n);
+            double axis = radarAngle(i, n);
             double diff = Math.abs(Math.IEEEremainder(angle - axis, 2 * Math.PI));
             if (diff < best) {
                 best = diff;
@@ -340,8 +339,7 @@ public final class RadialCharts {
     public static final class PieChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-chart-container");
+            VBox box = ChartComponents.chartBox();
             box.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(250);
@@ -395,7 +393,7 @@ public final class RadialCharts {
             StackPane empty = (StackPane) box.getProperties().get("openui.pie.empty");
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             boolean isEmpty = slices.isEmpty() || total <= 0;
 
             ChartDataSupport.setEmptyState(empty, body, isEmpty, ctx);
@@ -433,21 +431,13 @@ public final class RadialCharts {
             Node hoverTarget = wantNative ? (Node) box.getProperties().get("openui.pie.fxchart")
                     : (Node) box.getProperties().get("openui.pie.canvas");
             boolean donut = "donut".equals(variant), semi = "semicircular".equals(appearance);
-            if (isEmpty) ChartHover.install(hoverTarget, ctx, null);
-            else ChartHover.install(hoverTarget, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
-                    : slicePayload(slices, hoverTarget instanceof PieChart chart ? nativeSliceAt(chart, sceneX, sceneY)
-                            : pieSliceAt((Canvas) hoverTarget, slices, donut, semi, sceneX, sceneY), ctx));
+            ChartComponents.hover(hoverTarget, ctx, isEmpty, (sceneX, sceneY) ->
+                    slicePayload(slices, hoverTarget instanceof PieChart chart ? nativeSliceAt(chart, sceneX, sceneY)
+                    : pieSliceAt((Canvas) hoverTarget, slices, donut, semi, sceneX, sceneY), ctx));
             String chartLabel = "donut".equals(variant) ? "Donut chart" : "Pie chart";
-            String desc = ChartDataSupport.describe1D(chartLabel, slices, true, ctx != null && ctx.isStreaming());
-            AccessibilitySupport.setAccessibleText(box, desc);
-            if (wantNative) {
-                PieChart chart = (PieChart) box.getProperties().get("openui.pie.fxchart");
-                AccessibilitySupport.setAccessibleText(chart, desc);
-            } else {
-                Canvas canvas = (Canvas) box.getProperties().get("openui.pie.canvas");
-                canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-                AccessibilitySupport.setAccessibleText(canvas, desc);
-            }
+            String desc = ChartDataSupport.describe1D(chartLabel, slices, true, ChartComponents.streaming(ctx));
+            if (hoverTarget instanceof Canvas canvas) canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+            ChartComponents.describe(box, hoverTarget, desc);
             return true;
         }
 
@@ -465,7 +455,7 @@ public final class RadialCharts {
         static int pieSliceAt(Canvas canvas, List<ChartDataSupport.SliceData> slices, boolean donut, boolean semi,
                               double sceneX, double sceneY) {
             Point2D p = canvas.sceneToLocal(sceneX, sceneY);
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             if (p == null || total <= 0) return -1;
             double w = canvas.getWidth(), h = canvas.getHeight();
             double diameter = pieDiameter(w, h, semi);
@@ -506,7 +496,7 @@ public final class RadialCharts {
             double h = canvas.getHeight();
             gc.clearRect(0, 0, w, h);
 
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             if (slices.isEmpty() || total <= 0) return;
 
             double diameter = pieDiameter(w, h, semi);
@@ -564,8 +554,7 @@ public final class RadialCharts {
     public static final class RadialChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-chart-container");
+            VBox box = ChartComponents.chartBox();
             box.setAlignment(Pos.CENTER);
 
             Canvas canvas = new Canvas(280, 220);
@@ -609,13 +598,11 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, false);
                 }
             }
-            if (isEmpty) ChartHover.install(canvas, ctx, null);
-            else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
-                    : slicePayload(slices, radialBandAt(canvas, slices.size(), sceneX, sceneY), ctx));
-            String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ctx != null && ctx.isStreaming());
+            ChartComponents.hover(canvas, ctx, isEmpty, (sceneX, sceneY) ->
+                    slicePayload(slices, radialBandAt(canvas, slices.size(), sceneX, sceneY), ctx));
+            String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ChartComponents.streaming(ctx));
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-            AccessibilitySupport.setAccessibleText(box, desc);
-            AccessibilitySupport.setAccessibleText(canvas, desc);
+            ChartComponents.describe(box, canvas, desc);
             return true;
         }
 
@@ -684,8 +671,7 @@ public final class RadialCharts {
     public static final class SingleStackedBarChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-chart-container");
+            VBox box = ChartComponents.chartBox();
 
             Pane barHost = new Pane();
             barHost.setPrefHeight(30);
@@ -729,7 +715,7 @@ public final class RadialCharts {
             if (canvas == null || legend == null) return false;
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             boolean isEmpty = slices.isEmpty() || total <= 0;
 
             box.getProperties().put("openui.ssb.last", slices);
@@ -748,20 +734,18 @@ public final class RadialCharts {
                     ChartDataSupport.updateLegend(legend, names, ctx, false);
                 }
             }
-            if (isEmpty) ChartHover.install(canvas, ctx, null);
-            else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
-                    : segmentPayload(slices, segmentAt(canvas, slices, sceneX, sceneY), ctx));
-            String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ctx != null && ctx.isStreaming());
+            ChartComponents.hover(canvas, ctx, isEmpty, (sceneX, sceneY) ->
+                    segmentPayload(slices, segmentAt(canvas, slices, sceneX, sceneY), ctx));
+            String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ChartComponents.streaming(ctx));
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-            AccessibilitySupport.setAccessibleText(box, desc);
-            AccessibilitySupport.setAccessibleText(canvas, desc);
+            ChartComponents.describe(box, canvas, desc);
             return true;
         }
 
         /** The segment under the pointer, or -1. */
         static int segmentAt(Canvas canvas, List<ChartDataSupport.SliceData> slices, double sceneX, double sceneY) {
             Point2D p = canvas.sceneToLocal(sceneX, sceneY);
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             if (p == null || total <= 0 || p.getX() < 0 || p.getY() < 0
                     || p.getX() > canvas.getWidth() || p.getY() > canvas.getHeight()) return -1;
             double x = 0;
@@ -775,7 +759,7 @@ public final class RadialCharts {
         /** react-ui's SegmentedBar tooltip: the segment, its value and its share. */
         static ChartHover.Payload segmentPayload(List<ChartDataSupport.SliceData> slices, int index, RenderContext ctx) {
             if (index < 0 || index >= slices.size()) return null;
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             var slice = slices.get(index);
             var color = ComponentSupport.paletteColor(ctx, index);
             return new ChartHover.Payload(slice.category(), List.of(
@@ -789,7 +773,7 @@ public final class RadialCharts {
             double h = canvas.getHeight();
             gc.clearRect(0, 0, w, h);
 
-            double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
+            double total = ChartComponents.total(slices);
             if (slices.isEmpty() || total <= 0) return;
 
             double barH = 24;

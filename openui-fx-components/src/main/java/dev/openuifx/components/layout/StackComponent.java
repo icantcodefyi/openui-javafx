@@ -13,7 +13,7 @@ import static dev.openuifx.components.layout.LayoutComponents.updateFlexContaine
 public final class StackComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        Pane pane = createFlexContainer(node.props(), "column", "m");
+        Pane pane = createFlexContainer(node.props(), "column");
         pane.getStyleClass().add("openui-stack");
         updateFlexContainer(pane, node, ctx, "column", "m");
         return pane;

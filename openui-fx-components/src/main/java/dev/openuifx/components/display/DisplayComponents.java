@@ -111,10 +111,7 @@ public final class DisplayComponents {
                 lbl = existingLbl;
                 close = (Label) tag.getProperties().get("openui.tag.close");
             } else {
-                open = new Label("[");
-                open.getStyleClass().add("openui-tag-bracket");
-                open.setFocusTraversable(false);
-                open.setAccessibleText("");
+                open = bracket("[");
 
                 dot = new Circle(2.75);
                 dot.getStyleClass().add("openui-tag-dot");
@@ -127,10 +124,7 @@ public final class DisplayComponents {
                 lbl.getStyleClass().add("openui-tag-label");
                 lbl.setMinWidth(Region.USE_PREF_SIZE);
 
-                close = new Label("]");
-                close.getStyleClass().add("openui-tag-bracket");
-                close.setFocusTraversable(false);
-                close.setAccessibleText("");
+                close = bracket("]");
 
                 tag.getChildren().setAll(open, dot, lbl, close);
                 tag.getProperties().put("openui.tag.open", open);
@@ -168,6 +162,15 @@ public final class DisplayComponents {
             AccessibilitySupport.setAccessibleText(tag, text);
             return true;
         }
+    }
+
+    /** One of the square brackets around a tag, which a screen reader skips. */
+    private static Label bracket(String text) {
+        Label bracket = new Label(text);
+        bracket.getStyleClass().add("openui-tag-bracket");
+        bracket.setFocusTraversable(false);
+        bracket.setAccessibleText("");
+        return bracket;
     }
 
     // ── 27. TagBlock ─────────────────────────────────────────────────────────
@@ -213,17 +216,9 @@ public final class DisplayComponents {
                 box.getStyleClass().addAll("openui-tag", "openui-tag-neutral");
                 box.setAlignment(Pos.CENTER_LEFT);
                 box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-                Label open = new Label("[");
-                open.getStyleClass().add("openui-tag-bracket");
-                open.setFocusTraversable(false);
-                open.setAccessibleText("");
                 label.getStyleClass().add("openui-tag-label");
                 label.setMinWidth(Region.USE_PREF_SIZE);
-                Label close = new Label("]");
-                close.getStyleClass().add("openui-tag-bracket");
-                close.setFocusTraversable(false);
-                close.setAccessibleText("");
-                box.getChildren().addAll(open, label, close);
+                box.getChildren().addAll(bracket("["), label, bracket("]"));
             }
         }
     }

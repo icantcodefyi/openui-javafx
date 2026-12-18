@@ -18,6 +18,7 @@ import javafx.scene.layout.VBox;
 import java.util.List;
 import java.util.Objects;
 
+import static dev.openuifx.components.layout.LayoutComponents.itemValue;
 import static dev.openuifx.components.layout.LayoutComponents.remapSelection;
 
 /** Accordion: collapsible sections, one open at a time. */
@@ -73,7 +74,7 @@ public final class AccordionComponent implements FxComponent {
                 state.autoOpenIndex = items.size() - 1;
             }
             if (state.autoOpenIndex >= 0 && state.autoOpenIndex < items.size()) {
-                state.openValue = ComponentSupport.str(items.get(state.autoOpenIndex).props(), "value", "acc-" + state.autoOpenIndex);
+                state.openValue = itemValue(items, state.autoOpenIndex, "acc-");
             }
         }
         state.prevItemCount = items.size();
@@ -88,7 +89,7 @@ public final class AccordionComponent implements FxComponent {
         var rootChildren = state.root.getChildren();
         for (int i = 0; i < count; i++) {
             UINode item = state.lastItems.get(i);
-            String val = ComponentSupport.str(item.props(), "value", "acc-" + i);
+            String val = itemValue(state.lastItems, i, "acc-");
             String title = ComponentSupport.str(item.props(), "trigger", val);
             boolean expanded = val.equals(state.openValue);
             boolean isLast = (i == count - 1);
