@@ -209,14 +209,15 @@ class ProgramTailTest {
         assertLoaded("""
                 root = Stack([img, cap])
                 img = Image("alt", "https://example.com/photo.png")
-                cap = TextContent("https://example.com/photo.png""", "https://example.com/photo.png");
+                cap = TextContent("https://example.com/photo.png""", "https://example.com/photo.png", true);
     }
 
     @Test void escapedBackslashBeforeClosingQuoteIsComplete() throws Exception {
-        assertLoaded("root = Image(\"alt\", \"https://example.com/a\\\\\"", "https://example.com/a\\");
+        assertLoaded("root = Image(\"alt\", \"https://example.com/a\\\\\"", "https://example.com/a\\", false);
     }
 
-    private void assertLoaded(String source, String expected) throws Exception {
+    /** Loads {@code expected} once: before the end signal when {@code early}, since its statement has ended. */
+    private void assertLoaded(String source, String expected, boolean early) throws Exception {
         fx(() -> {
             var loads = new ArrayList<String>();
             ComponentSupport.clearImageCache();
@@ -230,7 +231,7 @@ class ProgramTailTest {
                 view.setUrlPolicy(expected::equals);
                 view.push(source);
                 view.flush();
-                assertTrue(loads.isEmpty());
+                assertEquals(early ? List.of(expected) : List.of(), loads);
                 view.finish();
                 view.flush();
                 assertEquals(List.of(expected), loads);

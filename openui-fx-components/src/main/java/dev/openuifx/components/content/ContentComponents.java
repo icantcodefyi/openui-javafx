@@ -6,6 +6,7 @@ import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.layout.LayoutComponents;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.BoundedDialog;
 import dev.openuifx.components.support.CodeBlockView;
@@ -432,25 +433,33 @@ public final class ContentComponents {
             frame.setMaxHeight(maxHeight);
         }
         boolean streaming = ctx.isStreaming();
-        boolean truncated = ctx.isTruncated(src);
         Object prevSrc = frame.getProperties().get("openui.img.src");
         Object prevAlt = frame.getProperties().get("openui.img.alt");
         Object prevStreaming = frame.getProperties().get("openui.img.streaming");
-        Object prevTruncated = frame.getProperties().put("openui.img.truncated", truncated);
-        if (Objects.equals(prevSrc, src) && Objects.equals(prevAlt, alt)
-                && Objects.equals(prevTruncated, truncated)
-                && Objects.equals(prevStreaming, streaming) && !frame.getChildren().isEmpty()) {
+        boolean sameSrc = Objects.equals(prevSrc, src) && !frame.getChildren().isEmpty();
+        // A URL is requested once its string has settled, mid-stream included, and a URL that settled
+        // once stays settled: the same text cannot be cut short later.
+        boolean wasSettled = sameSrc && Boolean.TRUE.equals(frame.getProperties().get("openui.img.settled"));
+        // An empty URL loads nothing, so it needs no verdict.
+        boolean settled = wasSettled || src != null && !src.isBlank() && ctx.isSettled(src);
+        boolean shown = Boolean.TRUE.equals(frame.getProperties().get("openui.img.shown"));
+        if (sameSrc && Objects.equals(prevAlt, alt) && wasSettled == settled
+                && (shown || Objects.equals(prevStreaming, streaming))) {
             return;
         }
         frame.getProperties().put("openui.img.src", src);
         frame.getProperties().put("openui.img.alt", alt);
         frame.getProperties().put("openui.img.streaming", streaming);
+        frame.getProperties().put("openui.img.settled", settled);
 
-        if (streaming && Boolean.TRUE.equals(prevStreaming) && !frame.getChildren().isEmpty()) {
+        // A URL still arriving keeps the placeholder it has, without rebuilding it on every chunk.
+        if (!settled && streaming && Boolean.TRUE.equals(prevStreaming) && !frame.getChildren().isEmpty()
+                && !shown) {
             return;
         }
 
-        Image img = streaming ? null : ComponentSupport.loadImageAsync(src, ctx);
+        Image img = settled ? ComponentSupport.loadWholeImageAsync(src, ctx) : null;
+        frame.getProperties().put("openui.img.shown", img != null);
         // No invented status. An image that cannot load shows the model's alt text, as a browser does.
         String fallback = alt == null ? "" : alt.trim();
         Label status = new Label(!streaming && img == null ? fallback : "");
@@ -742,10 +751,10 @@ public final class ContentComponents {
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(2);
             box.getStyleClass().add("openui-inline-header");
-            Label heading = new Label();
+            MarkdownLabel heading = new MarkdownLabel();
             heading.getStyleClass().add("openui-inline-header-heading");
             heading.setWrapText(true);
-            Label desc = new Label();
+            MarkdownLabel desc = new MarkdownLabel();
             desc.getStyleClass().add("openui-inline-header-desc");
             desc.setWrapText(true);
             box.getChildren().addAll(heading, desc);
@@ -756,20 +765,20 @@ public final class ContentComponents {
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
             if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
-            Label heading = (Label) box.getChildren().get(0);
-            Label desc = (Label) box.getChildren().get(1);
-            String h = ComponentSupport.str(node.props(), "heading", "");
-            String d = ComponentSupport.str(node.props(), "description", "");
+            if (!(box.getChildren().get(0) instanceof MarkdownLabel heading)
+                    || !(box.getChildren().get(1) instanceof MarkdownLabel desc)) return false;
+            heading.setMarkdown(ComponentSupport.str(node.props(), "heading", ""), ctx);
+            desc.setMarkdown(ComponentSupport.str(node.props(), "description", ""), ctx);
+            String h = heading.getText();
+            String d = desc.getText();
             if (Objects.equals(box.getProperties().get("openui.ih.h"), h)
                     && Objects.equals(box.getProperties().get("openui.ih.d"), d)) {
                 return true;
             }
             box.getProperties().put("openui.ih.h", h);
             box.getProperties().put("openui.ih.d", d);
-            if (!Objects.equals(heading.getText(), h)) heading.setText(h);
             AccessibilitySupport.markHeading(heading, h, 0);
-            if (!Objects.equals(desc.getText(), d)) desc.setText(d);
-            boolean hasD = !d.isEmpty();
+            boolean hasD = !desc.getMarkdown().isEmpty();
             if (desc.isManaged() != hasD) desc.setManaged(hasD);
             if (desc.isVisible() != hasD) desc.setVisible(hasD);
             desc.setAccessibleRole(AccessibleRole.TEXT);

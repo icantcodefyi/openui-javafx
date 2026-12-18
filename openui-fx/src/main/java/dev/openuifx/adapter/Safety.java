@@ -24,6 +24,10 @@ final class Safety {
     private final Set<OpenUIActionPlanValue> unsafe = identitySet();
     private final Set<OpenUIElement> missing = identitySet();
     OpenUIElement openInput;
+    // While streaming: finds the strings no later text can change, on first use. Null after finish.
+    private java.util.function.Supplier<Set<String>> settling;
+    private Set<String> settledStrings;
+    private boolean settledKnown;
     // Notices for unknown calls, by the element whose slot held them (UnknownSlots).
     private Map<OpenUIElement, List<UnknownSlots.Notice>> notices = Map.of();
 
@@ -46,6 +50,21 @@ final class Safety {
     }
 
     void markTruncated(String value) { truncated.add(value); }
+    void settling(java.util.function.Supplier<Set<String>> probe) { settling = probe; }
+
+    /**
+     * Whether {@code value}, a string of this frame, can no longer change: after the stream, any
+     * string not cut off; while it streams, one the stream has gone past (see {@link Program}).
+     */
+    boolean settled(String value) {
+        if (value == null) return false;
+        if (settling == null) return !truncated(value);
+        if (!settledKnown) {
+            settledStrings = settling.get();
+            settledKnown = true;
+        }
+        return settledStrings == null || settledStrings.contains(value);
+    }
     void markUnsafe(OpenUIActionPlanValue plan) { unsafe.add(plan); }
     void markMissing(OpenUIElement element) { missing.add(element); }
 

@@ -162,7 +162,7 @@ public final class MarkdownBuilder {
      * images load through. A Markdown image's URL is whole once its closing parenthesis arrives, so
      * images use the context even in a cut-off string.
      */
-    private static final class ContextRef extends AtomicReference<RenderContext> {
+    static final class ContextRef extends AtomicReference<RenderContext> {
         volatile RenderContext images;
     }
 
@@ -829,6 +829,13 @@ public final class MarkdownBuilder {
         parseInline(text, EnumSet.noneOf(InlineStyle.class), out, ctxRef, gfm);
         flow.getChildren().setAll(out);
         return flow;
+    }
+
+    /** The inline runs of {@code text}: links act through {@code ref}, images load through its {@code images}. */
+    static List<Node> inlineRuns(String text, ContextRef ref, boolean gfm) {
+        List<Node> out = new ArrayList<>();
+        if (text != null && !text.isEmpty()) parseInline(text, EnumSet.noneOf(InlineStyle.class), out, ref, gfm);
+        return out;
     }
 
     static String stripInlineSyntax(String text) {

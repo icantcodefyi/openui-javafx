@@ -102,7 +102,7 @@ Nothing else runs between pulses unless a control edits state, a tool returns da
 
 ## Parser adapter: Program and Session
 
-`Program` owns one message's text and one incremental parser. `push` appends, `set` replaces, `patch` merges an edit, and `finish` closes the stream. While streaming, the last statement may be cut off. `Program` keeps track of the open call and of strings that end mid-value, so components can tell a complete URL from a truncated one (`RenderContext.isTruncated`). Patches sent during a stream wait until `finish`. It also strips the `]]>openui:` envelope of stored responses.
+`Program` owns one message's text and one incremental parser. `push` appends, `set` replaces, `patch` merges an edit, and `finish` closes the stream. While streaming, the last statement may be cut off. `Program` keeps track of the open call and of strings that end mid-value, so components can tell a complete URL from a truncated one (`RenderContext.isTruncated`). While the stream goes on, `RenderContext.isSettled` tells whether later text can still change a string. `Program` answers it only when a component asks, by parsing the shown text once more with a marker where a string could still grow. Patches sent during a stream wait until `finish`. It also strips the `]]>openui:` envelope of stored responses.
 
 `Session` owns everything for one message: the program, the state store, forms, drafts, actions, tools and the reconciler. `reset()` replaces all of it. A `push` after `finish` also resets the session and starts a new message. To restore state for that message, call `reset()`, then `setState`, then push.
 

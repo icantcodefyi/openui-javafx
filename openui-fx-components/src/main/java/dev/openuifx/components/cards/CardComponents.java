@@ -5,6 +5,7 @@ import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.content.ContentComponents;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.geometry.Pos;
@@ -125,38 +126,38 @@ public final class CardComponents {
     }
 
     /** Title and optional subtitle column, kept on {@code owner} and patched each frame. */
-    static VBox inlineTextColumn(Node owner, String title, String subtitle, boolean bold, String titleClass) {
+    static VBox inlineTextColumn(Node owner, String title, String subtitle, boolean bold, String titleClass, RenderContext ctx) {
         VBox textCol = ComponentSupport.part(owner, "openui.inline.textcol", () -> {
             VBox col = new VBox(2);
             HBox.setHgrow(col, Priority.ALWAYS);
             return col;
         });
-        Label tLbl = ComponentSupport.part(owner, "openui.inline.title", () -> {
-            Label l = new Label();
+        MarkdownLabel tLbl = ComponentSupport.part(owner, "openui.inline.title", () -> {
+            MarkdownLabel l = new MarkdownLabel();
             l.getStyleClass().add(titleClass);
             l.setWrapText(true);
             return l;
         });
-        ComponentSupport.setText(tLbl, title);
+        tLbl.setMarkdown(title, ctx);
         ComponentSupport.setStyleFlag(tLbl, "openui-inline-bold", bold);
         List<Node> kids = new ArrayList<>(2);
         kids.add(tLbl);
         if (!subtitle.isEmpty()) {
-            Label sLbl = inlineSubtitle(owner, subtitle);
+            Label sLbl = inlineSubtitle(owner, subtitle, ctx);
             kids.add(sLbl);
         }
         ComponentSupport.reconcileNodes(textCol.getChildren(), kids);
         return textCol;
     }
 
-    static Label inlineSubtitle(Node owner, String subtitle) {
-        Label sLbl = ComponentSupport.part(owner, "openui.inline.subtitle", () -> {
-            Label l = new Label();
+    static Label inlineSubtitle(Node owner, String subtitle, RenderContext ctx) {
+        MarkdownLabel sLbl = ComponentSupport.part(owner, "openui.inline.subtitle", () -> {
+            MarkdownLabel l = new MarkdownLabel();
             l.getStyleClass().add("openui-inline-subtext");
             l.setWrapText(true);
             return l;
         });
-        ComponentSupport.setText(sLbl, subtitle);
+        sLbl.setMarkdown(subtitle, ctx);
         return sLbl;
     }
 

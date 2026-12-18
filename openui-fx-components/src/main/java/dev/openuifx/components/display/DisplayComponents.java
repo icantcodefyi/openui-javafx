@@ -6,6 +6,7 @@ import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.content.ContentComponents;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.IconGlyphs;
@@ -277,7 +278,7 @@ public final class DisplayComponents {
             for (int i = 0; i < specs.size(); i++) {
                 if (i == pool.size()) pool.add(new EntityRow());
                 EntityRow row = pool.get(i);
-                row.update(specs.get(i), kinds.get(i), i == specs.size() - 1);
+                row.update(specs.get(i), kinds.get(i), i == specs.size() - 1, ctx);
                 rowNodes.add(row.row);
             }
             ComponentSupport.reconcileNodes(box.getChildren(), rowNodes);
@@ -285,8 +286,8 @@ public final class DisplayComponents {
         }
 
         private static final class EntityRow {
-            final Label left = new Label();
-            final Label right = new Label();
+            final MarkdownLabel left = new MarkdownLabel();
+            final MarkdownLabel right = new MarkdownLabel();
             final HBox row;
 
             EntityRow() {
@@ -303,13 +304,15 @@ public final class DisplayComponents {
                 row.setAccessibleRole(AccessibleRole.LIST_ITEM);
             }
 
-            void update(Map<String, Object> m, String extraClass, boolean last) {
+            void update(Map<String, Object> m, String extraClass, boolean last, RenderContext ctx) {
                 boolean isHeader = "openui-entity-header".equals(extraClass);
                 String l = ComponentSupport.mapStr(m, "left", "");
                 String r = ComponentSupport.mapStr(m, "right", "");
                 String rightVariant = ComponentSupport.mapStr(m, "rightVariant", "text");
-                if (!l.equals(left.getText())) left.setText(l);
-                if (!r.equals(right.getText())) right.setText(r);
+                left.setMarkdown(l, ctx);
+                right.setMarkdown(r, ctx);
+                l = left.getText();
+                r = right.getText();
                 AccessibilitySupport.setAccessibleText(left, l);
                 AccessibilitySupport.setAccessibleText(right, r);
                 ComponentSupport.setStyleFlag(right, "openui-entity-number", "number".equalsIgnoreCase(rightVariant));

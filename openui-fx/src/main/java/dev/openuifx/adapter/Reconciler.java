@@ -409,6 +409,14 @@ final class Reconciler {
             if (value != null && !(current.props() instanceof Values.Properties p && p.holds(value))) dynamic = true;
             return safety().truncated(value);
         }
+        public boolean isSettled(String value) {
+            if (value == null) return false;
+            if (!isStreaming()) return !isTruncated(value);
+            boolean settled = safety().settled(value);
+            // Text still to come can settle the same string, with props that compare equal.
+            if (!settled) dynamic = true;
+            return settled;
+        }
         /** Verdicts of the frame the current props come from. */
         private Safety safety() {
             return current.props() instanceof Values.Properties p ? p.safety() : Safety.NONE;

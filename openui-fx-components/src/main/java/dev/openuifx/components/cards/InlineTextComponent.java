@@ -3,6 +3,7 @@ package dev.openuifx.components.cards;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.scene.AccessibleRole;
@@ -21,9 +22,9 @@ public final class InlineTextComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
         VBox box = new VBox(2);
-        Label valLbl = new Label();
+        MarkdownLabel valLbl = new MarkdownLabel();
         valLbl.setWrapText(true);
-        Label subLbl = new Label();
+        MarkdownLabel subLbl = new MarkdownLabel();
         subLbl.getStyleClass().add("openui-inline-subtext");
         subLbl.setWrapText(true);
         box.getChildren().addAll(valLbl, subLbl);
@@ -34,8 +35,8 @@ public final class InlineTextComponent implements FxComponent {
     @Override
     public boolean update(Node existing, UINode node, RenderContext ctx) {
         if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
-        Label valLbl = (Label) box.getChildren().get(0);
-        Label subLbl = (Label) box.getChildren().get(1);
+        if (!(box.getChildren().get(0) instanceof MarkdownLabel valLbl)
+                || !(box.getChildren().get(1) instanceof MarkdownLabel subLbl)) return false;
 
         String variant = ComponentSupport.str(node.props(), "variant", "text");
         String value = ComponentSupport.str(node.props(), "value", "");
@@ -43,12 +44,12 @@ public final class InlineTextComponent implements FxComponent {
         String subVariant = ComponentSupport.str(node.props(), "subtextVariant", "text");
         String size = ComponentSupport.str(node.props(), "size", "sm");
 
-        valLbl.setText(value);
+        valLbl.setMarkdown(value, ctx);
         ComponentSupport.setVariantClass(valLbl, "openui-inline-text-", size, "xs", "sm", "md", "lg");
         ComponentSupport.setStyleFlag(valLbl, "openui-inline-bold", bold);
         ComponentSupport.setStyleFlag(valLbl, "openui-inline-number", "number".equalsIgnoreCase(variant));
 
-        subLbl.setText(subtext);
+        subLbl.setMarkdown(subtext, ctx);
         subLbl.setVisible(!subtext.isEmpty());
         subLbl.setManaged(!subtext.isEmpty());
         boolean isMetric = "metric".equalsIgnoreCase(subVariant);
@@ -58,7 +59,7 @@ public final class InlineTextComponent implements FxComponent {
         ComponentSupport.setStyleFlag(subLbl, "openui-metric-positive", isMetric && trimmedSub.startsWith("+"));
         ComponentSupport.setStyleFlag(subLbl, "openui-metric-negative", isMetric && trimmedSub.startsWith("-"));
         box.setAccessibleRole(AccessibleRole.TEXT);
-        AccessibilitySupport.setAccessibleText(box, subtext.isEmpty() ? value : value + ", " + subtext);
+        AccessibilitySupport.setAccessibleText(box, MarkdownLabel.joinPlain(value, subtext));
         return true;
     }
 }

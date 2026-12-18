@@ -59,6 +59,21 @@ public interface RenderContext {
     default boolean isTruncated(String value) {
         return false;
     }
+
+    /**
+     * Tells whether a string argument of this node can no longer change, so the component can act
+     * on it now, such as requesting an image. While the reply streams, a string is settled once the
+     * stream has gone past the end of its value: its closing quote and the token after it have
+     * arrived, so no {@code +} can extend it, and it does not wait on a statement still arriving.
+     * After the stream it is settled unless it is {@linkplain #isTruncated truncated}. The node is
+     * visited again on later frames while the answer is {@code false}.
+     *
+     * @param value a string argument of this node, at any depth
+     * @return {@code true} if no later text can change it
+     */
+    default boolean isSettled(String value) {
+        return value != null && !isStreaming() && !isTruncated(value);
+    }
     /**
      * A user edit waiting for a complete field name or binding.
      *

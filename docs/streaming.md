@@ -67,6 +67,10 @@ A string shows its text as the parser reads it. A string with only JSON escapes 
 
 While it waits, the view keeps its last frame. A component inside a ternary still streams, and shows in full once its `)` arrives. A long tail is shown after 256 characters only when it holds a component call. Arithmetic and other values wait to settle however long they are. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
 
+## Images while streaming
+
+An image starts loading while the reply streams, as soon as its URL can no longer change. That is once the stream has passed the end of its string: the closing quote and the token after it, so no `+` can extend it. In `Image("Ridge", "https://example.com/ridge.png")` the request goes out when `)` arrives. A URL joined from parts waits for its last part, and one computed from a statement still streaming or not written yet waits for that statement. A partial URL is never requested, and a URL is requested once, so `finish()` does not load it again. A Markdown image loads once its `)` arrives. [StreamingImageLoadTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingImageLoadTest.java) streams images, image blocks, galleries and list items in random chunks and checks every request.
+
 ## Two policies for unsettled values
 
 There are two policies, and the finished view is the same under both.

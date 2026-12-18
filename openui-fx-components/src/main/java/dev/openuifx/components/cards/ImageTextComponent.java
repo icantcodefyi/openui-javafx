@@ -3,6 +3,7 @@ package dev.openuifx.components.cards;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.geometry.Pos;
@@ -47,10 +48,10 @@ public final class ImageTextComponent implements FxComponent {
         img.setPrefSize(imgSize, imgSize);
         img.setMaxSize(imgSize, imgSize);
 
-        VBox textCol = inlineTextColumn(pane, title, subtitle, bold, "openui-inline-text-sm");
+        VBox textCol = inlineTextColumn(pane, title, subtitle, bold, "openui-inline-text-sm", ctx);
 
         ComponentSupport.reconcileNodes(pane.getChildren(), List.of(img, textCol));
-        AccessibilitySupport.setAccessibleText(pane, subtitle.isEmpty() ? title : title + ", " + subtitle);
+        AccessibilitySupport.setAccessibleText(pane, MarkdownLabel.joinPlain(title, subtitle));
         return true;
     }
 }
