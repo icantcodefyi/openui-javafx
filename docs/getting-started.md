@@ -18,7 +18,7 @@ A card appears with the heading **First stream**. Every 300 ms the app adds a ch
 
 ## 2. The build
 
-The renderer is published on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Versions are Git tags and keep the leading `v`. This guide uses `v0.4.11`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
+The renderer is published on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Versions are Git tags and keep the leading `v`. This guide uses `v0.4.12`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
 
 ### Gradle
 
@@ -45,7 +45,7 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.11")
+    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.12")
 
     // Tests render without a window through Monocle, a headless JavaFX platform.
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -81,7 +81,7 @@ The folder includes the Gradle wrapper, so `./gradlew` works without installing 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <openui.version>v0.4.11</openui.version>
+    <openui.version>v0.4.12</openui.version>
   </properties>
 
   <repositories>
@@ -290,4 +290,4 @@ Four habits keep JavaFX tests simple:
 - [Embedding the view](embedding.md) connects a real model, renders chat replies, restores state, adds tools and themes the view.
 - [Architecture](architecture.md) explains how text becomes controls and where to change what.
 - [Custom components](custom-components.md) builds a rating widget with streaming updates, state, an action, theming and a test.
-- The [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.11/javadoc/) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `v0.4.11` with another tag, for other modules and versions.
+- The [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.12/javadoc/) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `v0.4.12` with another tag, for other modules and versions.

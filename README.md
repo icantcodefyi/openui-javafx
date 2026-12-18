@@ -32,7 +32,7 @@ The renderer is on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Ad
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.11")
+implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.12")
 ```
 
 Then create a view and push text into it. Here a timer stands in for the model.
@@ -68,7 +68,7 @@ With a real model, send `StandardLibrary.prompt()` as the system message, call `
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [spec compatibility](docs/spec-compatibility.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.11/javadoc/).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [spec compatibility](docs/spec-compatibility.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.12/javadoc/).
 
 ## Credits and license
 
