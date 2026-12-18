@@ -570,30 +570,15 @@ final class LanguageRules {
         return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
     }
 
-    /** The names of the calls {@link #discardArguments} empties in {@code row}, in source order. */
-    private static List<String> bareCalls(RawStmt row, String[] names) {
-        var t = row.tokens;
-        var out = new ArrayList<String>();
-        for (int i = 0; i < t.getSize(); i++) {
-            if (t.kind(i) != TokenKind.Type || t.kind(i + 1) != TokenKind.LParen
-                    || !Arrays.asList(names).contains(t.text(i))) continue;
-            out.add(t.text(i));
-            int depth = 1;
-            for (i += 2; i < t.getSize(); i++) {
-                if (t.kind(i) == TokenKind.LParen) depth++;
-                if (t.kind(i) == TokenKind.RParen && --depth == 0) break;
-            }
-        }
-        return out;
-    }
-
-    private static RawStmt discardArguments(RawStmt row, String[] names) {
+    /** {@code row} with the arguments of each bare call to one of {@code names} removed; adds those names to {@code bare}, in source order. */
+    private static RawStmt discardArguments(RawStmt row, String[] names, List<String> bare) {
         var t = row.tokens;
         TokenList out = null;
         int copy = 0;
         for (int i = 0; i < t.getSize(); i++) {
             if (t.kind(i) != TokenKind.Type || t.kind(i + 1) != TokenKind.LParen
                     || !Arrays.asList(names).contains(t.text(i))) continue;
+            bare.add(t.text(i));
             if (out == null) out = new TokenList(t.getSize());
             for (; copy <= i; copy++) out.add(t.kind(copy), t.value(copy), t.start(copy));
             int depth = 1;
@@ -968,9 +953,9 @@ final class LanguageRules {
         Entry parsed(RawStmt row, String[] names) {
             var entry = entries.get(row);
             if (entry == null || !Arrays.equals(entry.names, names)) {
-                var clean = names != null ? discardArguments(row, names) : row;
-                entry = new Entry(Parser.INSTANCE.parseStatement(clean), names, clean != row,
-                        clean != row ? bareCalls(row, names) : List.of());
+                var bare = new ArrayList<String>();
+                var clean = names != null ? discardArguments(row, names, bare) : row;
+                entry = new Entry(Parser.INSTANCE.parseStatement(clean), names, clean != row, bare);
                 entries.put(row, entry);
             }
             return entry;
