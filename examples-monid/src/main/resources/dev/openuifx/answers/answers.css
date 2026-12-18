@@ -1,0 +1,65 @@
+/* The expense desk's palette: warm grey page, white panes, one hairline. */
+.answers {
+    -fx-background-color: #f6f6f4;
+}
+.answers-header {
+    -fx-padding: 16 20 14 20;
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #dddcd8 transparent;
+}
+.answers-main {
+    -fx-padding: 16 16 20 20;
+}
+.answers-side {
+    -fx-padding: 20 20 20 16;
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent transparent #dddcd8;
+}
+.answers-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.answers-heading {
+    -fx-font-weight: bold;
+}
+.answers-muted {
+    -fx-text-fill: #6b6a66;
+}
+.answers-replay, .answers-live {
+    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-border-color: #dddcd8;
+}
+.answers-replay {
+    -fx-text-fill: #6b6a66;
+}
+.answers-live {
+    -fx-text-fill: #2f6b3a;
+}
+.answers-receipt {
+    -fx-padding: 12 14 12 14;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dddcd8;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+.answers-total {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.answers-cost {
+    -fx-font-family: "Menlo", "Consolas", monospace;
+}
+.answers-endpoint {
+    -fx-font-family: "Menlo", "Consolas", monospace;
+    -fx-text-fill: #3a3936;
+}
+.answers-wallet {
+    -fx-font-size: 14px;
+}
+.answers-scroll, .answers-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}

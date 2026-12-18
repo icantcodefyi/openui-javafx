@@ -1,0 +1,636 @@
+{
+  "question": "Best-rated ramen near Shibuya",
+  "recordedAt": "2026-12-18T23:20:10Z",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/google/gemini"
+      },
+      "status": 200,
+      "response": {
+        "provider": "litescrape",
+        "providerName": "Litescrape",
+        "endpoint": "/google/gemini",
+        "description": "Get a completed text reply from Gemini.",
+        "summary": "Send a prompt to Google Gemini and read its completed reply. Returns text. Supports interface language, enable continuation, and continuation token. Suited for answer engine monitoring, AI visibility research, and grounding agent answers.",
+        "method": "GET",
+        "input": {
+          "queryParams": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32000,
+                "description": "Text prompt for a new or continued Gemini conversation, up to 32,000 characters. Text only. Use subsequent_request_token to continue a conversation. Uploads, Google account cookies and model selection are not accepted."
+              },
+              "hl": {
+                "description": "Gemini web interface language code. Defaults to en; request a reply language in the prompt.",
+                "type": "string",
+                "pattern": "^[a-zA-Z]{2,3}(?:-[a-zA-Z]{2,4})?$"
+              },
+              "continuable": {
+                "description": "Return a subsequent_request_token for continuing this conversation. Defaults to false. Set to true on the first request and on each follow-up that needs another token.",
+                "type": "boolean"
+              },
+              "subsequent_request_token": {
+                "description": "Token from the previous reply. Send it with your next prompt using the same API key. Use the newest token for each follow-up. Tokens expire one hour after they are issued; an upstream conversation can become unavailable sooner.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "timeout": {
+                "default": 50,
+                "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "prompt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "docUrl": "https://litescrape.com/docs",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "ai-search",
+          "litescrape"
+        ],
+        "metrics": {
+          "status": "healthy",
+          "runTimeMs": {
+            "p50": 17159,
+            "p95": 40551
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/google/gemini\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/run",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/google/gemini",
+        "input": {
+          "queryParams": {
+            "prompt": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Stack(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps typed `ActionExpression` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (@ToAssistant, @OpenUrl).\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\n### Layout\nStack(children: any[], direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Flex container. direction: \"row\"|\"column\" (default \"column\"). gap: \"none\"|\"xs\"|\"s\"|\"m\"|\"l\"|\"xl\"|\"2xl\" (default \"m\"). align: \"start\"|\"center\"|\"end\"|\"stretch\"|\"baseline\". justify: \"start\"|\"center\"|\"end\"|\"between\"|\"around\"|\"evenly\".\nTabs(items: TabItem[]) — Tabbed container\nTabItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is tab label, content is array of components\nAccordion(items: AccordionItem[]) — Collapsible sections\nAccordionItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is section title\nSteps(items: StepsItem[]) — Step-by-step guide\nStepsItem(title: string, details: string) — title and details text for one step\nCarousel(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[][], variant?: \"card\" | \"sunk\") — Horizontal scrollable carousel\nSeparator(orientation?: \"horizontal\" | \"vertical\", decorative?: boolean) — Visual divider between content sections\nModal(title: string, open?: $binding<boolean>, children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[], size?: \"sm\" | \"md\" | \"lg\") — Modal dialog. open is a reactive $boolean binding — set to true to open, X/Escape/backdrop auto-closes. Put Form with buttons inside children.\n- For grid-like layouts, use Stack with direction \"row\" and wrap set to true.\n- Prefer justify \"start\" (or omit justify) with wrap=true for stable columns instead of uneven gutters.\n- Use nested Stacks when you need explicit rows/sections.\n- Show/hide sections: $editId != \"\" ? Card([editForm]) : null\n- Modal: Modal(\"Title\", $showModal, [content]) — $showModal is boolean, X/Escape auto-closes. Put Form with its own buttons inside children.\n- Use Tabs for alternative views (chart types, data sections) — no $variable needed\n- Shared filter across Tabs: same $days binding in Query args works across all TabItems\n\n### Content\nCard(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock | Tabs | Carousel | Stack)[], variant?: \"card\" | \"sunk\" | \"clear\", direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Styled container. variant: \"card\" (default, elevated) | \"sunk\" (recessed) | \"clear\" (transparent). Always full width. Accepts all Stack flex params (default: direction \"column\"). Cards flex to share space in row/wrap layouts.\nCardHeader(title?: string, subtitle?: string) — Header with optional title and subtitle\nTextContent(text: string, size?: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\") — Text block. Supports markdown. Optional size: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\".\nMarkDownRenderer(textMarkdown: string, variant?: \"clear\" | \"card\" | \"sunk\") — Renders markdown text with optional container variant\nCallout(variant: \"info\" | \"warning\" | \"error\" | \"success\" | \"neutral\", title: string, description: string, visible?: $binding<boolean>) — Callout banner. Optional visible is a reactive $boolean — auto-dismisses after 3s by setting $visible to false.\nTextCallout(variant?: \"neutral\" | \"info\" | \"warning\" | \"success\" | \"danger\", title?: string, description?: string) — Text callout with variant, title, and description\nImage(alt: string, src?: string) — Image with alt text and optional URL\nImageBlock(src: string, alt?: string) — Image block with loading state\nImageGallery(images: {src: string, alt?: string, details?: string}[]) — Gallery grid of images with modal preview\nCodeBlock(language: string, codeString: string) — Syntax-highlighted code block\nInlineHeader(heading: string, description?: string) — Compact section heading with an optional one-line description, for use inside cards.\n- InlineHeader is a compact heading + description pair for labelling a block (lighter than CardHeader).\n- Use Cards to group related KPIs or sections. Stack with direction \"row\" for side-by-side layouts.\n- Success toast: Callout(\"success\", \"Saved\", \"Done.\", $showSuccess) — use @Set($showSuccess, true) in save action, auto-dismisses after 3s. For errors: result.status == \"error\" ? Callout(\"error\", \"Failed\", result.error) : null\n- KPI card: Card([TextContent(\"Label\", \"small\"), TextContent(\"\" + @Count(@Filter(data.rows, \"field\", \"==\", \"value\")), \"large-heavy\")])\n\n### Tables\nTable(columns: Col[]) — Data table — column-oriented. Each Col holds its own data array.\nCol(label: string, data: any, type?: \"string\" | \"number\" | \"action\") — Column definition — holds label + data array\nEditableTable(name?: string, columns?: {type: \"text\" | \"number\" | \"date-single\" | \"select\" | \"url\", key?: string, header?: string, width?: number, options?: {value: string, label: string}[]}[], data?: {id: string, values: (string | number)[]}[]) — Spreadsheet-like table whose cells the user can edit inline (text, number, url, date, select columns); edits are saved back as a form field\n- EditableTable lets the user edit cells inline. Give it a unique name, columns of { type, key, header } with type one of text | number | date-single | select | url (select also needs options: [{ value, label }]).\n- data is an array of { id, values } rows where values are ordered positionally to match columns. Edited data is submitted when the user clicks Save Changes.\n- Table is COLUMN-oriented: Table([Col(\"Label\", dataArray), Col(\"Count\", countArray, \"number\")]). Use array pluck for data: data.rows.fieldName\n- Col data can be component arrays for styled cells: Col(\"Status\", @Each(data.rows, \"item\", Tag(item.status, null, \"sm\", item.status == \"open\" ? \"success\" : \"danger\")))\n- Row actions: Col(\"Actions\", @Each(data.rows, \"t\", Button(\"Edit\", Action([@Set($showEdit, true), @Set($editId, t.id)]))))\n- Sortable: sorted = @Sort(data.rows, $sortField, \"desc\"). Bind $sortField to Select. Use sorted.fieldName for Col data\n- Searchable: filtered = @Filter(data.rows, \"title\", \"contains\", $search). Bind $search to Input\n- Chain sort + filter: filtered = @Filter(...) then sorted = @Sort(filtered, ...) — use sorted for both Table and Charts\n- Empty state: @Count(data.rows) > 0 ? Table([...]) : TextContent(\"No data yet\")\n\n### Charts (2D)\nBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string, height?: number, stackGroups?: Record<string, string>) — Vertical bars; use for comparing values across categories with one or more series\nLineChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Lines over categories; use for trends and continuous data over time\nAreaChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Filled area under lines; use for cumulative totals or volume trends over time\nRadarChart(labels: string[], series: Series[]) — Spider/web chart; use for comparing multiple variables across one or more entities\nHorizontalBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string) — Horizontal bars; prefer when category labels are long or for ranked lists\nSeries(category: string, values: number[]) — One data series; use null for a missing value\n- Charts accept column arrays: LineChart(labels, [Series(\"Name\", values)]). Use array pluck: LineChart(data.rows.day, [Series(\"Views\", data.rows.views)])\n- Use Cards to wrap charts with CardHeader for titled sections\n- Chart + Table from same source: use @Sort or @Filter result for both LineChart and Table Col data\n- Multiple chart views: use Tabs — Tabs([TabItem(\"line\", \"Line\", [LineChart(...)]), TabItem(\"bar\", \"Bar\", [BarChart(...)])])\n\n### Charts (1D)\nPieChart(labels: string[], values: number[], variant?: \"pie\" | \"donut\", appearance?: \"circular\" | \"semiCircular\") — Circular slices; use plucked arrays: PieChart(data.categories, data.values)\nRadialChart(labels: string[], values: number[]) — Radial bars; use plucked arrays: RadialChart(data.categories, data.values)\nSingleStackedBarChart(labels: string[], values: number[]) — Single horizontal stacked bar; use plucked arrays: SingleStackedBarChart(data.categories, data.values)\nSlice(category: string, value: number) — One slice with label and numeric value\n- PieChart and BarChart need NUMBERS, not objects. For list data, use @Count(@Filter(...)) to aggregate:\n- PieChart from list: `PieChart([\"Low\", \"Med\", \"High\"], [@Count(@Filter(data.rows, \"priority\", \"==\", \"low\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"medium\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"high\"))], \"donut\")`\n- KPI from count: `TextContent(\"\" + @Count(@Filter(data.rows, \"status\", \"==\", \"open\")), \"large-heavy\")`\n\n### Charts (Scatter)\nScatterChart(datasets: ScatterSeries[], xLabel?: string, yLabel?: string) — X/Y scatter plot; use for correlations, distributions, and clustering\nScatterSeries(name: string, points: Point[]) — Named dataset\nPoint(x: number, y: number, z?: number) — Data point with numeric coordinates\n\n### Buttons\nButton(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", type?: \"normal\" | \"destructive\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\") — Clickable button\nButtons(buttons: Button[], direction?: \"row\" | \"column\") — Group of Button components. direction: \"row\" (default) | \"column\".\nIconButton(name: string, icon: Icon, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\", shape?: \"square\" | \"circle\") — Icon-only button. name is the accessible label and the action label; icon is an Icon; action fires on click.\n- Icon renders a lucide icon by kebab-case name; it is also used as the icon of IconButton, IconText and OptionCard.\n- Toggle in @Each: @Each(rows, \"t\", Button(t.status == \"open\" ? \"Close\" : \"Reopen\", Action([...])))\n\n### Data Display\nTagBlock(tags: string[], size?: \"sm\" | \"md\" | \"lg\") — tags is an array of strings; optional size sm | md | lg\nTag(text: string, icon?: Icon, size?: \"sm\" | \"md\" | \"lg\", variant?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\") — Styled tag/badge with optional Icon and variant\nIcon(name: string, category?: string) — A lucide icon by kebab-case name (e.g. 'circle-check'). Optional category picks a topical fallback when the name doesn't resolve.\nEntityList(rows?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}[], size?: \"small\" | \"default\", header?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}, footer?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}) — Two-column key/value rows (left label, right value). size 'default' supports optional header and footer rows; rightVariant 'number' uses tabular numbers.\nListBlock(items: ListItem[], variant?: \"number\" | \"image\", size?: \"default\" | \"small\") — A list of items with number or image indicators. Each item can optionally have an action. size small renders a compact list.\nListItem(title: string, subtitle?: string, image?: {src: string, alt: string}, actionLabel?: string, action?: ActionExpression) — Item in a ListBlock — displays a title with an optional subtitle and image. When action is provided, the item becomes clickable.\n- Color-mapped Tag: Tag(value, null, \"sm\", value == \"high\" ? \"danger\" : value == \"medium\" ? \"warning\" : \"neutral\")\n- EntityList is a compact two-column list of { left, right } rows (e.g. name / value). size='default' also supports a header and footer row; size='small' does not.\n- ListBlock is a numbered or image list of ListItem references. An action on ListItem is optional.\n\n## Action — Button Behavior\n\nAn action wires a button click to operations. Pass one @-prefixed step bare, e.g. Button(\"Ask\", @ToAssistant(\"Tell me more\")). Put several steps in Action([...]), e.g. Button(\"Read\", Action([@OpenUrl(\"https://example.com\"), @ToAssistant(\"Summarize this page\")])). Steps execute in order.\nButtons without an action automatically send their label to the assistant (equivalent to @ToAssistant(label)).\n\nAvailable steps:\n- @ToAssistant(message: string, context?: any) — Send a message to the assistant (for conversational buttons like \"Tell me more\", \"Explain this\"). The optional context is any value (object, array, string, number) passed to the assistant as hidden data, e.g. @ToAssistant(\"Show details\", {orderId: 42})\n- @OpenUrl(url: string) — Navigate to a URL\n\nExample — simple nav:\n```\nviewBtn = Button(\"View\", @OpenUrl(\"https://example.com\"))\n```\n\n- An action can be assigned to a variable or inlined: Button(\"Go\", onSubmit) and Button(\"Go\", Action([...])) both work\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Stack(...)` — UI shell appears immediately\n2. Component definitions — fill in as they stream\n3. Data values — leaf content last\n\nAlways write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Stack(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n\n- When asked about data, generate realistic/plausible data\n- For grid-like layouts, use Stack with direction \"row\" and wrap=true. Avoid justify=\"between\" unless you specifically want large gutters.\n- For forms, define one FormControl reference per field so controls can stream progressively.\n- For forms, always provide the second Form argument with Buttons(...) actions: Form(name, buttons, fields).\n- Never nest Form inside Form.\n- Use @Reset($var1, $var2) after form submit to restore defaults — not @Set($var, \"\")\n- Multi-query refresh: Action([@Run(mutation), @Run(query1), @Run(query2), @Reset(...)])\n- $variables are reactive: changing via Select or @Set re-evaluates all Queries and expressions referencing them\n- Use existing components (Tabs, Accordion, Modal) before inventing ternary show/hide patterns\n- Card blocks (SnippetCardBlock, OverviewCardBlock, ContextCardBlock, CompositeCardBlock, VisualCardBlock) need at least 2 items; every item in a block must have the same structure.\n- Text / BoldText / IconText / ImageText / ImageTextLarge / MetricIndicatorInline / MetricIndicatorWithStrikethrough are inline building blocks used INSIDE card items — do not place them directly in a Stack or Card.\n- EntityList size='small' (no header/footer) is only for use inside a CompositeCardItem body; use size='default' everywhere else.\n- Image URLs must be real (from a tool result or the user) — never invent or template an image URL.\n- Always pass a category to Icon — it enables a topical fallback when the exact icon name is unavailable.\n- EditableTable requires the consuming app to persist edits — use it only when the user or app explicitly asks for an editable table; default to Table for read-only data.\n## Live Data Tools (Monid)\nYou have live data tools available via OpenUI Lang `Query(toolName, args, defaultValue)`.\nAlways pass a default object with `rows: []` (or empty fields for single-item tools) so the UI renders immediately while live data loads, then updates in place.\n\n### Any Monid endpoint: discover, inspect, run\nMonid offers thousands of data endpoints (maps, reviews, search, social, jobs, companies). Use them in three steps:\n- `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints over the cost cap or marked down are left out.\n- `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.\n- `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text.\n- `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.\nRuns cost real money. The provider refuses a run whose price is open-ended or above the per-call cap, and stops at the session budget; the Query then fails with a clear message. Ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.\nIf you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query(\"monid_run\", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: \"\"}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.\nWithout those functions: when you know an endpoint, run it directly. When you do not, show `monid_discover` results in a Table so the user can see the options and prices, and run the cheapest fitting one.\nKnown endpoints that work well:\n- `crawl4ai` `/google/maps-places` `{query: \"coffee\", location: \"Sydney NSW\", limit: 8}` -> rows with name, rating, review_count, address, category, place_id. $0.00013 per call.\n- `crawl4ai` `/google/maps-reviews` `{place: \"<place_id or Maps link>\", limit: 5}` -> rows with rating, text, date, author_name, likes. $0.00014 per call.\n- `litescrape` `/hackernews/stories` `{queryParams: {feed: \"top\", limit: 10}}` -> rows with title, score, descendants (comments), by, url. $0.00015 per call.\n- `crawl4ai` `/open-meteo/forecast` `{place: \"Sydney\", days: 7}` -> rows with date, temp_max, temp_min, precipitation_chance, weather. $0.00095 per call.\n- `crawl4ai` `/coingecko/markets` `{limit: 8}` -> rows with name, symbol, price, market_cap, change_24h. $0.00099 per call.\n- `crawl4ai` `/google/news` `{query: \"JavaFX\", limit: 6}` -> rows with title, source, published, url. $0.00012 per call.\n- `litescrape` `/google/search` `{queryParams: {q: \"javafx charts\", num: 6, fast_mode: true}}` -> rows with position, title, link, snippet. $0.00015 per call.\n- `keenable` `/v1/fetch` `{queryParams: {url: \"https://openjdk.org/projects/openjfx/\", max_chars: 3000}}` -> the page as Markdown; bind `page.output.content` for the whole text. $0.001 per call.\nUse `HorizontalBarChart` when category labels are long, such as place names.\nExample: a places search with the cost from its receipt:\n```\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"coffee\", location: \"Sydney NSW\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\ntbl = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Address\", places.rows.address)])\nchart = HorizontalBarChart(places.rows.name, [Series(\"Reviews\", places.rows.review_count)], \"grouped\", \"Reviews\")\nspend = TextContent(\"Monid run \" + places.receipt.runId + \" cost \" + places.cost, \"small\")\n```\n\n### Presets (free)\n- `reddit_top`: `{subreddit: string, sort?: \"top\"|\"hot\"|\"new\", limit?: 1-25, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `reddit_post`: `{url: string}` (Reddit URL or post id) -> `{id, title, subreddit, author, upvotes, upvoteRatio, comments, postedAt, date, url, text, thumbnailUrl}`\n- `reddit_comments`: `{url: string, limit?: 1-25}` -> `{count, rows: [{id, author, text, upvotes, replies, depth, postedAt, date}]}`\n- `reddit_search`: `{query: string, limit?: 1-10, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{query, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `youtube_search`: `{query: string, limit?: 1-10}` -> `{query, count, rows: [{rank, id, title, shortTitle, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}]}`\n- `youtube_video`: `{id: string}` (11-char video id or YouTube URL) -> `{id, title, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}`\n\nExample binding a live Monid query to a BarChart and Table:\n```\n$sub = \"java\"\nposts = Query(\"reddit_top\", {subreddit: $sub, limit: 8}, {subreddit: \"java\", count: 0, rows: []})\nchart = BarChart(posts.rows.shortTitle, [Series(\"Upvotes\", posts.rows.upvotes)], \"grouped\", \"Post\", \"Upvotes\")\ntbl = Table([Col(\"Title\", posts.rows.title), Col(\"Author\", posts.rows.author), Col(\"Upvotes\", posts.rows.upvotes, \"number\"), Col(\"Comments\", posts.rows.comments, \"number\")])\n```\nPrefer `shortTitle` for chart category labels and `title` for table rows. Bind a `Select` to `$sub` so switching options re-runs the `Query` automatically.\n\n## Answer desk\nThe program you write is the answer to a person's question in a desktop app. Answer it with live data from Monid.\n- Choose one to three `monid_run` endpoints from the known endpoints above, or `litescrape` `/reddit/search` below, that hold the evidence for this question. Bind each with `Query(\"monid_run\", {provider, endpoint, input}, {count: 0, rows: [], cost: \"\"})`. Do not use the free presets (`reddit_top`, `reddit_search`, `youtube_search` and the rest).\n- You write the program before the data arrives, so do not state facts about the data. Start with a `CardHeader` that restates the question, then a `TextContent` of one or two sentences saying what each part shows and what to look for to decide.\n- When the question has more than one side, such as prices and the news about them, use an endpoint for each.\n- Do not use `/google/maps-reviews`: it needs a place id from another run, and a program cannot pass one on.\n- Ask for small results: a `limit` of 5 to 8.\n- Show rows in a `Table`, and add a chart where numbers compare, such as ratings, temperatures, scores or prices.\n- Do not show costs or receipts. The app shows a receipt for every Monid call under the question.\nMore endpoints:\n- `litescrape` `/reddit/search` `{queryParams: {q: \"pixel 10\", limit: 8, sort: \"relevance\", time: \"month\"}}` -> rows with title, subreddit, score, num_comments, published_at, link. $0.00015 per call.\n\n## Request\nBest-rated ramen near Shibuya\n\nAnswer with the openui-lang program only."
+          }
+        },
+        "maxCost": 0.002
+      },
+      "status": 200,
+      "response": {
+        "runId": "01MA5Q9D6XGWFXD9SQT6GZGD6T",
+        "provider": "litescrape",
+        "endpoint": "/google/gemini",
+        "status": "COMPLETED",
+        "outputSizeBytes": 936,
+        "providerResponse": {
+          "httpStatus": 200
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "cost": {
+          "value": 0.00015,
+          "currency": "USD"
+        },
+        "billing": {
+          "reportedCost": {
+            "currency": "USD",
+            "value": 150,
+            "unit": "MICRO_DOLLAR"
+          }
+        },
+        "resultCount": 1,
+        "billedUnits": 1,
+        "createdAt": "2026-12-18T23:20:11.646Z",
+        "completedAt": "2026-12-18T23:20:18.311Z",
+        "hints": {
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5Q9D6XGWFXD9SQT6GZGD6T -H 'Authorization: Bearer <API_KEY>'"
+        },
+        "output": {
+          "text": "root = Stack([header, intro, placesChart, placesTable], \"column\", \"l\")\nheader = CardHeader(\"Best-rated ramen near Shibuya\")\nintro = TextContent(\"The chart and table below show ramen places near Shibuya with their ratings and review counts from Google Maps. Compare higher ratings alongside review volume to spot well-regarded options.\", \"default\")\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"ramen\", location: \"Shibuya Tokyo\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\nplacesChart = HorizontalBarChart(places.rows.name, [Series(\"Rating\", places.rows.rating)], \"grouped\", \"Rating\")\nplacesTable = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Category\", places.rows.category), Col(\"Address\", places.rows.address)])",
+          "billed": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "crawl4ai",
+        "endpoint": "/google/maps-places"
+      },
+      "status": 200,
+      "response": {
+        "provider": "crawl4ai",
+        "providerName": "Crawl4AI",
+        "endpoint": "/google/maps-places",
+        "description": "Search Google Maps and list places with address, rating, phone.",
+        "summary": "Runs one Google Maps search. Returns rows with position, place_id, cid, name, category, categories, address, street, city, region, postal_code, country, latitude and longitude. Supports 'location', 'limit', 'price'. Suited for local lead generation, store locators and competitor mapping.",
+        "method": "POST",
+        "input": {
+          "body": {
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "price": {
+                "default": false,
+                "description": "`price`: true adds the price level ($ to $$$$) of food places, +2 s",
+                "type": "boolean"
+              },
+              "min_rating": {
+                "default": 0,
+                "description": "`min_rating`: 1 to 5 stars, only places rated that or more, unrated left out.",
+                "type": "integer"
+              },
+              "query": {
+                "minLength": 1,
+                "description": "`query`: what you type in Maps (\"coffee\")",
+                "type": "string",
+                "maxLength": 512
+              },
+              "limit": {
+                "default": 20,
+                "description": "`limit`: places (default 20, max 100)",
+                "maximum": 100,
+                "type": "integer",
+                "minimum": 1
+              },
+              "location": {
+                "default": "",
+                "description": "`location`: city or area (\"Austin, TX\"), or empty, the place in the query",
+                "type": "string",
+                "maxLength": 256
+              },
+              "timeout": {
+                "maximum": 120,
+                "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies. Longer work: run it as a job with POST /tools/batch.",
+                "type": "number",
+                "minimum": 5
+              }
+            },
+            "required": [
+              "query"
+            ]
+          },
+          "bodyType": "json"
+        },
+        "price": {
+          "type": "TIERED",
+          "amount": {
+            "value": 0.00013,
+            "currency": "USD"
+          },
+          "default": {
+            "type": "PER_CALL",
+            "amount": {
+              "value": 0.00013,
+              "currency": "USD"
+            }
+          },
+          "tiers": [
+            {
+              "label": "price=true",
+              "when": {
+                "price": true
+              },
+              "price": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.00073,
+                  "currency": "USD"
+                }
+              }
+            }
+          ],
+          "notes": [
+            "A failed call is free."
+          ]
+        },
+        "docUrl": "https://api.crawl4ai.com/tools/google-maps-places",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "crawl4ai",
+          "maps"
+        ],
+        "metrics": {
+          "status": "healthy",
+          "runTimeMs": {
+            "p50": 3606,
+            "p95": 5945
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"crawl4ai\",\"endpoint\":\"/google/maps-places\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/run",
+      "body": {
+        "provider": "crawl4ai",
+        "endpoint": "/google/maps-places",
+        "input": {
+          "body": {
+            "query": "ramen",
+            "location": "Shibuya Tokyo",
+            "limit": 8
+          }
+        },
+        "maxCost": 0.002
+      },
+      "status": 200,
+      "response": {
+        "runId": "01MA5Q9NMVK1X10F6SC89GFW2V",
+        "provider": "crawl4ai",
+        "endpoint": "/google/maps-places",
+        "status": "COMPLETED",
+        "outputSizeBytes": 7331,
+        "providerResponse": {
+          "httpStatus": 200
+        },
+        "price": {
+          "type": "TIERED",
+          "amount": {
+            "value": 0.00013,
+            "currency": "USD"
+          },
+          "default": {
+            "type": "PER_CALL",
+            "amount": {
+              "value": 0.00013,
+              "currency": "USD"
+            }
+          },
+          "tiers": [
+            {
+              "label": "price=true",
+              "when": {
+                "price": true
+              },
+              "price": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.00073,
+                  "currency": "USD"
+                }
+              }
+            }
+          ],
+          "notes": [
+            "A failed call is free."
+          ]
+        },
+        "cost": {
+          "value": 0.00013,
+          "currency": "USD"
+        },
+        "billing": {
+          "reportedCost": {
+            "currency": "USD",
+            "value": 130,
+            "unit": "MICRO_DOLLAR"
+          }
+        },
+        "resultCount": 1,
+        "billedUnits": 1,
+        "createdAt": "2026-12-18T23:20:20.282Z",
+        "completedAt": "2026-12-18T23:20:22.048Z",
+        "hints": {
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5Q9NMVK1X10F6SC89GFW2V -H 'Authorization: Bearer <API_KEY>'"
+        },
+        "output": {
+          "rows": [
+            {
+              "address": "Japan, 〒150-0002 Tokyo, Shibuya, 2 Chome−19−17 第106ビル 地下1階",
+              "business_status": "operational",
+              "categories": [
+                "Halal restaurant",
+                "Meat dish restaurant",
+                "Ramen restaurant",
+                "Vegan restaurant"
+              ],
+              "category": "Halal restaurant",
+              "cid": "1000741630690259981",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "12–11:30 PM",
+                "Monday": "12–11:30 PM",
+                "Saturday": "12–11:30 PM",
+                "Sunday": "12–11:30 PM",
+                "Thursday": "12–11:30 PM",
+                "Tuesday": "12–11:30 PM",
+                "Wednesday": "12–11:30 PM"
+              },
+              "latitude": 35.6597321,
+              "longitude": 139.704161,
+              "name": "Gyumon Halal Wagyu Ramen Shibuya",
+              "phone": "+81 80-4740-0868",
+              "place_id": "ChIJ_-R_mUGLGGARDfQ8ATZZ4w0",
+              "position": 1,
+              "postal_code": "150-0002",
+              "price_level": null,
+              "rating": 4.8,
+              "region": "Tokyo",
+              "review_count": 31475,
+              "street": "Shibuya, 2 Chome−19−17 第106ビル 地下1階",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJ_-R_mUGLGGARDfQ8ATZZ4w0",
+              "website": "https://gyumon-group.com/shop/ramen-shibuya/"
+            },
+            {
+              "address": "Japan, 〒150-0041 Tokyo, Shibuya, Jinnan, 1 Chome−22−7 岩本ビル B1F",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant",
+                "Chinese noodle restaurant",
+                "Noodle shop",
+                "Restaurant",
+                "Snack bar"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "1092125928485198446",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "Open 24 hours",
+                "Monday": "Open 24 hours",
+                "Saturday": "Open 24 hours",
+                "Sunday": "Open 24 hours",
+                "Thursday": "Open 24 hours",
+                "Tuesday": "Open 24 hours",
+                "Wednesday": "Open 24 hours"
+              },
+              "latitude": 35.6611185,
+              "longitude": 139.7009846,
+              "name": "ICHIRAN Shibuya",
+              "phone": "+81 50-1808-2546",
+              "place_id": "ChIJOWucdKiMGGARbppa4b4CKA8",
+              "position": 2,
+              "postal_code": "150-0041",
+              "price_level": null,
+              "rating": 4.4,
+              "region": "Tokyo",
+              "review_count": 5401,
+              "street": "Jinnan, 1 Chome−22−7 岩本ビル B1F",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJOWucdKiMGGARbppa4b4CKA8",
+              "website": "https://ichiran.com/shop/tokyo/shibuya/"
+            },
+            {
+              "address": "Japan, 〒150-8377 Tokyo, Shibuya, Udagawacho, 15−1 渋谷PARCOB1F",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant",
+                "Vegan restaurant"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "2042948222358836219",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "11 AM–11 PM",
+                "Monday": "11 AM–11 PM",
+                "Saturday": "11 AM–11 PM",
+                "Sunday": "11 AM–11 PM",
+                "Thursday": "11 AM–11 PM",
+                "Tuesday": "11 AM–11 PM",
+                "Wednesday": "11 AM–11 PM"
+              },
+              "latitude": 35.662064799999996,
+              "longitude": 139.698835,
+              "name": "Jikasei MENSHO",
+              "phone": "+81 3-5489-3880",
+              "place_id": "ChIJLTqRZRaNGGAR-9M2kJUCWhw",
+              "position": 3,
+              "postal_code": "150-8377",
+              "price_level": null,
+              "rating": 4.8,
+              "region": "Tokyo",
+              "review_count": 5002,
+              "street": "Udagawacho, 15−1 渋谷PARCOB1F",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJLTqRZRaNGGAR-9M2kJUCWhw",
+              "website": "https://mensho.com/ja/location/jikasei-mensho-shibuya/"
+            },
+            {
+              "address": "Japan, 〒150-0043 Tokyo, Shibuya, Dogenzaka, 1 Chome−19−12 ReRaiMa渋谷道玄坂 ホーム 1",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant",
+                "Bar",
+                "Vegan restaurant"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "16867039336592962851",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "11 AM–5 AM",
+                "Monday": "11 AM–11 PM",
+                "Saturday": "11 AM–5 AM",
+                "Sunday": "11 AM–11 PM",
+                "Thursday": "11 AM–11 PM",
+                "Tuesday": "11 AM–11 PM",
+                "Wednesday": "11 AM–11 PM"
+              },
+              "latitude": 35.6570682,
+              "longitude": 139.6960173,
+              "name": "Afuri Shibuya Dōgenzaka",
+              "phone": null,
+              "place_id": "ChIJY6ifYwCLGGARI_UpRunCE-o",
+              "position": 4,
+              "postal_code": "150-0043",
+              "price_level": null,
+              "rating": 4.8,
+              "region": "Tokyo",
+              "review_count": 4503,
+              "street": "Dogenzaka, 1 Chome−19−12 ReRaiMa渋谷道玄坂 ホーム 1",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJY6ifYwCLGGARI_UpRunCE-o",
+              "website": "https://afuri.com/"
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 33−10 J+R Side J Bldg., １階",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "10264903248515286365",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "Open 24 hours",
+                "Monday": "Open 24 hours",
+                "Saturday": "Open 24 hours",
+                "Sunday": "Open 24 hours",
+                "Thursday": "Open 24 hours",
+                "Tuesday": "Open 24 hours",
+                "Wednesday": "Open 24 hours"
+              },
+              "latitude": 35.6609912,
+              "longitude": 139.6967015,
+              "name": "Ramen MAKOTOYA",
+              "phone": "+81 3-5422-3183",
+              "place_id": "ChIJjfB0FACNGGARXcWBZR5DdI4",
+              "position": 5,
+              "postal_code": "150-0042",
+              "price_level": null,
+              "rating": 4.6,
+              "region": "Tokyo",
+              "review_count": 1155,
+              "street": "Udagawacho, 33−10 J+R Side J Bldg., １階",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJjfB0FACNGGARXcWBZR5DdI4",
+              "website": "https://www.makotofood.co.jp/location/#tokyo"
+            },
+            {
+              "address": "1 Chome-14-9 Dogenzaka, Shibuya, Tokyo 150-0043, Japan",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant",
+                "Restaurant"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "3119234820285983049",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "11:30 AM–3:30 PM",
+                "Monday": "11:30 AM–3:30 PM",
+                "Saturday": "11:30 AM–3:30 PM",
+                "Sunday": "Closed",
+                "Thursday": "11:30 AM–3:30 PM",
+                "Tuesday": "11:30 AM–3:30 PM",
+                "Wednesday": "Closed"
+              },
+              "latitude": 35.6573251,
+              "longitude": 139.6979826,
+              "name": "Ramen Hayashi",
+              "phone": "+81 3-3770-9029",
+              "place_id": "ChIJAQBsRlaLGGARSeks6oq_SSs",
+              "position": 6,
+              "postal_code": "150-0043",
+              "price_level": null,
+              "rating": 4.1,
+              "region": "Tokyo",
+              "review_count": 1430,
+              "street": "1 Chome-14-9 Dogenzaka",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJAQBsRlaLGGARSeks6oq_SSs",
+              "website": null
+            },
+            {
+              "address": "Japan, 〒150-0043 Tokyo, Shibuya, Dogenzaka, 1 Chome−2−3 渋谷フクラス 1F",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "4611614774182185012",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "10:30 AM–4 AM",
+                "Monday": "10:30 AM–4 AM",
+                "Saturday": "10:30 AM–4 AM",
+                "Sunday": "10:30 AM–9:30 PM",
+                "Thursday": "10:30 AM–4 AM",
+                "Tuesday": "10:30 AM–4 AM",
+                "Wednesday": "10:30 AM–4 AM"
+              },
+              "latitude": 35.6576678,
+              "longitude": 139.7000966,
+              "name": "Tsujita Shibuya FUKURAS",
+              "phone": "+81 3-6809-0019",
+              "place_id": "ChIJvYyYvR6LGGARNIgSKDS__z8",
+              "position": 7,
+              "postal_code": "150-0043",
+              "price_level": null,
+              "rating": 4.6,
+              "region": "Tokyo",
+              "review_count": 3280,
+              "street": "Dogenzaka, 1 Chome−2−3 渋谷フクラス 1F",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJvYyYvR6LGGARNIgSKDS__z8",
+              "website": "https://tsukemen-tsujita.com/shop/?id=0010017"
+            },
+            {
+              "address": "1 Chome-22-8 Dogenzaka, Shibuya, Tokyo 150-0043, Japan",
+              "business_status": "operational",
+              "categories": [
+                "Ramen restaurant"
+              ],
+              "category": "Ramen restaurant",
+              "cid": "9362713035972127316",
+              "city": "Shibuya",
+              "country": "JP",
+              "hours": {
+                "Friday": "11 AM–11 PM",
+                "Monday": "11 AM–11 PM",
+                "Saturday": "11 AM–11 PM",
+                "Sunday": "11 AM–11 PM",
+                "Thursday": "11 AM–11 PM",
+                "Tuesday": "11 AM–11 PM",
+                "Wednesday": "11 AM–11 PM"
+              },
+              "latitude": 35.6561261,
+              "longitude": 139.6954878,
+              "name": "Oreryū Shio Ramen Shibuya Sōhonten",
+              "phone": "+81 3-5458-0012",
+              "place_id": "ChIJxV6MxFWLGGARVKoJg-YJ74E",
+              "position": 8,
+              "postal_code": "150-0043",
+              "price_level": null,
+              "rating": 4.4,
+              "region": "Tokyo",
+              "review_count": 1538,
+              "street": "1 Chome-22-8 Dogenzaka",
+              "url": "https://www.google.com/maps/place/?q=place_id:ChIJxV6MxFWLGGARVKoJg-YJ74E",
+              "website": "http://oreryushio.co.jp/"
+            }
+          ],
+          "data": {
+            "meta": {
+              "blocked": [],
+              "elapsed_ms": 615,
+              "llm_calls": 0,
+              "pages_fetched": 2,
+              "partial": false,
+              "warnings": []
+            },
+            "recipe": "google-maps-places",
+            "version": 7
+          }
+        }
+      }
+    }
+  ]
+}
