@@ -53,6 +53,9 @@ final class HeldValues {
     /** The shown text with held slots rewritten, and where the part it shares with the shown text starts in each. */
     record Shown(String text, int tail, int shift) {}
 
+    /** A held slot's replacement, up to where the slot ends. */
+    private record Edit(int end, String value) {}
+
     /**
      * A reference: its name, its offset in the value, and the slot that computes with it, or -1.
      * When that slot is an argument of a component call: the component and the argument's index,
@@ -196,8 +199,7 @@ final class HeldValues {
             }
         }
         var settledness = new Settledness(source, analyses, live, unsettled, pending);
-        var edits = new TreeMap<Integer, int[]>();
-        var replacements = new HashMap<Integer, String>();
+        var edits = new TreeMap<Integer, Edit>();
         int covered = -1;
         for (var slot : slots.entrySet()) {
             int start = slot.getKey(), k = owners.get(start);
@@ -219,16 +221,15 @@ final class HeldValues {
                 boolean comment = slotText.indexOf('#') >= 0 || slotText.contains("//");
                 value = "(" + guard + " ? (" + slotText + (comment ? "\n" : "") + ") : " + value + ")";
             }
-            edits.put(start, new int[] {end});
-            replacements.put(start, value);
+            edits.put(start, new Edit(end, value));
         }
         if (edits.isEmpty()) return null;
         var text = new StringBuilder(shown + 16);
         int at = 0;
         for (var edit : edits.entrySet()) {
             if (edit.getKey() < at) continue;
-            text.append(source, at, edit.getKey()).append(replacements.get(edit.getKey()));
-            at = edit.getValue()[0];
+            text.append(source, at, edit.getKey()).append(edit.getValue().value());
+            at = edit.getValue().end();
         }
         int tail = at;
         text.append(source, at, shown);
@@ -609,17 +610,7 @@ final class HeldValues {
                     return new Expr(VALUE, start, at, null, List.of());
                 }
                 if (c >= '0' && c <= '9') {
-                    // As the Classifier reads it: only digits follow an exponent's sign, so the x of 1e-x is a name.
-                    while (at < to) {
-                        char d = text.charAt(at);
-                        if ((d == '+' || d == '-') && (text.charAt(at - 1) == 'e' || text.charAt(at - 1) == 'E')) {
-                            at++;
-                            while (at < to && text.charAt(at) >= '0' && text.charAt(at) <= '9') at++;
-                            break;
-                        }
-                        if (!Classifier.isWord(d) && d != '.') break;
-                        at++;
-                    }
+                    at = Classifier.number(text, at, to);
                     return new Expr(VALUE, start, at, null, List.of());
                 }
                 if (c == '$' || c == '@' || Classifier.isLetter(c)) {
@@ -781,7 +772,7 @@ final class HeldValues {
                 }
                 if (c >= '0' && c <= '9') {
                     nextSlot(i);
-                    i = number(i);
+                    i = number(text, i, to);
                     value();
                     continue;
                 }
@@ -1031,7 +1022,7 @@ final class HeldValues {
          * The end of the number at {@code i}. A sign right after an exponent marker belongs to the
          * number, and only digits follow it there, so the {@code x} of {@code 1e-x} is a reference.
          */
-        private int number(int i) {
+        static int number(CharSequence text, int i, int to) {
             while (i < to) {
                 char c = text.charAt(i);
                 if ((c == '+' || c == '-') && (text.charAt(i - 1) == 'e' || text.charAt(i - 1) == 'E')) {
