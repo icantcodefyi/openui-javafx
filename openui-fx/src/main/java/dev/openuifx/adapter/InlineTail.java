@@ -4,7 +4,23 @@ import com.openui.lang.*;
 
 import java.util.regex.Pattern;
 
-/** Reuse static siblings while an inline container's last string is still growing. */
+/**
+ * Reuse static siblings while an inline container's last string is still growing.
+ *
+ * <p>Why it exists: openui-lang 1.3.0's stream parser parses an unfinished statement again in full
+ * on every push. For {@code root = Stack([TextContent("x"), ... TextContent("ab} with thousands of
+ * finished children, each new character costs a parse of the whole statement. This class handles
+ * that one shape: at least 256 finished static children, each called with one plain string, and an
+ * open string in the last child. It parses only the head and the last child, then splices the new
+ * last child into the previous result, which gives what a full parse would. On an escape, a quote, a
+ * newline or any other shape, {@link Program} falls back to the full parser.
+ *
+ * <p>This is a speed fix, not a language fix. No spec rule depends on it.
+ *
+ * <p>When it can go: once the upstream stream parser parses an unfinished statement incrementally,
+ * keeping the elements it has already finished, this class and its call in {@link Program} can be
+ * deleted. The {@code UnfinishedStackTest} timing check shows whether the upstream parser is fast enough.
+ */
 final class InlineTail {
     private static final Pattern HEAD = Pattern.compile("\\s*root\\s*=\\s*[A-Z]\\w*\\s*\\(\\s*\\[\\s*");
     private static final Pattern ITEM = Pattern.compile("[A-Z]\\w*\\s*\\(\\s*\"[^\"\\\\\\r\\n]*+\"\\s*\\)\\s*,\\s*");
