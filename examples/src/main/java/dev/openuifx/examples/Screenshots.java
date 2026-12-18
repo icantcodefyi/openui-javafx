@@ -28,7 +28,7 @@ import java.util.concurrent.FutureTask;
  */
 public final class Screenshots {
     public static void main(String[] args) throws Exception {
-        Path out = Path.of(args.length > 0 ? args[0] : "docs");
+        Path out = Path.of(args.length > 0 ? args[0] : "docs/media");
         Files.createDirectories(out);
         Platform.startup(() -> {});
         try {
@@ -50,8 +50,7 @@ public final class Screenshots {
             }
             for (var demo : Playground.DEMOS)
                 render(demo, false, out.resolve(demo.file() + ".png"));
-            render(Playground.DEMOS.get(0), false, out.resolve("playground-light.png"));
-            render(Playground.DEMOS.get(0), true, out.resolve("playground-dark.png"));
+            render(Playground.DEMOS.get(0), true, out.resolve(Playground.DEMOS.get(0).file() + "-dark.png"));
         } finally {
             Platform.exit();
         }

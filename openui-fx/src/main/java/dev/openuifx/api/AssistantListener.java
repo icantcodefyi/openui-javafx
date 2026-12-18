@@ -16,7 +16,11 @@ public interface AssistantListener {
      *
      * @param message   the text to send
      * @param context   optional JSON-compatible context from the action, or {@code null}
-     * @param formState values of the enclosing form, empty outside a form
+     * @param formState the state when the step ran. Inside a form it holds one entry, keyed by
+     *                  the form name, that maps each field to {@code {value, componentType}}.
+     *                  Outside a form it holds the page state: the {@code $variables}, such as
+     *                  {@code {$name=Bob}}, and any unbound fields as {@code {value, componentType}}.
+     *                  The same map as {@link ActionEvent#formState()}.
      */
     void onMessage(String message, Object context, Map<String, Object> formState);
 }

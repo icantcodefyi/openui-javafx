@@ -40,6 +40,14 @@ tasks.test {
     val prefixReport = reports.map { it.file("prefix-streaming.json") }
     outputs.file(prefixReport)
     systemProperty("prefixReport", prefixReport.get().asFile)
+    // Say how many upstream fixtures passed, so a conformance run prints its result.
+    val levels = mapOf("dev.openuifx.adapter.ProgramConformanceTest" to "Level 1 fixtures",
+        "dev.openuifx.adapter.InteractionConformanceTest" to "Level 2 fixtures")
+    afterSuite(KotlinClosure2<TestDescriptor, TestResult, Unit>({ suite, result ->
+        val level = levels[suite.name]
+        if (level != null && suite.className == suite.name)
+            logger.lifecycle("$level: ${result.successfulTestCount} of ${result.testCount} passed")
+    }))
     addTestOutputListener { _, event ->
         if (event.message.startsWith("Prefix streaming:") || event.message.contains("states compared with upstream") ||
             event.message.startsWith("Production prefixes") || event.message.startsWith("Typing during streaming") ||

@@ -7,7 +7,7 @@ This page lists what the build checks and how to run it. The [spec compatibility
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,813 tests passed" src="svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,818 tests passed" src="svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -36,7 +36,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**2,813 tests passed locally** across `openui-fx` (831), `openui-fx-components` (1,924), `openui-fx-monid` (6), `examples` (51) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**2,818 tests passed locally** across `openui-fx` (836), `openui-fx-components` (1,924), `openui-fx-monid` (6), `examples` (51) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -68,7 +68,7 @@ Across 82 samples, [AccessibilityTest](../openui-fx-components/src/test/java/dev
 
 `ChatComponents.createRegistry()` registers 84 components. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [embedding the view](embedding.md#render-a-chat-reply).
 
-To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:playgroundScreenshots` to regenerate the two flight booking screenshots in `docs/media/`. The separate `:examples:screenshots` task renders all demos in `docs/`.
+To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:playgroundScreenshots` to regenerate the two flight booking screenshots in `docs/media/`. The separate `:examples:screenshots` task renders all demos and the app in both themes into `docs/media/` too.
 
 ## Check the packaged app and dependencies
 

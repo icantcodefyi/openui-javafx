@@ -16,6 +16,19 @@ import java.util.function.Function;
  *         "tickets", args -> CompletableFuture.supplyAsync(() -> Map.of("count", 7)))));
  * }</pre>
  *
+ * <p>Every number in {@code args} is a {@link Double}, as the language has one number type, so
+ * {@code Query("getUser", {id: $id})} with {@code $id = 1} passes {@code id=1.0}. Read an id or
+ * a count with {@link dev.openuifx.OpenUIValues#asLong(Object)} or
+ * {@link dev.openuifx.OpenUIValues#asInt(Object)}, and text with
+ * {@link dev.openuifx.OpenUIValues#asString(Object)}:
+ *
+ * <pre>{@code
+ * view.setToolProvider(ToolProvider.of(Map.of("getUser", args -> CompletableFuture.supplyAsync(() -> {
+ *     long id = OpenUIValues.asLong(args.get("id"));                   // 1, not 1.0
+ *     return Map.of("id", id, "key", "user" + OpenUIValues.asString(args.get("id")));   // "user1"
+ * }))));
+ * }</pre>
+ *
  * A call to a tool the provider does not know reports {@code tool-not-found}, with a hint that
  * lists {@link #toolNames()}.
  */
@@ -25,7 +38,7 @@ public interface ToolProvider {
      * Starts a tool call. Return promptly and do the work elsewhere.
      *
      * @param tool the tool name from the statement
-     * @param args the evaluated arguments
+     * @param args the evaluated arguments, as JSON-compatible data with numbers as {@code Double}
      * @return a future that completes on any thread with JSON-compatible data, or {@code null}
      *         if this provider does not know the tool
      */

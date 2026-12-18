@@ -2,6 +2,29 @@
 
 OPENUI/FX targets OpenUI Lang 1.1, the [language spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md) at upstream commit `d347e54`. That revision keeps its conformance fixtures in `spec/fixtures/1.0`.
 
+## Summary
+
+"Reference" means TypeScript `@openuidev/lang-core` 1.3.0 and `@openuidev/react-ui` 0.20.6. The sections below give the details and the tests.
+
+| Area | What works | What differs |
+| --- | --- | --- |
+| Fixtures | All 59 Level 1 and 12 Level 2 fixtures pass. | Nothing. |
+| Streaming against the reference | 288,820 of 290,871 frames match exactly. | The other 2,051 follow the written spec. Both outcomes are checked. |
+| §1 Grammar | All grammar fixtures. | A function or action called without `@` is unresolved, as §1.5 says. The reference runs it. |
+| §1.3 Names | Library builders check names. | Reserved, `$` and malformed names are rejected. The reference accepts most of them. |
+| §2 Program model | Entries, references and cycles. | Unresolved and cycle-closing entries are left out of computed arrays (§2.3). The reference counts them. |
+| §3 Evaluation | All evaluation fixtures. | Nested `@Each` bindings shadow outer ones (§3.5). Three small differences come from lang-core 1.3.0. |
+| §4 Streaming | Focus, caret and selection survive every chunk. | A redefinition at the end of the stream wins (rule 7). The view holds back a tail that has not settled. |
+| §5 State and forms | All state, binding and validation cases. | A form is validated right before the step that submits it, so an earlier `@Set` counts. |
+| §6 Data and actions | `Query`, `Mutation`, `@Run` and dependent queries. | A failed query keeps its readers waiting until it is retried. The reference uses its old result. |
+| §7 Editing | All edit fixtures. | Nothing. |
+| §8 Errors | All error fixtures. | Diagnostics are published when the stream ends. An unknown component shows a notice where it was written. |
+| §9 Serialization | Fixture round trip and 4,000 random trees. | Computed values are written as their results. |
+| Components | All 82 standard and 84 chat components, with every prop. | Four small differences, such as tables in `MarkDownRenderer` and TeX shown as source. |
+| Cloud prompt | `LibrarySpec.cloudPrompt` matches lang-core. | A spec's own `promptOptions` already move to `systemPromptOptions`, as in lang-core 1.3.1. |
+
+Links: [fixtures](#fixture-parity), [streaming](#reference-runtime-and-production-controls), [corrections](#adapter-corrections-matches-written-spec-reference-differs), [inherited from lang-core](#inherited-from-lang-core-130-written-spec-differs), [dependent queries](#dependent-queries-61), [components](#known-differences-from-react-ui-0206).
+
 ## Fixture parity
 
 OPENUI/FX passes both levels of the [upstream fixtures](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0) at revision `d347e541969ff2757e9f699977e5177bbfa3eb97`. The [fixture guide](../openui-fx/src/test/resources/conformance/README.md) limits the suite to cases the reference implementation passes. The written rules cover additional inputs.
@@ -106,14 +129,17 @@ In a computed expression, a component call inside an array stays in the array. [
 
 ### Pinned reference results
 
-These inputs were reported as defects. The TypeScript reference gives the same result, so [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) and [PromptTest](../openui-fx/src/test/java/dev/openuifx/upstream/core/PromptTest.java) pin them.
+These inputs were reported as defects. The TypeScript reference gives the same result, so [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins them.
 
 | Input | TypeScript reference and OPENUI/FX | Written rule |
 | --- | --- | --- |
 | `root = TextContent("" + @Count([Query("x", {}, {})]))` | `1` with no error. `Stack([Query(…)])` reports `inline-reserved` and renders no child | §2.1: in a computed expression `Query` and `Mutation` are null with no error. An array inside a computed expression is computed (§2.3 contrasts the two), so the null stays and counts |
 | `@count([1, 2])` | `unknown-function`, and the call is null | §1.5 lets either case parse after `@`. Built-in names are matched exactly, so `@count` names no built-in |
 | `@Round(1, 309)` and `@Round(1e308, 2)` | `NaN` and `Infinity`. lang-core multiplies by 10 to the power of the decimals before `Math.round`, and that product overflows | §3.4 rounds with `Math.round` and does not cover overflow |
-| `LibrarySpec.cloudPrompt` for a spec that has its own `promptOptions` | They stay inside `chatLibrary`, and the `options` argument goes to `systemPromptOptions` | Not covered by the language spec. lang-core 1.3.1 (#1974) moves the spec's `promptOptions` to `systemPromptOptions` and rejects a spec and an option that differ. OPENUI/FX pins 1.3.0 |
+
+### Ported from lang-core 1.3.1
+
+OPENUI/FX depends on lang-core 1.3.0, the latest release on Maven Central. One later fix is ported ahead of it. [#1974](https://github.com/thesysdev/openui/pull/1974): `openui generate --spec` writes a library's `promptOptions` into the spec, and OpenUI Cloud rejects them inside `chatLibrary`. `LibrarySpec.cloudPrompt` now sends them as `systemPromptOptions`, keeping only `examples`, `preamble` and `additionalRules`. The same options in the spec and in the `options` argument are fine. Different ones throw `IllegalArgumentException`. 1.3.0 left them inside `chatLibrary`. [PromptTest](../openui-fx/src/test/java/dev/openuifx/upstream/core/PromptTest.java) ports the upstream tests.
 
 ### Dependent queries (§6.1)
 

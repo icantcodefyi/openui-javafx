@@ -116,19 +116,51 @@ class PromptTest {
             fails(issue, () -> block(broken, Map.of(), null));
     }
 
-    // Not an upstream test. generateSystemPrompt({cloud: true}) in lang-core 1.3.0 drops only components,
-    // so a spec's own promptOptions stay inside chatLibrary. 1.3.1 (#1974) hoists them to
-    // systemPromptOptions and rejects a spec and an option that differ. Both strings are 1.3.0's output.
-    @Test void specPromptOptionsStayInChatLibraryAsIn130() {
-        var spec = new LibrarySpec(json("{'root':'Card','components':{'Card':{'signature':'Card()'}},"
-                + "'schema':{'$defs':{'Card':{'type':'object','properties':{}}}},'promptOptions':{'preamble':'From spec.'}}"));
+    private static final String CARD = "{'root':'Card','components':{'Card':{'signature':'Card()'}},"
+            + "'schema':{'$defs':{'Card':{'type':'object','properties':{}}}}";
+
+    // parser/__tests__/prompt.test.ts at #1974 (lang-core 1.3.1), ported ahead of the dependency.
+    @Test @DisplayName("moves a spec's own promptOptions (openui generate --spec) to systemPromptOptions")
+    void movesASpecsOwnPromptOptionsToSystemPromptOptions() {
+        var spec = new LibrarySpec(json(CARD + ",'promptOptions':{'preamble':'Acme.','bindings':true}}"));
+        var config = block(spec, Map.of(), null);
+        assertEquals(json("{'root':'Card','schema':{'$defs':{'Card':{'type':'object','properties':{}}}}}"),
+                config.get("chatLibrary"));
+        assertEquals(json("{'preamble':'Acme.'}"), config.get("systemPromptOptions"));
         assertEquals("]]>openui:config\n{\"chatLibrary\":{\"root\":\"Card\",\"schema\":{\"$defs\":{\"Card\":"
-                + "{\"type\":\"object\",\"properties\":{}}}},\"promptOptions\":{\"preamble\":\"From spec.\"}}}",
+                + "{\"type\":\"object\",\"properties\":{}}}}},\"systemPromptOptions\":{\"preamble\":\"Acme.\"}}",
                 LibrarySpec.cloudPrompt(spec, Map.of(), null));
-        assertEquals("]]>openui:config\n{\"chatLibrary\":{\"root\":\"Card\",\"schema\":{\"$defs\":{\"Card\":"
-                + "{\"type\":\"object\",\"properties\":{}}}},\"promptOptions\":{\"preamble\":\"From spec.\"}},"
-                + "\"systemPromptOptions\":{\"examples\":[\"e\"]}}",
-                LibrarySpec.cloudPrompt(spec, Map.of("examples", List.of("e")), null));
+    }
+
+    // parser/__tests__/prompt.test.ts at #1974
+    @Test @DisplayName("the same promptOptions in both the spec and the option is fine")
+    void theSamePromptOptionsInBothTheSpecAndTheOptionIsFine() {
+        var spec = new LibrarySpec(json(CARD + ",'promptOptions':{'preamble':'A.','bindings':true}}"));
+        var config = block(spec, Map.of("preamble", "A."), null);
+        assertEquals(json("{'preamble':'A.'}"), config.get("systemPromptOptions"));
+        // The keys are compared in Cloud's order, not the order they were written in.
+        var both = new LibrarySpec(json(CARD + ",'promptOptions':{'additionalRules':['x'],'preamble':'A.'}}"));
+        var options = new LinkedHashMap<String, Object>();
+        options.put("preamble", "A.");
+        options.put("additionalRules", List.of("x"));
+        assertEquals(json("{'preamble':'A.','additionalRules':['x']}"),
+                block(both, options, null).get("systemPromptOptions"));
+    }
+
+    // parser/__tests__/prompt.test.ts at #1974
+    @Test @DisplayName("different promptOptions in the spec and the option throws")
+    void differentPromptOptionsInTheSpecAndTheOptionThrows() {
+        var spec = new LibrarySpec(json(CARD + ",'promptOptions':{'preamble':'A.'}}"));
+        fails("Different promptOptions cannot be set", () -> block(spec, Map.of("preamble", "B."), null));
+        // Only keys Cloud reads count: a flag in the options alone is not a conflict.
+        assertEquals(json("{'preamble':'A.'}"), block(spec, Map.of("editMode", true), null).get("systemPromptOptions"));
+    }
+
+    // Not an upstream test: pickCloudPromptOptions keeps a value only if JavaScript counts it as true.
+    @Test void emptyPromptOptionsAreLeftOut() {
+        var config = block(library, Map.of("preamble", ""), null);
+        assertEquals(List.of("chatLibrary"), config.getKeys());
+        assertEquals(json("{'libraryVersion':'0.1.0'}"), block(null, Map.of("preamble", ""), null));
     }
 
     // SHA-256 over UTF-8 generatePrompt output from the pinned parser/prompt.ts.

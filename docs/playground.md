@@ -11,7 +11,7 @@ git clone https://github.com/icantcodefyi/openui-javafx.git
 cd openui-javafx && ./gradlew :examples:run
 ```
 
-Open **Replay** and choose the [flight booking form](02-flight-booking.png). No API key is required.
+Open **Replay** and choose the [flight booking form](media/02-flight-booking.png). No API key is required.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/playground-dark.png">
@@ -23,7 +23,7 @@ Open **Replay** and choose the [flight booking form](02-flight-booking.png). No 
 
 Three modes work without an API key.
 
-- **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. Try the [flight booking form](02-flight-booking.png), [Kyoto itinerary](03-trip-itinerary.png) or [recorded Monid data](monid.md).
+- **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. Try the [flight booking form](media/02-flight-booking.png), [Kyoto itinerary](media/03-trip-itinerary.png) or [recorded Monid data](monid.md).
 - **Gallery** shows each component beside its source. Search for `BarChart` and switch between Paper and Graphite.
 - **Paste & stream** (⌘4 on macOS, Ctrl+4 elsewhere) accepts your own program. Choose **Render** to see it all at once or **Stream** to send as little as one character at a time. Diagnostics appear below the source.
 

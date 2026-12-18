@@ -185,18 +185,26 @@ view.addAssistantListener(assistant);
 
 ### Numbers arrive as `Double`
 
-The language has one number type, as JavaScript does. Every number reaches Java as a `Double`: in `getState()`, state and edit listeners, tool arguments and action parameters. `Query("ticket", {id: 7}, {})` passes `{id=7.0}`, and `$count = 0` reads back as `0.0`. The type does not depend on the value, so a cast to `Double` never fails when the model writes `7.5` instead of `7`. Import `dev.openuifx.OpenUIValues` to print or count with these values.
+The language has one number type, as JavaScript does. Every number reaches Java as a `Double`: in `getState()`, state and edit listeners, tool arguments and action parameters. `Query("getUser", {id: $id}, {})` with `$id = 1` passes `{id=1.0}`, so `"user" + args.get("id")` gives `"user1.0"`. The type does not depend on the value, so a cast to `Double` never fails when the model writes `7.5` instead of `7`. Import `dev.openuifx.OpenUIValues` to read these values as the types you need.
 
 ```java
-ToolProvider tickets = ToolProvider.of(Map.of("ticket", args -> {
-    String path = "/tickets/" + OpenUIValues.text(args.get("id"));   // "/tickets/7", as String(7) in JavaScript
-    Long id = OpenUIValues.wholeNumber(args.get("id"));               // 7, or null for 7.5 or "7"
-    return CompletableFuture.completedFuture(Map.of("path", path, "id", id == null ? -1 : id));
+ToolProvider users = ToolProvider.of(Map.of("getUser", args -> {
+    long id = OpenUIValues.asLong(args.get("id"));          // 1, and an IllegalArgumentException for 1.5 or "1"
+    String key = "user" + OpenUIValues.asString(args.get("id"));   // "user1", as String(1) in JavaScript
+    return CompletableFuture.completedFuture(Map.of("id", id, "key", key));
 }));
 ```
 
-`OpenUIValues.text` prints any value as JavaScript's `String(value)` does, the same in every default locale. `OpenUIValues.toJava` converts a language value, such as a state declaration from `view.getParseResult().getStateDeclarations()`, to the same plain data `getState()` returns.
+| Method | Gives | For `1.0` | For `1.5` | For `null` |
+| --- | --- | --- | --- | --- |
+| `asLong` | `Long` | `1` | throws | `null` |
+| `asInt` | `Integer`, and throws outside the `int` range | `1` | throws | `null` |
+| `asString` | `String`, numbers as JavaScript prints them | `"1"` | `"1.5"` | `null` |
+| `wholeNumber` | `Long`, never throws | `1` | `null` | `null` |
+| `text` | `String`, never `null` | `"1"` | `"1.5"` | `"null"` |
+
+`asLong` and `asInt` accept the same values as `wholeNumber`: a number with no fractional part within ±2<sup>53</sup>. A tool's thrown exception becomes its `tool-error`, so a fractional id shows as a failed query rather than a wrong lookup. `OpenUIValues.text` prints any value as JavaScript's `String(value)` does, the same in every default locale. `OpenUIValues.toJava` converts a language value, such as a state declaration from `view.getParseResult().getStateDeclarations()`, to the same plain data `getState()` returns.
 
 `setAssistantListener` replaces the default callback and leaves added listeners in place. The same pattern applies to `addActionListener` and `addUrlOpener`.
 
-`@ToAssistant` delivers the message, optional JSON context and form state on the FX thread. Start the next request asynchronously. See the [core guide](../openui-fx/README.md) for URL handlers, custom actions and query status.
+`@ToAssistant` delivers the message, optional JSON context and state on the FX thread. Inside a form, the state is `{formName={field={value=..., componentType=...}}}`. Outside a form, it is the page state: the `$variables`, such as `{$name=Bob}`, and any unbound fields. Start the next request asynchronously. See the [core guide](../openui-fx/README.md) for URL handlers, custom actions and query status.
