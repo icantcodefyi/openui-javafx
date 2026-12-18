@@ -2,6 +2,7 @@
 
 - [Getting started](getting-started.md) runs the example project and explains its files.
 - [Embedding the view](embedding.md) covers model clients, chat replies, themes, state, tools and checking a reply.
+- [Expense desk](../examples-desk/README.md) is a small app that wires streamed answers to its own table, tools and state.
 - [How streaming works](streaming.md) follows a stream from chunks to controls.
 - [Architecture](architecture.md) explains how text becomes controls and where to change what.
 - [Custom components](custom-components.md) builds a tested rating widget.

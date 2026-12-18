@@ -25,7 +25,8 @@ class DocSnippetsTest {
     private static final Map<String, Integer> GUIDES = Map.of(
             "docs/getting-started.md", 5,
             "docs/custom-components.md", 3,
-            "README.md", 2);
+            "README.md", 2,
+            "examples-desk/README.md", 3);
 
     @Test
     void guidesShowTheFilesTheBuildTests() throws IOException {

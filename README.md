@@ -14,7 +14,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 82 standard components and 84 chat components render and update in place.
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
 - 17,735 streamed prefixes ran through the real view, with node identity checked 89,816 times. All 73 finished views match fresh renders.
-- 3,235 tests pass.
+- 3,240 tests pass.
 
 These need JDK 17 or later and open no window.
 
@@ -53,6 +53,16 @@ view.finish();
 ```
 
 Send `StandardLibrary.prompt()` to the model as its system message. [Getting started](docs/getting-started.md) has a full Gradle or Maven project.
+
+## In an app
+
+The [expense desk](examples-desk/README.md) is a small JavaFX app with a table of expense claims and an assistant beside it. Answers stream in as OpenUI Lang, approve claims through the app's own Java methods, pick up the selected row as state and show live rows with a custom component. It runs offline with recorded replies:
+
+```sh
+./gradlew :examples-desk:run
+```
+
+<img alt="The expense desk: a table of claims on the left and a streamed answer with pending claims, an approval limit and a question form on the right" src="docs/media/desk.png" width="880">
 
 ## Supported
 

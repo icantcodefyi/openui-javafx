@@ -20,6 +20,8 @@ tasks.test {
     inputs.files(fileTree(rootProject.file("docs")) { include("*.md") })
     inputs.file(rootProject.file("README.md")).withPropertyName("readme")
     inputs.dir(rootProject.file("examples-hello")).withPropertyName("helloProject")
+    inputs.dir(rootProject.file("examples-desk/src")).withPropertyName("deskSources")
+    inputs.file(rootProject.file("examples-desk/README.md")).withPropertyName("deskReadme")
     // JBangDemoTest checks the script against the demos and the release the README names.
     inputs.dir(rootProject.file("jbang")).withPropertyName("jbangScript")
     inputs.file(rootProject.file("jbang-catalog.json")).withPropertyName("jbangCatalog")

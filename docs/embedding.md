@@ -1,6 +1,6 @@
 # Embedding the view
 
-This page covers common host tasks once the [getting started](getting-started.md) example runs: connecting a model, chat replies, themes, state, tools and checking a reply. The [core guide](../openui-fx/README.md#host-apis) lists the remaining host APIs.
+This page covers common host tasks once the [getting started](getting-started.md) example runs: connecting a model, chat replies, themes, state, tools and checking a reply. The [core guide](../openui-fx/README.md#host-apis) lists the remaining host APIs. The [expense desk](../examples-desk/README.md) puts most of them together in one small app.
 
 ## Add the view to a layout
 
