@@ -32,7 +32,7 @@ final class Fixtures {
      * character: the prefix Program parses, without a tail TailScanner holds back.
      */
     static int[] shownEnds(String source, Library library) {
-        var scanner = new TailScanner();
+        var scanner = new TailScanner(library);
         var text = new StringBuilder();
         int[] ends = new int[source.length() + 1];
         for (int i = 1; i <= source.length(); i++) {

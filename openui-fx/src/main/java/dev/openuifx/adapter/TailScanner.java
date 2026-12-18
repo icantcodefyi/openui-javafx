@@ -1,5 +1,11 @@
 package dev.openuifx.adapter;
 
+import com.openui.lang.Builtins;
+import com.openui.lang.Library;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
+
 /**
  * Where a streamed text can be shown up to, read one appended chunk at a time.
  *
@@ -7,10 +13,11 @@ package dev.openuifx.adapter;
  * not worth showing. A string that ends in the middle of an escape shows {@code caf&#92;} or
  * {@code caf&#92;u00} before {@code café}. An argument that is an expression shows the value of its
  * first operand while the rest streams: {@code $n > 3 ? "big" : "small"} passes through
- * {@code 5}, {@code true} and nothing on its way to {@code big}, and {@code 12345.678} goes blank
- * at {@code 12345.}, where the dot reads as member access. {@link #end} gives the length of the
- * text without that tail: without a trailing partial escape, without a number's trailing dot, and
- * without an innermost argument that is an unfinished expression. {@link Program} parses only that
+ * {@code 5}, {@code true} and nothing on its way to {@code big}, {@code 12345.678} goes blank
+ * at {@code 12345.}, where the dot reads as member access, and {@code "Top: " + @First(@Sort(xs))}
+ * shows the first item of a list still being sorted. {@link #end} gives the length of the text
+ * without that tail: without a trailing partial escape, and without an argument that has not
+ * settled, with all it encloses. {@link Program} parses only that
  * much, so such a tail never reaches the screen, and it keeps the last frame when the tail began
  * before the text it already showed. Finished output is never affected: the end signal parses the
  * whole text.
@@ -28,15 +35,31 @@ package dev.openuifx.adapter;
  * ends whatever was open. Code may follow the tag of an opening fence. An {@code openui-js} block is
  * a script and is skipped up to the fence that closes it.</li>
  * </ul>
- * A literal, a component call, a builtin call or a bracketed value settles an argument; a
- * reference, an operator or anything after the first operand does not. Each character is read
- * once, so a stream costs time proportional to its length: what waits on characters that have not
- * arrived (a {@code /} that may start a comment, backticks that may become a fence, a {@code =}
- * that may become {@code ==}, a line that may continue a ternary) is kept as state.
+ * A string, a keyword, a component call or a bracketed value settles an argument. A string that
+ * {@code +} joins to more strings and finished references settles it too, up to its last whole
+ * operand, so {@code "Hello " + "wor} shows {@code Hello wor} and a trailing {@code +} waits alone.
+ * A number settles its argument only when the argument ends, since it may still be the first
+ * operand of arithmetic: {@code 1 + 2} never shows {@code 1}. A reference, an operator or anything
+ * else after the first operand does not settle it. What an unsettled argument encloses waits with
+ * it, out to the outermost such argument: a literal inside {@code "M " + (3-1)} or
+ * {@code rows[1].a} is not shown on its own. A call to a function, such as {@code @Sort} or
+ * {@code @Count}, waits for its {@code )} with everything inside it, since each argument that
+ * arrives changes its value. A component call starts afresh inside an unsettled argument, so a
+ * ternary that picks between components still streams the component it picked. As §1.5 allows,
+ * items of a call or an array need no commas: an operand that starts right after a finished one
+ * starts the next item. Each character is read once, so a stream costs time proportional to its
+ * length: what waits on characters that have not arrived (a {@code /} that may start a comment,
+ * backticks that may become a fence, a {@code =} that may become {@code ==}, a line that may
+ * continue a ternary) is kept as state.
  */
 final class TailScanner {
-    /** Argument kinds. NAME: a line at depth zero that no statement has started on. NEG: a leading minus sign. */
-    private static final int NAME = 0, EMPTY = 1, LIT = 2, ITEM = 3, EXPR = 4, NEG = 5;
+    /**
+     * Argument kinds. NAME: a line at depth zero that no statement has started on. LIT: a keyword
+     * alone. NEG: a leading minus sign. NUM: a number alone, shown when its argument ends. CAT: a
+     * string, or strings and finished references that {@code +} joins after a first string. PLUS:
+     * a CAT and a {@code +} waiting for its next operand.
+     */
+    private static final int NAME = 0, EMPTY = 1, LIT = 2, ITEM = 3, EXPR = 4, NEG = 5, NUM = 6, CAT = 7, PLUS = 8;
     /**
      * Where a NAME line is. START: before its first token. IDENT: in the statement's name. GAP:
      * after the name. SLASH: after a first {@code /}. SKIP: on a line that starts no statement.
@@ -50,6 +73,23 @@ final class TailScanner {
     private int[] callees = new int[16];
     /** The argument each parenthesis is collecting, counted from 0. */
     private int[] args = new int[16];
+    /** Where each bracket opened. */
+    private int[] brackets = new int[16];
+    /**
+     * Where an unsettled argument that encloses the frame starts, or -1. Nothing inside the frame
+     * shows before it settles. A strict hold, from a function call, also covers component calls.
+     */
+    private int[] holds = new int[16];
+    private boolean[] strict = new boolean[16];
+    /** The {@code +} a PLUS argument ends with. */
+    private int[] ops = new int[16];
+    /** Whether the argument's last token finished an operand, so that a next operand is a next item. */
+    private boolean[] ends = new boolean[16];
+    /** In an object: where the entry being read starts, and whether its key has its ':'. */
+    private int[] entries = new int[16];
+    private boolean[] keyed = new boolean[16];
+    /** Whether a name after {@code @} calls a function, whose value waits for its {@code )}. */
+    private final Predicate<String> functions;
     /** Open brackets above the statement level, which is frame 0. */
     private int depth;
     private int read;
@@ -94,7 +134,28 @@ final class TailScanner {
     /** Backticks in a row on an opening fence line after its own three. */
     private int innerTicks;
 
-    TailScanner() { reset(); }
+    /** A scanner that knows the built-in functions only. */
+    TailScanner() { this(TailScanner::builtinFunction); }
+
+    /** A scanner that knows the built-in functions and the library's own. */
+    TailScanner(Library library) { this(functions(library)); }
+
+    private TailScanner(Predicate<String> functions) {
+        this.functions = functions;
+        reset();
+    }
+
+    private static boolean builtinFunction(String name) {
+        // @Each builds components from a template, which streams like any component call.
+        return Builtins.INSTANCE.isBuiltinFunction(name) && !name.equals("Each");
+    }
+
+    private static Predicate<String> functions(Library library) {
+        var schemas = LangInternals.functionSchemas(library);
+        Set<String> own = new HashSet<>();
+        if (schemas != null) for (String name : schemas.getKeys()) own.add(name);
+        return name -> builtinFunction(name) || own.contains(name);
+    }
 
     void reset() {
         read = 0;
@@ -120,6 +181,9 @@ final class TailScanner {
         exponent = -1;
         kinds[0] = NAME;
         callees[0] = -1;
+        holds[0] = -1;
+        strict[0] = false;
+        ends[0] = false;
         head = START;
         assign = -2;
         ternary = 0;
@@ -140,13 +204,16 @@ final class TailScanner {
     }
 
     private int settled() {
+        if (holds[depth] >= 0) return holds[depth];
         int top = kinds[depth];
+        // An object entry shows once its value starts: a key alone reads as a key set to null.
+        if (depth > 0 && opens[depth] == '{' && (!keyed[depth] || top == EMPTY)) return entries[depth];
         if (quote != 0) return top == EXPR ? starts[depth] : escape >= 0 ? escape : read;
         if (top == NAME) return read;
-        if (top == EXPR || top == NEG || slash >= 0 || wordStart >= 0 && !number) return starts[depth];
-        if (number && exponent >= 0) return exponent;
-        if (dot >= 0) return dot;
-        return read;
+        // "a" + with no operand yet, or one still being read: show "a".
+        if (top == PLUS) return ops[depth];
+        if (top == EXPR || top == NEG || top == NUM || wordStart >= 0) return starts[depth];
+        return slash >= 0 ? slash : read;
     }
 
     /**
@@ -155,7 +222,7 @@ final class TailScanner {
      * binding still being named, which the caller can choose to show.
      */
     int stateArgument() {
-        boolean lone = quote == 0 && wordStart >= 0 && state && slash < 0 && kinds[depth] == EMPTY;
+        boolean lone = quote == 0 && wordStart >= 0 && state && slash < 0 && kinds[depth] == EMPTY && holds[depth] < 0;
         return lone && depth > 0 && opens[depth] == '(' && callees[depth] >= 0 ? args[depth] : -1;
     }
 
@@ -166,8 +233,13 @@ final class TailScanner {
      * The offset of the name before the innermost open parenthesis, or -1 when that parenthesis
      * groups an expression or no parenthesis is open. Brackets and braces inside it do not count.
      */
-    int openCall() {
-        for (int frame = depth; frame > 0; frame--) if (opens[frame] == '(') return callees[frame];
+    int openCall() { return openCall(Integer.MAX_VALUE); }
+
+    /** {@link #openCall()} for the text before {@code limit}: brackets opened at or after it do not count. */
+    int openCall(int limit) {
+        for (int frame = depth; frame > 0; frame--) {
+            if (brackets[frame] < limit && opens[frame] == '(') return callees[frame];
+        }
         return -1;
     }
 
@@ -299,8 +371,7 @@ final class TailScanner {
             if (c == '(' && callable(text)) {
                 int start = wordStart;
                 wordStart = -1;
-                item();
-                push('(', i, start);
+                call(text, i, start);
                 return;
             }
             endWord(text);
@@ -309,7 +380,10 @@ final class TailScanner {
             case ' ', '\t', '\r' -> {}
             case '\n' -> lineEnd(i);
             case '"', '\'' -> {
-                literal();
+                nextItem(i);
+                int kind = kinds[depth];
+                kinds[depth] = kind == EMPTY || kind == PLUS ? CAT : kind == NEG ? LIT : EXPR;
+                ends[depth] = false;
                 quote = c;
             }
             case '#' -> comment = true;
@@ -317,6 +391,8 @@ final class TailScanner {
             case ',' -> {
                 open(depth, i + 1);
                 args[depth]++;
+                entries[depth] = i + 1;
+                keyed[depth] = false;
             }
             case '?' -> {
                 if (depth == 0) ternary++;
@@ -324,38 +400,88 @@ final class TailScanner {
             }
             case ':' -> {
                 // In an object, the value after a key. Elsewhere, the second branch of a ternary.
-                if (depth > 0 && opens[depth] == '{') open(depth, i + 1);
-                else {
+                if (depth > 0 && opens[depth] == '{' && !keyed[depth]) {
+                    // A value that waits holds its key back with it.
+                    keyed[depth] = true;
+                    open(depth, entries[depth]);
+                } else {
                     if (depth == 0 && ternary > 0) ternary--;
                     operator();
                 }
             }
-            case '(' -> {
-                kinds[depth] = EXPR;
-                push('(', i, -1);
-            }
-            case '[', '{' -> {
+            case '(', '[', '{' -> {
+                // A group or a bracket alone is an item; after an operand it is part of an expression.
+                if (c == '{') nextItem(i);
                 item();
-                push(c, i, -1);
+                push(c, i, -1, held(), strict[depth] && holds[depth] >= 0);
             }
             case ')', ']', '}' -> {
-                if (depth > 0 && opens[depth] == match(c)) depth--;
+                if (depth > 0 && opens[depth] == match(c)) {
+                    depth--;
+                    ends[depth] = true;
+                }
             }
             case '-' -> {
-                if (kinds[depth] == EMPTY) kinds[depth] = NEG;
-                else operator();
+                if (kinds[depth] == EMPTY) {
+                    kinds[depth] = NEG;
+                    ends[depth] = false;
+                } else operator();
+            }
+            case '+' -> {
+                if (kinds[depth] == CAT) {
+                    kinds[depth] = PLUS;
+                    ops[depth] = i;
+                    ends[depth] = false;
+                } else operator();
             }
             default -> {
                 if (isDigit(c)) {
-                    literal();
+                    nextItem(i);
+                    int kind = kinds[depth];
+                    kinds[depth] = kind == EMPTY || kind == NEG ? NUM : EXPR;
+                    ends[depth] = true;
                     number = true;
                 } else if (isWord(c) || c == '$' || c == '@') {
+                    nextItem(i);
                     beginWord(i);
                     state = c == '$';
                 }
                 else operator();
             }
         }
+    }
+
+    /**
+     * An operand starts at {@code i}. Right after a finished one in a call or an array, it starts
+     * the next item, as a comma would (§1.5).
+     */
+    private void nextItem(int i) {
+        if (depth == 0 || !ends[depth]) return;
+        if (opens[depth] == '[' || opens[depth] == '(' && callees[depth] >= 0) {
+            open(depth, i);
+            args[depth]++;
+        }
+    }
+
+    /** Where what opens now in the innermost frame must wait from, or -1. */
+    private int held() {
+        if (holds[depth] >= 0) return holds[depth];
+        int kind = kinds[depth];
+        return kind == EXPR || kind == NEG ? starts[depth] : -1;
+    }
+
+    /** A call to the name at {@code start}, whose parenthesis is at {@code at}. */
+    private void call(CharSequence text, int at, int start) {
+        item();
+        int hold = held();
+        boolean inStrict = strict[depth] && holds[depth] >= 0;
+        if (text.charAt(start) != '@') {
+            // A component: what an expression picks or joins, streamed as itself.
+            push('(', at, start, inStrict ? hold : -1, inStrict);
+        } else if (functions.test(text.subSequence(start + 1, wordEnd).toString())) {
+            // Each argument that arrives changes a function's value: hold it all until ')'.
+            push('(', at, start, hold >= 0 ? hold : starts[depth], true);
+        } else push('(', at, start, hold, inStrict);
     }
 
     /** A character of a line at statement level that no statement has started on. */
@@ -482,7 +608,10 @@ final class TailScanner {
         if (c == '\\') {
             escape = i;
             hex = -1;
-        } else if (c == quote) quote = 0;
+        } else if (c == quote) {
+            quote = 0;
+            ends[depth] = true;
+        }
     }
 
     private void beginWord(int i) {
@@ -504,8 +633,10 @@ final class TailScanner {
         boolean keyword = length == 4 && (regionIs(text, wordStart, "true") || regionIs(text, wordStart, "null"))
                 || length == 5 && regionIs(text, wordStart, "false");
         wordStart = -1;
-        if (keyword) literal();
-        else kinds[depth] = EXPR;
+        int kind = kinds[depth];
+        // A finished reference or keyword joins a string chain; alone, only a keyword settles.
+        kinds[depth] = kind == PLUS ? CAT : keyword && (kind == EMPTY || kind == NEG) ? LIT : EXPR;
+        ends[depth] = true;
     }
 
     private static boolean regionIs(CharSequence text, int at, String word) {
@@ -513,25 +644,23 @@ final class TailScanner {
         return true;
     }
 
-    private void literal() {
-        int kind = kinds[depth];
-        kinds[depth] = kind == EMPTY || kind == NEG ? LIT : EXPR;
-    }
-
     private void item() {
         kinds[depth] = kinds[depth] == EMPTY ? ITEM : EXPR;
+        ends[depth] = false;
     }
 
     private void operator() {
         kinds[depth] = EXPR;
+        ends[depth] = false;
     }
 
     private void open(int frame, int start) {
         kinds[frame] = EMPTY;
         starts[frame] = start;
+        ends[frame] = false;
     }
 
-    private void push(char open, int at, int callee) {
+    private void push(char open, int at, int callee, int hold, boolean strictHold) {
         if (++depth == opens.length) {
             int size = opens.length * 2;
             opens = java.util.Arrays.copyOf(opens, size);
@@ -539,12 +668,25 @@ final class TailScanner {
             starts = java.util.Arrays.copyOf(starts, size);
             callees = java.util.Arrays.copyOf(callees, size);
             args = java.util.Arrays.copyOf(args, size);
+            brackets = java.util.Arrays.copyOf(brackets, size);
+            holds = java.util.Arrays.copyOf(holds, size);
+            strict = java.util.Arrays.copyOf(strict, size);
+            ops = java.util.Arrays.copyOf(ops, size);
+            ends = java.util.Arrays.copyOf(ends, size);
+            entries = java.util.Arrays.copyOf(entries, size);
+            keyed = java.util.Arrays.copyOf(keyed, size);
         }
         opens[depth] = open;
         kinds[depth] = EMPTY;
         starts[depth] = at + 1;
         callees[depth] = callee;
         args[depth] = 0;
+        brackets[depth] = at;
+        holds[depth] = hold;
+        strict[depth] = strictHold && hold >= 0;
+        ends[depth] = false;
+        entries[depth] = at + 1;
+        keyed[depth] = false;
     }
 
     private static char match(char close) {

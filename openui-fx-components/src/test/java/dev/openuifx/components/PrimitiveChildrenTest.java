@@ -133,12 +133,13 @@ class PrimitiveChildrenTest {
 
             view.push("lo\", 4");
             view.flush();
-            assertEquals(List.of("text:Hello", "text:4"), texts(view));
-            Node second = children(view).get(1);
+            // A number shows once its item ends: 4 may still become 42.
+            assertEquals(List.of("text:Hello"), texts(view));
             assertSame(first, children(view).get(0));
 
             view.push("2, TextContent(\"x\"), tr");
             view.flush();
+            Node second = children(view).get(1);
             // A reference still streaming in is unresolved and left out (§2.3), with no placeholder (§4 rule 5).
             assertEquals(List.of("text:Hello", "text:42", "x"), texts(view));
             assertSame(first, children(view).get(0));

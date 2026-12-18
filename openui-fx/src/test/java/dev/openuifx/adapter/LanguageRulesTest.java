@@ -305,7 +305,8 @@ class LanguageRulesTest {
         program.push("root = TextContent(\"\" + @Count(items))\nitems = [null, b, 1]\n");
         assertEquals(List.of("b"), program.result().getMeta().getUnresolved());
         assertEquals("2", Fixtures.dict(props(new Canonical(program.result()).root)).get("text"));
-        program.push("b = 3");
+        // A number shows once its statement ends.
+        program.push("b = 3\n");
         assertEquals("3", Fixtures.dict(props(new Canonical(program.result()).root)).get("text"));
         program.finish();
         assertTrue(program.result().getMeta().getUnresolved().isEmpty());

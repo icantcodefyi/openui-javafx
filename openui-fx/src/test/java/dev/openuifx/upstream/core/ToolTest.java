@@ -292,8 +292,17 @@ class ToolTest extends CoreProbe {
     // runtime/__tests__/functions.test.ts:101
     @Test @DisplayName("run on every streamed chunk")
     void runOnEveryStreamedChunk() throws Exception {
+        parseEveryPrefix();
         push("root = Text(@Percent(1");
         assertEquals("1.0%", prop("value"));
+        push("2, 4))");
+        assertEquals("300.0%", prop("value"));
+    }
+
+    // The view holds a function call back until its ')': 1.0% is not the call's value.
+    @Test void theViewShowsAFunctionOnceItsCallCloses() throws Exception {
+        push("root = Text(@Percent(1");
+        assertNull(prop("value"));
         push("2, 4))");
         assertEquals("300.0%", prop("value"));
     }
