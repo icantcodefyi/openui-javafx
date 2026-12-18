@@ -173,7 +173,7 @@ class LanguageRulesTest {
 
     @Test void inlineTailSharesStableSiblingsAndFallsBackOnEscapeAndClosure() {
         var library = StandardLibrary.load();
-        var program = new Program(library);
+        var program = new Program(library, false);
         program.push("root = Stack([" + "TextContent(\"x\"),".repeat(600) + "TextContent(\"");
         var first = program.result();
         program.push("hel");

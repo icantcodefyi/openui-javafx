@@ -69,6 +69,10 @@ public final class FrameBenchmark {
                 measureHeap();
                 return;
             }
+            if (args.length > 0 && args[0].equals("--per-char")) {
+                perCharacter(args.length > 1 ? Integer.parseInt(args[1]) : 400);
+                return;
+            }
             System.out.println("Milliseconds per push (p50 / p95 / max), one warmup then " + RUNS + " pooled streams");
             System.out.println("| Program | Chars | Chunk | Pushes | Core | CSS + layout | Ready | Snapshot | Total | KiB/push | Reuse |");
             System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
@@ -107,6 +111,51 @@ public final class FrameBenchmark {
         System.out.printf("Large unfinished expression, 100 single-character updates including CSS/layout, "
                 + "p50 %.2f ms, p95 %.2f ms, max %.2f ms%n",
                 samples[49] / 1e6, samples[94] / 1e6, samples[99] / 1e6);
+    }
+
+    /** A stack of {@code cards} card statements, about 97 characters each. */
+    static String cardProgram(int cards) {
+        var sb = new StringBuilder("root = Stack([");
+        for (int i = 0; i < cards; i++) sb.append(i == 0 ? "" : ", ").append("c").append(i);
+        sb.append("])\n");
+        for (int i = 0; i < cards; i++) {
+            sb.append("c").append(i).append(" = Card([CardHeader(\"Cluster ").append(i).append("\", \"Region ")
+                    .append(i % 2 == 0 ? "US-East" : "EU-West").append("\"), TextContent(\"Throughput ")
+                    .append(1200 + i * 37).append(" req/s, p99 ").append(42 + (i * 5) % 90).append(" ms.\")])\n");
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Pushes a card document one character at a time with a flush after each, and reports the
+     * push-and-flush time per quarter of the stream. Constant per-push cost gives four equal quarters.
+     */
+    private void perCharacter(int cards) {
+        String source = cardProgram(cards);
+        System.out.printf(Locale.ROOT, "%d cards, %d characters, one push and flush per character%n",
+                cards, source.length());
+        System.out.println("| Run | Q1 ms | Q2 ms | Q3 ms | Q4 ms | Q4 / Q1 | Finish ms |");
+        System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+        for (int run = -1; run < RUNS; run++) {
+            view.reset();
+            view.flush();
+            long[] quarters = new long[4];
+            for (int i = 0; i < source.length(); i++) {
+                long start = System.nanoTime();
+                view.push(source.substring(i, i + 1));
+                view.flush();
+                quarters[(int) ((long) i * 4 / source.length())] += System.nanoTime() - start;
+            }
+            long start = System.nanoTime();
+            view.finish();
+            view.flush();
+            long finish = System.nanoTime() - start;
+            if (!view.getErrors().isEmpty() || !source.equals(view.getText())) throw new AssertionError(view.getErrors());
+            if (run < 0) continue;
+            System.out.printf(Locale.ROOT, "| %d | %.0f | %.0f | %.0f | %.0f | %.2f | %.1f |%n", run + 1,
+                    quarters[0] / 1e6, quarters[1] / 1e6, quarters[2] / 1e6, quarters[3] / 1e6,
+                    (double) quarters[3] / quarters[0], finish / 1e6);
+        }
     }
 
     private void measureFleet(int n) {

@@ -697,4 +697,16 @@ class StreamingFuzzRegressionTest {
                 push("))"),
                 flush());
     }
+
+    /**
+     * Check correction: EditableTable's Save Changes button sends "Save Changes", which ends with the
+     * open literal "s at the end of the text. The check took it for that literal, cut short.
+     */
+    @Test void rendererMessageIsNotATruncatedLiteral() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([s1, s13, s54, s62])\ns1 = Form(\"s3\", Buttons([b12]), [FormControl(\"s2\", in4), fc6, fc8, fc11])\nfc6 = FormControl(\"s1\", EditableTable(\"s0\", [{type: \"s7\", key: \"k\", header: \"\"s6\"number\"s5\"n\"s4\"N\"s3\"r1\"s2\"Ends with backslash \\\\\", 0.4]}]))\nfc29 = FormControl(\"s1\", DatePicker(\"s0\", \"s"),
+                finish(),
+                flush(),
+                click(1, false));
+    }
 }

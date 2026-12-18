@@ -207,13 +207,13 @@ class StreamingFormTest {
     }
 
     @Test void passwordTypeArrivingInOneChunkKeepsCaretAndFocus() {
-        show("root = Stack([Input(\"secret\", \"Enter secret\"", ".openui-input");
+        show("root = Stack([Input(\"secret\", \"Enter secret\", \"p", ".openui-input");
         runOnFxAndWait(() -> {
             type("myPass");
             assertTrue(control.lookupAll(".text").stream().anyMatch(n ->
                     n instanceof javafx.scene.text.Text text && "••••••".equals(text.getText())));
             assertNull(control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
-            view.push(", \"password\")])");
+            view.push("assword\")])");
             view.finish();
             view.flush();
             view.applyCss();
@@ -335,12 +335,20 @@ class StreamingFormTest {
         });
     }
 
-    @Test void completingFieldNameMovesEdit() {
+    @Test void typingWaitsForTheTypeArgument() {
         show("root = Form(\"f\", Buttons([]), [Input(\"ci", ".openui-input");
         runOnFxAndWait(() -> {
-            type("London");
+            // Until the type argument starts, the field may still become a password field.
+            var field = (TextInputControl) control;
+            type("Lo");
+            assertEquals("", field.getText());
+            assertFalse(field.isEditable());
+            view.push("ty\", \"City\", \"t");
             view.flush();
-            view.push("ty\")])");
+            assertTrue(field.isEditable());
+            type("London");
+            assertNotNull(control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            view.push("ext\")])");
             view.flush();
             finish("");
             assertEquals("London", ((TextInputControl) control).getText());
@@ -829,19 +837,19 @@ class StreamingFormTest {
 
     @ParameterizedTest @ValueSource(booleans = {false, true})
     void lateBindingRemovesProvisionalFormEntry(boolean withSibling) {
-        show("$city = \"NYC\"\nroot = Form(\"f\", Buttons([]), [FormControl(\"City\", Input(\"city\", \"City\"", ".openui-input");
+        show("$city = \"NYC\"\nroot = Form(\"f\", Buttons([]), [FormControl(\"City\", Input(\"city\", \"City\", \"text\"", ".openui-input");
         runOnFxAndWait(() -> {
             if (withSibling) {
                 view.setState(Map.of("f", Map.of("country", "UK")));
                 view.flush();
                 type("Lon");
-                view.push(", \"text\", null, $ci");
+                view.push(", null, $ci");
                 view.flush();
                 type("don");
                 finish("ty))])");
             } else {
                 type("London");
-                finish(", \"text\", null, $city))])");
+                finish(", null, $city))])");
             }
             assertEquals("London", view.getState().get("$city"));
             assertEquals(withSibling ? Map.of("country", "UK") : Map.of(), view.getState().getOrDefault("f", Map.of()));
@@ -890,15 +898,59 @@ class StreamingFormTest {
         });
     }
 
-    @Test void onlyOpenSiblingIsMasked() {
-        show("root = Stack([Input(\"first\"), Input(\"second\"", ".openui-input");
+    @Test void onlyOpenSiblingWithPasswordPrefixIsMasked() {
+        show("root = Stack([Input(\"first\"), Input(\"second\", null, \"p", ".openui-input");
         runOnFxAndWait(() -> {
             var inputs = view.lookupAll(selector).stream().toList();
             assertNotNull(inputs.get(0).queryAccessibleAttribute(AccessibleAttribute.TEXT));
             assertNull(inputs.get(1).queryAccessibleAttribute(AccessibleAttribute.TEXT));
-            view.push(", null, \"pass\")])");
+            view.push("hone\")])");
             view.flush();
             assertNotNull(view.lookupAll(selector).stream().toList().get(1).queryAccessibleAttribute(AccessibleAttribute.TEXT));
+        });
+    }
+
+    @Test void openInputWithoutTypeIsNotMasked() {
+        // Input("passenger" streams: no type argument yet, so no mask, and no typing either.
+        show("root = Stack([f])\nf = Input(\"passenger", ".openui-input");
+        runOnFxAndWait(() -> {
+            var field = (TextInputControl) control;
+            assertNotNull(field.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            assertFalse(field.isEditable());
+            type("Maya");
+            assertEquals("", field.getText());
+            assertTrue(field.lookupAll(".text").stream().noneMatch(n ->
+                    n instanceof javafx.scene.text.Text text && text.getText().contains("•")));
+            view.push("\", \"Name\"");
+            view.flush();
+            assertNotNull(field.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            assertFalse(field.isEditable());
+            view.push(")");
+            view.flush();
+            // The call closed without a type: a text field.
+            assertTrue(field.isEditable());
+            type("Maya");
+            assertEquals("Maya", field.getText());
+            assertNotNull(field.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+        });
+    }
+
+    @Test void restoredTextStaysMaskedUntilTheTypeIsKnown() {
+        show("root = Form(\"f\", Buttons([]), [Input(\"pw\"", ".openui-input");
+        runOnFxAndWait(() -> {
+            view.setState(Map.of("f", Map.of("pw", Map.of("value", "hunter2"))));
+            view.flush();
+            control = view.lookup(selector);
+            var field = (TextInputControl) control;
+            assertEquals("hunter2", field.getText());
+            assertNull(field.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+            assertTrue(field.lookupAll(".text").stream().noneMatch(n ->
+                    n instanceof javafx.scene.text.Text text && text.getText().contains("hunter2")));
+            view.push(", null, \"password\")])");
+            view.finish();
+            view.flush();
+            var password = assertInstanceOf(PasswordField.class, view.lookup(selector));
+            assertEquals("hunter2", password.getText());
         });
     }
 

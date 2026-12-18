@@ -34,7 +34,7 @@ final class PendingSlots {
         ParseResult result = session.result();
         if (result == null) return List.of();
         Analysis current = analysis;
-        if (current == null || current.result != result) analysis = current = Analysis.of(result, session.text(), current);
+        if (current == null || current.result != result) analysis = current = Analysis.of(result, session.shownText(), current);
         return current.slots(node, slot);
     }
 

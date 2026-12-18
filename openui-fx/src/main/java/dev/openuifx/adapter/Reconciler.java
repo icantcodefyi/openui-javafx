@@ -29,8 +29,6 @@ final class Reconciler {
     private int depth;
     private boolean truncated;
     private String streamSource;
-    // Component type of the innermost call the stream leaves open, or "" for none.
-    private String openCall;
     private Context active;
     private record Editor(String path, String part) {}
     private record Selection(String text, int anchor, int caret) {}
@@ -50,27 +48,8 @@ final class Reconciler {
         page = new Fields(null, session);
     }
 
-    private String openCall() {
-        if (openCall != null) return openCall;
-        openCall = "";
-        var tokens = com.openui.lang.Lexer.INSTANCE.tokenize(streamSource);
-        int depth = 0;
-        for (int i = tokens.getSize() - 1; i > 0; i--) {
-            var kind = tokens.kind(i);
-            if (kind == com.openui.lang.TokenKind.RParen) depth++;
-            else if (kind == com.openui.lang.TokenKind.LParen && depth-- == 0) {
-                int name = i - 1;
-                while (name >= 0 && tokens.kind(name) == com.openui.lang.TokenKind.Newline) name--;
-                if (name >= 0 && tokens.kind(name) == com.openui.lang.TokenKind.Type) openCall = tokens.text(name);
-                break;
-            }
-        }
-        return openCall;
-    }
-
     Node reconcile(UINode root) {
         streamSource = null;
-        openCall = null;
         this.root = root;
         documentOrder = null;
         positions.clear();
@@ -124,7 +103,7 @@ final class Reconciler {
     /** Whether {@code token} is the open literal or reference at the end of the stream, inside a call of {@code type}. */
     private boolean provisional(String token, String type) {
         if (!session.streaming()) return false;
-        if (streamSource == null) streamSource = session.text();
+        if (streamSource == null) streamSource = session.shownText();
         if (token.isEmpty()) return true;
         if (!streamSource.endsWith(token)) return false;
         // The open literal or reference must be the token itself, inside a call of this
@@ -136,7 +115,7 @@ final class Reconciler {
                     : before == '"';
             if (!whole) return false;
         }
-        return type.equals(openCall());
+        return type.equals(session.openType());
     }
 
     /** The 1-based position of the node with {@code key} among the nodes {@code types} accepts, or 0. */
@@ -173,6 +152,9 @@ final class Reconciler {
         forms.values().forEach(f -> names.add(f.formName()));
         return names;
     }
+
+    /** Counts nodes created or updated, for {@link FxComponent#RENDERED}. */
+    private static long renders;
 
     private Node render(UINode ui, Fields fields) {
         if (ui == null) return null;
@@ -242,13 +224,16 @@ final class Reconciler {
             active = parent;
         }
         destination.put(key, new Mounted(ui.type(), renderer, node, context));
+        node.getProperties().put(FxComponent.RENDERED, ++renders);
         return node;
     }
 
     /** The registered renderer, or the built-in one for {@link UINode#TEXT}. */
     private FxComponent renderer(String type) {
-        var renderer = registry.get(type).orElse(null);
-        return renderer == null && type.equals(UINode.TEXT) ? PrimitiveText.INSTANCE : renderer;
+        if (type.equals(UINode.TEXT)) return registry.get(type).orElse(PrimitiveText.INSTANCE);
+        // The evaluated tree holds only library components. Any other type is a notice for an unknown call.
+        if (!session.defines(type)) return session.unknownComponent();
+        return registry.get(type).orElse(null);
     }
 
     /** A string, number or boolean in a component position, drawn as wrapping text. */
@@ -315,6 +300,10 @@ final class Reconciler {
     /** Kept with the node so handlers installed in create always see the latest props and form. */
     private final class Context implements RenderContext, FormScope {
         boolean failed, dynamic, watchesStream, streaming;
+        /** Whether a resolved edit was asked for while none was pending, so a new one needs a visit. */
+        boolean watchesDrafts;
+        /** The answers {@link #isProvisional} gave this visit, by token. */
+        Map<String, Boolean> provisionals;
         Theme theme;
         Map<String, OpenUIValue> bindings, values;
         Map<String, String> errors;
@@ -323,7 +312,7 @@ final class Reconciler {
         int descendants;
 
         void begin() {
-            dynamic = watchesStream = false;
+            dynamic = watchesStream = watchesDrafts = false;
             theme = session.theme;
             descendants = 0;
             if (children != null) children.clear();
@@ -331,18 +320,21 @@ final class Reconciler {
             if (values != null) values.clear();
             if (errors != null) errors.clear();
             if (places != null) places.clear();
+            if (provisionals != null) provisionals.clear();
         }
 
         boolean unchanged(UINode ui, Fields scope) {
             if (dynamic || fields != scope || descendants > NODE_BUDGET - rendered) return false;
             if (current.props() instanceof Values.TextProps text) return text.equals(ui.props()) && dependenciesMatch();
+            if (current.props() instanceof Values.NoticeProps notice) return notice.equals(ui.props()) && dependenciesMatch();
             return current.props() instanceof Values.Properties a && ui.props() instanceof Values.Properties b
                     && a.sameInputs(b) && dependenciesMatch();
         }
 
         boolean dependenciesMatch() {
             if (dynamic || failed || theme != session.theme
-                    || (watchesStream && streaming != session.streaming())) return false;
+                    || (watchesStream && streaming != session.streaming())
+                    || (watchesDrafts && !session.edits.idle())) return false;
             // The evaluator has already resolved expressions such as Text(@Upper($name)).
             // Only explicit context reads need additional per-key dependencies.
             if (children != null) for (var child : children) {
@@ -358,6 +350,8 @@ final class Reconciler {
                 if (!Objects.equals(e.getValue(), fields.error(e.getKey()))) return false;
             if (places != null) for (var e : places.entrySet())
                 if (e.getValue() != Reconciler.this.position(e.getKey(), current.key())) return false;
+            if (provisionals != null) for (var e : provisionals.entrySet())
+                if (e.getValue() != provisional(e.getKey(), current.type())) return false;
             return true;
         }
 
@@ -397,7 +391,12 @@ final class Reconciler {
             }
             return session.streaming();
         }
-        public boolean isTruncated(String value) { dynamic = true; return safety().truncated(value); }
+        public boolean isTruncated(String value) {
+            // sameInputs compares the verdict of every string in the props, so asking about one of
+            // them needs no visit when the props are unchanged. Any other string needs a full visit.
+            if (value != null && !(current.props() instanceof Values.Properties p && p.holds(value))) dynamic = true;
+            return safety().truncated(value);
+        }
         /** Verdicts of the frame the current props come from. */
         private Safety safety() {
             return current.props() instanceof Values.Properties p ? p.safety() : Safety.NONE;
@@ -427,7 +426,11 @@ final class Reconciler {
         }
         public Draft resolveEdit(String field, Binding binding, boolean provisional,
                                  UnaryOperator<Object> resolve) {
-            if (session.streaming()) dynamic = true;
+            // With no edit pending the answer is null until one is made, so only then must this run again.
+            if (session.streaming()) {
+                if (session.edits.idle()) watchesDrafts = true;
+                else dynamic = true;
+            }
             return session.edits.resolve(session, current.key(), fields.formName(), field, binding, provisional, resolve);
         }
         public long hostRevision() { dynamic = true; return session.edits.revision(); }
@@ -437,8 +440,13 @@ final class Reconciler {
             return session.edits.hostTarget(prefix, field);
         }
         public boolean isProvisional(String token) {
-            dynamic = true;
-            return provisional(token, current.type());
+            boolean answer = provisional(token, current.type());
+            // The node depends on the answer, which only the stream's end can change.
+            if (active == this) {
+                if (provisionals == null) provisionals = new HashMap<>(2);
+                provisionals.put(token, answer);
+            } else dynamic = true;
+            return answer;
         }
         public FormScope form() { return this; }
         public String formName() { return fields.formName(); }

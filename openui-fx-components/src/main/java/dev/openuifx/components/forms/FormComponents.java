@@ -181,6 +181,7 @@ public final class FormComponents {
 
         private static void applyFormControlAccessibility(Label label, Node renderedInput, String lblText, String help) {
             if (renderedInput instanceof TextField || renderedInput instanceof TextArea || renderedInput instanceof ComboBox<?>) {
+                renderedInput.getProperties().put(AccessibilitySupport.FORM_LABEL, lblText);
                 if (!lblText.isBlank()) AccessibilitySupport.setAccessibleText(renderedInput, lblText);
                 Object typeHint = renderedInput.getProperties().get(TextInputComponents.TYPE_HINT);
                 String type = typeHint instanceof String t && !t.isBlank() ? t : null;

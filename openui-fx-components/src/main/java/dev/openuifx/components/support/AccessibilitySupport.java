@@ -22,6 +22,18 @@ public final class AccessibilitySupport {
 
     private AccessibilitySupport() {}
 
+    /**
+     * The node property a FormControl sets on the input it labels, to its label text. The FormControl
+     * then names the input and sets its help, so the input's own update leaves both alone instead of
+     * setting them to something else for the FormControl to set back.
+     */
+    public static final String FORM_LABEL = "openui.form.label";
+
+    /** The label a FormControl gives {@code input}, possibly blank, or {@code null} outside a FormControl. */
+    public static String formLabel(Node input) {
+        return input.hasProperties() && input.getProperties().get(FORM_LABEL) instanceof String label ? label : null;
+    }
+
     /** Returns the first non-null, non-blank candidate (trimmed), or empty string if none match. */
     public static String firstNonBlank(String... candidates) {
         if (candidates == null) return "";

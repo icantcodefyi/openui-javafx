@@ -125,6 +125,9 @@ public final class StreamingEdits {
 
     Set<String> paths() { return paths.keySet(); }
 
+    /** Whether no edit waits to be resolved: {@link #resolve} then answers null for every control. */
+    boolean idle() { return drafts.isEmpty(); }
+
     // Top-level keys a draft moved into this frame, with the value getState() showed before.
     private final Map<String, Object> moved = new HashMap<>();
 

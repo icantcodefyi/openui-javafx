@@ -20,7 +20,7 @@ import static dev.openuifx.adapter.StreamingTortureTest.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrefixStreamingEquivalenceTest {
-    private int compared, equal, pendingRedefinition, deferredNotice;
+    private int compared, equal, pendingRedefinition, deferredNotice, held;
 
     @Test void everyPrefix() throws Exception {
         // Level 1 also has one validation-only case, with no program to stream.
@@ -51,9 +51,12 @@ class PrefixStreamingEquivalenceTest {
         var stream = new OpenUIView(library, registry);
         Map<String, Node> previous = Map.of();
         OpenUIView batch = null;
+        int[] shown = shownEnds(source, library);
         for (int k = 1; k <= source.length(); k++) {
             String where = name + " at prefix " + k;
-            String prefix = source.substring(0, k);
+            // The stream shows the prefix without a tail it holds back (TailScanner).
+            String prefix = source.substring(0, shown[k]);
+            if (shown[k] < k) held++;
             stream.push(source.substring(k - 1, k));
             stream.flush();
             assertTrue(stream.isStreaming(), where);
@@ -80,7 +83,7 @@ class PrefixStreamingEquivalenceTest {
                 assertNotEquals(expected, actual, where);
                 pendingRedefinition++;
             } else if ((name.equals("001-unknown-component-dropped") || name.equals("012-validate-array-elements"))
-                    && prefix.contains("Chart(")) {
+                    && prefix.contains("Chart(") && !expected.equals(actual)) {
                 // Session defers diagnostics until finish. Only the extra Chart notice may differ.
                 assertEquals(1, stream.getChildren().size(), where);
                 assertEquals(2, batch.getChildren().size(), where);
@@ -97,6 +100,8 @@ class PrefixStreamingEquivalenceTest {
         stream.flush();
         assertFalse(stream.isStreaming(), name);
         assertNotNull(batch, name);
+        // A held tail is shown once the stream ends, so the finished view equals the whole source.
+        batch = oneShot(library, registry, source);
         assertEquals(Snapshot.capture(batch), Snapshot.capture(stream), name + " after finish");
         return stream;
     }
@@ -119,6 +124,8 @@ class PrefixStreamingEquivalenceTest {
     private static void collect(VBox parent, Map<String, Node> nodes) {
         for (Node child : parent.getChildren()) {
             if (child instanceof Label && parent instanceof OpenUIView view && !view.isStreaming()) continue;
+            // A notice for an unknown component, in the place the call was written.
+            if (child instanceof Label label && label.getStyleClass().contains("openui-placeholder")) continue;
             String key = (String) child.getProperties().get("test.key");
             assertNotNull(key);
             assertNotNull(type(child));
@@ -146,7 +153,10 @@ class PrefixStreamingEquivalenceTest {
             return rendered(Objects.requireNonNull(nodes.get(child.key())), nodes, canonical);
         if (value instanceof Binding binding) return Map.of("$binding", binding.stateName());
         if (value instanceof GenericRenderer.Action action) return canonical.summarize(action.plan().value());
-        if (value instanceof List<?> list) return list.stream().map(item -> rendered(item, nodes, canonical)).toList();
+        // The reference drops an unknown component; the view shows a notice in its place.
+        if (value instanceof List<?> list) return list.stream()
+                .filter(item -> !(item instanceof GenericRenderer.Child child && child.key().contains("[unknown]")))
+                .map(item -> rendered(item, nodes, canonical)).toList();
         if (value instanceof Map<?, ?> map) {
             var fields = new LinkedHashMap<String, Object>();
             map.forEach((key, item) -> fields.put((String) key, rendered(item, nodes, canonical)));
@@ -161,14 +171,15 @@ class PrefixStreamingEquivalenceTest {
         String json = """
                 {
                   "programs": %d, "demos": %d, "stepUtf16": 1,
-                  "compared": %d, "equal": %d, "exceptions": %d,
+                  "compared": %d, "equal": %d, "exceptions": %d, "heldTail": %d,
                   "exceptionCounts": {"rule7PendingRedefinition": %d, "deferredUnknownComponentNotice": %d}
                 }
-                """.formatted(programs, demos, compared, equal, exceptions, pendingRedefinition, deferredNotice);
+                """.formatted(programs, demos, compared, equal, exceptions, held, pendingRedefinition, deferredNotice);
         Path report = Path.of(System.getProperty("prefixReport", "build/reports/prefix-streaming.json"));
         Files.createDirectories(report.getParent());
         Files.writeString(report, json);
-        System.out.println("Prefix streaming: %d compared, %d equal, %d exceptions (%d rule 7, %d deferred notices)"
-                .formatted(compared, equal, exceptions, pendingRedefinition, deferredNotice));
+        System.out.println(("Prefix streaming: %d compared, %d equal, %d exceptions (%d rule 7, %d deferred notices),"
+                + " %d compared with the shorter prefix shown while a tail was held back")
+                .formatted(compared, equal, exceptions, pendingRedefinition, deferredNotice, held));
     }
 }

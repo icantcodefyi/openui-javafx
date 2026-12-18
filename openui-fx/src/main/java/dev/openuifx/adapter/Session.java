@@ -39,6 +39,9 @@ public final class Session {
     private Reconciler reconciler;
     private Predicate<String> urlPolicy;
     private final PendingSlots pendingSlots = new PendingSlots(this);
+    private final UnknownSlots unknownSlots;
+    private Set<String> placedUnknown = Set.of();
+    private FxComponent unknownComponent = unknownComponents(null);
     private boolean holdPendingSlots;
     private final Map<String, OpenUIValue> restoredForms = new LinkedHashMap<>();
     private OpenUIObject declarations;
@@ -50,6 +53,7 @@ public final class Session {
 
     public Session(Library library, ComponentRegistry registry, Runnable invalidate, Consumer<ActionEvent> listener) {
         this.library = Catalog.forRenderer(Objects.requireNonNull(library));
+        unknownSlots = new UnknownSlots(this.library);
         this.registry = Objects.requireNonNull(registry);
         this.invalidate = invalidate;
         this.listener = listener;
@@ -95,6 +99,10 @@ public final class Session {
     }
     public void patch(String patch) { program.patch(patch); }
     public String text() { return program.text(); }
+    /** The text the current result was parsed from. While streaming it can stop short of {@link #text()}. */
+    String shownText() { return program.shown(); }
+    /** The component the shown text leaves open innermost, or "". */
+    String openType() { return program.openType(); }
     public boolean streaming() { return program.streaming(); }
 
     /** Whether containers hold the places of children that wait on later statements. Off by default (§4 rule 5). */
@@ -105,6 +113,38 @@ public final class Session {
         return pendingSlots.find(node, slot);
     }
     public void theme(Theme value) { theme = value; }
+
+    /**
+     * What shows in the place of a call to a component the library does not define: the node
+     * {@code renderer} makes for its name, an invisible node for null, or the default notice
+     * when {@code renderer} is null. A new renderer rebuilds every notice on the next render.
+     */
+    public void unknownRenderer(java.util.function.Function<String, Node> renderer) {
+        unknownComponent = unknownComponents(renderer);
+    }
+
+    /** Names of unknown components the last render showed in the slot where they were written. */
+    public Set<String> placedUnknown() { return placedUnknown; }
+
+    FxComponent unknownComponent() { return unknownComponent; }
+
+    /** Whether the library defines a component called {@code type}. */
+    boolean defines(String type) { return library.getComponentNames().contains(type); }
+
+    private static FxComponent unknownComponents(java.util.function.Function<String, Node> renderer) {
+        return new FxComponent() {
+            @Override public Node create(UINode node, RenderContext ctx) {
+                Node notice = renderer == null ? Reconciler.placeholder(node.type()) : renderer.apply(node.type());
+                if (notice != null) return notice;
+                var nothing = new javafx.scene.layout.Region();
+                nothing.setManaged(false);
+                nothing.setVisible(false);
+                return nothing;
+            }
+
+            @Override public boolean update(Node existing, UINode node, RenderContext ctx) { return true; }
+        };
+    }
     public void urlPolicy(Predicate<String> policy) { this.urlPolicy = policy; }
     public void provider(ToolProvider value) { tools.provider(value); }
     public void polling(boolean value) { tools.polling(value); }
@@ -167,6 +207,7 @@ public final class Session {
             unresolved = List.of();
             cyclic = List.of();
             content = false;
+            placedUnknown = Set.of();
             return null;
         }
         errors.addAll(result.getMeta().getErrors());
@@ -179,6 +220,7 @@ public final class Session {
         var context = context();
         var element = result.evaluateRoot(context);
         frame = program.trackTruncation(element, context);
+        placedUnknown = unknownSlots.place(element, result, program.shown(), frame);
         references(result.getMeta().getUnresolved());
         errors.addAll(cycleErrors);
         content = Content.shows(element, library, store);

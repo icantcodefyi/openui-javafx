@@ -31,7 +31,8 @@ class ProductionPrefixTest {
         System.out.println("Production prefixes " + counts);
         // No prefix shows a message the one-shot render lacks: an empty table or chart says nothing.
         assertEquals(compared, aligned + notices + pending);
-        assertEquals(30, notices);
+        // Unknown calls in content slots show their notice in place while streaming, as the batch render does.
+        assertEquals(0, notices);
         assertEquals(1, pending);
         assertTrue(identities > 0 && followed > 0 && accordion > 0);
     }
@@ -132,6 +133,7 @@ class ProductionPrefixTest {
     private void compare(StreamingCases test, ComponentRegistry registry) throws Exception {
         var stream = fx(() -> new OpenUIView(test.library(), registry));
         Frame last = fx(() -> new Frame(stream));
+        int[] shown = Fixtures.shownEnds(test.source(), test.library());
         // Yield between frames so runLater tasks don't retain thousands of complete views.
         for (int i = 1; i <= test.source().length(); i++) {
             int end = i;
@@ -140,7 +142,7 @@ class ProductionPrefixTest {
                 stream.push(test.source().substring(end - 1, end));
                 stream.flush();
                 assertTrue(stream.isStreaming());
-                return check(test, registry, stream, previous, end);
+                return check(test, registry, stream, previous, shown[end]);
             });
         }
         var previous = last;
@@ -201,7 +203,9 @@ class ProductionPrefixTest {
             batch.flush();
             assertEquals(new Frame(batch).widgets, expected.widgets, where);
             pending++;
-        } else if (test.name().startsWith("errors/") && prefix.contains("Chart(")) {
+        } else if (test.name().startsWith("errors/") && prefix.contains("Chart(")
+                && !expected.widgets.isEmpty() && expected.widgets.get(expected.widgets.size() - 1).value()
+                .equals(List.of("Unsupported component · Chart"))) {
             var notice = new Widget(1, Label.class.getName(), List.of("Unsupported component · Chart"), null, null);
             assertEquals(notice, expected.widgets.remove(expected.widgets.size() - 1), where);
             assertEquals(expected.widgets, actual.widgets, where);

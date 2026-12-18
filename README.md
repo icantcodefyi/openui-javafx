@@ -228,6 +228,8 @@ The [earlier pipeline benchmark](docs/benchmarks.md#focused-fleet-comparison) al
 
 At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks.
 
+Updates stay local. In a 20-field form, a keystroke runs **4 component updates**, the path from the root to the field, and changes **1 property**, the field's text. A streamed chunk after the form skips all 40 field components. See [precise updates](docs/streaming-report.md#precise-updates).
+
 ### Reproduce the measurements
 
 Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` to measure time through layout and the software snapshot. Use `--args=5000` for the larger report.

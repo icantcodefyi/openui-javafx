@@ -1,5 +1,6 @@
 package dev.openuifx.components.support;
 
+import dev.openuifx.api.FxComponent;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.value.ChangeListener;
@@ -51,7 +52,10 @@ public final class ViewportVBox extends VBox {
     private final List<Node> logicalChildren = new ArrayList<>();
     private final IdentityHashMap<Node, Double> cachedHeights = new IdentityHashMap<>(SMALL);
     private final IdentityHashMap<Node, Integer> heightGenerations = new IdentityHashMap<>(SMALL);
-    private final IdentityHashMap<Node, Boolean> cachedFocusable = new IdentityHashMap<>(SMALL);
+    /** Whether a child holds anything focusable, with the child's render stamp when it was looked at. */
+    private final IdentityHashMap<Node, Focusable> cachedFocusable = new IdentityHashMap<>(SMALL);
+
+    private record Focusable(boolean result, Object stamp) {}
     private final Set<Node> attachedSet = Collections.newSetFromMap(new IdentityHashMap<>(SMALL));
     private final Set<Node> hiddenForMeasure = Collections.newSetFromMap(new IdentityHashMap<>(SMALL));
     private final Set<Node> focusKeepAlive = Collections.newSetFromMap(new IdentityHashMap<>(SMALL));
@@ -383,12 +387,17 @@ public final class ViewportVBox extends VBox {
         if (child == null || !child.isManaged() || child.isDisabled()) return false;
         if (!child.isVisible() && !hiddenForMeasure.contains(child)) return false;
         boolean attached = child.getParent() == this;
-        Boolean cached = cachedFocusable.get(child);
-        if (cached != null && !attached && !(child instanceof Parent p && p.isNeedsLayout())) {
-            return cached;
+        Object stamp = child.hasProperties() ? child.getProperties().get(FxComponent.RENDERED) : null;
+        Focusable cached = cachedFocusable.get(child);
+        // A child the renderer skipped keeps its subtree, so its render stamp tells whether it
+        // changed, attached or not; a frame that is not laid out leaves every child needing layout.
+        // A child without a stamp is trusted only while detached and laid out.
+        if (cached != null && (stamp != null ? stamp.equals(cached.stamp())
+                : !attached && !(child instanceof Parent p && p.isNeedsLayout()))) {
+            return cached.result();
         }
         boolean result = containsFocusableNode(child, true);
-        cachedFocusable.put(child, result);
+        cachedFocusable.put(child, new Focusable(result, stamp));
         return result;
     }
 

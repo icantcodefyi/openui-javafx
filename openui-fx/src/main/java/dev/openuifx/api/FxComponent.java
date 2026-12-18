@@ -34,6 +34,14 @@ import javafx.scene.Node;
  */
 public interface FxComponent {
     /**
+     * The node property the reconciler sets on every node it creates or updates, to a value that
+     * differs from the one before. A node that keeps its value was skipped, along with its whole
+     * subtree, so a container can reuse what it learned about the node, such as whether anything
+     * in it takes focus.
+     */
+    String RENDERED = "openui.rendered";
+
+    /**
      * Creates the node for a component that appears for the first time.
      *
      * @param node the evaluated component

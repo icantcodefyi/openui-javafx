@@ -17,6 +17,16 @@ public final class Program {
     private StreamParser parser;
     private InlineTail inline;
     private int renderedLength;
+    // While streaming, the parser has read text[0, shown): the text without a tail not worth showing.
+    private final TailScanner scanner = new TailScanner();
+    private int shown;
+    private boolean started;
+    private String textCache, shownCache;
+    // The component the shown text leaves open innermost, or "", and its offset. An open Input
+    // is probed once per parse: whether more arguments may follow decides how it masks.
+    private String openType = "";
+    private int openAt = -1;
+    private ParseResult inputProbe;
     private ParseResult pending;
     private ResponseContent response;
     // Where text starts in the streamed response, or -1 when text is a decoded section.
@@ -28,8 +38,15 @@ public final class Program {
     private ParseResult actionProbe;
     private ParseResult tailActionProbe;
 
-    public Program(Library library) {
+    // Whether the stream shows only the settled prefix (TailScanner). Parser conformance tests turn it off.
+    private final boolean settled;
+
+    public Program(Library library) { this(library, true); }
+
+    /** A program that parses every streamed prefix as it is when {@code settled} is false. */
+    Program(Library library, boolean settled) {
         this.library = library;
+        this.settled = settled;
     }
 
     public static Library library(String spec) {
@@ -39,21 +56,63 @@ public final class Program {
             throw new IllegalArgumentException("Root component \"" + root + "\" was not found in components");
         return Catalog.forRenderer(library);
     }
-    public String text() { return text.toString(); }
+    public String text() {
+        if (textCache == null) textCache = text.toString();
+        return textCache;
+    }
+
+    /** The text the current result was parsed from: while streaming, a prefix of {@link #text()}. */
+    String shown() {
+        if (!streaming) return text();
+        if (shownCache == null) shownCache = shown == text.length() ? text() : text.substring(0, shown);
+        return shownCache;
+    }
+
     boolean streaming() { return streaming; }
     ParseResult result() {
         // Several pushes can share a flush. Materialize only the last snapshot.
         if (pending != null) {
-            result = inline == null ? null : inline.append(text.substring(renderedLength));
+            String source = shown();
+            result = inline == null ? null : inline.append(source.substring(renderedLength));
             if (result == null) {
-                String source = text();
                 result = LanguageRules.apply(library, source, pending, true);
                 inline = InlineTail.start(library, source, result);
             }
             pending = null;
-            renderedLength = text.length();
+            renderedLength = source.length();
+            inputProbe = openType.equals("Input") && result.getMeta().getIncomplete()
+                    ? parse(source.substring(0, openAt) + "Input(\"" + marker + "\")") : null;
         }
         return result;
+    }
+
+    /**
+     * How much of {@code text} can be shown: {@link TailScanner#end}, except that a {@code $name}
+     * alone in a bindable argument is shown. It may be a binding still being named, which the session
+     * reports as provisional so the component can wait for the name instead of binding nothing.
+     */
+    static int end(TailScanner scanner, CharSequence text, Library library) {
+        int argument = scanner.stateArgument();
+        if (argument >= 0) {
+            String type = word(text, scanner.callee());
+            var params = library.componentParams(type);
+            if (params != null && argument < params.size() && library.isBindable(type, params.get(argument).getName()))
+                return text.length();
+        }
+        return scanner.end();
+    }
+
+    /** How far a held tail may run past the shown text before it is shown anyway. */
+    static final int HOLD_LIMIT = 256;
+
+    /**
+     * Where the shown text ends after the text grew to {@code length}, given where it ended
+     * before and where {@link TailScanner#end} says it can end now. A tail that starts before the
+     * shown text keeps the last frame, until it settles or grows past {@link #HOLD_LIMIT}.
+     */
+    static int nextShown(int shown, int end, int length) {
+        if (end >= shown) return end;
+        return length - shown > HOLD_LIMIT ? length : shown;
     }
 
     void push(String delta) {
@@ -64,6 +123,9 @@ public final class Program {
             actionProbe = null;
             tailActionProbe = null;
             text.setLength(0);
+            scanner.reset();
+            shown = 0;
+            started = false;
             streaming = true;
         }
         // A retry section or a trailer can replace or shorten the visible
@@ -84,10 +146,32 @@ public final class Program {
             delta = content.substring(text.length());
         }
         text.append(delta);
+        textCache = null;
+        scanner.append(text);
+        int end = end(scanner, text, library);
+        int next = settled ? nextShown(shown, end, text.length()) : text.length();
+        // Nothing new to show: keep the frame. A fresh parser and an empty push still parse.
+        if (next < shown || next == shown && started && !delta.isEmpty()) return;
+        started = true;
         // StreamParser.push records the scan immediately but materializes its snapshot lazily.
         // Advance it even on a cache hit so a structural edit can fall back without replay.
-        pending = parser.push(delta, false);
+        pending = parser.push(text.substring(shown, next), false);
+        shown = next;
+        shownCache = null;
+        // The shown text ends at or after the innermost open bracket, so it leaves the same call open.
+        openAt = next == text.length() || next == end ? scanner.openCall() : -1;
+        if (openAt >= next) openAt = -1;
+        openType = openAt < 0 || !Character.isUpperCase(text.charAt(openAt)) ? "" : word(text, openAt);
     }
+
+    private static String word(CharSequence text, int start) {
+        int end = start;
+        while (end < text.length() && (Character.isLetterOrDigit(text.charAt(end)) || text.charAt(end) == '_')) end++;
+        return text.subSequence(start, end).toString();
+    }
+
+    /** The component whose call the shown text leaves open innermost, or "" for none. */
+    String openType() { return streaming ? openType : ""; }
 
     /** Whether raw[from, to) starts with the current text. */
     private boolean continues(CharSequence raw, int from, int to) {
@@ -100,6 +184,11 @@ public final class Program {
         inline = null;
         parser = library.stream();
         text.setLength(0);
+        textCache = null;
+        scanner.reset();
+        shown = 0;
+        started = false;
+        shownCache = null;
     }
 
     /** Whether a retry section replaced the program shown, once per retry. */
@@ -130,6 +219,8 @@ public final class Program {
         streaming = false;
         text.setLength(0);
         text.append(source);
+        textCache = source;
+        shownCache = null;
         result = parse(source);
         String marked = ActionSource.probe(source, result.getMeta(), marker);
         actionProbe = marked == null ? null : parse(marked);
@@ -179,36 +270,14 @@ public final class Program {
         return MergeKt.mergeStatements(source, patch, entryId);
     }
 
-    // OpenUIElement.partial applies to the whole evaluation. Mark just the open
-    // Input so references and identical sibling fields resolve independently.
-    private void probeInput(OpenUIElement root, EvaluationContext context, Safety safety) {
-        if (text.lastIndexOf("Input") < 0) return;
-        String source = text();
-        var tokens = Lexer.INSTANCE.tokenize(source);
-        int depth = 0;
-        for (int i = tokens.getSize() - 1; i > 0; i--) {
-            if (tokens.kind(i) == TokenKind.RParen) depth++;
-            if (tokens.kind(i) != TokenKind.LParen) continue;
-            if (depth > 0) {
-                depth--;
-                continue;
-            }
-            int name = i - 1;
-            while (name >= 0 && tokens.kind(name) == TokenKind.Newline) name--;
-            if (name >= 0 && tokens.kind(name) == TokenKind.Type && tokens.text(name).equals("Input")) {
-                String marked = source.substring(0, tokens.start(name)) + "Input(\"" + marker + "\")";
-                probe(root, context, parse(marked), safety);
-            }
-            return;
-        }
-    }
-
     /** What is unfinished in {@code root}, the evaluation of the current result. */
     Safety trackTruncation(OpenUIElement root, EvaluationContext context) {
         if (root == null) return Safety.NONE;
         var safety = new Safety();
         if (streaming) {
-            if (result.getMeta().getIncomplete()) probeInput(root, context, safety);
+            // OpenUIElement.partial applies to the whole evaluation. The probe marks just the open
+            // Input, so references and identical sibling fields resolve independently.
+            if (inputProbe != null) probe(root, context, inputProbe, safety);
             return safety;
         }
         if (actionProbe != null) probe(root, context, actionProbe, safety);

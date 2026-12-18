@@ -179,9 +179,14 @@ public final class TextInputComponents {
             TextState state = (TextState) tf.getProperties().get("openui.input.state");
             if (state == null) return false;
 
-            maskPrefix(tf, type.equals("p") || type.isEmpty() ||
-                    (ctx.isStreaming() && node.props().isOpenInput() && !node.props().has("type")));
+            // A type argument that has started and may still become "password" masks the field. Before
+            // the type argument appears, any open Input could still become a password field. It then
+            // takes no typing, so it never shows typed text in plain. Text it already holds, such as a
+            // restored value, stays masked.
+            boolean untyped = ctx.isStreaming() && node.props().isOpenInput() && !node.props().has("type");
+            if (tf.isEditable() == untyped) tf.setEditable(!untyped);
             state.sync(tf, node, ctx);
+            maskPrefix(tf, type.equals("p") || type.isEmpty() || untyped && !tf.getText().isEmpty());
 
             ComponentSupport.setStyleFlag(tf, "openui-inline-number", "number".equals(type));
             ComponentSupport.setStyleFlag(tf, "openui-input-url", "url".equals(type));
@@ -193,8 +198,9 @@ public final class TextInputComponents {
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(tf, "openui-input-error", err != null && !err.isBlank());
-            AccessibilitySupport.setAccessibleText(tf,
-                    AccessibilitySupport.firstNonBlank(placeholder, AccessibilitySupport.humanizeName(state.fieldName), "Text input"));
+            String formLabel = AccessibilitySupport.formLabel(tf);
+            AccessibilitySupport.setAccessibleText(tf, AccessibilitySupport.firstNonBlank(formLabel, placeholder,
+                    AccessibilitySupport.humanizeName(state.fieldName), "Text input"));
             String typeHint = switch (type) {
                 case "email" -> "Email address";
                 case "number" -> "Numeric value";
@@ -203,7 +209,7 @@ public final class TextInputComponents {
                 default -> null;
             };
             tf.getProperties().put(TYPE_HINT, typeHint);
-            AccessibilitySupport.setAccessibleHelp(tf, AccessibilitySupport.combineHelp(typeHint, err));
+            if (formLabel == null) AccessibilitySupport.setAccessibleHelp(tf, AccessibilitySupport.combineHelp(typeHint, err));
             ComponentSupport.applyStreamingState(tf, ctx);
             return true;
         }
@@ -240,9 +246,10 @@ public final class TextInputComponents {
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(ta, "openui-input-error", err != null && !err.isBlank());
-            AccessibilitySupport.setAccessibleText(ta,
-                    AccessibilitySupport.firstNonBlank(placeholder, AccessibilitySupport.humanizeName(state.fieldName), "Text area"));
-            AccessibilitySupport.setAccessibleHelp(ta, AccessibilitySupport.combineHelp(null, err));
+            String formLabel = AccessibilitySupport.formLabel(ta);
+            AccessibilitySupport.setAccessibleText(ta, AccessibilitySupport.firstNonBlank(formLabel, placeholder,
+                    AccessibilitySupport.humanizeName(state.fieldName), "Text area"));
+            if (formLabel == null) AccessibilitySupport.setAccessibleHelp(ta, AccessibilitySupport.combineHelp(null, err));
             ComponentSupport.applyStreamingState(ta, ctx);
             return true;
         }
