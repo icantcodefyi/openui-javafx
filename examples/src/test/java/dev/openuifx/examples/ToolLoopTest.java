@@ -228,6 +228,69 @@ class ToolLoopTest {
     }
 
     @Test
+    void aPreambleWithAnEqualsSignBeforeToolCallsNeverReachesTheView() throws Exception {
+        String base = serve(n -> n == 0
+                ? sse(content("Checking limit=5"), toolPart(0, "call_1", "monid_discover", "{\"query\":\"coffee\"}"), finish("tool_calls"))
+                : sse(content("root = Stack("), content("[tbl])\ntbl = Table([])\n"), finish("stop")));
+        run(base, fakeTools());
+        assertEquals(OPENUI, String.join("", deltas));
+        // The answer still streams as it comes: its first statement went out before the reply ended.
+        assertEquals("root = Stack(", deltas.get(0));
+    }
+
+    @Test
+    void stoppingTheStreamCancelsTheToolCallsItWaitsFor() throws Exception {
+        var running = new CompletableFuture<OpenAICompatibleSseClient.ToolOutcome>();
+        var called = new java.util.concurrent.CountDownLatch(1);
+        var tools = new OpenAICompatibleSseClient.Tools() {
+            @Override public String json() { return MonidChatTools.toolsJson(); }
+            @Override public CompletableFuture<OpenAICompatibleSseClient.ToolOutcome> call(String name, String arguments) {
+                called.countDown();
+                return running;
+            }
+        };
+        String base = serve(n -> sse(toolPart(0, "call_1", "monid_run", "{}"), finish("tool_calls")));
+        var client = new OpenAICompatibleSseClient(HttpClient.newHttpClient(), Runnable::run);
+        var stream = client.streamCompletion(base, "", "test-model",
+                List.of(new OpenAICompatibleSseClient.Message("user", "Coffee near Sydney")), "", tools,
+                steps::add, deltas::add, () -> { }, errors::add);
+        assertTrue(called.await(20, TimeUnit.SECONDS));
+        stream.cancel(true);
+        for (int i = 0; i < 200 && !running.isDone(); i++) Thread.sleep(10);
+        assertTrue(running.isCancelled(), "the tool's own future is cancelled");
+    }
+
+    @Test
+    void cancellingALiveToolCallSendsNoPaidRun() throws Exception {
+        var inspected = new java.util.concurrent.CountDownLatch(1);
+        var runs = Collections.synchronizedList(new ArrayList<String>());
+        var monid = MonidToolProvider.builder("replay").receiptExecutor(Runnable::run)
+                .httpClient(new MonidReplay((method, path, body) -> switch (path) {
+                    case "/v1/inspect" -> {
+                        try {
+                            assertTrue(inspected.await(10, TimeUnit.SECONDS));
+                        } catch (InterruptedException e) {
+                            throw new IllegalStateException(e);
+                        }
+                        yield resource("inspect-crawl4ai-maps-places.json");
+                    }
+                    case "/v1/run" -> {
+                        runs.add(path);
+                        yield "{}";
+                    }
+                    default -> null;
+                }, java.time.Duration.ofMillis(1))).build();
+        var call = LiveLog.chatTools(new MonidChatTools(monid)).call("monid_run",
+                "{\"provider\":\"crawl4ai\",\"endpoint\":\"/google/maps-places\",\"input\":{\"query\":\"coffee\"}}");
+        Thread.sleep(20);
+        call.cancel(true);
+        inspected.countDown();
+        Thread.sleep(80);
+        assertEquals(List.of(), runs);
+        assertEquals(0, monid.spentUsd());
+    }
+
+    @Test
     void withoutToolsTheRequestIsUnchanged() throws Exception {
         String base = serve(n -> sse(content(OPENUI), finish("stop")));
         run(base, null);

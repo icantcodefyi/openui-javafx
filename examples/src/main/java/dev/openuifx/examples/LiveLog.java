@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import static dev.openuifx.examples.SheetUI.*;
 
@@ -66,13 +68,7 @@ final class LiveLog {
         }
         if (monidProvider instanceof MonidToolProvider monid) {
             monid.addReceiptListener(this::receipt);
-            var tools = new MonidChatTools(monid);
-            this.chatTools = new OpenAICompatibleSseClient.Tools() {
-                @Override public String json() { return MonidChatTools.toolsJson(); }
-                @Override public CompletableFuture<OpenAICompatibleSseClient.ToolOutcome> call(String name, String arguments) {
-                    return tools.call(name, arguments).thenApply(r -> new OpenAICompatibleSseClient.ToolOutcome(r.content(), r.line(), r.ok()));
-                }
-            };
+            this.chatTools = chatTools(new MonidChatTools(monid));
         } else {
             this.chatTools = null;
         }
@@ -124,6 +120,32 @@ final class LiveLog {
         describe();
         status(statusText, statusDot, "IDLE", "idle");
         updateButtons();
+    }
+
+    /** The Monid function tools for the client. Cancelling a call cancels it at Monid too. */
+    static OpenAICompatibleSseClient.Tools chatTools(MonidChatTools tools) {
+        return new OpenAICompatibleSseClient.Tools() {
+            @Override public String json() { return MonidChatTools.toolsJson(); }
+            @Override public CompletableFuture<OpenAICompatibleSseClient.ToolOutcome> call(String name, String arguments) {
+                var call = tools.call(name, arguments);
+                var outcome = call.thenApply(r -> new OpenAICompatibleSseClient.ToolOutcome(r.content(), r.line(), r.ok()));
+                outcome.whenComplete((r, e) -> { if (outcome.isCancelled()) call.cancel(true); });
+                return outcome;
+            }
+        };
+    }
+
+    /**
+     * Serves a view's queries only once its reply has streamed to the end. A reply that was
+     * stopped or cut off keeps its preview, but its queries never run, so Stop never starts a paid call.
+     */
+    static ToolProvider afterAnswer(ToolProvider tools, BooleanSupplier answered) {
+        return new ToolProvider() {
+            @Override public CompletableFuture<?> call(String tool, Map<String, Object> args) {
+                return answered.getAsBoolean() ? tools.call(tool, args) : new CompletableFuture<>();
+            }
+            @Override public java.util.Set<String> toolNames() { return tools.toolNames(); }
+        };
     }
 
     private String hostOf(String url) {
@@ -274,7 +296,8 @@ final class LiveLog {
         source = "";
         app.liveTitle("LIVE", model.getText().strip().toUpperCase(), source);
         var view = app.liveView();
-        if (monidProvider != null) view.setToolProvider(monidProvider);
+        var answered = new AtomicBoolean();
+        if (monidProvider != null) view.setToolProvider(afterAnswer(monidProvider, answered::get));
         views.add(view);
         view.setAssistantListener(this::followUp);
         var text = label(prompt, "log-prompt");
@@ -305,6 +328,7 @@ final class LiveLog {
                         dirty = true;
                     }, () -> {
                         if (generation != token) return;
+                        answered.set(true);
                         finish(null);
                         if (!view.getErrors().isEmpty() || view.getChildren().isEmpty()) {
                             status(statusText, statusDot, "ERROR", "error");
@@ -316,6 +340,8 @@ final class LiveLog {
                             history.add(new OpenAICompatibleSseClient.Message("assistant", source));
                         }
                     }, error -> { if (generation == token) finish(error); });
+            // The button reads Stop now that there is a request to stop.
+            if (request != null) updateButtons();
         } catch (IllegalArgumentException ex) {
             finish("Check the endpoint and API key format in Settings.");
         }

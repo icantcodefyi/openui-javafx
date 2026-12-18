@@ -283,6 +283,8 @@ public final class OpenAICompatibleSseClient {
                 return null;
             }
             messages.add(turn.assistantJson());
+            // The tools' own futures: cancelling one reaches the tool, cancelling a dependent does not.
+            List<CompletableFuture<ToolOutcome>> started = new ArrayList<>();
             List<CompletableFuture<ToolOutcome>> pending = new ArrayList<>();
             for (Call call : turn.calls.values()) {
                 CompletableFuture<ToolOutcome> outcome;
@@ -292,15 +294,17 @@ public final class OpenAICompatibleSseClient {
                     outcome = CompletableFuture.completedFuture(new ToolOutcome(
                             "{\"error\":" + jsonStr(String.valueOf(failed.getMessage())) + "}", call.name + " · failed", false));
                 }
+                started.add(outcome);
                 pending.add(outcome.whenComplete((done, failure) -> { if (done != null) onStep.accept(done); }));
             }
             try {
                 CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new)).get(TOOL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             } catch (InterruptedException stopped) {
-                pending.forEach(f -> f.cancel(true));
+                started.forEach(f -> f.cancel(true));
                 throw stopped;
             } catch (Exception slowOrFailed) {
-                // Each call that did not finish answers with an error below.
+                // Each call that did not finish is stopped, and answers with an error below.
+                started.forEach(f -> { if (!f.isDone()) f.cancel(true); });
             }
             int i = 0;
             for (Call call : turn.calls.values()) {
@@ -320,10 +324,14 @@ public final class OpenAICompatibleSseClient {
     }
 
     /**
-     * One streamed reply. Text is held until it looks like OpenUI Lang (it has an {@code =}) or the
-     * reply ends without calls, so a short preamble before tool calls never reaches the view.
+     * One streamed reply. Text is held until a line of it starts an OpenUI Lang statement
+     * ({@code name = ...}) or the reply ends without calls, so a preamble before tool calls, even
+     * one with an {@code =} in it, never reaches the view.
      */
     static final class Round {
+        /** A line that starts a statement: an identifier, or a {@code $} state name, then a single {@code =}. */
+        private static final java.util.regex.Pattern STATEMENT =
+                java.util.regex.Pattern.compile("(?m)^[ \\t]*\\$?[A-Za-z_][A-Za-z0-9_]*[ \\t]*=(?!=)");
         final TreeMap<Integer, Call> calls = new TreeMap<>();
         final StringBuilder content = new StringBuilder();
         private final StringBuilder held = new StringBuilder();
@@ -374,7 +382,7 @@ public final class OpenAICompatibleSseClient {
                 return;
             }
             held.append(text);
-            if (calls.isEmpty() && held.indexOf("=") >= 0) release();
+            if (calls.isEmpty() && STATEMENT.matcher(held).find()) release();
         }
 
         /** Sends the held text on: the reply is the answer. */
