@@ -4,7 +4,9 @@
 
 Runs cost real money, so the provider checks every price before it calls. It refuses a run whose price is open-ended or above the per-call cap, and it stops at a session budget. Every run gives a receipt with the cost from Monid's own billing record.
 
-To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playground](playground.md). It replays calls recorded from the real API.
+The model that writes the program can come through Monid too. `MonidModel` asks Gemini through `litescrape /google/gemini`, so one Monid key writes the view and runs the endpoints it binds. See [One key for the model and the data](#one-key-for-the-model-and-the-data).
+
+To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playground](playground.md). It replays calls recorded from the real API: nine endpoints across maps, search, news, Hacker News, weather, crypto prices, a page reader and Gemini.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/monid-tools-dark.png">
@@ -38,7 +40,7 @@ MonidToolProvider.fromEnv().ifPresent(view::setToolProvider);
 String systemPrompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet();
 ```
 
-The prompt teaches the model to discover, inspect and then run, and names two endpoints that work well.
+The prompt teaches the model to discover, inspect and then run, and names eight endpoints that work well, with the fields their rows carry.
 
 ## Any endpoint: discover, inspect, run
 
@@ -55,7 +57,7 @@ Four tools reach the whole Monid catalogue.
 
 `monid_run` takes the endpoint's body as `input`, or a map with `body`, `queryParams` and `pathParams`. Whole numbers are sent as JSON integers. When the output holds a list, each item becomes a flat row: `author: {name}` becomes `author_name`, a list of plain values becomes comma-separated text, and anything deeper becomes JSON text. An output that is a single object comes back as `item`.
 
-Here a model's program runs two endpoints and shows what each cost. It is the program the Playground sheet renders:
+Here a program runs two endpoints and shows what each cost. It is the first program the Playground sheet renders:
 
 <!-- file: examples/src/main/resources/dev/openuifx/examples/monid/any-endpoint.openui -->
 ```openui
@@ -100,6 +102,72 @@ reviewsCard = Card([
   TextContent("Run " + reviews.receipt.runId + " in " + reviews.receipt.ms + " ms", "small")
 ])
 ```
+
+A result also keeps the endpoint's raw `output`, so a program can bind a long field whole, such as `page.output.content` from `keenable /v1/fetch`. Table cells in `rows` and `item` are cut at 400 characters.
+
+The second program on the sheet reads three providers at once, for about $0.0021:
+
+<!-- file: examples/src/main/resources/dev/openuifx/examples/monid/briefing.openui -->
+```openui
+root = Stack([header, storiesCard, weatherCard, coinsCard], "column", "m")
+
+stories = Query("monid_run",
+  {provider: "litescrape", endpoint: "/hackernews/stories",
+   input: {queryParams: {feed: "top", limit: 8}}},
+  {count: 0, rows: [], cost: ""})
+weather = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/open-meteo/forecast",
+   input: {place: "Sydney", days: 7}},
+  {count: 0, rows: [], cost: ""})
+coins = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/coingecko/markets",
+   input: {limit: 8}},
+  {count: 0, rows: [], cost: ""})
+
+header = CardHeader(
+  "Morning briefing",
+  "Three Monid endpoints, three providers, one key")
+
+storiesCard = Card([
+  InlineHeader("Hacker News front page",
+    "litescrape /hackernews/stories  /  billed " + stories.cost),
+  HorizontalBarChart(stories.rows.title,
+    [Series("Points", stories.rows.score)], "grouped", "Points"),
+  Table([
+    Col("Story", stories.rows.title),
+    Col("Points", stories.rows.score, "number"),
+    Col("Comments", stories.rows.descendants, "number"),
+    Col("By", stories.rows.by)
+  ])
+])
+
+weatherCard = Card([
+  InlineHeader("Sydney, next seven days",
+    "crawl4ai /open-meteo/forecast  /  billed " + weather.cost),
+  LineChart(weather.rows.date,
+    [Series("High", weather.rows.temp_max), Series("Low", weather.rows.temp_min)],
+    "natural", "Day", "°C"),
+  Table([
+    Col("Day", weather.rows.date),
+    Col("Weather", weather.rows.weather),
+    Col("Rain chance %", weather.rows.precipitation_chance, "number")
+  ])
+])
+
+coinsCard = Card([
+  InlineHeader("Largest coins by market cap",
+    "crawl4ai /coingecko/markets  /  billed " + coins.cost),
+  Table([
+    Col("Coin", coins.rows.name),
+    Col("Symbol", coins.rows.symbol),
+    Col("Price USD", coins.rows.price, "number"),
+    Col("24 h %", coins.rows.change_24h, "number"),
+    Col("Market cap USD", coins.rows.market_cap, "number")
+  ])
+])
+```
+
+The third, `research.openui`, puts a Google search, Google News headlines and a page read as Markdown side by side.
 
 The same calls are plain Java methods that return a `CompletableFuture`: `discover(query, limit)`, `inspect(provider, endpoint)`, `run(provider, endpoint, input)`, `wallet()`, and `quote(provider, endpoint, input)`, which runs the price check without running the endpoint.
 
@@ -201,9 +269,31 @@ var monid = MonidToolProvider.builder("replay")
         .build();
 ```
 
-The Playground's **Monid tools** sheet works this way. Its recordings, under `examples/src/main/resources/dev/openuifx/examples/monid/`, came from the live API: two discover queries, the inspections of `crawl4ai /google/maps-reviews` and `crawl4ai /google/maps-places`, one run of each ($0.00014 and $0.00013), and the wallet. Reviewer names were replaced and account fields removed. The replay answers every run of those two endpoints with the recorded result, and the wallet falls by what the session spends.
+For a set of recorded endpoints, `MonidReplay.recordings` builds the resolver. It answers inspect and run for each recording, and answers a search with the recorded endpoints that share a word with it:
 
-The sheet opens with the search done and the reviews endpoint filled in. Press Run to get the rows and a receipt. Below the panel, the OpenUI program above runs both endpoints through `Query("monid_run")`. The sidebar shows the wallet, the session's spend and a receipt for each run.
+```java
+var replay = MonidReplay.recordings(List.of(
+        new MonidReplay.Recording("crawl4ai", "/open-meteo/forecast", inspectJson, runJson)),
+        (method, path, body) -> null);   // everything else: 404
+```
+
+The Playground's **Monid tools** sheet works this way. Its recordings, under `examples/src/main/resources/dev/openuifx/examples/monid/` and listed in `replay.json`, came from the live API. There is an inspection and one run of each of nine read-only endpoints:
+
+| Endpoint | Recorded input | Billed |
+| --- | --- | --- |
+| `crawl4ai /google/maps-places` | coffee near Sydney NSW, 8 places | $0.00013 |
+| `crawl4ai /google/maps-reviews` | 5 reviews of the Sydney Opera House | $0.00014 |
+| `litescrape /google/search` | "javafx charts library" | $0.00015 |
+| `crawl4ai /google/news` | JavaFX headlines | $0.00012 |
+| `litescrape /hackernews/stories` | the front page | $0.00015 |
+| `crawl4ai /open-meteo/forecast` | Sydney, 7 days | $0.00095 |
+| `crawl4ai /coingecko/markets` | the 8 largest coins | $0.00099 |
+| `keenable /v1/fetch` | openjdk.org/projects/openjfx as Markdown | $0.001 |
+| `litescrape /google/gemini` | the morning briefing prompt | $0.00015 |
+
+Rows were trimmed to eight or fewer, reviewer names were replaced, and account fields such as `tenantId` were removed. There are also two discover replies for Google Maps searches and the wallet. Each endpoint answers every run with its recorded result, whatever the input, and the wallet falls by what the session spends.
+
+The sheet opens with the search done and the reviews endpoint filled in. Press Run to get the rows and a receipt. Search for *weather*, *hacker news*, *crypto*, *news*, *search*, *fetch* or *gemini* to find the others; each form starts with the input its run was recorded with. Below the panel, four buttons pick the OpenUI program: **Places and reviews**, **Morning briefing**, **Research desk**, and **Written by Gemini**, which asks Gemini through Monid for the briefing and renders its reply. The sidebar shows the wallet, the session's spend and a receipt for each run.
 
 ## Playground modes
 
@@ -218,7 +308,19 @@ OPENAI_MODEL="gpt-4o-mini" \
 ./gradlew :examples:run
 ```
 
-**Monid tools** then calls the live API. In **Live** (`⌘3` / `Ctrl+3`), a `[ MONID ]` tag shows in the toolbar, every streamed view gets the provider, and the prompt snippet goes into the system prompt. Each run a view makes adds a receipt line to the session log. Ask for *"Coffee places in Melbourne with ratings and a chart of review counts"*, or *"Find an endpoint for Google Maps reviews and show its price"*.
+**Monid tools** then calls the live API. In **Live** (`⌘3` / `Ctrl+3`), a `[ MONID ]` tag shows in the toolbar, every streamed view gets the provider, and the prompt snippet goes into the system prompt. Each run a view makes adds a receipt line to the session log.
+
+With `MONID_API_KEY` alone, Live mode writes views with Gemini through Monid. **Settings** switches between **OpenAI-compatible** and **Gemini via Monid**. The log shows the price check before the call, a line when the reply arrives with its length and time, and a receipt for the call and for every run the view makes:
+
+```text
+TOOL  /  model litescrape /google/gemini · $0.00015 exact · waiting for the whole reply
+TOOL  /  model reply · 2,042 characters, whole, after 19.1 s · prompt 31,159 of 32,000 characters, without its examples and cards sections
+RECEIPT  /  litescrape /google/gemini  /  billed $0.00015  /  estimated $0.00015  /  19.1 s  /  run 01MA5M1V
+```
+
+```sh
+MONID_API_KEY="your-monid-key" ./gradlew :examples:run
+``` Ask for *"Coffee places in Melbourne with ratings and a chart of review counts"*, or *"Find an endpoint for Google Maps reviews and show its price"*.
 
 ## Live mode: the model calls the tools
 
@@ -236,9 +338,50 @@ Several calls in one reply run at once. After four rounds of calls the model is 
 
 The tools work in any app. `MonidChatTools.toolsJson()` is the `tools` array, and `new MonidChatTools(monid).call(name, argumentsJson)` runs one call and gives its result for the `tool` message and its log line. The Playground's loop is `OpenAICompatibleSseClient.streamCompletion` with a `Tools` argument.
 
+## One key for the model and the data
+
+`MonidModel` reaches a text model through Monid, so an app needs no model key of its own. It uses `litescrape /google/gemini`, which returns a completed reply from Gemini for $0.00015 a call. We chose it from Monid's catalogue on price, speed and fit:
+
+| Endpoint | Price | Typical time | Why not |
+| --- | --- | --- | --- |
+| `litescrape /google/gemini` | $0.00015 per call, exact | 13 to 31 s in our runs | Chosen. One prompt of up to 32,000 characters. |
+| `dataforseo /ai/chatgpt-response`, `/ai/claude-response`, `/ai/gemini-response` | $0.0006 plus token cost | 3 to 5 s | Rejected a 41,000-character `system_message` (`Invalid Field`); answers are capped at 1,024 tokens. |
+| `mrscraper /gemini/ask` | $0.001 per call | 14 s | Seven times the price for the same consumer Gemini. |
+| `serpapi /google/gemini` | $0.015 per call | | A hundred times the price. |
+
+```java
+var monid = MonidToolProvider.builder(apiKey).timeout(Duration.ofSeconds(90)).build();
+var model = new MonidModel(monid);
+var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+view.setToolProvider(monid);
+
+model.ask(MonidModel.systemPrompt(), null, "Coffee places in Sydney with a chart of review counts")
+     .thenAccept(reply -> Platform.runLater(() -> {
+         view.push(reply.text());
+         view.finish();
+     }));
+```
+
+Each call goes through `MonidToolProvider.run`, so it is priced before it is sent, counts against the session budget and leaves a receipt. `model.quote()` gives the price check alone. Give the provider a request timeout of 90 seconds: Gemini can take up to 50 seconds to answer, and Monid holds the request open until it does.
+
+The Live system prompt and the Monid snippet together are about 42,000 characters, more than the endpoint takes. `MonidModel.prompt` leaves out sections in a fixed order until the prompt fits: the worked examples, then the card blocks, then forms. Today it drops the first two and sends about 31,200 characters. A follow-up carries the previous program when it fits. The endpoint keeps no conversation, so a longer program is left out and the model starts afresh.
+
+The endpoint does not stream. The whole reply arrives at once, and the view renders it in one pass through the same parser a stream uses. The Playground says so on the log line for each reply.
+
+We tried it on four prompts through the real API, with the system prompt above. Each reply was a complete program, between 13 and 31 seconds, for $0.00015. Two calls sent at the same moment failed with a 503 from the scraper and were not billed; sent again one at a time, they worked.
+
+| Prompt | Result |
+| --- | --- |
+| Coffee places in Melbourne with ratings and a chart of review counts | A chart and a table bound to `Query("monid_run", crawl4ai /google/maps-places)`. No errors. |
+| Compare this week's top posts in r/java and r/kotlin with a chart of upvotes | Two `reddit_top` queries, a grouped chart and tabs with a table each. No errors. |
+| Create an engineering sprint dashboard with velocity bar chart, blockers callout, and status table | Metrics, a callout, a chart and a table with status tags. One error: `wrap` passed one place early, as `justify`. The renderer reports it and draws the rest. |
+| Morning briefing: the top Hacker News stories by score, the 7-day forecast for Sydney, and the top crypto coins by market cap | Three tabs bound to three endpoints from three providers. No errors. |
+
+The replies are under `examples/src/test/resources/dev/openuifx/examples/monid/`, and a test renders each one.
+
 ## Running tests
 
-Unit tests use recorded replies and no network. The panel tests run JavaFX under Monocle, so no window opens. The live tests run only when `MONID_API_KEY` is set. They search, inspect and read the wallet, which are free. One paid run, about $0.00014, also needs `MONID_LIVE_PAID=1`:
+Unit tests use recorded replies and no network. One test renders each Gemini reply above and checks its errors. The panel tests run JavaFX under Monocle, so no window opens. The live tests run only when `MONID_API_KEY` is set. They search, inspect and read the wallet, which are free. One paid run, about $0.00014, also needs `MONID_LIVE_PAID=1`:
 
 ```sh
 ./gradlew :openui-fx-monid:test
