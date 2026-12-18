@@ -2,6 +2,7 @@ package dev.openuifx.examples;
 
 import dev.openuifx.OpenUIView;
 import dev.openuifx.api.ToolProvider;
+import dev.openuifx.monid.MonidChatTools;
 import dev.openuifx.monid.MonidReceipt;
 import dev.openuifx.monid.MonidToolProvider;
 import javafx.scene.control.*;
@@ -26,6 +27,8 @@ final class LiveLog {
 
     private final Playground app;
     private final ToolProvider monidProvider;
+    /** The Monid tools the model may call before it answers, or null without a Monid provider. */
+    private final OpenAICompatibleSseClient.Tools chatTools;
     private final OpenAICompatibleSseClient client = new OpenAICompatibleSseClient();
     private final List<OpenAICompatibleSseClient.Message> history = new ArrayList<>();
     private final List<OpenUIView> views = new ArrayList<>();
@@ -61,7 +64,18 @@ final class LiveLog {
             monidBadge.setTooltip(new Tooltip("Monid live tools active · "
                     + String.join(", ", MonidToolProvider.supportedTools())));
         }
-        if (monidProvider instanceof MonidToolProvider monid) monid.addReceiptListener(this::receipt);
+        if (monidProvider instanceof MonidToolProvider monid) {
+            monid.addReceiptListener(this::receipt);
+            var tools = new MonidChatTools(monid);
+            this.chatTools = new OpenAICompatibleSseClient.Tools() {
+                @Override public String json() { return MonidChatTools.toolsJson(); }
+                @Override public CompletableFuture<OpenAICompatibleSseClient.ToolOutcome> call(String name, String arguments) {
+                    return tools.call(name, arguments).thenApply(r -> new OpenAICompatibleSseClient.ToolOutcome(r.content(), r.line(), r.ok()));
+                }
+            };
+        } else {
+            this.chatTools = null;
+        }
         this.clearBtn = button("Clear", "Clear the session log", () -> {
             cancel();
             views.clear();
@@ -265,8 +279,9 @@ final class LiveLog {
         view.setAssistantListener(this::followUp);
         var text = label(prompt, "log-prompt");
         text.setWrapText(true);
+        var output = label("OUTPUT  /  " + model.getText(), "micro", "muted");
         log.getChildren().addAll(label("%02d  /  %s".formatted(views.size(), origin), "micro", "signal"),
-                text, label("OUTPUT  /  " + model.getText(), "micro", "muted"), view);
+                text, output, view);
         app.plot().content.getChildren().setAll(log);
         app.plot().paper.setVvalue(1);
         updateButtons();
@@ -277,7 +292,12 @@ final class LiveLog {
         try {
             String extraPrompt = monidProvider != null ? MonidToolProvider.systemPromptSnippet() : "";
             request = client.streamCompletion(url, key.getText().strip(), model.getText().strip(), messages,
-                    extraPrompt,
+                    extraPrompt, chatTools,
+                    step -> {
+                        if (generation != token) return;
+                        status(statusText, statusDot, "CALLING TOOLS", "warn");
+                        step(output, step);
+                    },
                     delta -> {
                         if (generation != token) return;
                         raw.append(delta);
@@ -299,6 +319,16 @@ final class LiveLog {
         } catch (IllegalArgumentException ex) {
             finish("Check the endpoint and API key format in Settings.");
         }
+    }
+
+    /** A line above the output for each Monid call the model makes before it answers. */
+    private void step(Label output, OpenAICompatibleSseClient.ToolOutcome step) {
+        int at = log.getChildren().indexOf(output);
+        if (at < 0) return;
+        var line = label("TOOL  /  " + step.line(), "micro", step.ok() ? "muted" : "signal");
+        line.getStyleClass().add("receipt-line");
+        line.setWrapText(true);
+        log.getChildren().add(at, line);
     }
 
     /** A receipt line in the session log for each Monid run the streamed views make. */

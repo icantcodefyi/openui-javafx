@@ -20,6 +20,14 @@ final class MonidGeneric {
             "rows", "results", "items", "data", "records", "reviews", "places", "posts", "videos",
             "comments", "products", "jobs", "organic_results", "local_results");
     private static final Set<String> DOWN = Set.of("outage", "down", "offline", "disabled", "unavailable");
+    /** Words in an endpoint path that mean it changes something: sends, writes, buys or deletes. */
+    private static final Set<String> WRITE_WORDS = Set.of(
+            "send", "delete", "remove", "purchase", "buy", "checkout", "pay", "charge", "refund", "transfer",
+            "publish", "create", "update", "write", "put", "cancel", "reply", "upload", "mint", "tweet",
+            "subscribe", "unsubscribe", "invite", "edit", "modify");
+    /** Category or side-effect labels that mean the same. "post" counts here, but not in a path, where it is usually a noun. */
+    private static final Set<String> WRITE_LABELS = Set.of(
+            "send", "post", "purchase", "delete", "write", "payment", "payments", "side-effect", "side-effects", "mutating");
 
     private MonidGeneric() {}
 
@@ -27,16 +35,15 @@ final class MonidGeneric {
      * Discover results as rows. Drops endpoints marked down or not read-only, and endpoints whose
      * cheapest call costs more than {@code maxCost}; {@code hidden} counts them.
      */
-    static Map<String, Object> discover(Map<String, Object> reply, String query, double maxCost) {
+    static Map<String, Object> discover(Map<String, Object> reply, String query, double maxCost, boolean allowSideEffects) {
         List<Map<String, Object>> rows = new ArrayList<>();
         int hidden = 0;
         for (Object entry : list(reply.get("results"))) {
             Map<String, Object> r = map(entry);
             Map<String, Object> metrics = map(r.get("metrics"));
             String status = text(metrics.get("status")).toLowerCase(Locale.ROOT);
-            Object readonly = r.containsKey("readonly") ? r.get("readonly") : r.get("readOnly");
             Object price = r.get("price");
-            if (DOWN.contains(status) || Boolean.FALSE.equals(readonly) || MonidPricing.cheapestUsd(price) > maxCost) {
+            if (DOWN.contains(status) || (!allowSideEffects && sideEffect(r) != null) || MonidPricing.cheapestUsd(price) > maxCost) {
                 hidden++;
                 continue;
             }
@@ -97,6 +104,10 @@ final class MonidGeneric {
         result.put("priceType", text(map(price).get("type")));
         result.put("priceNotes", String.join(" ", list(map(price).get("notes")).stream().map(String::valueOf).toList()));
         result.put("docUrl", text(reply.get("docUrl")));
+        result.put("method", text(reply.get("method")));
+        String effect = sideEffect(reply);
+        result.put("readOnly", effect == null);
+        result.put("sideEffect", effect == null ? "" : effect);
         Long p50 = p50(map(reply.get("metrics")));
         if (p50 != null) result.put("p50Ms", p50);
         result.put("count", fields.size());
@@ -107,14 +118,55 @@ final class MonidGeneric {
         return Collections.unmodifiableMap(result);
     }
 
-    /** The defaults the schema gives for body fields, used to bound per-result prices. */
+    /** The defaults the schema gives for query and body fields, used to bound per-result prices. A body default wins. */
     static Map<String, Object> defaults(Map<String, Object> inspection) {
         Map<String, Object> defaults = new LinkedHashMap<>();
-        for (Object f : list(inspection.get("fields"))) {
-            Map<String, Object> field = map(f);
-            if ("body".equals(field.get("in")) && field.containsKey("default")) defaults.put(text(field.get("name")), field.get("default"));
+        for (String location : List.of("queryParams", "body")) {
+            for (Object f : list(inspection.get("fields"))) {
+                Map<String, Object> field = map(f);
+                if (location.equals(field.get("in")) && field.containsKey("default")) defaults.put(text(field.get("name")), field.get("default"));
+            }
         }
         return defaults;
+    }
+
+    /**
+     * The fields a price depends on, from a run input shaped as {@code body}, {@code queryParams}
+     * and {@code pathParams}: the query parameters, then the body, which wins on a clash.
+     */
+    static Map<String, Object> priced(Map<String, Object> input) {
+        Map<String, Object> fields = new LinkedHashMap<>(map(input.get("queryParams")));
+        fields.putAll(map(input.get("body")));
+        return fields;
+    }
+
+    /**
+     * Why an endpoint may change something rather than only read, or {@code null} when nothing says
+     * so. Monid's replies carry no read-only flag today, so this reads every sign there is: a
+     * {@code readOnly: false} or {@code sideEffects} field if one appears, a {@code DELETE},
+     * {@code PUT} or {@code PATCH} method, a category or tag such as {@code payments}, and a verb
+     * such as {@code send} or {@code create} in the endpoint path.
+     */
+    static String sideEffect(Map<String, Object> entry) {
+        Object readonly = entry.containsKey("readonly") ? entry.get("readonly") : entry.get("readOnly");
+        if (Boolean.FALSE.equals(readonly) || "false".equals(readonly)) return "marked not read-only";
+        Object effects = entry.containsKey("sideEffects") ? entry.get("sideEffects") : entry.get("side_effects");
+        if (Boolean.TRUE.equals(effects)) return "marked with side effects";
+        if (effects instanceof List<?> l && !l.isEmpty()) return "side effects: " + String.join(", ", l.stream().map(String::valueOf).toList());
+        if (effects instanceof String s && !s.isBlank() && !s.equalsIgnoreCase("none") && !s.equalsIgnoreCase("false")) return "side effects: " + s;
+        String method = text(entry.get("method")).toUpperCase(Locale.ROOT);
+        if (Set.of("DELETE", "PUT", "PATCH").contains(method)) return "method " + method;
+        for (String key : List.of("categories", "tags", "category")) {
+            Object value = entry.get(key);
+            for (Object label : value instanceof List<?> l ? l : value == null ? List.of() : List.of(value)) {
+                String word = text(label).toLowerCase(Locale.ROOT);
+                if (WRITE_LABELS.contains(word)) return key.startsWith("tag") ? "tagged " + word : "category " + word;
+            }
+        }
+        for (String word : text(entry.get("endpoint")).toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+            if (WRITE_WORDS.contains(word)) return "the endpoint says " + word;
+        }
+        return null;
     }
 
     /** A completed run: the list in its output as flat rows, or the object as {@code item}. */

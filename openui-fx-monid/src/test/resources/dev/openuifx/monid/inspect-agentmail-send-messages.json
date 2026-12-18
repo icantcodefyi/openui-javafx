@@ -1,0 +1,81 @@
+{
+  "provider": "agentmail",
+  "providerName": "AgentMail",
+  "endpoint": "/send-messages",
+  "description": "Send an email from an inbox you own; returns the new message and thread ids.",
+  "summary": "Send an email from one of YOUR inboxes (pass its address as 'inboxId').",
+  "method": "POST",
+  "input": {
+    "body": {
+      "type": "object",
+      "properties": {
+        "inboxId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320,
+          "description": "The address of an inbox YOU OWN (from /create-inboxes or /list-inboxes)."
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ],
+          "description": "Recipient address or addresses."
+        },
+        "subject": {
+          "description": "Subject line.",
+          "type": "string",
+          "maxLength": 998
+        },
+        "text": {
+          "description": "Plain-text body. Provide text, html, or both.",
+          "type": "string",
+          "maxLength": 400000
+        }
+      },
+      "required": [
+        "inboxId",
+        "to"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "price": {
+    "type": "PER_RESULT",
+    "amount": {
+      "value": 0.001,
+      "currency": "USD"
+    },
+    "notes": [
+      "One email per recipient — billed per address across to/cc/bcc."
+    ]
+  },
+  "docUrl": "https://docs.agentmail.to/api-reference/inboxes/messages/send",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "agentic-email",
+    "agentmail"
+  ],
+  "metrics": {
+    "status": "stable",
+    "runTimeMs": {
+      "p50": 2780,
+      "p95": 3396
+    }
+  }
+}
