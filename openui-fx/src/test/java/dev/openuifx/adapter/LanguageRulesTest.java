@@ -115,6 +115,49 @@ class LanguageRulesTest {
         assertEquals(List.of("type-mismatch"), standalone.errors.stream().map(e -> e.get("code")).toList());
     }
 
+    // §2.1: Query and Mutation in a computed expression evaluate to null with no error, and an array
+    // inside one is computed too, so the null is kept and counted. lang-core 1.3.0 gives the same.
+    @Test void inlineQueryInAComputedArrayIsNullWithoutError() {
+        for (var c : List.of(
+                List.of("root = TextContent(\"\" + @Count([Query(\"x\", {}, {})]))", "1"),
+                List.of("root = TextContent(\"\" + @Count([Query(\"x\", {}, {}), 1]))", "2"),
+                List.of("root = TextContent(\"\" + @Count([Mutation(\"x\", {})]))", "1"),
+                List.of("root = TextContent(\"\" + (Query(\"x\", {}, {}) == null))", "true"))) {
+            var result = canonical(c.get(0));
+            assertEquals(c.get(1), text(result.root), c.get(0));
+            assertEquals(List.of(), result.errors, c.get(0));
+        }
+        // In a value position the same call reports inline-reserved and renders nothing.
+        var stack = canonical("root = Stack([Query(\"x\", {}, {})])");
+        assertEquals(List.of(), Fixtures.dict(props(stack.root)).get("children"));
+        assertEquals(List.of("inline-reserved"), stack.errors.stream().map(e -> e.get("code")).toList());
+    }
+
+    // §1.5 lets either case parse after @, and §3.4 names the built-ins in uppercase. lang-core 1.3.0
+    // matches built-in names exactly, so @count is an unknown function that evaluates to null.
+    @Test void builtinNamesAreCaseSensitive() {
+        var result = canonical("root = TextContent(\"\" + @count([1, 2]))");
+        assertEquals("", text(result.root));
+        assertEquals(List.of("unknown-function"), result.errors.stream().map(e -> e.get("code")).toList());
+        assertEquals("2", text(root("root = TextContent(\"\" + @Count([1, 2]))")));
+    }
+
+    // §3.4 rounds with JavaScript Math.round and leaves overflow unspecified. lang-core 1.3.0 scales by
+    // 10^decimals first, so 10^309 overflows to Infinity and Infinity / Infinity is NaN.
+    @Test void roundOverflowFollowsTheReference() {
+        for (var c : List.of(
+                List.of("@Round(1, 309)", "NaN"),
+                List.of("@Round(1e308, 2)", "Infinity"),
+                List.of("@Round(123.456, 308)", "Infinity"),
+                List.of("@Round(1.005, 2)", "1"),
+                List.of("@Round(-2.5)", "-2"),
+                List.of("@Round(1234.5678, -2)", "1200"))) {
+            var result = canonical("root = TextContent(\"\" + " + c.get(0) + ")");
+            assertEquals(c.get(1), text(result.root), c.get(0));
+            assertEquals(List.of(), result.errors, c.get(0));
+        }
+    }
+
     @Test void nestedEachShadowsOuterElement() {
         // §3.5: the inner loop variable should shadow the outer one, giving a, b, c.
         var stack = props(root("""
