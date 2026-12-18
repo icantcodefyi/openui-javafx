@@ -510,8 +510,13 @@ final class LanguageRules {
         if (node instanceof AstNode.Obj obj) {
             int index = obj.getKeys().indexOf("steps");
             if (index >= 0 && obj.getValues().get(index) instanceof AstNode.Arr steps
-                    && steps.getElements().stream().anyMatch(v -> v instanceof AstNode.Null || v instanceof AstNode.Str)) {
-                // A plain JSON recipe is inert data. Never promote an object containing calls or bindings.
+                    && !steps.getElements().stream().allMatch(LanguageRules::isStep)) {
+                // Kotlin 1.3.0 lowers every object with a steps array to an action plan and drops the
+                // steps it cannot run, so {steps: [{type: "cook"}]} in a table cell would lose its data.
+                // In TypeScript the object stays data until an action prop reads it. Keep a plain JSON
+                // object as data unless every step is a real step type, which an action prop, also
+                // through an expression such as $plan || @OpenUrl(u), must still read as a plan.
+                // Never promote an object containing calls or bindings.
                 var data = literal(obj);
                 if (data != null) {
                     changed = true;
@@ -536,6 +541,17 @@ final class LanguageRules {
         if (node instanceof AstNode.BinOp b) return new AstNode.BinOp(b.getOp(), visit(b.getLeft(), scope), visit(b.getRight(), scope), false);
         if (node instanceof AstNode.Ternary t) return new AstNode.Ternary(visit(t.getCond(), scope), visit(t.getThen(), scope), visit(t.getOtherwise(), scope), false);
         return node;
+    }
+
+    /** The step types lang-core's plans run, as {@code {type: ...}} objects. */
+    private static final Set<String> STEP_TYPES =
+            Set.of("continue_conversation", "open_url", "set", "reset", "run", "custom_action");
+
+    /** An object literal whose literal {@code type} is one of {@link #STEP_TYPES}. */
+    private static boolean isStep(AstNode node) {
+        if (!(node instanceof AstNode.Obj obj)) return false;
+        int type = obj.getKeys().indexOf("type");
+        return type >= 0 && obj.getValues().get(type) instanceof AstNode.Str name && STEP_TYPES.contains(name.getValue());
     }
 
     private static boolean isReserved(AstNode node) {

@@ -10,9 +10,13 @@ final class Values {
     static final OpenUIValue NIL = OpenUIValue.Companion.getNULL();
     static final OpenUIObject EMPTY = OpenUIObject.Companion.getEmpty();
 
-    /** An action plan and the frame whose {@link Safety} judged it. Equal plans compare equal across frames. */
+    /**
+     * An action plan and the frame whose {@link Safety} judged it. Equal plans compare equal across
+     * frames. It prints as the plan's JSON, as {@code getState()} shows it, never as this record.
+     */
     record Plan(OpenUIActionPlanValue value, Safety frame) implements ActionRef {
-        public String describe() { return value.toString(); }
+        public String describe() { return value.toJson(); }
+        @Override public String toString() { return describe(); }
         @Override public boolean equals(Object other) { return other instanceof Plan p && value.equals(p.value); }
         @Override public int hashCode() { return value.hashCode(); }
     }
@@ -41,7 +45,15 @@ final class Values {
                     && !(value instanceof Number n && (n.doubleValue() == 0 || Double.isNaN(n.doubleValue())));
         }
 
-        public String describe() { return "{type: " + type + "}"; }
+        /** The action object as JSON: its type, then the params it sends. */
+        public String describe() {
+            var object = new LinkedHashMap<String, Object>();
+            object.put("type", type);
+            object.put("params", params);
+            return Session.json(object);
+        }
+
+        @Override public String toString() { return describe(); }
     }
 
     static OpenUIValue of(Object value) { return OpenUIValue.Companion.from(value); }

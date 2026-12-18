@@ -18,7 +18,7 @@ class ProgramConformanceTest {
         return folders().map(dir -> dynamicTest(ROOT.relativize(dir).toString(), () -> run(dir)));
     }
 
-    private void run(Path dir) {
+    private void run(Path dir) throws Exception {
         if (Files.exists(dir.resolve("validation.json"))) {
             for (var row : rows(dict(json(dir, "validation.json")).get("cases"))) {
                 var rules = RuleValidationKt.parseStructuredRules(Values.of(row.get("rules")));
@@ -47,6 +47,44 @@ class ProgramConformanceTest {
             var serialized = actual.serialize();
             assertEquals(expected.get("root"), new Canonical(LIBRARY.parse(serialized)).root, serialized);
         }
+        checkView(dir, expected);
+    }
+
+    /**
+     * The same case through what an embedder reads: the view's unresolved references, errors and
+     * incomplete flag after the stream ends. The parser layer passing is not enough when the view
+     * reports something else.
+     */
+    private static void checkView(Path dir, Map<String, Object> expected) throws Exception {
+        FxHarness.fx(() -> {
+            var app = new FxHarness();
+            try {
+                if (Files.exists(dir.resolve("chunks.json"))) {
+                    for (String chunk : chunks(dir)) {
+                        app.view.push(chunk);
+                        app.view.flush();
+                    }
+                    app.view.finish();
+                    app.view.flush();
+                } else {
+                    app.load(source(dir));
+                }
+                if (Files.exists(dir.resolve("patch.oui"))) {
+                    app.view.applyPatch(text(dir, "patch.oui"));
+                    app.view.flush();
+                }
+                var unresolved = ((List<?>) expected.get("unresolved")).stream().map(String::valueOf).sorted().toList();
+                assertEquals(unresolved, app.view.getUnresolvedReferences(), "view unresolved");
+                assertEquals(expected.get("incomplete"), app.view.isIncomplete(), "view incomplete");
+                var errors = rows(expected.get("errors"));
+                var shown = app.view.getErrors().stream().map(Canonical::fields).toList();
+                assertEquals(errors.size(), shown.size(), () -> "view errors: expected " + errors + " got " + shown);
+                claim(errors, shown);
+                if (expected.containsKey("errorObjects")) claim(rows(expected.get("errorObjects")), shown);
+            } finally {
+                app.close();
+            }
+        });
     }
 
     static void check(Map<String, Object> expected, String source, Canonical actual) {

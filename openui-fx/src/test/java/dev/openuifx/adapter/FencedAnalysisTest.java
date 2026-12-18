@@ -33,10 +33,10 @@ class FencedAnalysisTest {
         fx(() -> {
             var view = view(FENCE + "openui\nroot = Stack([a])\na = Stack([b])\nb = Stack([a])\n" + FENCE + "\n"
                     + FENCE + "openui-js\na = 1\n" + FENCE);
-            assertEquals(List.of(), view.getUnresolvedReferences());
+            // §2.3: the reference that closes the cycle is unresolved and is no error.
+            assertEquals(List.of("a"), view.getUnresolvedReferences());
             assertEquals(List.of("a", "b"), view.getCyclicReferences());
-            assertTrue(view.getErrors().stream().anyMatch(e -> e.getMessage().equals("Reference cycle: a → b → a")),
-                    view.getErrors()::toString);
+            assertEquals(List.of(), view.getErrors());
         });
     }
 

@@ -29,14 +29,17 @@ final class Canonical {
         root = summarize(tree);
     }
 
-    private void error(OpenUIError error) {
+    private void error(OpenUIError error) { errors.add(fields(error)); }
+
+    /** The structural fields of an error object (language.md §8.3) that fixtures compare. */
+    static Map<String, Object> fields(OpenUIError error) {
         var fields = new HashMap<String, Object>();
         fields.put("source", error.getSource().getWire());
         fields.put("code", error.getCode().getWire());
         fields.put("statementId", error.getStatementId());
         fields.put("component", error.getComponent());
         fields.put("path", error.getPath());
-        errors.add(fields);
+        return fields;
     }
 
     Object summarize(OpenUIValue value) {

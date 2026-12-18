@@ -747,11 +747,11 @@ public final class ComponentSupport {
     }
 
     /**
-     * Prints a value the model wrote as JavaScript's {@code String(value)} does: {@code 2024}
-     * prints {@code "2024"} and {@code 0.125} prints {@code "0.125"}, in any default locale.
-     * Values other than numbers print as {@link String#valueOf(Object)} does.
+     * Prints a value the model wrote as {@link OpenUIValues#text} does: {@code 2024} prints
+     * {@code "2024"} and {@code 0.125} prints {@code "0.125"} in any default locale, a list or
+     * map prints as JSON, an action as its JSON and a component as its name.
      */
     public static String jsText(Object value) {
-        return value instanceof Number ? OpenUIValues.text(value) : String.valueOf(value);
+        return value instanceof String text ? text : OpenUIValues.text(value);
     }
 }

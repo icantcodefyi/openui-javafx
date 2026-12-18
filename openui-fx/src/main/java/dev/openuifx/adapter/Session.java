@@ -27,7 +27,6 @@ public final class Session {
     private long epoch;
     private List<String> unresolved = List.of();
     private List<String> cyclic = List.of();
-    private List<OpenUIError> cycleErrors = List.of();
     private ParseResult parsed;
     // The result last rendered and what that render found unfinished. Actions are judged
     // against them, so text that has not been rendered yet cannot run anything.
@@ -48,6 +47,8 @@ public final class Session {
     private OpenUIObject declarations;
     private boolean edited;
     private boolean rendering;
+    // The root the last frame returned. A frame that fails as a whole keeps it on screen.
+    private Node shown;
     StreamingEdits edits;
     Store store;
     Theme theme = Themes.LIGHT;
@@ -73,6 +74,7 @@ public final class Session {
         program = new Program(library);
         program.settled(!showUnsettled);
         reconciler = new Reconciler(this, registry);
+        shown = null;
     }
 
     public void push(String delta) {
@@ -204,13 +206,64 @@ public final class Session {
     public ParseResult result() { return program.result(); }
     void changed() { invalidate.run(); }
 
-    EvaluationContext context() {
+    EvaluationContext context() { return context(errors); }
+
+    /**
+     * For evaluation a user action starts outside a frame, such as a {@code @Set} value or a
+     * mutation's arguments. Its errors outlive the next render, which rebuilds {@code errors},
+     * and are reported with the other action diagnostics (§3.6, §8.2).
+     */
+    EvaluationContext actionContext() { return context(actionErrors); }
+
+    private EvaluationContext context(List<OpenUIError> sink) {
         return new EvaluationContext(store.getSnapshot(), tools.data, tools.mutations,
-                error -> { errors.add(error); return Unit.INSTANCE; }, null);
+                error -> {
+                    if (!sink.contains(error)) sink.add(error);
+                    return Unit.INSTANCE;
+                }, null);
     }
 
+    /**
+     * Renders the current program. Generated content never makes this throw (§10): a failure
+     * that escapes every narrower recovery is reported as a {@code runtime-error}, and the last
+     * frame's tree stays on screen, as for a component renderer that throws (§8.2).
+     */
     public Node render() {
+        try {
+            shown = frame();
+        } catch (RuntimeException | StackOverflowError failure) {
+            errors.add(internalError("Rendering failed", failure));
+        }
+        return shown;
+    }
+
+    /**
+     * Runs a queued host command, such as {@code push} or {@code setText}, so that a failure in
+     * it is reported as a {@code runtime-error} until the message ends instead of escaping the
+     * frame. Later commands and the render still run.
+     */
+    public void apply(Runnable command) {
+        try {
+            command.run();
+        } catch (RuntimeException | StackOverflowError failure) {
+            actionErrors.add(internalError("Reading the program failed", failure));
+        }
+    }
+
+    private static OpenUIError internalError(String what, Throwable failure) {
+        String reason = failure.getMessage() == null ? failure.getClass().getSimpleName()
+                : failure.getClass().getSimpleName() + ": " + failure.getMessage();
+        return new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
+                what + ": " + reason, null, null, null, null,
+                "The view kept what it last showed. This is a renderer bug: report the program that caused it.", null);
+    }
+
+    /** Test hook: runs at the start of every frame, so tests can make one fail. */
+    static volatile Runnable frameProbe;
+
+    private Node frame() {
         errors.clear();
+        if (frameProbe != null) frameProbe.run();
         var result = result();
         rendered = result;
         frame = Safety.NONE;
@@ -241,7 +294,6 @@ public final class Session {
         frame = program.trackTruncation(element, context);
         placedUnknown = unknownSlots.place(element, result, program.shown(), frame);
         references(result.getMeta().getUnresolved());
-        errors.addAll(cycleErrors);
         content = Content.shows(element, library, store);
         if (!streaming()) tools.sync();
         errors.addAll(tools.errors.values());
@@ -290,29 +342,19 @@ public final class Session {
     }
 
     /**
-     * The parser reports a name that closes a reference cycle as unresolved, although it is
-     * defined. Once the text is complete, report such names as a cycle instead. While streaming,
-     * a name may still be defined later, so every reported name stays unresolved until the end.
+     * §2.3: a reference that closes a cycle is unresolved at that point. It goes into the
+     * parse metadata, not the error list, so {@code unresolved} is exactly what the parser
+     * reports, and fixture {@code evaluation/003-ref-cycle} expects. Once the text is complete,
+     * {@code cyclic} also names every statement on such a cycle, as an additional view. While
+     * streaming a name may still be defined later, so nothing is classified until the end.
      */
     private void references(List<String> reported) {
+        unresolved = reported.stream().sorted().toList();
         cyclic = List.of();
-        cycleErrors = List.of();
-        if (reported.isEmpty() || streaming()) {
-            unresolved = reported.stream().sorted().toList();
-            return;
-        }
+        if (reported.isEmpty() || streaming()) return;
         var members = new TreeSet<String>();
-        var problems = new ArrayList<OpenUIError>();
-        for (var cycle : definitions().cycles(reported)) {
-            members.addAll(cycle);
-            problems.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
-                    "Reference cycle: " + String.join(" → ", cycle), cycle.get(0), null, null, null,
-                    "Each of these statements needs itself to resolve, so the reference that closes the cycle"
-                            + " resolves to nothing. Break the cycle.", null));
-        }
-        unresolved = reported.stream().filter(name -> !members.contains(name)).sorted().toList();
+        for (var cycle : definitions().cycles(reported)) members.addAll(cycle);
         cyclic = List.copyOf(members);
-        cycleErrors = List.copyOf(problems);
     }
 
     /** Statements of the current text, read once per parse. */
@@ -506,7 +548,9 @@ public final class Session {
                 return;
             }
             if (step instanceof ActionStep.SetState set) {
-                write(set.getTarget(), result().evaluate(set.getValueAst(), context()), false);
+                int before = actionErrors.size();
+                write(set.getTarget(), result().evaluate(set.getValueAst(), actionContext()), false);
+                if (actionErrors.size() != before) changed();
             } else if (step instanceof ActionStep.Reset reset) {
                 for (String name : reset.getTargets())
                     write(name, Objects.requireNonNullElse(result().getStateDeclarations().get(name), NIL), true);

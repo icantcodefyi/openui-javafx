@@ -285,7 +285,8 @@ public final class OpenUIView extends VBox {
             work = List.copyOf(commands);
             commands.clear();
         }
-        work.forEach(Runnable::run);
+        // Generated content never makes flush throw (§10): the session reports what fails.
+        work.forEach(session::apply);
         Node root = session.render();
         boolean edited = session.takeEdit();
         var problems = Diagnostics.readable(library, session.errors());
@@ -413,10 +414,11 @@ public final class OpenUIView extends VBox {
      */
     public ReadOnlyListProperty<OpenUIError> errorsProperty() { return errors.getReadOnlyProperty(); }
     /**
-     * Sorted names the program references but never defines, such as {@code missing} in
-     * {@code root = Stack([missing])}. A defined name that cannot resolve because it reaches
-     * itself is listed in {@link #getCyclicReferences()} instead. While streaming this includes
-     * forward references to statements that have not arrived yet, and names in a cycle.
+     * Sorted names that are unresolved where the program uses them (§2.3): names it never
+     * defines, such as {@code missing} in {@code root = Stack([missing])}, and a reference that
+     * closes a cycle, such as {@code a} in {@code root = Stack([a])}, {@code a = Card([b])} and
+     * {@code b = Card([a])}. While streaming this includes forward references to statements
+     * that have not arrived yet. {@link #getCyclicReferences()} tells the two kinds apart.
      *
      * @return a read-only sorted list
      */
@@ -429,10 +431,10 @@ public final class OpenUIView extends VBox {
      */
     public ReadOnlyListProperty<String> unresolvedReferencesProperty() { return unresolved.getReadOnlyProperty(); }
     /**
-     * Sorted names that are defined but cannot resolve because they reach themselves, such as
-     * {@code a} and {@code b} in {@code a = Stack([b])} and {@code b = Stack([a])}. Each cycle
-     * also appears in {@link #getErrors()} as a {@code RuntimeError} that lists its path, e.g.
-     * {@code Reference cycle: a → b → a}. Empty while streaming.
+     * Sorted names of the statements on a reference cycle, such as {@code a} and {@code b} in
+     * {@code a = Stack([b])} and {@code b = Stack([a])}. This is an additional view: the name
+     * whose reference closes the cycle is also in {@link #getUnresolvedReferences()}, and, as
+     * §2.3 says, a cycle adds nothing to {@link #getErrors()}. Empty while streaming.
      *
      * @return a read-only sorted list
      */

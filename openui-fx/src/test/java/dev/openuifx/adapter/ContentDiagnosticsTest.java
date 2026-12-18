@@ -18,44 +18,47 @@ class ContentDiagnosticsTest {
     @Test void unusableRepliesHaveNoContentAndNameTheirReferences() throws Exception {
         fx(() -> {
             expect("root = Stack([missing])", List.of("missing"), false);
-            expect("root = Stack([root])", List.of(), false);
+            expect("root = Stack([root])", List.of("root"), false);
             expect("garbage", List.of(), false);
             expect("root = Stack([Card(\"Fares\", [b, a])])", List.of("a", "b"), true);
         });
     }
 
-    @Test void definedNamesInACycleAreReportedAsCycleNotUnresolved() throws Exception {
+    // §2.3: a reference that closes a cycle is unresolved at that point, in the parse metadata and not
+    // the error list (fixture evaluation/003-ref-cycle). getCyclicReferences() names the whole cycle.
+    @Test void aReferenceThatClosesACycleIsUnresolvedAndNotAnError() throws Exception {
         fx(() -> {
+            app.load("""
+                    root = Stack([a])
+                    a = Card("A", [b])
+                    b = Card("B", [a])
+                    """);
+            assertEquals(List.of("a"), app.view.getUnresolvedReferences());
+            assertEquals(List.of(), app.view.getErrors());
+            assertEquals(List.of("a", "b"), app.view.getCyclicReferences());
+
             app.load("""
                     root = Stack([a, missing])
                     a = Stack([b])
                     b = Stack([a])
                     """);
-            assertEquals(List.of("missing"), app.view.getUnresolvedReferences(), "a is defined");
-            assertEquals(List.of("a", "b"), app.view.getCyclicReferences());
-            var cycles = app.view.getErrors().stream()
-                    .filter(e -> e.getMessage().startsWith("Reference cycle")).toList();
-            assertEquals(1, cycles.size(), app.view.getErrors()::toString);
-            assertEquals("Reference cycle: a → b → a", cycles.get(0).getMessage());
-            assertEquals(OpenUIErrorCode.RuntimeError, cycles.get(0).getCode());
-            assertEquals("a", cycles.get(0).getStatementId());
+            assertEquals(List.of("a", "missing"), app.view.getUnresolvedReferences());
+            assertEquals(List.of("a", "b"), app.view.getCyclicReferences(), "missing is on no cycle");
+            assertEquals(List.of(), app.view.getErrors());
 
             app.load("root = Stack([root])");
-            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of("root"), app.view.getUnresolvedReferences());
             assertEquals(List.of("root"), app.view.getCyclicReferences());
-            assertTrue(app.view.getErrors().stream().anyMatch(e -> e.getMessage().equals("Reference cycle: root → root")),
-                    app.view.getErrors()::toString);
+            assertEquals(List.of(), app.view.getErrors());
 
-            // §2.3: the reference that closes the cycle is left out of the computed array, so the count is 1.
-            // The cycle is still reported, as for a cycle that leaves nothing to render.
+            // The reference that closes the cycle is left out of the computed array, so the count is 1.
             app.load("root = Stack([t])\nt = Text(\"\" + @Count([root, 1]) + @Count([t, null]))");
             assertEquals("11", ((javafx.scene.control.Label) app.find("t")).getText());
-            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of("root", "t"), app.view.getUnresolvedReferences());
             assertEquals(List.of("root", "t"), app.view.getCyclicReferences());
-            assertEquals(List.of("Reference cycle: root → t → root"), app.view.getErrors().stream()
-                    .map(e -> e.getMessage()).filter(m -> m.startsWith("Reference cycle")).toList());
+            assertEquals(List.of(), app.view.getErrors());
 
-            // An orphan that lists root is not on the way from the entry, so it closes no cycle (§2.3).
+            // An orphan that lists root is not on the way from the entry, so it closes no cycle.
             app.load("root = Card([TextContent(\"steps\")])\nunused = [root, 1]\n");
             assertEquals(List.of(), app.view.getUnresolvedReferences());
             assertEquals(List.of(), app.view.getCyclicReferences());
@@ -63,9 +66,10 @@ class ContentDiagnosticsTest {
             // With no root statement the fallback entry closes a cycle on itself in the same way (§2.2).
             app.load("page = Stack([t])\nt = Text(\"\" + @Count([page, 1]))");
             assertEquals("1", ((javafx.scene.control.Label) app.find("t")).getText());
+            assertEquals(List.of("page", "t"), app.view.getUnresolvedReferences());
             assertEquals(List.of("page", "t"), app.view.getCyclicReferences());
-            assertEquals(List.of("Reference cycle: page → t → page"), app.view.getErrors().stream()
-                    .map(e -> e.getMessage()).filter(m -> m.startsWith("Reference cycle")).toList());
+            assertEquals(List.of(OpenUIErrorCode.NoRoot), app.view.getErrors().stream().map(e -> e.getCode()).toList(),
+                    "Only the fallback entry's warning");
 
             // Object keys, members and named calls are not references.
             app.load("""
@@ -78,11 +82,12 @@ class ContentDiagnosticsTest {
 
             app.load("root = Stack([Text(\"Hi\")])");
             assertTrue(app.view.getCyclicReferences().isEmpty());
+            assertTrue(app.view.getUnresolvedReferences().isEmpty());
             assertTrue(app.view.getErrors().isEmpty(), app.view.getErrors()::toString);
         });
     }
 
-    @Test void cyclesStayUnresolvedWhileStreaming() throws Exception {
+    @Test void cyclesAreClassifiedWhenTheStreamEnds() throws Exception {
         fx(() -> {
             app.view.push("root = Stack([a])\na = Stack([b])\nb = Stack([a])\n");
             app.view.flush();
@@ -91,8 +96,9 @@ class ContentDiagnosticsTest {
             assertEquals(List.of("a"), app.view.getUnresolvedReferences());
             app.view.finish();
             app.view.flush();
-            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of("a"), app.view.getUnresolvedReferences());
             assertEquals(List.of("a", "b"), app.view.getCyclicReferences());
+            assertEquals(List.of(), app.view.getErrors());
         });
     }
 

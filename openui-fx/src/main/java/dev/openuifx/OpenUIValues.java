@@ -3,6 +3,8 @@ package dev.openuifx;
 import com.openui.lang.OpenUIArray;
 import com.openui.lang.OpenUIObject;
 import com.openui.lang.OpenUIValue;
+import dev.openuifx.api.ActionRef;
+import dev.openuifx.api.UINode;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -112,9 +114,11 @@ public final class OpenUIValues {
      * it in any default locale: {@code 7.0} prints {@code "7"}, {@code 0.125} prints
      * {@code "0.125"} and {@code 1e21} prints {@code "1e+21"}. Strings are returned as given,
      * booleans print {@code "true"} or {@code "false"}, and {@code null} prints {@code "null"}.
-     * Lists and maps of JSON data print as JSON; other objects print with {@code toString()}.
+     * Lists and maps of JSON data print as JSON. An action, such as a {@code Button}'s, prints as
+     * the JSON {@link OpenUIView#getState()} gives it, as in {@code {"steps":[]}}, and a component
+     * prints its name. Other objects print with {@code toString()}.
      *
-     * @param value a value from state, tool arguments or action parameters
+     * @param value a value from state, tool arguments, action parameters or a component's props
      * @return the text
      */
     public static String text(Object value) {
@@ -123,11 +127,37 @@ public final class OpenUIValues {
         if (value instanceof Number n) return numberText(n.doubleValue());
         if (value instanceof Boolean b) return b.toString();
         if (value instanceof OpenUIValue v) return text(toJava(v));
+        if (value instanceof ActionRef action) return action.describe();
+        if (value instanceof UINode node) return node.type();
         try {
-            return of(value).toJson();
+            return of(json(value)).toJson();
         } catch (IllegalArgumentException notJson) {
             return value.toString();
         }
+    }
+
+    /** Lists and maps with any action or component in them replaced by its JSON or its name. */
+    private static Object json(Object value) {
+        if (value instanceof ActionRef action) {
+            String text = action.describe();
+            try {
+                return toJava(fromJson(text));
+            } catch (RuntimeException notJson) {
+                return text;
+            }
+        }
+        if (value instanceof UINode node) return node.type();
+        if (value instanceof Map<?, ?> map) {
+            var out = new LinkedHashMap<Object, Object>();
+            map.forEach((key, item) -> out.put(key, json(item)));
+            return out;
+        }
+        if (value instanceof java.util.Collection<?> list) {
+            var out = new ArrayList<Object>(list.size());
+            for (Object item : list) out.add(json(item));
+            return out;
+        }
+        return value;
     }
 
     /** 2<sup>53</sup>: every whole number up to it in magnitude has an exact {@code double}. */
