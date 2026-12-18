@@ -5,6 +5,7 @@ import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TextField;
 import org.junit.jupiter.api.Test;
@@ -105,6 +106,35 @@ class PatchStateTest {
             assertEquals("Paris", field.getText());
             assertEquals("Paris", ((Map<?, ?>) ((Map<?, ?>) view.getState().get("f")).get("city")).get("value"),
                     view.getState()::toString);
+        });
+    }
+
+    /** A redefined mutation has not run, and what the frame shows says so, as getQueryStatus() does. */
+    @Test void aRedefinedMutationShowsIdleOnScreen() throws Exception {
+        var view = fx(() -> {
+            var surface = view();
+            surface.setToolProvider((tool, args) -> java.util.concurrent.CompletableFuture.completedFuture("ok"));
+            surface.setText("""
+                    root = Card([state, save])
+                    state = TextContent(m.status)
+                    m = Mutation("save", {})
+                    save = Button("Save", Action([@Run(m)]))
+                    """);
+            surface.flush();
+            ((Button) surface.lookup(".button")).fire();
+            surface.flush();
+            return surface;
+        });
+        fx(view::flush);
+        fx(view::flush);
+        fx(() -> {
+            assertEquals("success", ((Map<?, ?>) view.getQueryStatus().get("m")).get("status"));
+            assertTrue(texts(view).contains("success"), texts(view)::toString);
+            view.applyPatch("m = Mutation(\"new\", {})");
+            view.flush();
+            assertEquals("idle", ((Map<?, ?>) view.getQueryStatus().get("m")).get("status"));
+            assertTrue(texts(view).contains("idle"), texts(view)::toString);
+            assertFalse(texts(view).contains("success"), texts(view)::toString);
         });
     }
 

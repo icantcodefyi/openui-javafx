@@ -297,6 +297,7 @@ public final class Session {
         }
         declarations = defaults;
         replaced = false;
+        if (!streaming()) tools.syncMutations();
         var context = context();
         var element = result.evaluateRoot(context);
         frame = program.trackTruncation(element, context);
