@@ -33,8 +33,33 @@ fun registerGeometryTest(name: String, monocle: Boolean) = tasks.register<Test>(
 registerGeometryTest("windowGeometryTest", true)
 registerGeometryTest("nativeWindowGeometryTest", false)
 
+// The timing tests read the clock, so a busy machine can fail them. They run here instead of in test.
+tasks.register<Test>("timingTest") {
+    group = "verification"
+    description = "Tests that bound wall-clock time. Run them on an otherwise idle machine."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("timing") }
+    useMonocle()
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<Test>("quickTest") {
+    group = "verification"
+    description = "Node identity and streaming form tests, for quickCheck"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { excludeTags("timing") }
+    filter {
+        includeTestsMatching("dev.openuifx.components.NodeIdentityTest")
+        includeTestsMatching("dev.openuifx.components.forms.StreamingFormTest")
+    }
+    useMonocle()
+    outputs.upToDateWhen { false }
+}
+
 tasks.test {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags("timing") }
     // GallerySweepTest and the docs check read the canonical examples from the examples module.
     inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples")).withPropertyName("galleryExamples")
     inputs.files(rootProject.file("docs/components.md")).withPropertyName("componentsDoc")

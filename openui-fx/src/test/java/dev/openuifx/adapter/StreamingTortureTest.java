@@ -874,18 +874,18 @@ class StreamingTortureTest {
             producer.start();
 
             // Concurrently flush on FX thread while background thread is pushing
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
             while (producer.isAlive() && System.nanoTime() < deadline) {
                 fx(view::flush);
                 Thread.sleep(1);
             }
-            producer.join(5_000);
+            producer.join(60_000);
             assertFalse(producer.isAlive(), "producer thread did not finish");
             assertNull(producerError.get(), () -> "producer threw: " + producerError.get());
 
             fx(view::flush);
-            assertTrue(sawStreaming.await(5, TimeUnit.SECONDS), "never observed streaming=true");
-            assertTrue(finished.await(5, TimeUnit.SECONDS), "never observed streaming=false after finish");
+            assertTrue(sawStreaming.await(60, TimeUnit.SECONDS), "never observed streaming=true");
+            assertTrue(finished.await(60, TimeUnit.SECONDS), "never observed streaming=false after finish");
             // Settle the Query tool completion after finish()
             fx(view::flush);
 

@@ -1,15 +1,8 @@
 # Custom components
 
-This guide adds a `Rating` component to the standard library. The model can write it, the view renders it as native buttons, and a test checks it. The code on this page is the [rating example](../examples/src/main/java/dev/openuifx/examples/rating/) in the repository, and a test keeps the two in sync.
+This guide adds a `Rating` component that the model can write and the view renders as a row of star buttons. You write three files: a schema, a renderer and a test. They are the [rating example](../examples/src/main/java/dev/openuifx/examples/rating/) in the repository, and a test keeps this page in sync with them.
 
-The finished component handles:
-
-- streaming, so the row is created once and patched as arguments arrive;
-- state, so a click writes to a bound `$variable` or to the enclosing form;
-- an action, so a click can run `@ToAssistant`, `@Set` or any other step;
-- theming, so the stars follow Paper, Graphite or a custom `Theme`.
-
-This is the program the model will write:
+The model will write this:
 
 ```openui
 root = Card([header, rating, summary])
@@ -19,20 +12,7 @@ summary = TextContent("Stars: " + $stars)
 $stars = 0
 ```
 
-## Two halves
-
-A component has two parts that share one name.
-
-| Part | Lives in | Used by |
-| --- | --- | --- |
-| A JSON Schema definition | `LibrarySpec` | The prompt, so the model knows the arguments, and the parser, so it accepts the call |
-| A renderer | `ComponentRegistry` | `OpenUIView`, to turn each evaluated call into a JavaFX node |
-
-If the schema is missing, the parser drops the call, the view shows nothing for it and `getErrors()` reports an `UnknownComponent` error. If the renderer is missing, the view shows a gray `Unsupported component` notice in place of the node. To show something for a name the library does not define, pass a function to `OpenUIView.setUnknownComponentRenderer`. It gets the component name and returns a node, which appears where the call was written, among its siblings, or `null` to show nothing. `OpenUIView::unknownComponentNotice` shows the gray notice, and `null` as the function drops the call again. The `UnknownComponent` error is reported either way.
-
-```java
-view.setUnknownComponentRenderer(name -> new Label(name + " is not available in this app"));
-```
+A component has two parts that share one name: a schema in a `LibrarySpec`, which tells the model and the parser about it, and a renderer in a `ComponentRegistry`, which turns each call into a JavaFX node. Without the schema the parser drops the call and reports an `UnknownComponent` error. Without the renderer the view shows a gray `Unsupported component` notice. [Host API details](host-api.md#components-the-library-does-not-define) explains both cases.
 
 ## 1. Describe the component
 
@@ -213,19 +193,16 @@ public final class RatingComponent implements FxComponent {
 }
 ```
 
-The reconciler calls `create` the first time a `Rating` appears, then `update` with the same node on every later frame where its inputs changed. Most of the rules for a good renderer follow from that.
+The view calls `create` the first time a `Rating` appears, then `update` with the same node on every later frame where its inputs changed. A good renderer follows from that:
 
-- **Patch, do not rebuild.** `update` changes text and styles on the existing buttons. It adds or removes stars only at the end of the row. A focused star keeps focus while the model writes the rest of the reply.
-- **Keep the latest props on the node.** Click handlers are installed once, in `create`. They read `props` and `ctx` from the node, so they always act on the current arguments.
-- **Read state through `ctx`.** `ctx.read(binding)` and `ctx.form().value(name)` record what the node depends on. When neither the arguments nor those values change, the reconciler skips the node entirely.
-- **Write state through `ctx`.** `ctx.write(binding, value)` updates the `$variable`, and dependent nodes such as the summary re-render on the next frame. `ctx.form().setValue` makes the value part of the form that `@ToAssistant` sends.
-- **Respect half-written input.** While streaming, `$st` may still grow into `$stars`. `ctx.isProvisional` says so, and the stars stay disabled until the name is complete. Check `ctx.isStreaming()` first, because `isProvisional` makes the node re-render every frame.
-- **Fetch only what has settled.** Before loading a URL from an argument, check `ctx.isSettled(url)`. It turns true while the reply is still streaming, once no later text can change the string, and the node is visited again while it is false. The built-in images use it.
-- **Run actions after the reply.** `ctx.dispatch(action)` runs the plan and attaches the enclosing form's state. The built-in buttons wait for `isStreaming()` to turn false, and so does this one.
-- **Use theme tokens.** `ctx.theme()` returns the view's `Theme`. Changing the theme re-renders every node, so `update` sees the new colors. Stylesheets can use the same tokens as lookups, such as `-fx-text-fill: -oui-accent`.
-- **Return `false` only when you cannot patch.** The reconciler then calls `create` again and swaps the node, which loses focus and selection.
+- Patch, don't rebuild. `update` changes text and styles on the existing buttons and adds or removes stars only at the end, so a focused star keeps focus while the reply streams. Return `false` only when you cannot patch: the view then builds a new node, which loses focus and selection.
+- Keep the latest props on the node. Click handlers are installed once and read `props` and `ctx` from the node, so they always act on the current arguments.
+- Read and write state through `ctx`. `ctx.read(binding)` and `ctx.form().value(name)` record what the node depends on, so the view can skip it when nothing changed. `ctx.write(binding, value)` updates the `$variable`, and `ctx.form().setValue` puts the value in the form that `@ToAssistant` sends.
+- Wait for half-written input. While streaming, `$st` may still grow into `$stars`. `ctx.isProvisional` says so, and the stars stay disabled until the name is complete. Check `ctx.isStreaming()` first, because `isProvisional` makes the node re-render every frame. In the same way, check `ctx.isSettled(url)` before loading a URL from an argument. It turns true, even mid-stream, once no later text can change the string.
+- Run actions after the reply. `ctx.dispatch(action)` runs the steps with the enclosing form's state. Built-in buttons wait for `isStreaming()` to turn false, and so does this one.
+- Use theme colors. `ctx.theme()` returns the view's `Theme`, and a theme change re-renders every node. Stylesheets can use the same colors as lookups, such as `-fx-text-fill: -oui-accent`.
 
-There is no dispose callback. The reconciler drops its reference to a node that leaves the tree. If a node starts a timer or listens to something outside itself, stop it when `node.sceneProperty()` becomes `null`.
+There is no dispose callback. If a node starts a timer or listens to something outside itself, stop it when `node.sceneProperty()` becomes `null`.
 
 ## 3. Test it
 
@@ -364,98 +341,25 @@ class RatingComponentTest {
 }
 ```
 
-The test runs on the JavaFX thread without showing a window. `flush()` applies queued chunks and renders at once, so each step can be checked. The first test streams the program seven characters at a time and checks that the row node is never replaced. The others check the provisional name, the state and action round trip, and the theme.
-
-To run the tests in your own project without a display, add Monocle as shown in [getting started](getting-started.md#4-test-without-a-window).
-
-## The FxComponent contract
-
-| Method | Called when | Return |
-| --- | --- | --- |
-| `create(node, ctx)` | A call appears with a new key, or the renderer changed. | A new JavaFX node. |
-| `update(existing, node, ctx)` | The key and type match and an input changed. | `true` after patching `existing` in place, `false` to have it recreated. The default returns `false`. |
-| `recreate(previous, node, ctx)` | `update` returned `false`. The old node is still attached. | A replacement node. The default calls `create`. |
-| `skipped(existing, node)` | Nothing the node depends on changed. | Nothing. Use it for counters in tests. |
-
-`UINode.key()` is the identity across frames. It combines the statement name and the position inside it, so `rating` keeps its key while later statements stream in. `RenderContext.render(child)` renders a nested `UINode` and must be used for every child, so that children are reused too.
-
-`props.children(name)` returns only the components in a slot. A container that draws a slot should use `props.content(name)` instead. When the slot's schema accepts data, as Stack's `children: any[]` does, it also returns each string, number and boolean as a node of type `UINode.TEXT` (`"#text"`) whose `text` property holds the value as JavaScript prints it, such as `42` or `true`. Nulls are left out and nested lists are flattened in order. `ctx.render` draws these nodes as wrapping labels with the style class `openui-primitive-text`. Register a renderer under `"#text"` to draw them differently. Component names are checked when the spec is built: `add` rejects the reserved names of §1.3, such as `Query`, `Action` or `Count`.
+The tests run on the JavaFX thread without a window, and `flush()` renders at once so each step can be checked. The first streams the program seven characters at a time and checks that the row is never replaced. The others check the half-written name, the state and action round trip, and the theme. To run them without a display in your own project, add Monocle as in [getting started](getting-started.md#4-test-without-a-window).
 
 ## Replace a built-in renderer
 
-Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so no prompt change is needed. See [Override a component](embedding.md#override-a-component).
+Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so the prompt does not change. See [override a component](embedding.md#override-a-component).
 
-## A minimal new component
+## A component that only displays
 
-For a new name, use `spec.extend().add("StatusReadout", definition, "Stack.children", "Card.children").build()` with an OpenUI component definition. The targets after the definition name the slots that may hold the component. Without targets, no slot accepts it. Use the extended spec for both `prompt()` and `library()`. The [embedding guide](embedding.md#generate-a-prompt-for-a-custom-library) shows a complete definition. This registry adds the matching renderer.
-
-```java
-import dev.openuifx.api.ComponentRegistry;
-import dev.openuifx.api.FxComponent;
-import dev.openuifx.api.RenderContext;
-import dev.openuifx.api.UINode;
-import dev.openuifx.components.StandardComponents;
-import java.util.Objects;
-import javafx.scene.Node;
-import javafx.scene.control.Label;
-
-final class StatusComponents {
-    static ComponentRegistry createRegistry() {
-        ComponentRegistry registry = StandardComponents.createRegistry();
-        registry.register("StatusReadout", new FxComponent() {
-            @Override
-            public Node create(UINode node, RenderContext ctx) {
-                Label label = new Label();
-                label.getStyleClass().add("openui-label");
-                update(label, node, ctx);
-                return label;
-            }
-
-            @Override
-            public boolean update(Node existing, UINode node, RenderContext ctx) {
-                if (!(existing instanceof Label label)) return false;
-                String text = node.props().string("label");
-                if (!Objects.equals(label.getText(), text)) label.setText(text);
-                return true;
-            }
-        });
-        return registry;
-    }
-}
-```
-
-`create` is the only method without a default, so a component that only displays its arguments can be a lambda:
+`create` is the only method without a default, so a component that only shows its arguments can be a lambda:
 
 ```java
 registry.register("Badge", (node, ctx) -> new Label(node.props().string("text")));
 ```
 
-The default `update` returns `false`, so the reconciler builds a new `Label` whenever the arguments change and skips the node when they don't. That is fine for a label. A component that takes input, holds focus or scrolls should implement `update` and patch its node, as `Rating` does.
+The default `update` returns `false`, so the view builds a new `Label` whenever the arguments change and skips the node when they don't. That is fine for a label. A component that takes input, holds focus or scrolls should patch its node in `update`, as `Rating` does.
 
-## Custom functions and actions
+## More
 
-A library can also declare functions the model calls in expressions, and action steps it hands back to the host. Declare them on the spec builder, then pass the function implementations to `spec.library(...)`. `OpenUIFunctionImpl` has one method, so a Java lambda is enough. `OpenUIValues` reads the JSON signatures and wraps the result, so Java code needs no Kotlin `Companion` calls:
-
-```java
-LibrarySpec spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
-        .function("Double", OpenUIValues.object("""
-                {"params": {"properties": {"n": {"type": "number"}}, "required": ["n"]},
-                 "returns": {"type": "number"}, "description": "Twice n"}"""))
-        .action("Notify", OpenUIValues.object("""
-                {"params": {"properties": {"msg": {"type": "string"}}, "required": ["msg"]},
-                 "description": "Shows a notice"}"""))
-        .build();
-Library library = spec.library(Map.of(
-        "Double", args -> OpenUIValues.of(args.get("n").numberOrNull() * 2)));
-OpenUIView view = new OpenUIView(library, StandardComponents.createRegistry());
-view.setActionHandler("Notify", params -> System.out.println(params.get("msg")));
-```
-
-Each builder method that takes an `OpenUIObject` also takes a plain `Map`, such as `.function("Double", Map.of("params", ..., "returns", Map.of("type", "number")))`. Function and action names start with an uppercase letter, as prompt.md §3.1 requires, and a component's required props come before its optional ones; `build()` throws otherwise.
-
-The model writes `@Double(21)` and `Button("Notify", @Notify("Saved"))`. The implementation gets its arguments keyed by param name, after defaults apply. It must be pure and synchronous, because the view may call it on every frame. `spec.library(...)` throws if a key names a function that the spec does not declare. A declared function with no implementation evaluates to null.
-
-Section 1.5 of the spec says built-ins and custom functions need the `@`. OpenUI/FX enforces it for library functions and actions too: `Double(21)` and `Notify("hi")` without the `@` are unresolved references named `Double` and `Notify`, and their arguments are lost. lang-core 1.3.0 enforces it only for built-ins and still runs both, so prompts should keep the `@` for either renderer. See [spec compatibility](spec-compatibility.md#adapter-corrections-matches-written-spec-reference-differs).
+[Host API details](host-api.md#the-fxcomponent-contract) has the full `FxComponent` contract, how slots pass plain values to containers, a minimal component with its own schema, and custom functions and actions the model can call.
 
 ## Checklist
 

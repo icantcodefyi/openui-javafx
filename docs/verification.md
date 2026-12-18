@@ -40,6 +40,14 @@ Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Co
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
+### Quick check
+
+`./gradlew quickCheck` takes 20 to 35 seconds on a warm build, depending on how busy the machine is, and always runs headless. It runs the Level 1 and Level 2 fixtures, the upstream comparison for every 8th program, the streaming, torture, policy and typing tests, the node identity and streaming form tests, the guide snippets and the rating example, then the smoke run. It prints the fixture counts, the sampled comparison and `SMOKE OK`. The full build runs all of these and the rest.
+
+### Tests that measure time
+
+Nearly every test in the build checks behaviour, so a busy machine slows it down without failing it. The test harnesses wait up to 60 seconds for the JavaFX thread. One check in the build reads the clock: the fuzzer counts a single flush over 2 s as a stall, and `-Pfuzz.stallMs` changes that limit. Four other checks bound wall-clock time: two shared-subtree frames under 5 s each, a 2,000-card first frame under 5 s and appends to a 5,000-item column under 250 ms at the 95th percentile. They carry the `timing` tag and run in `./gradlew timingTest`, not in `build`. CI runs them in a separate step. The tests they came from still run the same work and check its result, and a 120 s timeout catches exponential work.
+
 ## Conformance fixtures
 
 The [conformance fixtures](../openui-fx/src/test/resources/conformance/README.md) come from `spec/fixtures/1.0` at [revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). That revision holds the OpenUI Lang 1.1 spec. Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 checks interactions, state, host events and tools on a JavaFX stage. See the [compatibility matrix](spec-compatibility.md) and [parser notes](../openui-fx/README.md#compatibility-with-openui-lang-130).

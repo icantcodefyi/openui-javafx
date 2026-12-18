@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * quadratic. These tests check structure: only the window and a bounded measuring batch join the scene.
  */
 class LongCardListTest {
-    private static final int CARDS = 2000;
+    static final int CARDS = 2000;
 
     static String program(int items, String card) {
         var sb = new StringBuilder("root = Stack(@Each(items, \"it\", " + card + "))\nitems = [");
@@ -31,7 +31,7 @@ class LongCardListTest {
         return sb.append("]\n").toString();
     }
 
-    private static final String TEXT_CARD = "Card([CardHeader(it.t), TextContent(it.b)])";
+    static final String TEXT_CARD = "Card([CardHeader(it.t), TextContent(it.b)])";
 
     @Test void scrollPaneStylesOnlyTheWindowAndOneBatch() {
         FxTestSupport.runOnFxAndWait(() -> {
@@ -41,16 +41,12 @@ class LongCardListTest {
             new Scene(scroll, 960, 720);
             scroll.applyCss();
             scroll.layout();
-            long start = System.nanoTime();
             view.setText(program(CARDS, TEXT_CARD));
             view.flush();
             scroll.applyCss();
             scroll.layout();
-            long elapsed = System.nanoTime() - start;
             assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
-            // Slow shared runners only need to show this is not the old quadratic pass, which took
-            // seconds on a fast laptop. The counts below are what prove the windowing.
-            assertTrue(elapsed < 5_000_000_000L, "first frame took " + elapsed / 1_000_000 + " ms");
+            // The counts below prove the windowing. ViewportTimingTest bounds this frame in seconds.
 
             var stack = assertInstanceOf(ViewportVBox.class, view.lookup(".openui-stack"));
             assertEquals(CARDS, stack.getLogicalChildren().size());

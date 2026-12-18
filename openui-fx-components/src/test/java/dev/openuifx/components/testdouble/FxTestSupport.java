@@ -24,8 +24,8 @@ public final class FxTestSupport {
                     Platform.setImplicitExit(false);
                     latch.countDown();
                 });
-                if (!latch.await(10, TimeUnit.SECONDS)) {
-                    throw new IllegalStateException("JavaFX toolkit failed to start in 10s");
+                if (!latch.await(60, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("JavaFX toolkit failed to start in 60 s");
                 }
             } catch (IllegalStateException alreadyStarted) {
                 Platform.setImplicitExit(false);

@@ -22,7 +22,7 @@ public final class FxHarness implements AutoCloseable {
     public static <T> T fx(Callable<T> operation) throws Exception {
         var task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     public static void fx(Runnable operation) throws Exception {

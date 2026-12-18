@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UpstreamDiffTest {
     private static final int GENERATED = 82 * 3 + 6;
+    /** Compare every nth program. quickCheck sets 8; the build compares all of them. */
+    private static final int EVERY = Integer.getInteger("upstreamDiff.every", 1);
 
     @Test void everyPrefixAgainstLangCore() throws Exception {
         int compared = 0, equal = 0;
@@ -46,6 +48,10 @@ class UpstreamDiffTest {
                     int previous = 0;
                     int frames = ends == null ? source.length() : ends.size();
                     counts.merge(kind, frames, Integer::sum);
+                    if (index % EVERY != 0) {
+                        for (int frame = 0; frame < frames; frame++) assertNotNull(input.readLine());
+                        continue;
+                    }
                     for (int frame = 0; frame < frames; frame++) {
                         int end = ends == null ? frame + 1 : ((Number) ends.get(frame)).intValue();
                         if (kind.equals("random")) assertTrue(end > previous && end - previous <= 64);
@@ -93,6 +99,11 @@ class UpstreamDiffTest {
                 }
             }
             assertEquals(Map.of("prefix", 203470, "random", 26952, "finish", 60900), counts);
+            if (EVERY > 1) {
+                assertNull(input.readLine());
+                System.out.printf("Every %dth program: %d states compared with upstream lang-core, %d equal%n", EVERY, compared, equal);
+                return;
+            }
             assertEquals(Map.of("prefix", 1312, "random", 245, "finish", 164), omitted);
             assertNull(input.readLine());
         }

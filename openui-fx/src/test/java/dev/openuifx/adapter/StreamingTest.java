@@ -126,7 +126,7 @@ class StreamingTest {
                     for (int i = 0; i < input.length(); i++) app.view.push(input.substring(i, i + 1));
                 }).join();
             });
-            assertTrue(done.await(5, TimeUnit.SECONDS));
+            assertTrue(done.await(60, TimeUnit.SECONDS));
             fx(() -> {
                 assertEquals(1, app.frames);
                 assertEquals("Hello 👋", ((Label) app.find("title")).getText());

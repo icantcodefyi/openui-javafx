@@ -28,7 +28,7 @@ class ViewTest {
             });
             app.load("root = Stack([Text(q)])\nq = Query(\"tick\", {}, \"waiting\", 0.05)");
         });
-        assertEquals("tick", calls.poll(5, TimeUnit.SECONDS));
+        assertEquals("tick", calls.poll(60, TimeUnit.SECONDS));
         app.run(() -> {
             app.view.flush();
             if (remount) app.remount();
@@ -40,8 +40,8 @@ class ViewTest {
         });
         if (remove) assertNull(calls.poll(350, TimeUnit.MILLISECONDS));
         else {
-            assertEquals("tick", calls.poll(5, TimeUnit.SECONDS));
-            assertEquals("tick", calls.poll(5, TimeUnit.SECONDS));
+            assertEquals("tick", calls.poll(60, TimeUnit.SECONDS));
+            assertEquals("tick", calls.poll(60, TimeUnit.SECONDS));
         }
     }
 

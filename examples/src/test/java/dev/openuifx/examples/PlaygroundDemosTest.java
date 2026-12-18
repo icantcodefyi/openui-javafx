@@ -44,7 +44,7 @@ class PlaygroundDemosTest {
             CountDownLatch latch = new CountDownLatch(1);
             try {
                 Platform.startup(latch::countDown);
-                assertTrue(latch.await(10, TimeUnit.SECONDS));
+                assertTrue(latch.await(60, TimeUnit.SECONDS));
             } catch (IllegalStateException ignored) {}
         }
     }
@@ -58,7 +58,7 @@ class PlaygroundDemosTest {
             finally { latch.countDown(); }
         });
         try {
-            assertTrue(latch.await(15, TimeUnit.SECONDS), "FX task timed out");
+            assertTrue(latch.await(60, TimeUnit.SECONDS), "FX task timed out");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             fail(e);
@@ -287,9 +287,9 @@ class PlaygroundDemosTest {
                 ((TextField) s.lookup(".prompt")).setText("Show the next step");
                 send.fire();
             });
-            assertNotNull(done.poll(5, TimeUnit.SECONDS));
+            assertNotNull(done.poll(60, TimeUnit.SECONDS));
             onFx(() -> click(scene.get(), "Next"));
-            assertNotNull(done.poll(5, TimeUnit.SECONDS));
+            assertNotNull(done.poll(60, TimeUnit.SECONDS));
             assertEquals(2, requests.size());
             assertTrue(requests.get(1).contains("More detail"));
             assertTrue(requests.get(1).contains("Show the next step"));
@@ -301,7 +301,7 @@ class PlaygroundDemosTest {
                         .anyMatch(l -> l.getText().contains("@ToAssistant")));
                 click(scene.get(), "Next");
             });
-            assertNotNull(done.poll(5, TimeUnit.SECONDS));
+            assertNotNull(done.poll(60, TimeUnit.SECONDS));
             onFx(() -> {
                 Label error = (Label) scene.get().lookup(".error");
                 assertTrue(error.getText().contains("401"));
@@ -456,7 +456,7 @@ class PlaygroundDemosTest {
                 ((TextField) s.lookup(".prompt")).setText("Show top r/java posts");
                 send.fire();
             });
-            assertNotNull(done.poll(5, TimeUnit.SECONDS));
+            assertNotNull(done.poll(60, TimeUnit.SECONDS));
             assertEquals(1, requests.size());
             assertTrue(requests.get(0).contains("reddit_top"), "System prompt should include Monid tools");
             assertTrue(requests.get(0).contains("youtube_search"), "System prompt should include youtube_search");

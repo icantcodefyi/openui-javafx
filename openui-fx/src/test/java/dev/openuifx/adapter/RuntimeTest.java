@@ -115,7 +115,7 @@ class RuntimeTest {
             });
             app.load("root = Stack([Text(q)])\nq = Query(\"tick\", {}, \"waiting\", 0.05)");
         });
-        assertTrue(calls.await(5, TimeUnit.SECONDS));
+        assertTrue(calls.await(60, TimeUnit.SECONDS));
     }
 
     @Test void failedMutationRejectsDoubleClickAndStopsSequence() throws Exception {
