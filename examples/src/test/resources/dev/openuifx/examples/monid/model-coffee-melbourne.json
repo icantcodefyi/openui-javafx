@@ -1,0 +1,36 @@
+{
+  "runId": "01MA5KTB66DCT5ZJE0H61FP62Q",
+  "provider": "litescrape",
+  "endpoint": "/google/gemini",
+  "status": "COMPLETED",
+  "outputSizeBytes": 993,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "cost": {
+    "value": 0.00015,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 150,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:19:32.198Z",
+  "completedAt": "2026-12-18T22:19:45.411Z",
+  "output": {
+    "text": "root = Stack([header, chartCard, tableCard], \"column\", \"l\")\nheader = CardHeader(\"Coffee Places in Melbourne\", \"Ratings and review counts via Google Maps\")\nchartCard = Card([chartHeader, chart])\nchartHeader = InlineHeader(\"Review Counts by Cafe\", \"Comparison of total reviews across Melbourne coffee spots\")\nchart = HorizontalBarChart(places.rows.name, [Series(\"Reviews\", places.rows.review_count)], \"grouped\", \"Reviews\")\ntableCard = Card([tableHeader, tbl])\ntableHeader = InlineHeader(\"Melbourne Coffee Directory\", \"Ratings, review counts, and addresses\")\ntbl = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Address\", places.rows.address)])\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"coffee\", location: \"Melbourne VIC\", limit: 8}}, {count: 0, rows: [], cost: \"\"})",
+    "billed": true
+  }
+}

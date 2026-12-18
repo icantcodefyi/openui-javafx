@@ -1,0 +1,36 @@
+{
+  "runId": "01MA5KWQTG8FH3HFZ5R599Y0J4",
+  "provider": "litescrape",
+  "endpoint": "/google/gemini",
+  "status": "COMPLETED",
+  "outputSizeBytes": 1578,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "cost": {
+    "value": 0.00015,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 150,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:20:50.740Z",
+  "completedAt": "2026-12-18T22:21:19.784Z",
+  "output": {
+    "text": "root = Stack([header, chartCard, tabsSection], \"column\", \"l\")\nheader = CardHeader(\"r/java vs r/kotlin — Top Posts This Week\", \"Live upvote comparison and top posts from the past week\")\nchartCard = Card([chartHeader, upvoteChart])\nchartHeader = InlineHeader(\"Upvotes Comparison\", \"Top posts from this week across r/java and r/kotlin\")\nupvoteChart = HorizontalBarChart(javaPosts.rows.shortTitle, [Series(\"r/java Upvotes\", javaPosts.rows.upvotes), Series(\"r/kotlin Upvotes\", kotlinPosts.rows.upvotes)], \"grouped\", \"Upvotes\")\ntabsSection = Tabs([javaTab, kotlinTab])\njavaTab = TabItem(\"java\", \"r/java\", [javaTable])\nkotlinTab = TabItem(\"kotlin\", \"r/kotlin\", [kotlinTable])\njavaTable = Table([Col(\"Rank\", javaPosts.rows.rank, \"number\"), Col(\"Title\", javaPosts.rows.title), Col(\"Author\", javaPosts.rows.author), Col(\"Upvotes\", javaPosts.rows.upvotes, \"number\"), Col(\"Comments\", javaPosts.rows.comments, \"number\")])\nkotlinTable = Table([Col(\"Rank\", kotlinPosts.rows.rank, \"number\"), Col(\"Title\", kotlinPosts.rows.title), Col(\"Author\", kotlinPosts.rows.author), Col(\"Upvotes\", kotlinPosts.rows.upvotes, \"number\"), Col(\"Comments\", kotlinPosts.rows.comments, \"number\")])\njavaPosts = Query(\"reddit_top\", {subreddit: \"java\", sort: \"top\", limit: 8, postedWithin: \"this-week\"}, {subreddit: \"java\", count: 0, rows: []})\nkotlinPosts = Query(\"reddit_top\", {subreddit: \"kotlin\", sort: \"top\", limit: 8, postedWithin: \"this-week\"}, {subreddit: \"kotlin\", count: 0, rows: []})",
+    "billed": true
+  }
+}

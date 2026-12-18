@@ -1,0 +1,56 @@
+root = Stack([header, storiesCard, weatherCard, coinsCard], "column", "m")
+
+stories = Query("monid_run",
+  {provider: "litescrape", endpoint: "/hackernews/stories",
+   input: {queryParams: {feed: "top", limit: 8}}},
+  {count: 0, rows: [], cost: ""})
+weather = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/open-meteo/forecast",
+   input: {place: "Sydney", days: 7}},
+  {count: 0, rows: [], cost: ""})
+coins = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/coingecko/markets",
+   input: {limit: 8}},
+  {count: 0, rows: [], cost: ""})
+
+header = CardHeader(
+  "Morning briefing",
+  "Three Monid endpoints, three providers, one key")
+
+storiesCard = Card([
+  InlineHeader("Hacker News front page",
+    "litescrape /hackernews/stories  /  billed " + stories.cost),
+  HorizontalBarChart(stories.rows.title,
+    [Series("Points", stories.rows.score)], "grouped", "Points"),
+  Table([
+    Col("Story", stories.rows.title),
+    Col("Points", stories.rows.score, "number"),
+    Col("Comments", stories.rows.descendants, "number"),
+    Col("By", stories.rows.by)
+  ])
+])
+
+weatherCard = Card([
+  InlineHeader("Sydney, next seven days",
+    "crawl4ai /open-meteo/forecast  /  billed " + weather.cost),
+  LineChart(weather.rows.date,
+    [Series("High", weather.rows.temp_max), Series("Low", weather.rows.temp_min)],
+    "natural", "Day", "°C"),
+  Table([
+    Col("Day", weather.rows.date),
+    Col("Weather", weather.rows.weather),
+    Col("Rain chance %", weather.rows.precipitation_chance, "number")
+  ])
+])
+
+coinsCard = Card([
+  InlineHeader("Largest coins by market cap",
+    "crawl4ai /coingecko/markets  /  billed " + coins.cost),
+  Table([
+    Col("Coin", coins.rows.name),
+    Col("Symbol", coins.rows.symbol),
+    Col("Price USD", coins.rows.price, "number"),
+    Col("24 h %", coins.rows.change_24h, "number"),
+    Col("Market cap USD", coins.rows.market_cap, "number")
+  ])
+])

@@ -1,0 +1,36 @@
+{
+  "runId": "01MA5M8B2AMC0F8PJ05VKX8Q26",
+  "provider": "litescrape",
+  "endpoint": "/google/gemini",
+  "status": "COMPLETED",
+  "outputSizeBytes": 2197,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "cost": {
+    "value": 0.00015,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 150,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:27:10.822Z",
+  "completedAt": "2026-12-18T22:27:28.083Z",
+  "output": {
+    "text": "root = Stack([headerCard, mainTabs], \"column\", \"l\")\nheaderCard = Card([CardHeader(\"Morning Briefing\", \"Top Hacker News stories, 7-day Sydney forecast, and top crypto coins by market cap\")])\nmainTabs = Tabs([hnTab, weatherTab, cryptoTab])\nhnTab = TabItem(\"hn\", \"Hacker News\", [hnChart, hnTable])\nhnQuery = Query(\"monid_run\", {provider: \"litescrape\", endpoint: \"/hackernews/stories\", input: {queryParams: {feed: \"top\", limit: 10}}}, {count: 0, rows: [], cost: \"\"})\nhnChart = HorizontalBarChart(hnQuery.rows.title, [Series(\"Score\", hnQuery.rows.score)], \"grouped\", \"Score\")\nhnTable = Table([Col(\"Title\", hnQuery.rows.title), Col(\"Author\", hnQuery.rows.by), Col(\"Score\", hnQuery.rows.score, \"number\"), Col(\"Comments\", hnQuery.rows.descendants, \"number\")])\nweatherTab = TabItem(\"weather\", \"Sydney Forecast\", [weatherChart, weatherTable])\nweatherQuery = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/open-meteo/forecast\", input: {place: \"Sydney\", days: 7}}, {count: 0, rows: [], cost: \"\"})\nweatherChart = LineChart(weatherQuery.rows.date, [Series(\"High\", weatherQuery.rows.temp_max), Series(\"Low\", weatherQuery.rows.temp_min)], \"linear\", \"Date\", \"Temperature\")\nweatherTable = Table([Col(\"Date\", weatherQuery.rows.date), Col(\"Conditions\", weatherQuery.rows.weather), Col(\"High\", weatherQuery.rows.temp_max, \"number\"), Col(\"Low\", weatherQuery.rows.temp_min, \"number\"), Col(\"Rain %\", weatherQuery.rows.precipitation_chance, \"number\")])\ncryptoTab = TabItem(\"crypto\", \"Crypto Market Cap\", [cryptoChart, cryptoTable])\ncryptoQuery = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/coingecko/markets\", input: {limit: 8}}, {count: 0, rows: [], cost: \"\"})\ncryptoChart = BarChart(cryptoQuery.rows.name, [Series(\"Market Cap\", cryptoQuery.rows.market_cap)], \"grouped\", \"Coin\", \"Market Cap\")\ncryptoTable = Table([Col(\"Coin\", cryptoQuery.rows.name), Col(\"Symbol\", cryptoQuery.rows.symbol), Col(\"Price\", cryptoQuery.rows.price, \"number\"), Col(\"24h %\", cryptoQuery.rows.change_24h, \"number\"), Col(\"Market Cap\", cryptoQuery.rows.market_cap, \"number\")])",
+    "billed": true
+  }
+}

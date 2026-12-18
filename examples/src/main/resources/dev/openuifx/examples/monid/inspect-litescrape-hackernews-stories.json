@@ -1,0 +1,71 @@
+{
+  "provider": "litescrape",
+  "providerName": "Litescrape",
+  "endpoint": "/hackernews/stories",
+  "description": "Get ranked Hacker News stories with scores and discussion IDs.",
+  "summary": "Read one of Hacker News's ranked story feeds. Returns stories (id, type, by, time, text, title, url, score). Supports feed, page, and limit. Suited for developer research, dependency analysis, and open-source tracking.",
+  "method": "GET",
+  "input": {
+    "queryParams": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "feed": {
+          "description": "Story list: top, new, best, ask, show, or job.",
+          "type": "string",
+          "enum": [
+            "ask",
+            "best",
+            "job",
+            "new",
+            "show",
+            "top"
+          ]
+        },
+        "page": {
+          "description": "One-based page within the currently available story list.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "limit": {
+          "description": "Maximum stories per page, from 1 to 50.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "timeout": {
+          "default": 50,
+          "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "docUrl": "https://litescrape.com/docs",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "hackernews",
+    "litescrape"
+  ],
+  "metrics": {
+    "status": "stable",
+    "runTimeMs": {
+      "p50": 6065,
+      "p95": 9230
+    }
+  }
+}

@@ -1,0 +1,19 @@
+[
+  {"provider": "crawl4ai", "endpoint": "/google/maps-reviews", "inspect": "inspect-crawl4ai-maps-reviews.json", "run": "run-crawl4ai-maps-reviews.json",
+   "input": {"place": "ChIJ3S-JXmauEmsRUcIaWtf4MzE", "limit": 5}},
+  {"provider": "crawl4ai", "endpoint": "/google/maps-places", "inspect": "inspect-crawl4ai-maps-places.json", "run": "run-crawl4ai-maps-places.json",
+   "input": {"query": "coffee", "location": "Sydney NSW", "limit": 8}},
+  {"provider": "litescrape", "endpoint": "/hackernews/stories", "inspect": "inspect-litescrape-hackernews-stories.json", "run": "run-litescrape-hackernews-stories.json",
+   "input": {"feed": "top", "limit": 10}},
+  {"provider": "crawl4ai", "endpoint": "/open-meteo/forecast", "inspect": "inspect-crawl4ai-open-meteo-forecast.json", "run": "run-crawl4ai-open-meteo-forecast.json",
+   "input": {"place": "Sydney", "days": 7}},
+  {"provider": "crawl4ai", "endpoint": "/coingecko/markets", "inspect": "inspect-crawl4ai-coingecko-markets.json", "run": "run-crawl4ai-coingecko-markets.json",
+   "input": {"limit": 8}},
+  {"provider": "crawl4ai", "endpoint": "/google/news", "inspect": "inspect-crawl4ai-google-news.json", "run": "run-crawl4ai-google-news.json",
+   "input": {"query": "JavaFX", "limit": 8}},
+  {"provider": "litescrape", "endpoint": "/google/search", "inspect": "inspect-litescrape-google-search.json", "run": "run-litescrape-google-search.json",
+   "input": {"q": "javafx charts library", "num": 6, "fast_mode": true}},
+  {"provider": "keenable", "endpoint": "/v1/fetch", "inspect": "inspect-keenable-fetch.json", "run": "run-keenable-fetch.json",
+   "input": {"url": "https://openjdk.org/projects/openjfx/", "max_chars": 3000}},
+  {"provider": "litescrape", "endpoint": "/google/gemini", "inspect": "inspect-litescrape-google-gemini.json", "run": "run-litescrape-google-gemini.json"}
+]

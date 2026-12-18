@@ -1,0 +1,80 @@
+{
+  "provider": "crawl4ai",
+  "providerName": "Crawl4AI",
+  "endpoint": "/google/news",
+  "description": "Search Google News headlines by topic, company or person.",
+  "summary": "Runs one Google News search. Returns rows with title, source, url, published and summary. Supports 'lang', 'country', 'limit'. Suited for media monitoring, news digests and event tracking.",
+  "method": "POST",
+  "input": {
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "properties": {
+        "country": {
+          "default": "US",
+          "minLength": 1,
+          "description": "`lang` (like en-US) and `country` (like US) pick the edition",
+          "type": "string",
+          "maxLength": 8
+        },
+        "query": {
+          "minLength": 1,
+          "description": "Words to find headlines by: a topic, a company, a person.",
+          "type": "string",
+          "maxLength": 512
+        },
+        "limit": {
+          "default": 25,
+          "description": "`limit` caps the rows, up to 100.",
+          "maximum": 100,
+          "type": "integer",
+          "minimum": 1
+        },
+        "lang": {
+          "default": "en-US",
+          "minLength": 1,
+          "description": "`lang` (like en-US) and `country` (like US) pick the edition",
+          "type": "string",
+          "maxLength": 16
+        },
+        "timeout": {
+          "maximum": 120,
+          "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies.",
+          "type": "number",
+          "minimum": 5
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "bodyType": "json"
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00012,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "docUrl": "https://api.crawl4ai.com/tools/google-news",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "crawl4ai",
+    "news-search"
+  ],
+  "metrics": {
+    "status": "healthy",
+    "runTimeMs": {
+      "p50": 9417,
+      "p95": 17506
+    }
+  }
+}

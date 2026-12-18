@@ -1,0 +1,86 @@
+{
+  "runId": "01MA5M1TD1G6PHZ1Y042NBKZYD",
+  "provider": "litescrape",
+  "endpoint": "/google/search",
+  "status": "COMPLETED",
+  "outputSizeBytes": 2119,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "cost": {
+    "value": 0.00015,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 150,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:23:37.183Z",
+  "completedAt": "2026-12-18T22:23:40.794Z",
+  "output": {
+    "search_parameters": {
+      "q": "javafx charts library",
+      "fast_mode": "true",
+      "google_domain": "google.com",
+      "gl": "us",
+      "hl": "en",
+      "start": "0",
+      "num": "6",
+      "device": "desktop"
+    },
+    "organic_results": [
+      {
+        "title": "Using JavaFX Charts: About This Tutorial",
+        "link": "https://docs.oracle.com/javafx/2/charts/jfxpub-charts.htm",
+        "position": 1,
+        "displayed_link": "https://docs.oracle.com › javafx › charts › jfxpub-charts",
+        "snippet": "Learn how to use JavaFX 2 charts such as pie chart, area chart, bar chart, bubble chart, line chart, and scatter chart",
+        "source": "Oracle"
+      },
+      {
+        "title": "HanSolo/charts: A JavaFX library that contains different kind of charts",
+        "link": "https://github.com/HanSolo/charts",
+        "position": 2,
+        "displayed_link": "https://github.com › HanSolo › charts",
+        "snippet": "A library for scientific charts in JavaFX. This is still a work in development, but here are some of the charts being worked on so far. The charts library ...",
+        "source": "GitHub"
+      },
+      {
+        "title": "JavaFX",
+        "link": "https://openjfx.io/",
+        "position": 3,
+        "displayed_link": "https://openjfx.io",
+        "snippet": "Libraries and software are available for the entire life-cycle of an application. A library for scientific charts in JavaFX. A library for rendering Gantt ...",
+        "source": "JavaFX"
+      },
+      {
+        "title": "Advanced charting or plotting in JavaFx?",
+        "link": "https://stackoverflow.com/questions/26530707/advanced-charting-or-plotting-in-javafx",
+        "position": 4,
+        "displayed_link": "3 answers · 12 years ago",
+        "snippet": "I'm looking for a way to have more features than the basic JavaFx charts provide. \"realtime\" plotting of < 50 points divided into multiple scatter ...",
+        "source": "Stack Overflow"
+      },
+      {
+        "title": "yFiles for JavaFX - Advanced Network Visualization SDK",
+        "link": "https://www.yfiles.com/the-yfiles-sdk/java/yfiles-for-javafx",
+        "position": 5,
+        "displayed_link": "https://www.yfiles.com › the-yfiles-sdk › java",
+        "snippet": "yFiles for JavaFX brings advanced diagramming capabilities, robust graph layouts, and interactive tools to your JavaFX applications. Get free trial",
+        "source": "yFiles"
+      }
+    ]
+  }
+}

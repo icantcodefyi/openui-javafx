@@ -1,0 +1,75 @@
+{
+  "provider": "crawl4ai",
+  "providerName": "Crawl4AI",
+  "endpoint": "/coingecko/markets",
+  "description": "Get prices, market cap and volume for crypto coins.",
+  "summary": "Reads CoinGecko's market table. Returns rows with rank, name, symbol, price, change_24h, high_24h, low_24h, market_cap, volume_24h, ath and updated. Supports 'coins', 'currency', 'limit'. Suited for portfolio tracking, market dashboards and price alerts.",
+  "method": "POST",
+  "input": {
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "description": "The next_cursor of the page before; send it alone to get the next page",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "coins": {
+          "default": "",
+          "description": "`coins` is a comma list of CoinGecko ids (bitcoin,ethereum) or empty for the top coins by market cap",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "limit": {
+          "default": 20,
+          "description": "The most coins in one answer, 1 to 250, by market cap; the answer's next_cursor gets the next ones.",
+          "maximum": 250,
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "default": "usd",
+          "minLength": 1,
+          "description": "`currency` is the quote currency (usd, eur, …)",
+          "type": "string",
+          "maxLength": 8
+        },
+        "timeout": {
+          "maximum": 120,
+          "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies.",
+          "type": "number",
+          "minimum": 5
+        }
+      }
+    },
+    "bodyType": "json"
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00099,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "docUrl": "https://api.crawl4ai.com/tools/coingecko-markets",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "crawl4ai",
+    "token-prices"
+  ],
+  "metrics": {
+    "status": "stable",
+    "runTimeMs": {
+      "p50": 2187,
+      "p95": 2836
+    }
+  }
+}

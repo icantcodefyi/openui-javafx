@@ -195,7 +195,7 @@ public final class MonidToolProvider implements ToolProvider {
                 - `crawl4ai` `/coingecko/markets` `{limit: 8}` -> rows with name, symbol, price, market_cap, change_24h. $0.00099 per call.
                 - `crawl4ai` `/google/news` `{query: "JavaFX", limit: 6}` -> rows with title, source, published, url. $0.00012 per call.
                 - `litescrape` `/google/search` `{queryParams: {q: "javafx charts", num: 6, fast_mode: true}}` -> rows with position, title, link, snippet. $0.00015 per call.
-                - `firecrawl` `/scrape` `{url: "https://openjdk.org/projects/openjfx/"}` -> item with data_markdown, the page as Markdown. $0.001 per call.
+                - `keenable` `/v1/fetch` `{queryParams: {url: "https://openjdk.org/projects/openjfx/", max_chars: 3000}}` -> the page as Markdown; bind `page.output.content` for the whole text. $0.001 per call.
                 Use `HorizontalBarChart` when category labels are long, such as place names.
                 Example: a places search with the cost from its receipt:
                 ```

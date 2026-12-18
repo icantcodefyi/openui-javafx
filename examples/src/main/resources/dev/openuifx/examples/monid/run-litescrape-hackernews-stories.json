@@ -1,0 +1,159 @@
+{
+  "runId": "01MA5M1TCYJAP6MARYBZC0CHKB",
+  "provider": "litescrape",
+  "endpoint": "/hackernews/stories",
+  "status": "COMPLETED",
+  "outputSizeBytes": 2948,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "cost": {
+    "value": 0.00015,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 150,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:23:37.171Z",
+  "completedAt": "2026-12-18T22:23:41.190Z",
+  "output": {
+    "search_parameters": {
+      "feed": "top",
+      "page": 1,
+      "limit": 10
+    },
+    "stories": [
+      {
+        "id": 50955002,
+        "type": "story",
+        "by": "rendx",
+        "time": 1797617161,
+        "text": null,
+        "title": "Anna's Archive Torrent Swarm Triage",
+        "url": "https://project-elyx.github.io/ATor/",
+        "score": 686,
+        "descendants": 222,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50957204,
+        "type": "story",
+        "by": "MadrasThorn",
+        "time": 1797627416,
+        "text": null,
+        "title": "Redis Confirms GitHub Breach: Hijacked Accounts Hit Signing Key",
+        "url": "https://knoxcall.com/blog/article/redis-github-breach-package-signing-key",
+        "score": 84,
+        "descendants": 18,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50956530,
+        "type": "story",
+        "by": "V3sr",
+        "time": 1797623838,
+        "text": null,
+        "title": "Show HN: 107.9 tok/s on one RTX 3090 with Mistral 5 Nano (95B) (chonk.cpp)",
+        "url": "https://github.com/V3sr/chonk.cpp",
+        "score": 125,
+        "descendants": 46,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50957517,
+        "type": "story",
+        "by": "giancarlostoro",
+        "time": 1797629094,
+        "text": null,
+        "title": "Muse Glimmer 30B",
+        "url": "https://dev.meta.ai/models/muse-glimmer",
+        "score": 63,
+        "descendants": 16,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50957123,
+        "type": "story",
+        "by": "aghuang",
+        "time": 1797627026,
+        "text": null,
+        "title": "New versions of CockroachDB are going to be closed source",
+        "url": "https://www.cockroachlabs.com/blog/source-code-protection/",
+        "score": 92,
+        "descendants": 68,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50954980,
+        "type": "story",
+        "by": "rendx",
+        "time": 1797617076,
+        "text": "<i>&quot;Swarmholler is a local search engine for books and papers. It builds SQLite indexes from Anna’s Archive database dumps and other catalogs. You can search them offline from a browser or terminal.<p>When you pick a file, Swarmholler can look up which torrent contains it, fetch the pieces it needs, and check the result against the catalog hash. For papers with a DOI, it can also look for an open-access PDF via OpenAlex.&quot;</i>",
+        "title": "Swarmholler: Search Anna's Archive and other book and paper catalogs offline",
+        "url": "https://github.com/emberian/swarmholler",
+        "score": 149,
+        "descendants": 7,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50953208,
+        "type": "story",
+        "by": "ilkkao",
+        "time": 1797609879,
+        "text": null,
+        "title": "GPT‑Live‑1.2 with full-duplex video",
+        "url": "https://openai.com/index/introducing-gpt-live-1-2/",
+        "score": 351,
+        "descendants": 162,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50953587,
+        "type": "story",
+        "by": "_hmj",
+        "time": 1797611592,
+        "text": null,
+        "title": "Gemini Helium",
+        "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+        "score": 518,
+        "descendants": 431,
+        "parent": null,
+        "deleted": false,
+        "dead": false
+      }
+    ],
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}
