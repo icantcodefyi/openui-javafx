@@ -23,13 +23,32 @@ class UnknownComponentRendererTest {
             b = TextContent("after")
             """;
 
+    // §8.4: the parser drops the call and the error is reported; by default nothing shows for it.
     @Test
-    void defaultNoticeNamesTheComponent() throws Exception {
+    void unknownComponentIsDroppedByDefault() throws Exception {
         fx(() -> {
             var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setText("root = Stack([TextContent(\"a\"), Fancy(\"x\")])");
+            view.flush();
+            assertEquals(List.of("a"), PatchStateTest.texts(view));
+            assertTrue(notices(view).isEmpty());
+            assertTrue(view.getErrors().stream().anyMatch(e -> e.getCode() == OpenUIErrorCode.UnknownComponent
+                    && "Fancy".equals(e.getComponent())));
+
             view.setText(PROGRAM);
             view.flush();
-            assertEquals(List.of("Unsupported component · Sparkline"), notices(view));
+            assertEquals(List.of("before", "after"), PatchStateTest.texts(view));
+        });
+    }
+
+    @Test
+    void readyMadeNoticeNamesTheComponent() throws Exception {
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
+            view.setText(PROGRAM);
+            view.flush();
+            assertEquals(List.of("before", "Unsupported component · Sparkline", "after"), PatchStateTest.texts(view));
             assertTrue(view.getErrors().stream().anyMatch(e -> e.getCode() == OpenUIErrorCode.UnknownComponent));
         });
     }
@@ -59,9 +78,16 @@ class UnknownComponentRendererTest {
             assertTrue(view.getErrors().stream().anyMatch(e -> e.getCode() == OpenUIErrorCode.UnknownComponent),
                     "the diagnostic is still reported");
 
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
+            view.flush();
+            assertEquals(List.of("Unsupported component · Sparkline"), notices(view), "the ready-made notice");
+
             view.setUnknownComponentRenderer(null);
             view.flush();
-            assertEquals(List.of("Unsupported component · Sparkline"), notices(view), "null restores the default");
+            assertEquals(List.of("before", "after"), PatchStateTest.texts(view), "null drops it again");
+            assertTrue(view.getErrors().stream().anyMatch(e -> e.getCode() == OpenUIErrorCode.UnknownComponent));
+
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
 
             view.setText("root = TextContent(\"only\")");
             view.flush();
@@ -74,6 +100,7 @@ class UnknownComponentRendererTest {
     void noticeStaysInPlaceThroughSeveralReferences() throws Exception {
         fx(() -> {
             var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
             view.setText("root = Stack([a, TextContent(\"after\")])\na = b\nb = Fancy(\"x\")");
             view.flush();
             assertEquals(List.of("Unsupported component · Fancy", "after"), PatchStateTest.texts(view));

@@ -4,17 +4,55 @@
   <img alt="OpenUI/FX, a JavaFX renderer for streaming OpenUI Lang" src="docs/svg/header.svg" width="880">
 </picture>
 
-OpenUI/FX renders streaming [OpenUI Lang](https://github.com/thesysdev/openui) as native JavaFX controls, so you can fill out a form while the model is still writing it.
+OpenUI/FX turns [OpenUI Lang](https://github.com/thesysdev/openui), the text a model writes to describe an interface, into native JavaFX controls as it streams in, so people can use a form while the model is still writing it.
 
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
 *The field keeps focus, the caret and the selection as each chunk arrives. The cabin choice stays put as the fares load.*
 
-[Watch the demo (84 s)](https://youtu.be/ijBRuiuPQaE). To try it without building, download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS (Apple silicon), Windows x64 or Linux x64, open **Replay** and pick a demo. No API key is needed. See the [Playground guide](docs/playground.md) for the other modes and for running from source.
+[Watch the demo](https://youtu.be/ijBRuiuPQaE), or download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key.
+
+## Quick start
+
+Add JitPack (`maven("https://jitpack.io")`) and JavaFX Controls 21 to your build, then this dependency:
+
+<!-- excerpt: examples-hello/build.gradle.kts -->
+```kotlin
+implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.12")
+```
+
+Create a view and push the model's text into it as it arrives:
+
+<!-- excerpt: examples/src/test/java/dev/openuifx/examples/QuickStartTest.java -->
+```java
+var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+stage.setScene(new Scene(view, 420, 180));
+view.push("root = Card([TextContent(\"Hello");  // call push from any thread
+view.push(" from JavaFX\")])");
+view.finish();
+```
+
+Send `StandardLibrary.prompt()` to the model as its system message. [Getting started](docs/getting-started.md) has a full Gradle or Maven project.
+
+## Supported
+
+- OpenUI Lang 1.1, read by the official parser. See [spec compatibility](docs/spec-compatibility.md).
+- Every standard component and the chat library. See [components](docs/components.md).
+- Typing, focus and selection survive while new text arrives. See [how streaming works](docs/streaming.md).
+- Queries, mutations and actions call your own [tools](docs/embedding.md#connect-tools-and-assistant-messages).
+- Your own [custom components](docs/custom-components.md) next to the standard ones.
+
+## Verified
+
+- It passes every conformance fixture in the upstream spec.
+- Its parser output matches the TypeScript reference at every prefix of each test program, except where the written spec says otherwise.
+- Each frame shown while streaming is checked against a fresh render of the same text, and a fuzzer types and clicks between chunks.
+
+[Verification](docs/verification.md) has the numbers and how each check works.
 
 ## Verify it yourself
 
-These commands need JDK 17 or later and run headless, with no window.
+These need JDK 17 or later and open no window.
 
 ```sh
 ./gradlew -Pmonocle :openui-fx:test --tests '*ConformanceTest' --tests '*UpstreamDiffTest'
@@ -22,53 +60,11 @@ These commands need JDK 17 or later and run headless, with no window.
 ./gradlew build -Pmonocle -q
 ```
 
-The first takes about 15 seconds after the first download. It prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed` and `290871 states compared with upstream lang-core, 288820 equal`. That last count compares parser output with TypeScript lang-core, prefix by prefix, with nothing held back. It does not check the frames the view shows. The other 2,051 states follow the written spec where the reference does not, as the [differential report](docs/differential-report.md) explains. The second replays the Cloud operations demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass.
-
-The third command also checks the frames the view shows. The prefix comparison streams the 58 fixtures and seven demos one character at a time, 17,286 prefixes. It compares each frame with a batch render of the text the view showed: 17,277 are equal, and the other 9 are a redefinition still pending under spec §4 rule 7. In 5,423 of those prefixes the view held back a tail that had not settled. With the standard components, the same prefixes pass 89,519 node identity checks. The frame-fidelity check streams the same programs in random chunks. Each finished view must show the same text as a batch render. At most 13 of 6,994 frames may show a value that the answer never holds, all from charts redrawn while a series streams or a test placeholder. [Verification](docs/verification.md) has the counts.
-
-## Quick start
-
-The renderer is on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Add `maven("https://jitpack.io")` to your repositories, JavaFX Controls 21, and this dependency. It brings in the core renderer and the official parser.
-
-<!-- excerpt: examples-hello/build.gradle.kts -->
-```kotlin
-implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.12")
-```
-
-Then create a view and push text into it. Here a timer stands in for the model.
-
-<!-- excerpt: examples-hello/src/main/java/dev/openuifx/hello/HelloStream.java -->
-```java
-var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-view.setPadding(new Insets(16));
-stage.setScene(new Scene(view, 420, 180));
-stage.setTitle("Hello OpenUI/FX");
-stage.show();
-
-// Stand-in for a model: push one chunk every 300 ms, then finish.
-var next = CHUNKS.iterator();
-var timer = new Timeline(new KeyFrame(Duration.millis(300), e -> view.push(next.next())));
-timer.setCycleCount(CHUNKS.size());
-timer.setOnFinished(e -> view.finish());
-timer.play();
-```
-
-With a real model, send `StandardLibrary.prompt()` as the system message, call `view.push(delta)` for each text delta from any thread, and `view.finish()` at the end. [Getting started](docs/getting-started.md) has the full project for Gradle and Maven, and a test that runs without a window.
-
-## Supported
-
-| Area | Status | Details |
-| --- | --- | --- |
-| Language | OpenUI Lang 1.1, as in the [spec at d347e54](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md), through the official Kotlin parser. | [Spec compatibility](docs/spec-compatibility.md) |
-| Components | All 82 standard components and the 84 in the chat library. | [Components](docs/components.md) |
-| Streaming | Renders on the next pulse. Focus, caret and selection survive, and unchanged controls are reused. | [How streaming works](docs/streaming.md) |
-| Tools | `Query`, `Mutation` and `@Run` call your `ToolProvider`, including dependent queries. | [Tools](docs/embedding.md#connect-tools-and-assistant-messages), [Monid](docs/monid.md) |
-| Host APIs | Push, patch, state restore, listeners, themes, prompts, serialization and repair messages. | [Host APIs](openui-fx/README.md#host-apis) |
-| Custom components | Register an `FxComponent` and extend the spec. | [Custom components](docs/custom-components.md) |
+The first runs the spec fixtures and the comparison with the reference, and prints the results. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass.
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [spec compatibility](docs/spec-compatibility.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.12/javadoc/).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.12/javadoc/).
 
 ## Credits and license
 

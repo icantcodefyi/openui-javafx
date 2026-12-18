@@ -106,7 +106,7 @@ Listeners receive one immutable snapshot on the FX thread when an edit or action
 
 ## Detect an unusable reply
 
-A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing reference alone leaves `getErrors()` empty. At stream end, valid statements without a `root`, such as `$a = 1` or `a = TextContent("hey")`, produce `no-root`. If the parser finds no statement at all (empty text, `garbage` or `root =`), `getErrors()` stays empty and `correctionMessage()` asks for a root statement. A prose reply such as `Sorry, I cannot help with that request.` also produces a correction. For an empty layout such as `root = Stack([])`, the correction explains that the root has no visible content. Read these properties on the FX thread after the final frame.
+A model can return text that parses but shows nothing. `root = Stack([missing])` names a statement that does not exist, `root = Stack([root])` names one that needs itself to resolve, and `garbage` has no entry at all. A missing reference alone leaves `getErrors()` empty. At stream end, valid statements without a `root`, such as `$a = 1` or `a = TextContent("hey")`, produce `no-root`. If a finished reply has text but no statement, such as `garbage` or `root =`, `getErrors()` reports `parse-failed` and `correctionMessage()` passes that error on with a hint to start with `root =`. Empty text reports no error, and `correctionMessage()` asks for a root statement. A prose reply such as `Sorry, I cannot help with that request.` also produces a correction. For an empty layout such as `root = Stack([])`, the correction explains that the root has no visible content. Read these properties on the FX thread after the final frame.
 
 | Property | Meaning |
 | --- | --- |
@@ -125,6 +125,18 @@ if (!view.hasContent() && !correction.isEmpty()) {
     System.out.println(correction);
 }
 ```
+
+### Components the library does not define
+
+A model sometimes writes a component that is not in the library, such as `Fancy("x")` in `root = Stack([TextContent("a"), Fancy("x")])`. As the spec says, the view drops the call and shows the rest. `getErrors()` reports an `unknown-component` error naming it, and `correctionMessage()` passes it on, so you can ask the model to try again.
+
+To show where the call was written instead, set a renderer. `OpenUIView::unknownComponentNotice` gives a gray `Unsupported component · Fancy` label, which the Playground uses. Any other function gets the name and returns a node, or `null` for nothing. Pass `null` as the renderer to drop unknown components again.
+
+```java
+view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
+```
+
+The node takes the call's place among its siblings, while streaming and after. A call with no such place, such as one inside a ternary, gets one node below the tree once the stream ends.
 
 ## Override a component
 

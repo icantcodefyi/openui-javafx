@@ -42,6 +42,7 @@ public final class Session {
     private final UnknownSlots unknownSlots;
     private Set<String> placedUnknown = Set.of();
     private FxComponent unknownComponent = unknownComponents(null);
+    private boolean showsUnknown;
     private boolean holdPendingSlots;
     private boolean showUnsettled;
     private final Map<String, OpenUIValue> restoredForms = new LinkedHashMap<>();
@@ -125,11 +126,13 @@ public final class Session {
 
     /**
      * What shows in the place of a call to a component the library does not define: the node
-     * {@code renderer} makes for its name, an invisible node for null, or the default notice
-     * when {@code renderer} is null. A new renderer rebuilds every notice on the next render.
+     * {@code renderer} makes for its name, or an invisible node when it returns null. A null
+     * {@code renderer} places nothing, so the call is dropped as spec §8.4 says. A new renderer
+     * rebuilds every notice on the next render.
      */
     public void unknownRenderer(java.util.function.Function<String, Node> renderer) {
         unknownComponent = unknownComponents(renderer);
+        showsUnknown = renderer != null;
     }
 
     /** Names of unknown components the last render showed in the slot where they were written. */
@@ -143,7 +146,7 @@ public final class Session {
     private static FxComponent unknownComponents(java.util.function.Function<String, Node> renderer) {
         return new FxComponent() {
             @Override public Node create(UINode node, RenderContext ctx) {
-                Node notice = renderer == null ? Reconciler.placeholder(node.type()) : renderer.apply(node.type());
+                Node notice = renderer == null ? null : renderer.apply(node.type());
                 if (notice != null) return notice;
                 var nothing = new javafx.scene.layout.Region();
                 nothing.setManaged(false);
@@ -239,7 +242,7 @@ public final class Session {
         var context = context();
         var element = result.evaluateRoot(context);
         frame = program.trackTruncation(element, context);
-        placedUnknown = unknownSlots.place(element, result, program.shown(), frame);
+        placedUnknown = showsUnknown ? unknownSlots.place(element, result, program.shown(), frame) : Set.of();
         references(result.getMeta().getUnresolved());
         errors.addAll(cycleErrors);
         content = Content.shows(element, library, store);

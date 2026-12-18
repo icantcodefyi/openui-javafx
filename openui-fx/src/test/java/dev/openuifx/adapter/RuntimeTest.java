@@ -211,6 +211,7 @@ class RuntimeTest {
             var changes = new AtomicInteger();
             app.view.getErrors().addListener((ListChangeListener<? super com.openui.lang.OpenUIError>)
                     change -> changes.incrementAndGet());
+            app.view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
             String invalid = "root = Stack([NoSuchType()])";
             app.load(invalid);
             assertNotNull(app.view.lookup(".openui-placeholder"));

@@ -294,10 +294,10 @@ public final class OpenUIView extends VBox {
             if (root != null) getChildren().add(0, root);
             mountedRoot = root;
         }
-        // The parser drops out-of-catalog calls. The session shows a notice where a slot held one.
-        // A name with no such place gets its notice below the tree.
+        // The parser drops out-of-catalog calls. With an unknown-component renderer, the session
+        // shows a notice where a slot held one, and a name with no such place gets its notice below the tree.
         var missing = new LinkedHashSet<String>();
-        for (var problem : problems) {
+        for (var problem : unknownRenderer == null ? List.<OpenUIError>of() : problems) {
             if (problem.getCode() == OpenUIErrorCode.UnknownComponent && problem.getComponent() != null
                     && !session.placedUnknown().contains(problem.getComponent())) {
                 missing.add(problem.getComponent());
@@ -310,7 +310,7 @@ public final class OpenUIView extends VBox {
         });
         for (String type : missing) {
             if (unknown.containsKey(type)) continue;
-            Node notice = unknownRenderer == null ? unknownComponentNotice(type) : unknownRenderer.apply(type);
+            Node notice = unknownRenderer.apply(type);
             if (notice != null) getChildren().add(notice);
             unknown.put(type, notice);
         }
@@ -682,22 +682,25 @@ public final class OpenUIView extends VBox {
     public void removeUrlOpener(Consumer<String> callback) { urlOpeners.remove(callback); }
 
     /**
-     * Replaces the notice shown for a component the library does not define (spec §10). The
-     * parser drops such a call and reports an {@link OpenUIErrorCode#UnknownComponent} diagnostic.
-     * By default the view then shows {@link #unknownComponentNotice(String)} in the place of the
-     * call, among its siblings, when the call is an entry of a slot that takes components, such
-     * as {@code Stack([Fancy("x"), TextContent("after")])}. A name with no such call, as in a
-     * ternary or a single-component prop, gets one notice below the rendered tree after the stream
-     * ends. The renderer is called once for each notice, and again only when the notice's place
-     * changes; return {@code null} to show nothing. Notices already shown are rebuilt on the next
+     * Sets what the view shows for a component the library does not define. The parser drops
+     * such a call and reports an {@link OpenUIErrorCode#UnknownComponent} diagnostic in
+     * {@link #getErrors()}. By default the view shows nothing for it, as spec §8.4 says. With a
+     * renderer, the view shows its node in the place of the call, among its siblings, when the
+     * call is an entry of a slot that takes components, such as
+     * {@code Stack([Fancy("x"), TextContent("after")])}. A name with no such call, as in a ternary
+     * or a single-component prop, gets one node below the rendered tree after the stream ends.
+     * The renderer is called once for each node, and again only when the node's place changes;
+     * return {@code null} from it to show nothing. Nodes already shown are rebuilt on the next
      * frame. Call on the JavaFX application thread.
      *
      * <pre>{@code
-     * view.setUnknownComponentRenderer(name -> null);                 // suppress
+     * view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice); // gray notice
      * view.setUnknownComponentRenderer(name -> new Label("Not available: " + name));
+     * view.setUnknownComponentRenderer(null);                               // drop (default)
      * }</pre>
      *
-     * @param renderer makes the node for a component name, or {@code null} to restore the default
+     * @param renderer makes the node for a component name, or {@code null} to drop unknown
+     *                 components again
      */
     public void setUnknownComponentRenderer(Function<String, Node> renderer) {
         unknownRenderer = renderer;
@@ -708,8 +711,9 @@ public final class OpenUIView extends VBox {
     }
 
     /**
-     * The default notice for an unknown component: a label reading
-     * {@code Unsupported component · name}, styled {@code .openui-placeholder}.
+     * A ready-made notice for an unknown component: a label reading
+     * {@code Unsupported component · name}, styled {@code .openui-placeholder}. Pass
+     * {@code OpenUIView::unknownComponentNotice} to {@link #setUnknownComponentRenderer} to show it.
      *
      * @param name the component name
      * @return a new label

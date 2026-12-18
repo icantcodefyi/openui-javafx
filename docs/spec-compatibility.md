@@ -18,7 +18,7 @@ OPENUI/FX targets OpenUI Lang 1.1, the [language spec](https://github.com/thesys
 | §5 State and forms | All state, binding and validation cases. | A form is validated right before the step that submits it, so an earlier `@Set` counts. A name the program uses without declaring never replaces a value the store holds. |
 | §6 Data and actions | `Query`, `Mutation`, `@Run`, dependent queries and legacy action objects. | A failed query keeps its readers waiting until it is retried. The reference uses its old result. |
 | §7 Editing | All edit fixtures. | A patch that deletes a `$variable` the program still reads keeps its value. The reference resets an untouched one to null. |
-| §8 Errors | All error fixtures. | Diagnostics are published when the stream ends. An unknown component shows a notice where it was written. |
+| §8 Errors | All error fixtures. An unknown component is dropped and reported (§8.4). | Diagnostics are published when the stream ends. A host can opt in to a notice where an unknown component was written (§10). |
 | §9 Serialization | Fixture round trip and 4,000 random trees. | Computed values are written as their results. |
 | Components | All 82 standard and 84 chat components, with every prop. | Five small differences, such as TeX shown as source and Markdown markers held back while streaming. |
 | Cloud prompt | `LibrarySpec.cloudPrompt` matches lang-core. | A spec's own `promptOptions` already move to `systemPromptOptions`, as in lang-core 1.3.1. |
@@ -94,7 +94,7 @@ A `$variable` alone in a bindable argument is not held, because the component wa
 
 ### Unknown components in place (§8.4, §10)
 
-§8.4 drops an unknown component, and the reference renders nothing for it. The view reports the `UnknownComponent` diagnostic and, as §10 suggests, lets the host show something: by default a gray `Unsupported component · Name` notice. The notice takes the place where the call was written in a children slot, so `Stack([Fancy("x"), TextContent("after")])` shows the notice before `after`, while streaming and after. A slot that reaches the call through references, as `[a, …]` with `a = b` and `b = Fancy("x")`, places it the same way, and a reference cycle places nothing. A name with no such place, such as a call inside an expression, gets one notice below the tree once the stream ends.
+§8.4 drops an unknown component, and the reference renders nothing for it. The view does the same by default: `root = Stack([TextContent("a"), Fancy("x")])` shows `a` alone, and `getErrors()` reports `UnknownComponent` for `Fancy`. As §10 suggests, a host can show something instead with `setUnknownComponentRenderer`, such as the ready-made gray `Unsupported component · Name` notice from `OpenUIView::unknownComponentNotice`, which the Playground uses. The notice takes the place where the call was written in a children slot, so `Stack([Fancy("x"), TextContent("after")])` shows the notice before `after`, while streaming and after. A slot that reaches the call through references, as `[a, …]` with `a = b` and `b = Fancy("x")`, places it the same way, and a reference cycle places nothing. A name with no such place, such as a call inside an expression, gets one notice below the tree once the stream ends.
 
 ### Adapter corrections (matches written spec; reference differs)
 

@@ -131,7 +131,12 @@ class ProductionPrefixTest {
     }
 
     private void compare(StreamingCases test, ComponentRegistry registry) throws Exception {
-        var stream = fx(() -> new OpenUIView(test.library(), registry));
+        // Both views show the notice for an unknown call, so its place is compared too.
+        var stream = fx(() -> {
+            var view = new OpenUIView(test.library(), registry);
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
+            return view;
+        });
         Frame last = fx(() -> new Frame(stream));
         int[] shown = Fixtures.shownEnds(test.source(), test.library());
         // Yield between frames so runLater tasks don't retain thousands of complete views.
@@ -165,6 +170,7 @@ class ProductionPrefixTest {
             }
         }
         var batch = new OpenUIView(test.library(), registry);
+        batch.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
         String prefix = test.source().substring(0, end);
         batch.setText(prefix);
         batch.flush();

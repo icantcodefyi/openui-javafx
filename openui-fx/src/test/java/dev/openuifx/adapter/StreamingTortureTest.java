@@ -376,6 +376,7 @@ class StreamingTortureTest {
         fx(() -> {
             var registry = standardTestRegistry(null);
             var view = new OpenUIView(STD_LIBRARY, registry);
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
 
             // Unknown nested alongside valid components
             String nested = """
@@ -384,7 +385,7 @@ class StreamingTortureTest {
                     ghost = QuantumFluxWidget("warp", 9)
                     ok2 = TextContent("After")
                     """;
-            Snapshot expectedNested = renderBatch(nested, registry);
+            Snapshot expectedNested = renderBatch(nested, registry, true);
             for (int pos = 0; pos < nested.length(); pos += 5) {
                 view.push(nested.substring(pos, Math.min(nested.length(), pos + 5)));
                 view.flush();
@@ -400,7 +401,7 @@ class StreamingTortureTest {
 
             // Unknown at root
             String unknownRoot = "root = MadeUpRoot(\"hello\")";
-            Snapshot expectedRoot = renderBatch(unknownRoot, registry);
+            Snapshot expectedRoot = renderBatch(unknownRoot, registry, true);
             view.reset();
             view.push("root = MadeUp");
             view.flush();
@@ -763,6 +764,7 @@ class StreamingTortureTest {
         fx(() -> {
             var registry = standardTestRegistry(null);
             var view = new OpenUIView(STD_LIBRARY, registry);
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
 
             // Case A: flush mid-stream, then reset
             view.push("$k = \"dirty\"\nroot = Stack([hdr, bad])\nhdr = TextContent(\"Partial");
@@ -1154,7 +1156,12 @@ class StreamingTortureTest {
     }
 
     private static Snapshot renderBatch(String source, ComponentRegistry registry) {
+        return renderBatch(source, registry, false);
+    }
+
+    private static Snapshot renderBatch(String source, ComponentRegistry registry, boolean notices) {
         var view = new OpenUIView(STD_LIBRARY, registry);
+        if (notices) view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
         view.setText(source);
         view.flush();
         return Snapshot.capture(view);
