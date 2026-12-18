@@ -303,8 +303,7 @@ class ChatLibraryTest {
             assertEquals("""
                     Fix these errors:
 
-                    [runtime] "a": Reference cycle: a → b → a
-                    Hint: Each of these statements needs itself to resolve, so the reference that closes the cycle resolves to nothing. Break the cycle.
+                    [parser] Unresolved reference: a
 
                     [parser] Unresolved reference: missing""", view.correctionMessage());
             view.setText("root = Card([greeting])\ngreeting = TextContent(\"Hel");

@@ -116,7 +116,8 @@ final class Tools {
                 q.stop();
                 q.interval = interval;
             }
-            if (waiting(node) || cacheKey(node) == null) {
+            String key = waiting(node) ? null : cacheKey(node);
+            if (key == null) {
                 q.stop();
                 q.version++;
                 // A reader that has its result keeps its arguments while a query it reads failed:
@@ -125,7 +126,7 @@ final class Tools {
                 q.pending = false;
                 continue;
             }
-            if (!node.getCacheKey().equals(q.key)) fetch(node, q);
+            if (!key.equals(q.key)) fetch(node, key, q);
             else if (!q.pending) schedule(id, q);
         }
         queries.keySet().removeIf(id -> {
@@ -155,13 +156,18 @@ final class Tools {
     }
 
     // Kotlin can throw a checked OpenUIException from a property getter without
-    // declaring it in the JVM signature. Oversized arguments must never reach a tool.
+    // declaring it in the JVM signature. Oversized arguments must never reach a tool:
+    // the query reports the size-limit error and does not run (§8.1).
     private String cacheKey(QueryNode node) {
         try {
             return node.getCacheKey();
         } catch (Exception failure) {
             if (!(failure instanceof OpenUIException invalid)) throw failure;
-            errors.put(node.getStatementId(), invalid.getError());
+            // §8.3: a query error names its statement and tool.
+            var error = invalid.getError();
+            errors.put(node.getStatementId(), new OpenUIError(OpenUIErrorSource.Query, error.getCode(), error.getMessage(),
+                    node.getStatementId(), error.getComponent(), error.getPath(), node.getToolName(), error.getHint(),
+                    error.getSeverity()));
             return null;
         }
     }
@@ -176,6 +182,7 @@ final class Tools {
     }
 
     private boolean readsFailed(QueryNode node) {
+        if (node.getWaitFor() == null) return false;
         for (String parent : node.getWaitFor()) {
             var upstream = queries.get(parent);
             if (upstream != null && upstream.failed) return true;
@@ -201,10 +208,10 @@ final class Tools {
         else q.key = null;
     }
 
-    private void fetch(QueryNode node, Request q) {
+    private void fetch(QueryNode node, String key, Request q) {
         String id = node.getStatementId();
         q.stop();
-        q.key = node.getCacheKey();
+        q.key = key;
         q.pending = true;
         q.retry = false;
         // A failed query keeps its readers waiting until a fetch succeeds, a retry included (§6.1).
@@ -245,7 +252,7 @@ final class Tools {
         var program = session.result();
         for (var m : program.getMutationStatements()) {
             if (!id.equals(m.getStatementId())) continue;
-            var node = program.toMutationNode(m, session.context());
+            var node = program.toMutationNode(m, session.actionContext());
             var loading = new MutationResult(MutationResult.Status.Loading, NIL, NIL);
             mutations.put(id, loading);
             definitions.put(id, target);
