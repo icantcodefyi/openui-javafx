@@ -215,11 +215,7 @@ final class MonidNormalizer {
     }
 
     private static int num(Object value, int fallback) {
-        if (value instanceof Number n) {
-            double d = n.doubleValue();
-            if (Double.isFinite(d)) return (int) Math.round(d);
-        }
-        return fallback;
+        return (int) numLong(value, fallback);
     }
 
     private static long numLong(Object value, long fallback) {

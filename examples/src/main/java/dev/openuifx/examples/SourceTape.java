@@ -40,20 +40,16 @@ final class SourceTape extends VBox {
         scroll.setFitToWidth(false);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         var header = style(row(8, label("SOURCE", "micro", "heavy"), gap(), wrapBtn, copy, hideBtn), "toolbar");
-        dot.setVisible(false);
-        dot.setManaged(false);
+        setShown(dot, false);
         getChildren().addAll(header, expand(scroll), style(row(8, dot, status), "tape-state"));
         setMinWidth(0);
         scroll.setOnScroll(e -> follow = e.getDeltaY() <= 0 && scroll.getVvalue() >= .99);
     }
 
     void setPresentation(boolean presenting) {
-        hideBtn.setVisible(!presenting);
-        hideBtn.setManaged(!presenting);
-        copy.setVisible(!presenting);
-        copy.setManaged(!presenting);
-        wrapBtn.setVisible(!presenting);
-        wrapBtn.setManaged(!presenting);
+        setShown(hideBtn, !presenting);
+        setShown(copy, !presenting);
+        setShown(wrapBtn, !presenting);
     }
 
     String activeStatement() {
@@ -92,8 +88,7 @@ final class SourceTape extends VBox {
         }
         if (text.isEmpty()) {
             activeName = "";
-            dot.setVisible(false);
-            dot.setManaged(false);
+            setShown(dot, false);
             children.setAll(label(streaming ? "Waiting for first token…" : "Awaiting OpenUI Lang output", "muted", "inset"));
             status.setText("OPENUI LANG");
             return;
@@ -114,8 +109,7 @@ final class SourceTape extends VBox {
         activeName = streaming ? name : "";
         for (int i = 0; i < children.size(); i++)
             children.get(i).pseudoClassStateChanged(ACTIVE, streaming && i >= active);
-        dot.setVisible(streaming);
-        dot.setManaged(streaming);
+        setShown(dot, streaming);
         if (streaming) {
             status.setText("LINE %02d  ·  %s".formatted(rows.length, name.isEmpty() ? "…" : name));
         } else {

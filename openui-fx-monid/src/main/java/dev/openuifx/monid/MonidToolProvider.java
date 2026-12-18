@@ -47,17 +47,16 @@ public final class MonidToolProvider implements ToolProvider {
     private static final Set<String> VALID_WINDOWS = Set.of(
             "yesterday", "this-week", "this-month", "this-year", "all-time");
 
-    private record ToolSpec(String name, String provider, String endpoint) {}
-
-    private static final Map<String, ToolSpec> TOOLS;
+    /** Each curated tool name and its Monid {@code sft} endpoint, in prompt order. */
+    private static final Map<String, String> TOOLS;
     static {
-        Map<String, ToolSpec> map = new LinkedHashMap<>();
-        map.put("reddit_top", new ToolSpec("reddit_top", PROVIDER_SFT, "/free/reddit/subreddit-posts"));
-        map.put("reddit_post", new ToolSpec("reddit_post", PROVIDER_SFT, "/free/reddit/post"));
-        map.put("reddit_comments", new ToolSpec("reddit_comments", PROVIDER_SFT, "/free/reddit/comments"));
-        map.put("reddit_search", new ToolSpec("reddit_search", PROVIDER_SFT, "/free/reddit/search"));
-        map.put("youtube_search", new ToolSpec("youtube_search", PROVIDER_SFT, "/free/youtube/search"));
-        map.put("youtube_video", new ToolSpec("youtube_video", PROVIDER_SFT, "/free/youtube/video"));
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("reddit_top", "/free/reddit/subreddit-posts");
+        map.put("reddit_post", "/free/reddit/post");
+        map.put("reddit_comments", "/free/reddit/comments");
+        map.put("reddit_search", "/free/reddit/search");
+        map.put("youtube_search", "/free/youtube/search");
+        map.put("youtube_video", "/free/youtube/video");
         TOOLS = Collections.unmodifiableMap(map);
     }
 
@@ -175,8 +174,8 @@ public final class MonidToolProvider implements ToolProvider {
 
     @Override
     public CompletableFuture<?> call(String tool, Map<String, Object> args) {
-        ToolSpec spec = TOOLS.get(tool);
-        if (spec == null) return null;
+        String endpoint = TOOLS.get(tool);
+        if (endpoint == null) return null;
 
         Map<String, Object> safeArgs = args != null ? args : Map.of();
         Map<String, Object> inputBody;
@@ -199,8 +198,8 @@ public final class MonidToolProvider implements ToolProvider {
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("provider", spec.provider());
-        payload.put("endpoint", spec.endpoint());
+        payload.put("provider", PROVIDER_SFT);
+        payload.put("endpoint", endpoint);
         payload.put("input", Map.of("body", inputBody));
         payload.put("maxCost", maxCost);
 
@@ -258,47 +257,32 @@ public final class MonidToolProvider implements ToolProvider {
 
     private static Map<String, Object> buildInputBody(String tool, Map<String, Object> args) {
         Map<String, Object> body = new LinkedHashMap<>();
+        // Arguments are checked in the order they are put, so the first bad one is reported.
         switch (tool) {
             case "reddit_top" -> {
-                String subreddit = cleanSubreddit(requireString(tool, args, "subreddit"));
+                body.put("subreddit", cleanSubreddit(requireString(tool, args, "subreddit")));
                 String sort = optionalEnum(tool, args, "sort", "top", VALID_SORTS);
-                int limit = optionalInt(tool, args, "limit", 8, 1, 25);
-                String window = optionalEnum(tool, args, "postedWithin", null, VALID_WINDOWS);
-                body.put("subreddit", subreddit);
                 body.put("sort", sort);
-                body.put("limit", limit);
-                if (window != null && "top".equals(sort)) {
-                    body.put("postedWithin", window);
-                }
+                body.put("limit", optionalInt(tool, args, "limit", 8, 1, 25));
+                String window = optionalEnum(tool, args, "postedWithin", null, VALID_WINDOWS);
+                if (window != null && "top".equals(sort)) body.put("postedWithin", window);
             }
-            case "reddit_post" -> {
-                String post = requireAnyString(tool, args, "url", "post", "id");
-                body.put("post", post);
-            }
+            case "reddit_post" -> body.put("post", requireString(tool, args, "url", "post", "id"));
             case "reddit_comments" -> {
-                String post = requireAnyString(tool, args, "url", "post", "id");
-                int limit = optionalInt(tool, args, "limit", 10, 1, 25);
-                body.put("post", post);
-                body.put("limit", limit);
+                body.put("post", requireString(tool, args, "url", "post", "id"));
+                body.put("limit", optionalInt(tool, args, "limit", 10, 1, 25));
             }
             case "reddit_search" -> {
-                String query = requireString(tool, args, "query");
-                int limit = optionalInt(tool, args, "limit", 8, 1, 10);
+                body.put("query", requireString(tool, args, "query"));
+                body.put("limit", optionalInt(tool, args, "limit", 8, 1, 10));
                 String window = optionalEnum(tool, args, "postedWithin", null, VALID_WINDOWS);
-                body.put("query", query);
-                body.put("limit", limit);
                 if (window != null) body.put("postedWithin", window);
             }
             case "youtube_search" -> {
-                String query = requireString(tool, args, "query");
-                int limit = optionalInt(tool, args, "limit", 8, 1, 10);
-                body.put("query", query);
-                body.put("limit", limit);
+                body.put("query", requireString(tool, args, "query"));
+                body.put("limit", optionalInt(tool, args, "limit", 8, 1, 10));
             }
-            case "youtube_video" -> {
-                String video = requireAnyString(tool, args, "id", "video", "url");
-                body.put("video", video);
-            }
+            case "youtube_video" -> body.put("video", requireString(tool, args, "id", "video", "url"));
             default -> throw new MonidException(0, "UNKNOWN_TOOL", "Unknown Monid tool: " + tool);
         }
         return body;
@@ -315,15 +299,8 @@ public final class MonidToolProvider implements ToolProvider {
         return s;
     }
 
-    private static String requireString(String tool, Map<String, Object> args, String key) {
-        Object val = args.get(key);
-        if (val == null || String.valueOf(val).isBlank()) {
-            throw new MonidException(0, "INVALID_ARGS", tool + " requires a non-empty '" + key + "' argument.");
-        }
-        return String.valueOf(val).strip();
-    }
-
-    private static String requireAnyString(String tool, Map<String, Object> args, String... keys) {
+    /** The first non-blank argument among {@code keys}, which are aliases for one parameter. */
+    private static String requireString(String tool, Map<String, Object> args, String... keys) {
         for (String key : keys) {
             Object val = args.get(key);
             if (val != null && !String.valueOf(val).isBlank()) {

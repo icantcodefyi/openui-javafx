@@ -82,10 +82,6 @@ final class InstrumentStrip extends HBox {
         scale.setText(speed);
     }
 
-    void title(String sheetCode, String speed) {
-        title(sheetCode, "", speed);
-    }
-
     void clear() {
         last = null;
         samples.clear();

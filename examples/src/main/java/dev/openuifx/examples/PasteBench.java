@@ -68,7 +68,7 @@ final class PasteBench {
         editor.setPromptText("Paste or type OpenUI Lang. Start with: root = Stack([...])");
         editor.textProperty().addListener((o, old, text) -> {
             rendered = null;
-            setState("EDITED", "warn");
+            status(state, dot, "EDITED", "warn");
             check.playFromStart();
         });
         editor.caretPositionProperty().addListener(o -> caret());
@@ -125,14 +125,12 @@ final class PasteBench {
 
     Node pane() { return pane; }
     SourceTape tape() { return tape; }
-    TextArea editor() { return editor; }
     boolean streaming() { return streaming; }
     /** An instant render has no token rate to report. */
     boolean timed() { return run != null; }
 
     void compact(boolean compact) {
-        title.setVisible(!compact);
-        title.setManaged(!compact);
+        setShown(title, !compact);
     }
 
     /** Puts the controls around the sheet and renders whatever the editor holds. */
@@ -179,7 +177,7 @@ final class PasteBench {
         stream.requestFocus();
         check.stop();
         list(List.of(), "DIAGNOSTICS  /  AFTER THE STREAM");
-        setState("STREAMING", "active");
+        status(state, dot, "STREAMING", "active");
         controls();
         progress(0);
     }
@@ -194,7 +192,7 @@ final class PasteBench {
         if (!streaming) return;
         halt();
         app.pausePaste();
-        setState("STOPPED", "warn");
+        status(state, dot, "STOPPED", "warn");
         report();
     }
 
@@ -239,7 +237,7 @@ final class PasteBench {
         progress(1);
         controls();
         report();
-        setState(word, "idle");
+        status(state, dot, word, "idle");
     }
 
     private void empty() {
@@ -250,7 +248,7 @@ final class PasteBench {
         progress(0);
         controls();
         report();
-        setState("EMPTY", "idle");
+        status(state, dot, "EMPTY", "idle");
     }
 
     private void replace(String text) {
@@ -317,12 +315,4 @@ final class PasteBench {
     }
 
     private String pace() { return chunk + " CH · " + rate + "/S"; }
-
-    private void setState(String word, String kind) {
-        state.setText("[ " + word + " ]");
-        state.getStyleClass().removeAll("signal", "ochre-text", "muted");
-        dot.getStyleClass().removeAll("active-dot", "warn-dot", "idle-dot");
-        state.getStyleClass().add(switch (kind) { case "active" -> "signal"; case "warn" -> "ochre-text"; default -> "muted"; });
-        dot.getStyleClass().add(switch (kind) { case "active" -> "active-dot"; case "warn" -> "warn-dot"; default -> "idle-dot"; });
-    }
 }

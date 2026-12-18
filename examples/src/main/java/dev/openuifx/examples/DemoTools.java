@@ -3,13 +3,9 @@ package dev.openuifx.examples;
 import dev.openuifx.api.ToolProvider;
 import dev.openuifx.monid.MonidToolProvider;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -57,12 +53,6 @@ final class DemoTools implements ToolProvider {
     }
 
     private static String loadFixture(String name) {
-        try (var in = Objects.requireNonNull(
-                DemoTools.class.getResourceAsStream("monid/" + name),
-                "Missing Monid replay fixture: " + name)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return SheetUI.resource(DemoTools.class, "monid/" + name);
     }
 }

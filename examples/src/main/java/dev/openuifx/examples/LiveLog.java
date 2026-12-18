@@ -38,7 +38,7 @@ final class LiveLog {
     private final Label keyBadge = label("", "micro");
     private final Label monidBadge = label("[ MONID ]", "micro", "ok-text");
     private final Circle statusDot = style(new Circle(3), "status-dot", "idle-dot");
-    private final Label status = label("", "micro", "muted");
+    private final Label statusText = label("", "micro", "muted");
     private final Button send = style(button("Send", "Send prompt", this::submit), "primary");
     private final Button clearBtn;
     private final Button settingsBtn;
@@ -50,16 +50,11 @@ final class LiveLog {
     private String source = "";
     private int generation;
 
-    LiveLog(Playground app) {
-        this(app, MonidToolProvider.fromEnv().orElse(null));
-    }
-
     LiveLog(Playground app, ToolProvider monidProvider) {
         this.app = app;
         this.monidProvider = monidProvider;
         boolean monidActive = monidProvider != null;
-        monidBadge.setVisible(monidActive);
-        monidBadge.setManaged(monidActive);
+        setShown(monidBadge, monidActive);
         monidBadge.setMinWidth(Region.USE_PREF_SIZE);
         if (monidActive) {
             monidBadge.setTooltip(new Tooltip("Monid live tools active · "
@@ -111,7 +106,7 @@ final class LiveLog {
         model.textProperty().addListener((o, old, next) -> describe());
         key.textProperty().addListener((o, old, next) -> describe());
         describe();
-        setStatus("IDLE", "idle");
+        status(statusText, statusDot, "IDLE", "idle");
         updateButtons();
     }
 
@@ -150,38 +145,13 @@ final class LiveLog {
         }
     }
 
-    private void setStatus(String text, String kind) {
-        status.setText("[ " + text + " ]");
-        status.getStyleClass().removeAll("signal", "ochre-text", "muted");
-        statusDot.getStyleClass().removeAll("active-dot", "warn-dot", "idle-dot");
-        switch (kind) {
-            case "active" -> {
-                status.getStyleClass().add("signal");
-                statusDot.getStyleClass().add("active-dot");
-            }
-            case "error" -> {
-                status.getStyleClass().add("signal");
-                statusDot.getStyleClass().add("active-dot");
-            }
-            case "warn" -> {
-                status.getStyleClass().add("ochre-text");
-                statusDot.getStyleClass().add("warn-dot");
-            }
-            default -> {
-                status.getStyleClass().add("muted");
-                statusDot.getStyleClass().add("idle-dot");
-            }
-        }
-    }
-
     private void updateButtons() {
         clearBtn.setDisable(log.getChildren().isEmpty() && request == null);
         send.setDisable(request == null && input.getText().isBlank());
     }
 
     void setGuideVisible(boolean visible) {
-        envBlock.setVisible(visible);
-        envBlock.setManaged(visible);
+        setShown(envBlock, visible);
     }
 
     VBox connection() {
@@ -191,7 +161,7 @@ final class LiveLog {
                 hostLabel,
                 modelLabel,
                 keyBadge,
-                row(6, statusDot, status),
+                row(6, statusDot, statusText),
                 configure), "inset");
         return new VBox(0, top, gap(), envBlock);
     }
@@ -234,7 +204,7 @@ final class LiveLog {
             }
             card.getChildren().addAll(label("SAMPLE PROMPTS", "micro", "muted"), prompts);
             plot.content.getChildren().setAll(card);
-            setStatus("IDLE", "idle");
+            status(statusText, statusDot, "IDLE", "idle");
         } else {
             plot.content.getChildren().setAll(log);
         }
@@ -284,7 +254,7 @@ final class LiveLog {
         input.clear();
         send.setText("Stop");
         send.setDisable(false);
-        setStatus("CONNECTING", "warn");
+        status(statusText, statusDot, "CONNECTING", "warn");
         source = "";
         app.liveTitle("LIVE", model.getText().strip().toUpperCase(), source);
         var view = app.liveView();
@@ -309,13 +279,13 @@ final class LiveLog {
                     delta -> {
                         if (generation != token) return;
                         raw.append(delta);
-                        setStatus("STREAMING", "active");
+                        status(statusText, statusDot, "STREAMING", "active");
                         dirty = true;
                     }, () -> {
                         if (generation != token) return;
                         finish(null);
                         if (!view.getErrors().isEmpty() || view.getChildren().isEmpty()) {
-                            setStatus("ERROR", "error");
+                            status(statusText, statusDot, "ERROR", "error");
                             log.getChildren().add(errorBox(view.getErrors().isEmpty()
                                     ? "No OpenUI root received. Check the model and try again."
                                     : view.getErrors().get(0).toString()));
@@ -359,7 +329,7 @@ final class LiveLog {
         send.setText("Send");
         drain(true);
         if (error != null) log.getChildren().add(errorBox(error));
-        setStatus(error == null ? "COMPLETE" : "STOPPED", error == null ? "idle" : "error");
+        status(statusText, statusDot, error == null ? "COMPLETE" : "STOPPED", error == null ? "idle" : "error");
         updateButtons();
         if (log.getScene() != null) app.plot().paper.setVvalue(1);
     }

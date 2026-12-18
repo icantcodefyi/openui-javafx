@@ -22,7 +22,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.FutureTask;
+
+import static dev.openuifx.examples.VideoRenderer.fx;
 
 /**
  * Renders the example of every component in the light and dark themes into
@@ -59,7 +60,7 @@ public final class ComponentGalleryRenderer {
     }
 
     private static void render(ComponentGalleryBuilder.Section section, boolean chat, boolean dark, Path file) throws Exception {
-        var mount = new FutureTask<>(() -> {
+        StackPane mounted = fx(() -> {
             OpenUIView view = chat
                     ? new OpenUIView(ChatLibrary.load(), ChatComponents.createRegistry())
                     : new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
@@ -87,21 +88,18 @@ public final class ComponentGalleryRenderer {
             }
             return root;
         });
-        Platform.runLater(mount);
-        StackPane root = mount.get();
-        awaitImages(root);
-        var capture = new FutureTask<>(() -> {
-            layout(root);
-            double height = Math.min(MAX_HEIGHT, Math.ceil(root.prefHeight(WIDTH)));
-            root.resize(WIDTH, height);
-            root.layout();
+        awaitImages(mounted);
+        var image = fx(() -> {
+            layout(mounted);
+            double height = Math.min(MAX_HEIGHT, Math.ceil(mounted.prefHeight(WIDTH)));
+            mounted.resize(WIDTH, height);
+            mounted.layout();
             var params = new SnapshotParameters();
             params.setTransform(Transform.scale(SCALE, SCALE));
             params.setFill(Color.TRANSPARENT);
-            return root.snapshot(params, new WritableImage((int) (WIDTH * SCALE), (int) (height * SCALE)));
+            return mounted.snapshot(params, new WritableImage((int) (WIDTH * SCALE), (int) (height * SCALE)));
         });
-        Platform.runLater(capture);
-        ImageIO.write(Screenshots.toBuffered(capture.get()), "png", file.toFile());
+        ImageIO.write(Screenshots.toBuffered(image), "png", file.toFile());
     }
 
     private static void layout(Parent root) {
@@ -113,7 +111,7 @@ public final class ComponentGalleryRenderer {
     private static void awaitImages(Parent root) throws Exception {
         long deadline = System.nanoTime() + 5_000_000_000L;
         while (System.nanoTime() < deadline) {
-            var check = new FutureTask<>(() -> {
+            boolean ready = fx(() -> {
                 layout(root);
                 boolean decoded = all(root, ImageView.class).stream()
                         .allMatch(v -> v.getImage() == null || v.getImage().getProgress() >= 1.0);
@@ -121,8 +119,7 @@ public final class ComponentGalleryRenderer {
                         .anyMatch(Node::isVisible);
                 return decoded && !placeholders;
             });
-            Platform.runLater(check);
-            if (check.get()) break;
+            if (ready) break;
             Thread.sleep(50);
         }
         Thread.sleep(100);

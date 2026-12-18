@@ -16,24 +16,19 @@ import javafx.scene.layout.*;
 import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static dev.openuifx.examples.SheetUI.*;
 
 /** Native Playground. The same scene is used by the desktop launcher and Screenshots. */
 public final class Playground extends Application {
-    enum Mode { REPLAY, GALLERY, LIVE, PASTE }
+    enum Mode {
+        REPLAY("Replay"), GALLERY("Gallery"), LIVE("Live"), PASTE("Paste & stream");
+        final String title;
+        Mode(String title) { this.title = title; }
+    }
     record Demo(String name, String file) {
-        String source() {
-            try (var in = Objects.requireNonNull(Playground.class.getResourceAsStream("demos/" + file + ".openui"))) {
-                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
+        String source() { return resource(Playground.class, "demos/" + file + ".openui"); }
     }
 
     static final List<Demo> DEMOS = List.of(
@@ -112,8 +107,7 @@ public final class Playground extends Application {
     Playground(ToolProvider liveMonidProvider) {
         this.live = new LiveLog(this, liveMonidProvider);
         transportBar = style(row(12, label("TAPE", "micro"), expand(position), progress), "transport");
-        noticeBar.setVisible(false);
-        noticeBar.setManaged(false);
+        setShown(noticeBar, false);
         sheetNum.setMinWidth(Region.USE_PREF_SIZE);
         sheetTitle.setMinWidth(Region.USE_PREF_SIZE);
         state.setMinWidth(Region.USE_PREF_SIZE);
@@ -134,11 +128,7 @@ public final class Playground extends Application {
         unsettled.setOnAction(e -> { if (view != null) view.setShowUnsettledValues(unsettled.isSelected()); });
         speeds.getItems().addAll(new SeparatorMenuItem(), unsettled);
         speeds.setTooltip(new Tooltip("Playback speed"));
-        controlsGuide = buildControlsGuide();
-    }
-
-    private VBox buildControlsGuide() {
-        return style(new VBox(5,
+        controlsGuide = style(new VBox(5,
                 label("CONTROLS", "micro", "muted"),
                 keymapRow("Space", "Play / pause"),
                 keymapRow(".", "Step chunk"),
@@ -233,14 +223,8 @@ public final class Playground extends Application {
         var brand = style(BrandMark.lockup(), "toolbar");
         var legend = style(new VBox(0, brand), "legend");
         for (Mode m : Mode.values()) {
-            String name = switch (m) {
-                case REPLAY -> "Replay";
-                case GALLERY -> "Gallery";
-                case LIVE -> "Live";
-                case PASTE -> "Paste & stream";
-            };
             String sc = MOD + (m.ordinal() + 1);
-            Button b = navButton(name, sc, name + " · " + sc, () -> switchMode(m), "nav", "mode-nav");
+            Button b = navButton(m.title, sc, m.title + " · " + sc, () -> switchMode(m), "nav", "mode-nav");
             modes.put(m, b);
             legend.getChildren().add(b);
         }
@@ -268,14 +252,12 @@ public final class Playground extends Application {
         });
         search.setPromptText("Find component   " + MOD + "K");
         search.setAccessibleText("Search all components");
-        search.textProperty().addListener((o, a, b) -> {
-            clearSearch.setVisible(!b.isEmpty());
-            clearSearch.setManaged(!b.isEmpty());
+        search.textProperty().addListener((o, old, text) -> {
+            setShown(clearSearch, !text.isEmpty());
             filter();
         });
         search.setOnAction(e -> names.requestFocus());
-        clearSearch.setVisible(false);
-        clearSearch.setManaged(false);
+        setShown(clearSearch, false);
 
         legend.getChildren().addAll(expand(index), find, theme);
         return legend;
@@ -373,18 +355,13 @@ public final class Playground extends Application {
     private void updateResponsive(double width, double height) {
         boolean compact = width < 1180;
         root.pseudoClassStateChanged(PseudoClass.getPseudoClass("compact"), compact);
-        boolean showTitle = presenting || !compact;
-        sheetNum.setVisible(showTitle);
-        sheetNum.setManaged(showTitle);
-        sheetTitle.setVisible(showTitle);
-        sheetTitle.setManaged(showTitle);
+        setShown(sheetNum, presenting || !compact);
+        setShown(sheetTitle, presenting || !compact);
         presentBtn.setContentDisplay(compact ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT);
         boolean tall = height >= 730;
-        controlsGuide.setVisible(tall);
-        controlsGuide.setManaged(tall);
+        setShown(controlsGuide, tall);
         live.setGuideVisible(tall);
-        pasteGuide.setVisible(tall);
-        pasteGuide.setManaged(tall);
+        setShown(pasteGuide, tall);
         bench.compact(compact);
     }
 
@@ -436,8 +413,7 @@ public final class Playground extends Application {
     private void toggleTape() {
         boolean open = root.getRight() == null;
         root.setRight(open ? sourcePane() : null);
-        showSource.setManaged(!open);
-        showSource.setVisible(!open);
+        setShown(showSource, !open);
     }
 
     private Node sourcePane() { return mode == Mode.PASTE ? bench.pane() : tape; }
@@ -447,22 +423,19 @@ public final class Playground extends Application {
         var bar = style(row(6, items), "toolbar");
         if (!presenting) {
             bar.getChildren().add(showSource);
-            showSource.setManaged(root.getRight() == null);
-            showSource.setVisible(showSource.isManaged());
+            setShown(showSource, root.getRight() == null);
         }
         center.setTop(bar);
     }
 
     private void dismissNotice() {
-        noticeBar.setVisible(false);
-        noticeBar.setManaged(false);
+        setShown(noticeBar, false);
         notice.setText("");
     }
 
     private void showNotice(String text) {
         notice.setText(text);
-        noticeBar.setVisible(true);
-        noticeBar.setManaged(true);
+        setShown(noticeBar, true);
     }
 
     void switchMode(Mode next) {
@@ -474,8 +447,7 @@ public final class Playground extends Application {
         if (mode == Mode.PASTE && next != mode) bench.leave();
         mode = next;
         if (root.getRight() != null) root.setRight(sourcePane());
-        find.setVisible(mode != Mode.GALLERY);
-        find.setManaged(find.isVisible());
+        setShown(find, mode != Mode.GALLERY);
         modes.forEach((m, b) -> b.pseudoClassStateChanged(ACTIVE, next == m));
         index.getChildren().clear();
         bottomDock.getChildren().clear();
@@ -530,8 +502,7 @@ public final class Playground extends Application {
         plot.clearHighlight();
         dismissNotice();
         strip.clear();
-        plot.content.getChildren().setAll(begin(source));
-        plot.paper.setVvalue(0);
+        mount(begin(source));
         strip.title("BENCH", "PASTE & STREAM", pace);
         return view;
     }
@@ -582,11 +553,15 @@ public final class Playground extends Application {
         sheetNum.setText("%02d".formatted(sheet + 1));
         sheetTitle.setText(DEMOS.get(sheet).name);
         buildReplayToolbar();
-        bottomDock.getChildren().setAll(noticeBar, transportBar);
-        center.setBottom(bottomDock);
-        plot.content.getChildren().setAll(begin(source));
-        plot.paper.setVvalue(0);
+        dock(transportBar);
+        mount(begin(source));
         transport();
+    }
+
+    /** Puts a fresh sheet on the plot, scrolled to the top. */
+    private void mount(Node sheet) {
+        plot.content.getChildren().setAll(sheet);
+        plot.paper.setVvalue(0);
     }
 
     private static String speedLabel(double value) {
@@ -625,8 +600,7 @@ public final class Playground extends Application {
         toolbar(label(name, "heading"), gap(),
                 label("%02d / %02d".formatted(idx, allComponents.size()), "micro", "muted"), prev, next);
         source = gallery.get(name);
-        plot.content.getChildren().setAll(begin(""));
-        plot.paper.setVvalue(0);
+        mount(begin(""));
         receive(source, source, true);
         strip.title("GALLERY", name.toUpperCase(Locale.ROOT), "1:1");
     }
@@ -706,24 +680,16 @@ public final class Playground extends Application {
     private void transport() {
         boolean done = cursor == source.length();
         if (done) meter.resume();
-        state.getStyleClass().removeAll("signal", "ochre-text", "muted");
-        stateDot.getStyleClass().removeAll("active-dot", "warn-dot", "idle-dot");
         if (done) {
-            state.setText("[ COMPLETE ]");
-            state.getStyleClass().add("muted");
-            stateDot.getStyleClass().add("idle-dot");
+            status(state, stateDot, "COMPLETE", "idle");
             play.setText("Replay");
             play.setGraphic(glyph(ICON_RESET, true));
         } else if (paused) {
-            state.setText("[ PAUSED ]");
-            state.getStyleClass().add("ochre-text");
-            stateDot.getStyleClass().add("warn-dot");
+            status(state, stateDot, "PAUSED", "warn");
             play.setText("Play");
             play.setGraphic(glyph(ICON_PLAY, false));
         } else {
-            state.setText("[ STREAMING ]");
-            state.getStyleClass().add("signal");
-            stateDot.getStyleClass().add("active-dot");
+            status(state, stateDot, "STREAMING", "active");
             play.setText("Pause");
             play.setGraphic(glyph(ICON_PAUSE, false));
         }

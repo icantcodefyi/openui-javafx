@@ -1,8 +1,5 @@
 package dev.openuifx.examples;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,19 +23,15 @@ final class ComponentGalleryBuilder {
 
     /** The sections of a bundled catalog, with SAMPLE and DETAIL resolved to bundled images. */
     static List<Section> sections(String resource) {
-        try (var stream = Objects.requireNonNull(Playground.class.getResourceAsStream(resource), resource)) {
-            String catalog = new String(stream.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("SAMPLE", image("ridge")).replace("DETAIL", image("summit"));
-            var sections = new ArrayList<Section>();
-            for (String section : catalog.strip().split("(?m)^# ")) {
-                if (section.isEmpty()) continue;
-                String[] parts = section.split("\n", 2);
-                sections.add(new Section(List.of(parts[0].strip().split(" ")), parts[1].strip()));
-            }
-            return sections;
-        } catch (IOException ex) {
-            throw new UncheckedIOException(ex);
+        String catalog = SheetUI.resource(Playground.class, resource)
+                .replace("SAMPLE", image("ridge")).replace("DETAIL", image("summit"));
+        var sections = new ArrayList<Section>();
+        for (String section : catalog.strip().split("(?m)^# ")) {
+            if (section.isEmpty()) continue;
+            String[] parts = section.split("\n", 2);
+            sections.add(new Section(List.of(parts[0].strip().split(" ")), parts[1].strip()));
         }
+        return sections;
     }
 
     private static String image(String name) {

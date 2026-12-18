@@ -295,8 +295,31 @@ public final class OpenUIView extends VBox {
             if (root != null) getChildren().add(0, root);
             mountedRoot = root;
         }
-        // The parser drops out-of-catalog calls. With an unknown-component renderer, the session
-        // shows a notice where a slot held one, and a name with no such place gets its notice below the tree.
+        showUnplacedUnknowns(problems);
+        if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
+        if (!session.unresolved().equals(references)) references.setAll(session.unresolved());
+        if (!session.cyclic().equals(cycleMembers)) cycleMembers.setAll(session.cyclic());
+        renderable.set(session.hasContent());
+        incomplete.set(session.incomplete());
+        // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
+        streaming.set(session.streaming());
+        if (session.result() == null) delivered = null;
+        if (showing.getValue() && delivered != session.result()) {
+            delivered = session.result();
+            if (delivered != null && parseListener != null) parseListener.accept(delivered);
+        }
+        if (deliveredEdit != session.editRevision()) {
+            deliveredEdit = session.editRevision();
+            if (editListener != null) editListener.accept(getState());
+        }
+        if (!stateListeners.isEmpty()) publishState(edited);
+    }
+
+    /**
+     * The parser drops out-of-catalog calls. With an unknown-component renderer, the session
+     * shows a notice where a slot held one, and a name with no such place gets its notice below the tree.
+     */
+    private void showUnplacedUnknowns(List<OpenUIError> problems) {
         var missing = new LinkedHashSet<String>();
         for (var problem : unknownRenderer == null ? List.<OpenUIError>of() : problems) {
             if (problem.getCode() == OpenUIErrorCode.UnknownComponent && problem.getComponent() != null
@@ -315,35 +338,20 @@ public final class OpenUIView extends VBox {
             if (notice != null) getChildren().add(notice);
             unknown.put(type, notice);
         }
-        if (!problems.equals(diagnostics)) diagnostics.setAll(problems);
-        if (!session.unresolved().equals(references)) references.setAll(session.unresolved());
-        if (!session.cyclic().equals(cycleMembers)) cycleMembers.setAll(session.cyclic());
-        renderable.set(session.hasContent());
-        incomplete.set(session.incomplete());
-        // Notify streamingProperty observers only after scene, state, and diagnostics reflect this frame.
-        streaming.set(session.streaming());
-        if (session.result() == null) delivered = null;
-        if (showing.getValue() && delivered != session.result()) {
-            delivered = session.result();
-            if (delivered != null && parseListener != null) parseListener.accept(delivered);
-        }
-        if (deliveredEdit != session.editRevision()) {
-            deliveredEdit = session.editRevision();
-            if (editListener != null) editListener.accept(getState());
-        }
-        if (!stateListeners.isEmpty()) {
-            var snapshot = StreamingEdits.snapshot(session);
-            boolean notify = edited && !snapshot.equals(lastState);
-            lastState = snapshot;
-            if (notify) {
-                var previous = publishingState;
-                publishingState = snapshot;
-                try {
-                    for (var callback : List.copyOf(stateListeners)) callback.accept(snapshot);
-                } finally {
-                    publishingState = previous;
-                }
-            }
+    }
+
+    /** Tells state listeners about a frame with component or action writes. */
+    private void publishState(boolean edited) {
+        var snapshot = StreamingEdits.snapshot(session);
+        boolean notify = edited && !snapshot.equals(lastState);
+        lastState = snapshot;
+        if (!notify) return;
+        var previous = publishingState;
+        publishingState = snapshot;
+        try {
+            for (var callback : List.copyOf(stateListeners)) callback.accept(snapshot);
+        } finally {
+            publishingState = previous;
         }
     }
 
@@ -790,13 +798,10 @@ public final class OpenUIView extends VBox {
     private void emit(ActionEvent event) {
         notifyListeners(listener, actionListeners, callback -> callback.accept(event));
         switch (event.type()) {
-            case "continue_conversation" -> {
-                notifyListeners(assistant, assistants, callback -> callback.onMessage(
-                        event.humanFriendlyMessage(), event.params().get("context"), event.formState()));
-            }
-            case "open_url" -> {
-                notifyListeners(urlOpener, urlOpeners, callback -> callback.accept((String) event.params().get("url")));
-            }
+            case "continue_conversation" -> notifyListeners(assistant, assistants, callback -> callback.onMessage(
+                    event.humanFriendlyMessage(), event.params().get("context"), event.formState()));
+            case "open_url" ->
+                    notifyListeners(urlOpener, urlOpeners, callback -> callback.accept((String) event.params().get("url")));
             default -> {
                 var handler = actions.get(event.type());
                 if (handler != null) handler.accept(event.params());
