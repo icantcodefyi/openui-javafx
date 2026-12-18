@@ -1,7 +1,6 @@
 package dev.openuifx.components.support;
 
 import dev.openuifx.api.RenderContext;
-import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ContentDisplay;
@@ -72,6 +71,10 @@ public final class ChartHover {
         }
     }
 
+    private static State state(Node target) {
+        return (State) target.getProperties().get(KEY);
+    }
+
     /**
      * Installs or updates the hover of a chart node. Call on every render so the resolver sees
      * the current data and theme.
@@ -81,7 +84,7 @@ public final class ChartHover {
      * @param resolver finds the payload under the pointer, or {@code null} to turn hover off
      */
     public static void install(Node target, RenderContext ctx, Resolver resolver) {
-        State state = (State) target.getProperties().get(KEY);
+        State state = state(target);
         if (state == null) {
             State created = new State();
             target.getProperties().put(KEY, created);
@@ -119,7 +122,7 @@ public final class ChartHover {
      * @param target the chart node
      */
     public static void clear(Node target) {
-        State state = (State) target.getProperties().get(KEY);
+        State state = state(target);
         if (state == null) return;
         if (state.current != null && state.resolver != null) state.resolver.at(Double.NaN, Double.NaN);
         state.current = null;
@@ -133,7 +136,7 @@ public final class ChartHover {
      * @return the payload, or {@code null}
      */
     public static Payload current(Node target) {
-        State state = (State) target.getProperties().get(KEY);
+        State state = state(target);
         return state == null ? null : state.current;
     }
 
@@ -144,12 +147,12 @@ public final class ChartHover {
      * @return the tooltip, or {@code null} before {@link #install}
      */
     public static Tooltip tooltip(Node target) {
-        State state = (State) target.getProperties().get(KEY);
+        State state = state(target);
         return state == null ? null : state.tooltip;
     }
 
     private static Payload move(Node target, double sceneX, double sceneY, double screenX, double screenY) {
-        State state = (State) target.getProperties().get(KEY);
+        State state = state(target);
         if (state == null || state.resolver == null) return null;
         Payload payload = state.resolver.at(sceneX, sceneY);
         if (payload == null) {

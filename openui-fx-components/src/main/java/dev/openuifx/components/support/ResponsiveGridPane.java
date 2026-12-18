@@ -16,30 +16,16 @@ import java.util.List;
  */
 public final class ResponsiveGridPane extends Pane {
 
-    private double minTileWidth;
+    private final double minTileWidth;
     private double hgap;
     private double vgap;
-    private int maxColumns;
     private int fixedColumns;
 
     public ResponsiveGridPane(double minTileWidth, double hgap, double vgap) {
-        this(minTileWidth, hgap, vgap, 0);
-    }
-
-    public ResponsiveGridPane(double minTileWidth, double hgap, double vgap, int maxColumns) {
         this.minTileWidth = Math.max(80, minTileWidth);
         this.hgap = Math.max(0, hgap);
         this.vgap = Math.max(0, vgap);
-        this.maxColumns = maxColumns;
         setMaxWidth(Double.MAX_VALUE);
-    }
-
-    public void setMinTileWidth(double minTileWidth) {
-        double next = Math.max(80, minTileWidth);
-        if (this.minTileWidth != next) {
-            this.minTileWidth = next;
-            requestLayout();
-        }
     }
 
     public void setHgap(double hgap) {
@@ -54,13 +40,6 @@ public final class ResponsiveGridPane extends Pane {
         double next = Math.max(0, vgap);
         if (this.vgap != next) {
             this.vgap = next;
-            requestLayout();
-        }
-    }
-
-    public void setMaxColumns(int maxColumns) {
-        if (this.maxColumns != maxColumns) {
-            this.maxColumns = maxColumns;
             requestLayout();
         }
     }
@@ -102,9 +81,7 @@ public final class ResponsiveGridPane extends Pane {
         }
         double w = availWidth > 0 ? availWidth : (minTileWidth * itemCount + hgap * (itemCount - 1));
         int fit = Math.max(1, (int) Math.floor((w + hgap + 0.5) / (minTileWidth + hgap)));
-        int cols = Math.min(itemCount, fit);
-        if (maxColumns > 0) cols = Math.min(cols, maxColumns);
-        return Math.max(1, cols);
+        return Math.min(itemCount, fit);
     }
 
     @Override
@@ -118,7 +95,7 @@ public final class ResponsiveGridPane extends Pane {
         Insets ins = getInsets();
         List<Node> items = managed();
         if (items.isEmpty()) return ins.getLeft() + ins.getRight();
-        int cols = maxColumns > 0 ? Math.min(items.size(), maxColumns) : items.size();
+        int cols = items.size();
         return ins.getLeft() + ins.getRight() + cols * minTileWidth + Math.max(0, cols - 1) * hgap;
     }
 
@@ -141,16 +118,20 @@ public final class ResponsiveGridPane extends Pane {
         double totalH = ins.getTop() + ins.getBottom();
         int rows = (items.size() + cols - 1) / cols;
         for (int r = 0; r < rows; r++) {
-            double rowH = 0;
             int start = r * cols;
-            int end = Math.min(items.size(), start + cols);
-            for (int i = start; i < end; i++) {
-                rowH = Math.max(rowH, items.get(i).prefHeight(tileW));
-            }
-            totalH += snapSizeY(rowH);
+            totalH += rowHeight(items, start, Math.min(items.size(), start + cols), tileW);
             if (r > 0) totalH += vgap;
         }
         return totalH;
+    }
+
+    /** Every tile of a row takes the height of its tallest one. */
+    private double rowHeight(List<Node> items, int start, int end, double tileW) {
+        double rowH = 0;
+        for (int i = start; i < end; i++) {
+            rowH = Math.max(rowH, items.get(i).prefHeight(tileW));
+        }
+        return snapSizeY(rowH);
     }
 
     @Override
@@ -168,11 +149,7 @@ public final class ResponsiveGridPane extends Pane {
         for (int r = 0; r < rows; r++) {
             int start = r * cols;
             int end = Math.min(items.size(), start + cols);
-            double rowH = 0;
-            for (int i = start; i < end; i++) {
-                rowH = Math.max(rowH, items.get(i).prefHeight(tileW));
-            }
-            rowH = snapSizeY(rowH);
+            double rowH = rowHeight(items, start, end, tileW);
 
             double x = ins.getLeft();
             for (int i = start; i < end; i++) {

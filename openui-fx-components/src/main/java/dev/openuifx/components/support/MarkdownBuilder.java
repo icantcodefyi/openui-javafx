@@ -28,7 +28,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -113,13 +112,7 @@ public final class MarkdownBuilder {
         MarkdownState state = state(container);
         if (state.breaks == breaks) return;
         state.breaks = breaks;
-        if (state.previous == null) return;
-        String source = state.input;
-        // Rebuild every paragraph.
-        state.previous = null;
-        container.getChildren().clear();
-        state.blocks.clear();
-        state.update(container, source, state.context);
+        state.rebuild(container);
     }
 
     /**
@@ -132,12 +125,7 @@ public final class MarkdownBuilder {
         MarkdownState state = state(container);
         if (state.gfm == gfm) return;
         state.gfm = gfm;
-        if (state.previous == null) return;
-        String source = state.input;
-        state.previous = null;
-        container.getChildren().clear();
-        state.blocks.clear();
-        state.update(container, source, state.context);
+        state.rebuild(container);
     }
 
     private static MarkdownState state(VBox container) {
@@ -232,6 +220,15 @@ public final class MarkdownBuilder {
             }
             if (!additions.isEmpty()) children.addAll(additions);
             previous = source;
+        }
+
+        /** Renders every block again, after a setting that changes how all of them parse. */
+        void rebuild(VBox box) {
+            if (previous == null) return;
+            previous = null;
+            box.getChildren().clear();
+            blocks.clear();
+            update(box, input, context);
         }
 
         private int restartIndex(String source) {
@@ -629,13 +626,12 @@ public final class MarkdownBuilder {
                     default -> "\u25AA";
                 };
             }
-            listBox.getChildren().add(buildListRow(markerText, lm.group(4), depth, ctxRef, gfm));
+            listBox.getChildren().add(buildListRow(markerText, lm.group(3) == null, lm.group(4), depth, ctxRef, gfm));
         }
         return listBox;
     }
 
     private static int countIndentSpaces(String ws) {
-        if (ws == null) return 0;
         int n = 0;
         for (int i = 0; i < ws.length(); i++) {
             n += (ws.charAt(i) == '\t') ? 2 : 1;
@@ -643,15 +639,14 @@ public final class MarkdownBuilder {
         return n;
     }
 
-    private static HBox buildListRow(String bullet, String itemText, int depth, AtomicReference<RenderContext> ctxRef,
-                                     boolean gfm) {
-        Label marker = new Label(bullet);
+    private static HBox buildListRow(String markerText, boolean bullet, String itemText, int depth,
+                                     AtomicReference<RenderContext> ctxRef, boolean gfm) {
+        Label marker = new Label(markerText);
         marker.getStyleClass().add("openui-md-bullet");
         marker.setMinWidth(18);
         marker.setFocusTraversable(false);
-        if ("\u2022".equals(bullet) || "\u25E6".equals(bullet) || "\u25AA".equals(bullet)) {
-            marker.setAccessibleText("");
-        }
+        // A bullet glyph says nothing to a screen reader; a number does.
+        if (bullet) marker.setAccessibleText("");
         // TextContent parses GFM upstream, where a task item keeps its bullet and gains a disabled checkbox.
         Matcher task = TASK_PATTERN.matcher(itemText);
         CheckBox box = null;
@@ -767,8 +762,7 @@ public final class MarkdownBuilder {
             hdr.setMinHeight(Region.USE_PREF_SIZE);
             hdr.setMaxWidth(Double.MAX_VALUE);
             hdr.setAlignment(align);
-            if (align == Pos.CENTER_RIGHT) hdr.setTextAlignment(TextAlignment.RIGHT);
-            else if (align == Pos.CENTER) hdr.setTextAlignment(TextAlignment.CENTER);
+            if (align != Pos.CENTER_LEFT) hdr.setTextAlignment(textAlignment(align));
 
             HBox hdrWrap = new HBox(hdr);
             hdrWrap.getStyleClass().add("openui-table-header-row");
@@ -786,8 +780,7 @@ public final class MarkdownBuilder {
                 TextFlow cellFlow = buildInlineFlow(cellMd, ctxRef, true);
                 cellFlow.getStyleClass().add("openui-table-cell");
                 cellFlow.setAccessibleRole(AccessibleRole.TABLE_CELL);
-                if (align == Pos.CENTER_RIGHT) cellFlow.setTextAlignment(TextAlignment.RIGHT);
-                else if (align == Pos.CENTER) cellFlow.setTextAlignment(TextAlignment.CENTER);
+                if (align != Pos.CENTER_LEFT) cellFlow.setTextAlignment(textAlignment(align));
                 HBox.setHgrow(cellFlow, Priority.ALWAYS);
 
                 HBox cellWrap = new HBox(cellFlow);
@@ -803,6 +796,10 @@ public final class MarkdownBuilder {
         return new SidewaysScroller(grid);
     }
 
+    private static TextAlignment textAlignment(Pos align) {
+        return align == Pos.CENTER_RIGHT ? TextAlignment.RIGHT : align == Pos.CENTER ? TextAlignment.CENTER : TextAlignment.LEFT;
+    }
+
     private static VBox buildCodeSnippet(String lang, String code) {
         // react-ui renders fenced code with its CodeBlock: language "text" when the fence names none,
         // and the code trimmed.
@@ -813,33 +810,21 @@ public final class MarkdownBuilder {
 
     // ── Recursive nested inline parser ───────────────────────────────────────
 
-    public static TextFlow buildInlineFlow(String text) {
-        return buildInlineFlow(text, (RenderContext) null);
-    }
-
-    public static TextFlow buildInlineFlow(String text, RenderContext ctx) {
-        return buildInlineFlow(text, new AtomicReference<>(ctx), true);
-    }
-
     private static TextFlow buildInlineFlow(String text, AtomicReference<RenderContext> ctxRef, boolean gfm) {
         TextFlow flow = new TextFlow();
         flow.getStyleClass().add("openui-textflow");
-        if (text == null || text.isEmpty()) return flow;
-        List<Node> out = new ArrayList<>();
-        parseInline(text, EnumSet.noneOf(InlineStyle.class), out, ctxRef, gfm);
-        flow.getChildren().setAll(out);
+        flow.getChildren().setAll(inlineRuns(text, ctxRef, gfm));
         return flow;
     }
 
-    /** The inline runs of {@code text}: links act through {@code ref}, images load through its {@code images}. */
-    static List<Node> inlineRuns(String text, ContextRef ref, boolean gfm) {
+    /**
+     * The inline runs of {@code text}: links act through {@code ref}, and images load through its
+     * {@code images} when it is a {@link ContextRef}.
+     */
+    static List<Node> inlineRuns(String text, AtomicReference<RenderContext> ref, boolean gfm) {
         List<Node> out = new ArrayList<>();
         if (text != null && !text.isEmpty()) parseInline(text, EnumSet.noneOf(InlineStyle.class), out, ref, gfm);
         return out;
-    }
-
-    static String stripInlineSyntax(String text) {
-        return stripInlineSyntax(text, true);
     }
 
     static String stripInlineSyntax(String text, boolean gfm) {
@@ -979,7 +964,7 @@ public final class MarkdownBuilder {
                 int labelClose = findMatchingBracket(text, open);
                 if (labelClose > i + 1 && labelClose + 1 < n && text.charAt(labelClose + 1) == '(') {
                     int urlClose = findMatchingParen(text, labelClose + 1);
-                    if (urlClose > linkUrlStart(labelClose)) {
+                    if (urlClose > labelClose + 1) {
                         flushStyledText(buf, styles, out);
                         String rawLabel = text.substring(open + 1, labelClose);
                         String linkUrl = text.substring(labelClose + 2, urlClose).trim();
@@ -1019,10 +1004,7 @@ public final class MarkdownBuilder {
                 int end = findClosingDelimiter(text, i + 3, "***");
                 if (end > i + 3) {
                     flushStyledText(buf, styles, out);
-                    EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
-                    next.add(InlineStyle.BOLD);
-                    next.add(InlineStyle.ITALIC);
-                    parseInline(text.substring(i + 3, end), next, out, ctxRef, gfm);
+                    parseInline(text.substring(i + 3, end), with(styles, InlineStyle.BOLD, InlineStyle.ITALIC), out, ctxRef, gfm);
                     i = end + 3;
                     continue;
                 }
@@ -1034,9 +1016,7 @@ public final class MarkdownBuilder {
                 int end = findClosingDelimiter(text, i + 2, delim);
                 if (end > i + 2) {
                     flushStyledText(buf, styles, out);
-                    EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
-                    next.add(InlineStyle.BOLD);
-                    parseInline(text.substring(i + 2, end), next, out, ctxRef, gfm);
+                    parseInline(text.substring(i + 2, end), with(styles, InlineStyle.BOLD), out, ctxRef, gfm);
                     i = end + 2;
                     continue;
                 }
@@ -1047,9 +1027,7 @@ public final class MarkdownBuilder {
                 int end = findClosingDelimiter(text, i + 2, "~~");
                 if (end > i + 2) {
                     flushStyledText(buf, styles, out);
-                    EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
-                    next.add(InlineStyle.STRIKE);
-                    parseInline(text.substring(i + 2, end), next, out, ctxRef, gfm);
+                    parseInline(text.substring(i + 2, end), with(styles, InlineStyle.STRIKE), out, ctxRef, gfm);
                     i = end + 2;
                     continue;
                 }
@@ -1061,9 +1039,7 @@ public final class MarkdownBuilder {
                 int end = findSingleClosingDelimiter(text, i + 1, ch);
                 if (end > i + 1) {
                     flushStyledText(buf, styles, out);
-                    EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
-                    next.add(InlineStyle.ITALIC);
-                    parseInline(text.substring(i + 1, end), next, out, ctxRef, gfm);
+                    parseInline(text.substring(i + 1, end), with(styles, InlineStyle.ITALIC), out, ctxRef, gfm);
                     i = end + 1;
                     continue;
                 }
@@ -1088,6 +1064,12 @@ public final class MarkdownBuilder {
         }
 
         flushStyledText(buf, styles, out);
+    }
+
+    private static EnumSet<InlineStyle> with(EnumSet<InlineStyle> styles, InlineStyle... added) {
+        EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
+        next.addAll(List.of(added));
+        return next;
     }
 
     /**
@@ -1157,10 +1139,6 @@ public final class MarkdownBuilder {
         Hyperlink link = new Hyperlink(label);
         wireLink(link, label, url, ctxRef);
         return link;
-    }
-
-    private static int linkUrlStart(int labelClose) {
-        return labelClose + 1;
     }
 
     private static Label buildInlineImage(String alt, String url, RenderContext ctx) {

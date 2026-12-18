@@ -65,24 +65,20 @@ public final class AccessibilitySupport {
 
     /** Combines optional hint and validation error into a single accessibleHelp string, or null when empty. */
     public static String combineHelp(String hint, String error) {
-        boolean hasErr = error != null && !error.isBlank();
-        boolean hasHint = hint != null && !hint.isBlank();
-        if (hasErr && hasHint) {
-            return "Error: " + error.trim() + ". " + hint.trim();
-        }
-        if (hasErr) {
-            return "Error: " + error.trim();
-        }
-        if (hasHint) {
-            return hint.trim();
-        }
-        return null;
+        String tip = trimToNull(hint);
+        String err = trimToNull(error);
+        if (err == null) return tip;
+        return tip == null ? "Error: " + err : "Error: " + err + ". " + tip;
+    }
+
+    private static String trimToNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 
     /** Updates {@code accessibleText} only when the value actually changed. */
     public static void setAccessibleText(Node node, String text) {
         if (node == null) return;
-        String normalized = (text == null || text.isBlank()) ? null : text.trim();
+        String normalized = trimToNull(text);
         if (!Objects.equals(node.getAccessibleText(), normalized)) {
             node.setAccessibleText(normalized);
         }
@@ -91,7 +87,7 @@ public final class AccessibilitySupport {
     /** Updates {@code accessibleHelp} only when the value actually changed. */
     public static void setAccessibleHelp(Node node, String help) {
         if (node == null) return;
-        String normalized = (help == null || help.isBlank()) ? null : help.trim();
+        String normalized = trimToNull(help);
         if (!Objects.equals(node.getAccessibleHelp(), normalized)) {
             node.setAccessibleHelp(normalized);
         }
