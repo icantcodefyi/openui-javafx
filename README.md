@@ -13,6 +13,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - All 59 Level 1 and 12 Level 2 conformance fixtures from the upstream spec pass.
 - 82 standard components and 84 chat components render and update in place.
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
+- Where lang-core 1.3.0 departs from the [spec](https://github.com/thesysdev/openui/blob/main/spec/language.md), this follows the spec: an unfinished redefinition at the end of the stream wins (§4 rule 7), `@Count([a, b])` counts only the defined `a` (§2.3), a nested `@Each` shadows the outer loop variable (§3.5), and a query shows its default while the answer streams (§6.1). [Spec compatibility](docs/spec-compatibility.md) lists each case.
 - 18,080 streamed prefixes ran through the real view, with node identity checked 90,531 times. All 75 finished views match fresh renders.
 - 3,269 tests pass.
 
@@ -26,7 +27,7 @@ These need JDK 17 or later and open no window. For a quick pass, `./gradlew quic
 
 The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed`, `291322 states compared with upstream lang-core, 289271 equal` and a `Production prefixes` line with `compared=18080` and `identities=90531`. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass. [Verification](docs/verification.md) explains each check.
 
-To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.4.18` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
+To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.4.19` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
 
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
@@ -40,7 +41,7 @@ The renderer is on Maven Central. Add JavaFX Controls 21 to your build, then thi
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("io.github.icantcodefyi:openui-fx-components:0.4.18")
+implementation("io.github.icantcodefyi:openui-fx-components:0.4.19")
 ```
 
 Create a view and push the model's text into it as it arrives:
@@ -84,7 +85,7 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.18).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.19).
 
 ## Credits and license
 
