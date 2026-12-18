@@ -40,7 +40,7 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
 dependencies {
-    implementation("io.github.icantcodefyi:openui-fx-components:0.4.19")
+    implementation("io.github.icantcodefyi:openui-fx-components:0.5.0")
 
     // Tests render without a window through Monocle, a headless JavaFX platform.
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -81,7 +81,7 @@ The same project as a `pom.xml`. The surefire settings run tests on Monocle, and
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <openui.version>0.4.19</openui.version>
+    <openui.version>0.5.0</openui.version>
   </properties>
 
   <dependencies>
@@ -281,4 +281,4 @@ Four habits keep JavaFX tests simple:
 - [Embedding the view](embedding.md) connects a real model, shows chat replies, keeps state and calls your tools.
 - [Custom components](custom-components.md) adds a widget of your own.
 - [Architecture](architecture.md) explains how text becomes controls.
-- The [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.19) lists every public type. For other modules, replace `openui-fx` in the address with `openui-fx-components` or `openui-fx-monid`.
+- The [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.5.0) lists every public type. For other modules, replace `openui-fx` in the address with `openui-fx-components` or `openui-fx-monid`.
