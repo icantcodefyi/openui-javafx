@@ -18,7 +18,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
+import static dev.openuifx.components.layout.LayoutComponents.itemValue;
 import static dev.openuifx.components.layout.LayoutComponents.remapSelection;
 
 /** Tabs: a bar of tab buttons over the active {@link TabItemComponent}'s content. */
@@ -77,7 +79,7 @@ public final class TabsComponent implements FxComponent {
         }
 
         if (state.activeValue == null || (!state.userInteracted && !ctx.isStreaming())) {
-            state.activeValue = ComponentSupport.str(items.get(0).props(), "value", "tab-0");
+            state.activeValue = itemValue(items, 0, "tab-");
         }
 
         // Streaming auto-follow: switch to the tab actively receiving new content
@@ -85,9 +87,8 @@ public final class TabsComponent implements FxComponent {
             Map<String, Integer> nextSizes = new HashMap<>();
             String candidate = null;
             for (int i = 0; i < items.size(); i++) {
-                UINode item = items.get(i);
-                String val = ComponentSupport.str(item.props(), "value", "tab-" + i);
-                int size = ComponentSupport.uiChildren(item.props(), "content").size();
+                String val = itemValue(items, i, "tab-");
+                int size = ComponentSupport.uiChildren(items.get(i).props(), "content").size();
                 nextSizes.put(val, size);
                 if (state.prevSizes != null && size > state.prevSizes.getOrDefault(val, 0)) {
                     candidate = val;
@@ -113,18 +114,9 @@ public final class TabsComponent implements FxComponent {
             state.prevSizes = nextSizes;
         }
 
-        // Ensure activeValue still exists
-        boolean found = false;
-        for (int i = 0; i < items.size(); i++) {
-            String val = ComponentSupport.str(items.get(i).props(), "value", "tab-" + i);
-            if (val.equals(state.activeValue)) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            state.activeValue = ComponentSupport.str(items.get(0).props(), "value", "tab-0");
-        }
+        boolean found = IntStream.range(0, items.size())
+                .anyMatch(i -> itemValue(items, i, "tab-").equals(state.activeValue));
+        if (!found) state.activeValue = itemValue(items, 0, "tab-");
 
         renderTabs(state);
         ComponentSupport.applyStreamingState(root, ctx);
@@ -146,7 +138,7 @@ public final class TabsComponent implements FxComponent {
 
         for (int i = 0; i < count; i++) {
             UINode item = state.lastItems.get(i);
-            String val = ComponentSupport.str(item.props(), "value", "tab-" + i);
+            String val = itemValue(state.lastItems, i, "tab-");
             String label = ComponentSupport.str(item.props(), "trigger", val);
             boolean isActive = val.equals(state.activeValue);
             if (isActive) activeItem = item;

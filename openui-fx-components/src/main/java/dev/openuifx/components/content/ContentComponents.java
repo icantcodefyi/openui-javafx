@@ -136,7 +136,7 @@ public final class ContentComponents {
         }
 
         private static Pane newInner(UINode node) {
-            Pane inner = LayoutComponents.createFlexContainer(node.props(), "column", "m");
+            Pane inner = LayoutComponents.createFlexContainer(node.props(), "column");
             inner.getStyleClass().add("openui-card-inner");
             inner.setMaxWidth(Double.MAX_VALUE);
             return inner;
