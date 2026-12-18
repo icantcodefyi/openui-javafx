@@ -22,19 +22,21 @@ The table describes tested behavior against the [pinned language specification](
 | Section | Status and scope |
 | --- | --- |
 | §1 Grammar | Grammar fixtures pass. Bare builtins lose their arguments except for `Action` (§1.5). |
-| §2 Program model | Entry and reference fixtures pass. Computed arrays omit unresolved entries, including references that close a cycle (§2.3). |
+| §2 Program model | Entry and reference fixtures pass. Computed arrays omit unresolved entries, including references that close a cycle (§2.3). `LibrarySpec.builder(null)` builds a library with no root component, and then only a `root` statement is an entry (§2.2). |
 | §3 Evaluation | Evaluation fixtures pass. Nested loop variables shadow outer bindings in the template (§3.5). Strings, numbers and booleans in a children slot render as text and null renders nothing (§3.2), as the TypeScript renderer prints them. |
 | §4 Streaming | Streaming fixtures pass. The adapter enforces Rule 7 at stream end. |
 | §5 State and forms | State, binding, validation and interaction cases pass. |
 | §6 Data and actions | Interaction cases pass. The [catalog adapter](../openui-fx/src/main/java/dev/openuifx/adapter/Catalog.java) preserves plain action arrays as data under §6.3. |
 | §7 Incremental editing | Edit fixtures pass, including merged statement order. |
 | §8 Errors and recovery | Error fixtures pass. Comparisons cover specified structural fields and exclude diagnostic wording. The view defers publication of diagnostics (§8.2). |
-| §9 Program tree and serialization | Canonical tree checks and the fixture round trip pass. Arbitrary source fidelity is outside that check. |
+| §9 Program tree and serialization | Canonical tree checks and the fixture round trip pass. [SerializerRoundTripTest](../openui-fx/src/test/java/dev/openuifx/adapter/SerializerRoundTripTest.java) also writes 4,000 random expression trees and requires each to parse back to an equal tree. That test covers a member of a number literal (`1."0"`), negation of a number (`-(5)`), and fields and keys that are not names (`m."0"."1"`, `{"null": 1}`). Arbitrary source fidelity is outside that check. |
 | §10 Client checklist | Partially verified by the suites above and renderer failure tests. |
 
 ### Streaming diagnostics (§8.2)
 
 Section 8.2 defers `no-root` and enum checks until stream end and runs scalar type checks during streaming. The JavaFX view deliberately defers **all** structured diagnostics in `getErrors()` and `errorsProperty()` to avoid reporting transient errors from partial prefixes. A streaming flush clears the published list. The flush after `finish()` publishes the final diagnostics. A complete replacement via `setText()` also publishes on flush.
+
+Two parser codes follow lang-core 1.3.0's renderer runtime and react-lang 1.3.0's `useOpenUIErrors`. A finished response that holds text but no statement reports `parse-failed`. Prose, whitespace and a lone comment all count as text. An empty response reports nothing. If the parser throws, the frame has no result and reports `parse-exception` with the message `Parser crashed: …`. In a stream the parser then stops until `finish()`, which parses the whole text again. Both renderers report neither code while streaming. [ParseFailureTest](../openui-fx/src/test/java/dev/openuifx/adapter/ParseFailureTest.java) covers both.
 
 On the FX thread, `getStreamingErrors()` returns an immutable snapshot of the provisional diagnostics available after the latest streaming flush. For example, `root = TextContent(42)` already reports a type mismatch there. Outside a stream this accessor returns an empty list. Unresolved references and the incomplete flag remain observable during streaming. Cycle classification waits for stream end, and `correctionMessage()` stays empty until then.
 
@@ -58,6 +60,7 @@ The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/S
 | Nested `@Each` loops binding `"x"` with inner source `x.kids` and template `TextContent(x)` | §3.5 gives `a`, `b`, `c`. The inner source and following sibling use the parent binding. | The first parent object twice and the second once |
 | `LibrarySpec.fromJson(StandardLibrary.spec()).extend().add("Query", definition, "Card.children")` | §1.3 forbids reserved names for components. `add` throws `IllegalArgumentException` naming `Query`, and likewise for `true`, `false`, `null`, `Mutation`, `Action` and the built-in function and action names. | `createLibrary` checks only functions and actions, and `extend` checks no names, so the component is accepted |
 | `add("$Bad", …)`, `function("$badFn", …)` or `action("$badAct", …)` on a `LibrarySpec` builder | §1.3 reserves every `$name` for state variables. Each call throws `IllegalArgumentException` saying the name is reserved. | `createLibrary` accepts all three |
+| `add("@Count", …)`, `add("rating", …)`, `function("@Double", …)` or `action("do-it", …)` on a `LibrarySpec` builder | §1.3: a component name is an identifier with an uppercase first letter, and a call is `@` followed by an identifier. `add` requires `[A-Z][a-zA-Z0-9_]*`, and `function` and `action` require `[a-zA-Z_][a-zA-Z0-9_]*`. Otherwise each throws `IllegalArgumentException`. See [ReservedComponentNameTest](../openui-fx/src/test/java/dev/openuifx/ReservedComponentNameTest.java). | `createLibrary` checks only that a name does not collide with a built-in, a reserved call or another name |
 | `q1 = Query("t1", {tag: $tag}, …)` and `q3 = Query("t3", {x: q1.v, other: $other}, …)`. `t1` fails, then `$other` changes | §6.1: a failed query keeps its readers waiting until it is retried. `t3` runs once the retry succeeds, with the new `q1.v`. | `q3` reads the result `q1` had before it failed and calls `t3` with it at once |
 
 The adapter discards balanced argument tokens, removes unresolved and cycle-closing direct array references while preserving diagnostic metadata, and renames colliding loop bindings within their templates. The [differential replay](differential-report.md) retains both results for every affected prefix.
@@ -74,6 +77,17 @@ In a computed expression, a component call inside an array stays in the array. [
 | --- | --- | --- |
 | `root = TextContent("" + (@Count([Unknown(),null])))` | `2` with `unknown-component` for `Unknown` | §8.4 says an unknown component in a computed expression stays in the tree for the error to point at, and an explicit `null` is kept. Its general rule that invalid components are left out of arrays in computed expressions would give 1. The specific rule, the reference and OPENUI/FX give 2 |
 | `root = TextContent("" + (@Count([TextContent(),1])))` and the same with `TextContent(42)` | `2` with no diagnostic. A standalone `root = TextContent(42)` reports `type-mismatch` | §8.4 leaves invalid components out of arrays in computed expressions too, which gives 1 with `missing-required` or `type-mismatch`. lang-core checks a call's props only in value positions, and following the rule would mean checking every component call against the schema while evaluating |
+
+### Pinned reference results
+
+These inputs were reported as defects. The TypeScript reference gives the same result, so [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) and [PromptTest](../openui-fx/src/test/java/dev/openuifx/upstream/core/PromptTest.java) pin them.
+
+| Input | TypeScript reference and OPENUI/FX | Written rule |
+| --- | --- | --- |
+| `root = TextContent("" + @Count([Query("x", {}, {})]))` | `1` with no error. `Stack([Query(…)])` reports `inline-reserved` and renders no child | §2.1: in a computed expression `Query` and `Mutation` are null with no error. An array inside a computed expression is computed (§2.3 contrasts the two), so the null stays and counts |
+| `@count([1, 2])` | `unknown-function`, and the call is null | §1.5 lets either case parse after `@`. Built-in names are matched exactly, so `@count` names no built-in |
+| `@Round(1, 309)` and `@Round(1e308, 2)` | `NaN` and `Infinity`. lang-core multiplies by 10 to the power of the decimals before `Math.round`, and that product overflows | §3.4 rounds with `Math.round` and does not cover overflow |
+| `LibrarySpec.cloudPrompt` for a spec that has its own `promptOptions` | They stay inside `chatLibrary`, and the `options` argument goes to `systemPromptOptions` | Not covered by the language spec. lang-core 1.3.1 (#1974) moves the spec's `promptOptions` to `systemPromptOptions` and rejects a spec and an option that differ. OPENUI/FX pins 1.3.0 |
 
 ### Dependent queries (§6.1)
 
