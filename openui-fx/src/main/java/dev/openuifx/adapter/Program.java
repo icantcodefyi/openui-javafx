@@ -27,6 +27,11 @@ public final class Program {
     private final String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
     private ParseResult actionProbe;
     private ParseResult tailActionProbe;
+    // Whether the response held any text, and why the parser could not read it, if it threw.
+    private boolean responded;
+    private RuntimeException failure;
+    // Runs before each parse step. Tests replace it to make the parser throw.
+    Runnable beforeParse = () -> {};
 
     public Program(Library library) {
         this.library = library;
@@ -44,16 +49,51 @@ public final class Program {
     ParseResult result() {
         // Several pushes can share a flush. Materialize only the last snapshot.
         if (pending != null) {
-            result = inline == null ? null : inline.append(text.substring(renderedLength));
-            if (result == null) {
-                String source = text();
-                result = LanguageRules.apply(library, source, pending, true);
-                inline = InlineTail.start(library, source, result);
-            }
+            var snapshot = pending;
+            String appended = inline == null ? null : text.substring(renderedLength);
             pending = null;
             renderedLength = text.length();
+            guard(() -> {
+                result = inline == null ? null : inline.append(appended);
+                if (result == null) {
+                    String source = text();
+                    result = LanguageRules.apply(library, source, snapshot, true);
+                    inline = InlineTail.start(library, source, result);
+                }
+            });
         }
         return result;
+    }
+
+    /** Whether the response, before its program was extracted, held any text. */
+    boolean responded() { return responded; }
+
+    /** Why the parser could not read the current text, or null when it did. */
+    RuntimeException failure() { return failure; }
+
+    /**
+     * Runs a parse step. A parser that throws leaves no result, as in lang-core's renderer,
+     * and a stream stops parsing until its end signal, when the whole text is parsed again.
+     */
+    private void guard(Runnable step) {
+        if (failure != null) return;
+        try {
+            beforeParse.run();
+            step.run();
+        } catch (RuntimeException e) {
+            fail(e);
+        } catch (StackOverflowError e) {
+            fail(new IllegalStateException("Maximum nesting exceeded", e));
+        }
+    }
+
+    private void fail(RuntimeException e) {
+        failure = e;
+        result = null;
+        pending = null;
+        inline = null;
+        actionProbe = null;
+        tailActionProbe = null;
     }
 
     void push(String delta) {
@@ -65,7 +105,11 @@ public final class Program {
             tailActionProbe = null;
             text.setLength(0);
             streaming = true;
+            responded = false;
+            failure = null;
+            result = null;
         }
+        responded |= !delta.isEmpty();
         // A retry section or a trailer can replace or shorten the visible
         // program. Only restart the parser when it is no longer an append.
         int attempt = response.attempt();
@@ -86,7 +130,8 @@ public final class Program {
         text.append(delta);
         // StreamParser.push records the scan immediately but materializes its snapshot lazily.
         // Advance it even on a cache hit so a structural edit can fall back without replay.
-        pending = parser.push(delta, false);
+        String appended = delta;
+        guard(() -> pending = parser.push(appended, false));
     }
 
     /** Whether raw[from, to) starts with the current text. */
@@ -98,6 +143,7 @@ public final class Program {
 
     private void restart() {
         inline = null;
+        failure = null;
         parser = library.stream();
         text.setLength(0);
     }
@@ -114,12 +160,23 @@ public final class Program {
         // redefinition. The batch parser correctly promotes it on the end signal.
         if (!streaming) return;
         String source = response.finish();
-        for (String patch : pendingPatches) source = merge(source, patch);
-        load(source);
+        String merged;
+        try {
+            merged = source;
+            for (String patch : pendingPatches) merged = merge(merged, patch);
+        } catch (RuntimeException e) {
+            load(source);
+            fail(e);
+            return;
+        }
+        load(merged);
     }
 
     /** Replace the program with the one a complete response holds. */
-    void set(String message) { load(ResponseContent.program(message)); }
+    void set(String message) {
+        responded = !message.isEmpty();
+        load(ResponseContent.program(message));
+    }
 
     private void load(String source) {
         response = null;
@@ -130,10 +187,16 @@ public final class Program {
         streaming = false;
         text.setLength(0);
         text.append(source);
-        result = parse(source);
-        String marked = ActionSource.probe(source, result.getMeta(), marker);
-        actionProbe = marked == null ? null : parse(marked);
-        tailActionProbe = result.getMeta().getIncomplete() ? parse(withTailAction(source)) : null;
+        failure = null;
+        result = null;
+        actionProbe = null;
+        tailActionProbe = null;
+        guard(() -> {
+            result = parse(source);
+            String marked = ActionSource.probe(source, result.getMeta(), marker);
+            actionProbe = marked == null ? null : parse(marked);
+            tailActionProbe = result.getMeta().getIncomplete() ? parse(withTailAction(source)) : null;
+        });
     }
 
     // A response can end inside a call before its action argument: Button("Delete", was cut
@@ -157,8 +220,18 @@ public final class Program {
     }
 
     void patch(String patch) {
-        if (streaming) pendingPatches.add(patch);
-        else load(merge(text(), patch));
+        if (streaming) {
+            pendingPatches.add(patch);
+            return;
+        }
+        String merged;
+        try {
+            merged = merge(text(), patch);
+        } catch (RuntimeException e) {
+            fail(e);
+            return;
+        }
+        load(merged);
     }
 
     private String merge(String source, String patch) {

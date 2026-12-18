@@ -232,16 +232,27 @@ class ChatLibraryTest {
     @Test void correctionRequestsAnEntryForUnusableOutput() throws Exception {
         fx(() -> {
             var view = createView();
-            for (String source : List.of("garbage", "root =", "")) {
+            // lang-core 1.3.0 reports parse-failed for a finished response with text but no statement.
+            for (String source : List.of("garbage", "root =")) {
                 view.push(source);
                 view.flush();
                 assertEquals("", view.correctionMessage());
                 view.finish();
                 view.flush();
-                assertTrue(view.getErrors().isEmpty());
-                assertTrue(view.correctionMessage().startsWith("Fix these errors:\n\n[parser] No entry statement."),
+                assertEquals(List.of(com.openui.lang.OpenUIErrorCode.ParseFailed),
+                        view.getErrors().stream().map(com.openui.lang.OpenUIError::getCode).toList());
+                assertTrue(view.correctionMessage().startsWith("Fix these errors:\n\n[parser] Response could not be parsed"
+                        + " as valid openui-lang\nHint: The entire response must be valid openui-lang code starting with root = "),
                         view::correctionMessage);
             }
+            view.push("");
+            view.flush();
+            assertEquals("", view.correctionMessage());
+            view.finish();
+            view.flush();
+            assertTrue(view.getErrors().isEmpty());
+            assertTrue(view.correctionMessage().startsWith("Fix these errors:\n\n[parser] No entry statement."),
+                    view::correctionMessage);
             for (String source : List.of("$a = 1", "a = TextContent(\"hey\")")) {
                 view.setText(source);
                 view.flush();

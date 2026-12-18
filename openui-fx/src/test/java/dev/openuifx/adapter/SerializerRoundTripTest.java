@@ -171,6 +171,109 @@ class SerializerRoundTripTest {
         roundTrip(Fixtures.LIBRARY, Fixtures.text(Fixtures.ROOT.resolve("actions/009-custom-action"), "input.oui"));
     }
 
+    /** The expression the serializer writes for an expression node, read back from a prop. */
+    private static String expression(OpenUIValue ast) {
+        var element = new OpenUIElement("TextContent", (OpenUIObject) OpenUIValue.Companion.fromJson(
+                "{\"text\":" + ast.toJson() + "}"), "root", "root", false, false);
+        String written = OpenUISerializer.serialize(STANDARD, element);
+        String head = "root = TextContent(";
+        assertTrue(written.startsWith(head) && written.endsWith(")"), written);
+        return written.substring(head.length(), written.length() - 1);
+    }
+
+    /** The expression node lang-core keeps for {@code @Set}'s value, without what the parser derives. */
+    private static OpenUIValue parsed(String expression) {
+        var result = STANDARD.parse("$x = 0\nroot = Button(\"b\", Action([@Set($x, " + expression + ")]))");
+        var root = result.evaluateRoot(context(result));
+        assertNotNull(root, expression);
+        var plan = (OpenUIActionPlanValue) root.getProps().get("action");
+        var step = (ActionStep.SetState) plan.getSteps().get(0);
+        return OpenUIValue.Companion.fromJson(AstData.INSTANCE.toData(step.getValueAst()).toJson()
+                .replaceAll(",\"mappedProps\":\\{[^{}]*(\\{[^{}]*(\\{[^{}]*\\}[^{}]*)*\\}[^{}]*)*\\}", ""));
+    }
+
+    private static void assertRoundTrip(String source) {
+        var ast = parsed(source);
+        String written = expression(ast);
+        assertEquals(ast.toJson(), parsed(written).toJson(), () -> source + " was written as " + written);
+    }
+
+    // §1.3 and §1.5: digits after a dot or a minus lex as a number, a keyword key reads as ?, and a
+    // field or key that is not a name needs quotes.
+    @Test void writesExpressionsThatParseBackToTheSameTree() {
+        for (String source : List.of("(1).0", "(1).x", "- 5", "--5", "- -5", "-(5).x", "!-5", "$m.\"0\".\"1\"",
+                "$m.0.1", "$m.\"x y\"", "$m.\"true\"", "$m.true", "{null: 1, \"true\": 2, \"a b\": 3, $k: 4, 7: 5}",
+                "$a ? $b ? 1 : 2 : 3", "($a ? 1 : 2) ? 3 : 4", "1 - (2 - 3)", "-(1 + 2)", "$m[0][1]", "1e21",
+                "\"a\\\"b\\n```c // d # e\"", "@Count([1, -2])", "@Round(1.25, 1)", "$m.0.x")) {
+            assertRoundTrip(source);
+        }
+        assertEquals("1.\"0\"", expression(parsed("(1).0")));
+        assertEquals("-(5)", expression(parsed("- 5")));
+        assertEquals("$m.\"0\".\"1\"", expression(parsed("$m.\"0\".\"1\"")));
+    }
+
+    @Test void randomExpressionTreesParseBackToTheSameTree() {
+        var random = new Random(20261218);
+        for (int i = 0; i < 4000; i++) {
+            var ast = randomExpression(random, 4);
+            String written = expression(ast);
+            assertEquals(ast.toJson(), parsed(written).toJson(), () -> ast.toJson() + " was written as " + written);
+        }
+    }
+
+    private static final String[] FIELDS = {"x", "name", "_a1", "0", "12", "0.1", "x y", "?", "true", "null", "$k", "-1", ""};
+    private static final String[] STRINGS = {"", "a", "say \"hi\"", "back\\slash", "line\nbreak", "tab\t", "é東京🚀",
+            "```openui", "// not a comment", "# nor this", "\u2028"};
+    private static final String[] BINARY = {"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||"};
+
+    private static OpenUIValue randomExpression(Random random, int depth) {
+        String json = randomJson(random, depth);
+        return OpenUIValue.Companion.fromJson(json);
+    }
+
+    private static String quote(String text) { return OpenUIValue.Companion.of(text).toJson(); }
+
+    private static String randomJson(Random random, int depth) {
+        int pick = depth <= 0 ? random.nextInt(6) : random.nextInt(14);
+        return switch (pick) {
+            case 0 -> "{\"k\":\"Num\",\"v\":" + OpenUIValue.Companion.of(switch (random.nextInt(6)) {
+                case 0 -> (double) random.nextInt(100);
+                case 1 -> -(double) random.nextInt(100) - 1;
+                case 2 -> random.nextInt(1000) / 8.0;
+                case 3 -> 1e21;
+                case 4 -> -1.5e-7;
+                default -> 0.0;
+            }).toJson() + "}";
+            case 1 -> "{\"k\":\"Str\",\"v\":" + quote(STRINGS[random.nextInt(STRINGS.length)]) + "}";
+            case 2 -> "{\"k\":\"Bool\",\"v\":" + random.nextBoolean() + "}";
+            case 3 -> "{\"k\":\"Null\"}";
+            case 4 -> "{\"k\":\"StateRef\",\"n\":\"$" + (char) ('a' + random.nextInt(3)) + "\"}";
+            case 5 -> "{\"k\":\"Ph\",\"n\":\"" + (char) ('m' + random.nextInt(3)) + "\"}";
+            case 6, 7 -> "{\"k\":\"BinOp\",\"op\":\"" + BINARY[random.nextInt(BINARY.length)] + "\",\"left\":"
+                    + randomJson(random, depth - 1) + ",\"right\":" + randomJson(random, depth - 1) + "}";
+            case 8 -> "{\"k\":\"UnaryOp\",\"op\":\"" + (random.nextBoolean() ? "-" : "!") + "\",\"operand\":"
+                    + randomJson(random, depth - 1) + "}";
+            case 9 -> "{\"k\":\"Ternary\",\"cond\":" + randomJson(random, depth - 1) + ",\"then\":"
+                    + randomJson(random, depth - 1) + ",\"else\":" + randomJson(random, depth - 1) + "}";
+            case 10 -> "{\"k\":\"Member\",\"obj\":" + randomJson(random, depth - 1) + ",\"field\":"
+                    + quote(FIELDS[random.nextInt(FIELDS.length)]) + "}";
+            case 11 -> "{\"k\":\"Index\",\"obj\":" + randomJson(random, depth - 1) + ",\"index\":"
+                    + randomJson(random, depth - 1) + "}";
+            case 12 -> {
+                var items = new StringJoiner(",", "[", "]");
+                for (int i = random.nextInt(3); i > 0; i--) items.add(randomJson(random, depth - 1));
+                yield "{\"k\":\"Arr\",\"els\":" + items + "}";
+            }
+            default -> {
+                var entries = new StringJoiner(",", "[", "]");
+                for (int i = random.nextInt(3); i > 0; i--)
+                    entries.add("[" + quote(FIELDS[random.nextInt(FIELDS.length)].replace("$", "")) + ","
+                            + randomJson(random, depth - 1) + "]");
+                yield "{\"k\":\"Obj\",\"entries\":" + entries + "}";
+            }
+        };
+    }
+
     @TestFactory Stream<DynamicTest> roundTripsTheExampleDemos() throws IOException {
         Path demos = Files.isDirectory(Path.of("../examples/src/main/resources/dev/openuifx/examples/demos"))
                 ? Path.of("../examples/src/main/resources/dev/openuifx/examples/demos")

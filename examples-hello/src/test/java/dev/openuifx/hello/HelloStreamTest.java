@@ -37,7 +37,7 @@ class HelloStreamTest {
             for (String chunk : HelloStream.CHUNKS) {
                 view.push(chunk);
                 view.flush(); // render now instead of on the next pulse
-                // TextContent renders markdown; its accessible text is the source text so far.
+                // TextContent renders markdown. Its accessible text is the source so far, trimmed.
                 Node text = view.lookup(".openui-text-content");
                 if (text != null) texts.add(text.getAccessibleText());
             }

@@ -201,7 +201,7 @@ Three calls do the work:
 - `view.push(chunk)` appends model output. Call it from any thread. The view renders on the next JavaFX pulse.
 - `view.finish()` ends the message. The next `push` starts a new one.
 
-From v0.4.7, `StandardComponents.createView()` does the same as the first line.
+From v0.4.5, `StandardComponents.createView()` does the same as the first line.
 
 ## 3. Test without a window
 
@@ -246,7 +246,7 @@ class HelloStreamTest {
             for (String chunk : HelloStream.CHUNKS) {
                 view.push(chunk);
                 view.flush(); // render now instead of on the next pulse
-                // TextContent renders markdown; its accessible text is the source text so far.
+                // TextContent renders markdown. Its accessible text is the source so far, trimmed.
                 Node text = view.lookup(".openui-text-content");
                 if (text != null) texts.add(text.getAccessibleText());
             }

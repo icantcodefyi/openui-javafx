@@ -43,11 +43,13 @@ public final class LibrarySpec {
     /**
      * Starts a new library. Add the root component's definition before building.
      *
-     * @param root name of the root component
+     * @param root name of the root component, or {@code null} for a library without one. Then
+     *             only a {@code root} statement is a program's entry (section 2.2 of the
+     *             language spec).
      * @return a builder
      */
     public static Builder builder(String root) {
-        return new Builder(object(Map.of("root", root)));
+        return new Builder(object(root == null ? Map.of() : Map.of("root", root)));
     }
 
     /**
@@ -140,6 +142,9 @@ public final class LibrarySpec {
     public static final class Builder {
         /** Names section 1.3 of the language spec reserves. Components must not use them. */
         private static final Set<String> RESERVED = reserved();
+        /** Section 1.3: identifiers, and the uppercase ones that name components. */
+        private static final java.util.regex.Pattern IDENTIFIER = java.util.regex.Pattern.compile("[a-zA-Z_][a-zA-Z0-9_]*"),
+                COMPONENT_NAME = java.util.regex.Pattern.compile("[A-Z][a-zA-Z0-9_]*");
         private static final OpenUIObject ACTION_DEFS = (OpenUIObject) OpenUIValue.Companion.fromJson(
                 StandardLibrary.resource("action-definitions.json"));
         private final OpenUIObject base;
@@ -177,14 +182,19 @@ public final class LibrarySpec {
          * @param targets    slots such as {@code "Card.children"}, or {@code "Card"} when the
          *                   parent has one slot
          * @return this builder
-         * @throws IllegalArgumentException if the name is reserved or starts with {@code $} (section
-         *                                  1.3 of the language spec), or exists; use {@link #override}
+         * @throws IllegalArgumentException if the name is reserved or starts with {@code $}, is not
+         *                                  a component name (an identifier with an uppercase first
+         *                                  letter, section 1.3 of the language spec), or exists; use
+         *                                  {@link #override}
          */
         public Builder add(String name, OpenUIObject definition, String... targets) {
             stateName("Component", name);
             if (RESERVED.contains(name))
                 throw new IllegalArgumentException("Component \"" + name + "\" uses a reserved name. "
                         + "Keywords, Query, Mutation, Action and the built-in function and action names cannot name a component.");
+            if (!COMPONENT_NAME.matcher(name).matches())
+                throw new IllegalArgumentException("Component \"" + name + "\" is not a component name. "
+                        + "It must be a letter A-Z followed by letters, digits or underscores.");
             if (components.putIfAbsent(name, definition) != null)
                 throw new IllegalArgumentException("Component \"" + name + "\" already exists. Use override.");
             slots.put(name, List.of(targets));
@@ -228,10 +238,12 @@ public final class LibrarySpec {
          * @param name function name
          * @param call object with {@code params}, {@code description} and optional {@code returns}
          * @return this builder
-         * @throws IllegalArgumentException if the name starts with {@code $} (section 1.3 of the language spec)
+         * @throws IllegalArgumentException if the name starts with {@code $} or is not an identifier
+         *                                  (section 1.3 of the language spec)
          */
         public Builder function(String name, OpenUIObject call) {
             stateName("Function", name);
+            callName("Function", name);
             if (functions.putIfAbsent(name, call) != null) collision("Function", name);
             return this;
         }
@@ -242,10 +254,12 @@ public final class LibrarySpec {
          * @param name action name
          * @param call object with {@code params} and {@code description}
          * @return this builder
-         * @throws IllegalArgumentException if the name starts with {@code $} (section 1.3 of the language spec)
+         * @throws IllegalArgumentException if the name starts with {@code $} or is not an identifier
+         *                                  (section 1.3 of the language spec)
          */
         public Builder action(String name, OpenUIObject call) {
             stateName("Action", name);
+            callName("Action", name);
             if (actions.putIfAbsent(name, call) != null) collision("Action", name);
             return this;
         }
@@ -260,6 +274,13 @@ public final class LibrarySpec {
         private static void stateName(String kind, String name) {
             if (name.startsWith("$")) throw new IllegalArgumentException(kind + " \"" + name
                     + "\" uses a reserved name. A name starting with $ is a state variable.");
+        }
+
+        // Section 1.3: a call is @ followed by an identifier. The name is declared without the @.
+        private static void callName(String kind, String name) {
+            if (!IDENTIFIER.matcher(name).matches()) throw new IllegalArgumentException(kind + " \"" + name
+                    + "\" is not an identifier. Declare it without @, as a letter or underscore followed by"
+                    + " letters, digits or underscores; the model calls it as @" + name.replaceFirst("^@", "") + "(...).");
         }
 
         private static void collision(String kind, String name) {

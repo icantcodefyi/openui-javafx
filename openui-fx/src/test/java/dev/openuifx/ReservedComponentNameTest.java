@@ -53,6 +53,49 @@ class ReservedComponentNameTest {
         assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("badFn"));
     }
 
+    // §1.3: a component name is an identifier with an uppercase first letter, and a call is @ and an
+    // identifier. TypeScript lang-core 1.3.0's createLibrary checks only collisions and accepts these.
+    @ParameterizedTest
+    @ValueSource(strings = {"@Count", "@Rating", "rating", "_Rating", "Rating-Card", "Rating Card", "9Lives", "", "Ratíng"})
+    void aComponentNameMustBeAnUppercaseIdentifier(String name) {
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> LibrarySpec.fromJson(StandardLibrary.spec()).extend().add(name, DEFINITION, "Card.children"));
+        assertTrue(error.getMessage().contains("\"" + name + "\" is not a component name"), error.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> LibrarySpec.builder(name).add(name, DEFINITION));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"@Count", "@Double", "Do-It", "do it", "1st", ""})
+    void aFunctionOrActionNameMustBeAnIdentifier(String name) {
+        var call = (OpenUIObject) OpenUIValue.Companion.fromJson("{\"params\":{\"type\":\"object\",\"properties\":{}},\"description\":\"x\"}");
+        var builder = LibrarySpec.fromJson(StandardLibrary.spec()).extend();
+        var function = assertThrows(IllegalArgumentException.class, () -> builder.function(name, call));
+        var action = assertThrows(IllegalArgumentException.class, () -> builder.action(name, call));
+        assertTrue(function.getMessage().contains("\"" + name + "\" is not an identifier"), function.getMessage());
+        assertTrue(action.getMessage().contains("\"" + name + "\" is not an identifier"), action.getMessage());
+    }
+
+    @Test void lowercaseAndUnderscoreCallNamesAreIdentifiers() {
+        var call = (OpenUIObject) OpenUIValue.Companion.fromJson("{\"params\":{\"type\":\"object\",\"properties\":{}},\"description\":\"x\"}");
+        var spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
+                .function("double_it", call).function("_Helper2", call).action("notify", call).build();
+        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("double_it"));
+        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("_Helper2"));
+    }
+
+    // §2.2: a library may have no root component. Then only a root statement is the entry.
+    @Test void aLibraryWithoutARootComponentBuilds() {
+        var spec = LibrarySpec.builder(null).add("Box", DEFINITION).build();
+        assertNull(spec.toSpec().get("root"));
+        var library = spec.library();
+        assertNull(library.getRootName());
+        assertTrue(library.parse("root = Box(\"a\")").getHasRoot());
+        var fallback = library.parse("page = Box(\"a\")");
+        assertFalse(fallback.getHasRoot());
+        assertNull(fallback.evaluateRoot(new com.openui.lang.EvaluationContext()));
+        assertFalse(spec.prompt().isEmpty());
+    }
+
     @Test void theRejectedLibraryIsLeftUnchanged() {
         var builder = LibrarySpec.fromJson(StandardLibrary.spec()).extend();
         assertThrows(IllegalArgumentException.class, () -> builder.add("Query", DEFINITION, "Card.children"));

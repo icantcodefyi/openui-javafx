@@ -24,8 +24,11 @@ final class ActionSource {
 
     // Make a probe program in which only malformed calls send a unique marker.
     // Evaluation resolves references and conditionals without executing any steps.
-    static String probe(String source, Meta meta, String marker) {
-        if (!source.contains("@") && !source.contains("Action")) return null;
+    // The probe is the prepared program (§1.2), so tokens outside it, in prose or in an
+    // openui-js script, cannot open or close a call.
+    static String probe(String text, Meta meta, String marker) {
+        if (!text.contains("@") && !text.contains("Action")) return null;
+        String source = LangInternals.preprocess(text);
         var unknown = new HashSet<String>();
         for (var error : meta.getErrors()) {
             if (error.getCode() == OpenUIErrorCode.UnknownFunction) unknown.add(error.getComponent());
@@ -58,7 +61,8 @@ final class ActionSource {
                 case RParen, RBrack, RBrace, Comma -> {
                     if (stack.isEmpty()) break;
                     var frame = stack.peek();
-                    frame.invalid |= dangling(before);
+                    // §1.5 ignores a trailing comma, so only a closing bracket may follow one.
+                    frame.invalid |= dangling(before) && !(before == Comma && kind != Comma);
                     if (kind == Comma) break;
                     stack.pop();
                     if (frame.invalid || frame.close != kind) {

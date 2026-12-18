@@ -116,6 +116,21 @@ class PromptTest {
             fails(issue, () -> block(broken, Map.of(), null));
     }
 
+    // Not an upstream test. generateSystemPrompt({cloud: true}) in lang-core 1.3.0 drops only components,
+    // so a spec's own promptOptions stay inside chatLibrary. 1.3.1 (#1974) hoists them to
+    // systemPromptOptions and rejects a spec and an option that differ. Both strings are 1.3.0's output.
+    @Test void specPromptOptionsStayInChatLibraryAsIn130() {
+        var spec = new LibrarySpec(json("{'root':'Card','components':{'Card':{'signature':'Card()'}},"
+                + "'schema':{'$defs':{'Card':{'type':'object','properties':{}}}},'promptOptions':{'preamble':'From spec.'}}"));
+        assertEquals("]]>openui:config\n{\"chatLibrary\":{\"root\":\"Card\",\"schema\":{\"$defs\":{\"Card\":"
+                + "{\"type\":\"object\",\"properties\":{}}}},\"promptOptions\":{\"preamble\":\"From spec.\"}}}",
+                LibrarySpec.cloudPrompt(spec, Map.of(), null));
+        assertEquals("]]>openui:config\n{\"chatLibrary\":{\"root\":\"Card\",\"schema\":{\"$defs\":{\"Card\":"
+                + "{\"type\":\"object\",\"properties\":{}}}},\"promptOptions\":{\"preamble\":\"From spec.\"}},"
+                + "\"systemPromptOptions\":{\"examples\":[\"e\"]}}",
+                LibrarySpec.cloudPrompt(spec, Map.of("examples", List.of("e")), null));
+    }
+
     // SHA-256 over UTF-8 generatePrompt output from the pinned parser/prompt.ts.
     @Test void completePromptsMatchUpstream() throws Exception {
         var sha = java.security.MessageDigest.getInstance("SHA-256");
