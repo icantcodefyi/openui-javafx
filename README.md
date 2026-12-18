@@ -30,7 +30,7 @@ The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 1
 
 *The field keeps focus, the caret and the selection as each chunk arrives. The cabin choice stays put as the fares load.*
 
-[Watch the demo](https://youtu.be/ijBRuiuPQaE), or download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key.
+[Watch the demo](https://youtu.be/w_vUTEvfkpc), or download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key.
 
 ## Quick start
 
