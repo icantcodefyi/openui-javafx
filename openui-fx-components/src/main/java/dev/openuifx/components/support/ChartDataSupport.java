@@ -87,29 +87,26 @@ public final class ChartDataSupport {
         if (!seriesNodes.isEmpty()) {
             for (UINode sNode : seriesNodes) {
                 String cat = ComponentSupport.str(sNode.props(), "category", "Series");
-                List<Object> valsRaw = sNode.props().list("values");
-                List<Double> vals = new ArrayList<>(valsRaw.size());
-                for (Object v : valsRaw) {
-                    vals.add(ComponentSupport.toDouble(v));
-                }
-                series.add(new SeriesData(cat, vals));
+                series.add(new SeriesData(cat, doubles(sNode.props().list("values"))));
             }
         } else {
             for (Object item : rawSeries) {
                 if (item instanceof Map<?, ?> m) {
                     Map<String, Object> map = ComponentSupport.asMap(m);
                     String cat = ComponentSupport.mapStr(map, "category", "Series");
-                    List<Object> valsRaw = ComponentSupport.asList(map.get("values"));
-                    List<Double> vals = new ArrayList<>(valsRaw.size());
-                    for (Object v : valsRaw) {
-                        vals.add(ComponentSupport.toDouble(v));
-                    }
-                    series.add(new SeriesData(cat, vals));
+                    series.add(new SeriesData(cat, doubles(ComponentSupport.asList(map.get("values")))));
                 }
             }
         }
 
         return new Chart2D(rawLabels, series);
+    }
+
+    /** Each value as a number, or null where it is not one, so the values keep their positions. */
+    private static List<Double> doubles(List<Object> raw) {
+        List<Double> values = new ArrayList<>(raw.size());
+        for (Object v : raw) values.add(ComponentSupport.toDouble(v));
+        return values;
     }
 
     /**
@@ -163,14 +160,7 @@ public final class ChartDataSupport {
                         }
                     }
                 } else {
-                    for (Object rawPt : ds.props().list("points")) {
-                        Map<String, Object> m = ComponentSupport.asMap(rawPt);
-                        Double x = ComponentSupport.toDouble(m.get("x"));
-                        Double y = ComponentSupport.toDouble(m.get("y"));
-                        if (x != null && y != null) {
-                            pts.add(new ScatterPoint(x, y, ComponentSupport.toDouble(m.get("z"))));
-                        }
-                    }
+                    addPoints(pts, ds.props().list("points"));
                 }
                 out.add(new ScatterSeriesData(name, pts));
             }
@@ -183,17 +173,22 @@ public final class ChartDataSupport {
             if (dsMap.isEmpty()) continue;
             String name = ComponentSupport.mapStr(dsMap, "name", "Series");
             List<ScatterPoint> pts = new ArrayList<>();
-            for (Object rawPt : ComponentSupport.asList(dsMap.get("points"))) {
-                Map<String, Object> m = ComponentSupport.asMap(rawPt);
-                Double x = ComponentSupport.toDouble(m.get("x"));
-                Double y = ComponentSupport.toDouble(m.get("y"));
-                if (x != null && y != null) {
-                    pts.add(new ScatterPoint(x, y, ComponentSupport.toDouble(m.get("z"))));
-                }
-            }
+            addPoints(pts, ComponentSupport.asList(dsMap.get("points")));
             out.add(new ScatterSeriesData(name, pts));
         }
         return out;
+    }
+
+    /** Adds the points given as maps of x, y and an optional z, skipping any without both x and y. */
+    private static void addPoints(List<ScatterPoint> pts, List<Object> rawPoints) {
+        for (Object rawPt : rawPoints) {
+            Map<String, Object> m = ComponentSupport.asMap(rawPt);
+            Double x = ComponentSupport.toDouble(m.get("x"));
+            Double y = ComponentSupport.toDouble(m.get("y"));
+            if (x != null && y != null) {
+                pts.add(new ScatterPoint(x, y, ComponentSupport.toDouble(m.get("z"))));
+            }
+        }
     }
 
     /** Builds a clean horizontal legend bar using square plotter swatches. */
@@ -311,18 +306,12 @@ public final class ChartDataSupport {
     /** Builds a concise, data-driven screen-reader summary for 2D charts. */
     public static String describe2D(String chartType, Chart2D data, String xLabel, String yLabel, boolean streaming) {
         StringBuilder sb = new StringBuilder(chartType);
-        if (yLabel != null && !yLabel.isBlank() && xLabel != null && !xLabel.isBlank()) {
-            sb.append(" (").append(yLabel.trim()).append(" by ").append(xLabel.trim()).append(')');
-        } else if (yLabel != null && !yLabel.isBlank()) {
-            sb.append(" (").append(yLabel.trim()).append(')');
-        } else if (xLabel != null && !xLabel.isBlank()) {
-            sb.append(" (").append(xLabel.trim()).append(')');
-        }
+        appendAxes(sb, yLabel, " by ", xLabel);
         if (data == null || !data.hasSamples()) {
             return streaming ? sb.toString() : sb.append(", no data").toString();
         }
         int seriesCount = data.series().size();
-        sb.append(", ").append(seriesCount).append(seriesCount == 1 ? " series: " : " series: ");
+        sb.append(", ").append(seriesCount).append(" series: ");
         int maxSeries = Math.min(seriesCount, 4);
         for (int si = 0; si < maxSeries; si++) {
             if (si > 0) sb.append("; ");
@@ -345,6 +334,15 @@ public final class ChartDataSupport {
             sb.append("; +").append(seriesCount - maxSeries).append(" more");
         }
         return sb.toString();
+    }
+
+    /** Appends " (y by x)", " (y)" or " (x)" for the axis titles that are set. */
+    private static void appendAxes(StringBuilder sb, String yLabel, String joiner, String xLabel) {
+        boolean hasY = yLabel != null && !yLabel.isBlank();
+        boolean hasX = xLabel != null && !xLabel.isBlank();
+        if (hasY && hasX) sb.append(" (").append(yLabel.trim()).append(joiner).append(xLabel.trim()).append(')');
+        else if (hasY) sb.append(" (").append(yLabel.trim()).append(')');
+        else if (hasX) sb.append(" (").append(xLabel.trim()).append(')');
     }
 
     /** Builds a concise, data-driven screen-reader summary for 1D charts (pie, donut, radial, stacked bar). */
@@ -379,18 +377,12 @@ public final class ChartDataSupport {
     /** Builds a concise, data-driven screen-reader summary for scatter charts. */
     public static String describeScatter(List<ScatterSeriesData> datasets, String xLabel, String yLabel, boolean streaming) {
         StringBuilder sb = new StringBuilder("Scatter chart");
-        if (yLabel != null && !yLabel.isBlank() && xLabel != null && !xLabel.isBlank()) {
-            sb.append(" (").append(yLabel.trim()).append(" vs ").append(xLabel.trim()).append(')');
-        } else if (yLabel != null && !yLabel.isBlank()) {
-            sb.append(" (").append(yLabel.trim()).append(')');
-        } else if (xLabel != null && !xLabel.isBlank()) {
-            sb.append(" (").append(xLabel.trim()).append(')');
-        }
+        appendAxes(sb, yLabel, " vs ", xLabel);
         if (datasets == null || datasets.isEmpty() || datasets.stream().allMatch(ds -> ds.points().isEmpty())) {
             return streaming ? sb.toString() : sb.append(", no data").toString();
         }
         int seriesCount = datasets.size();
-        sb.append(", ").append(seriesCount).append(seriesCount == 1 ? " series: " : " series: ");
+        sb.append(", ").append(seriesCount).append(" series: ");
         int maxSeries = Math.min(seriesCount, 4);
         for (int i = 0; i < maxSeries; i++) {
             if (i > 0) sb.append("; ");
