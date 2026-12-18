@@ -235,6 +235,8 @@ Seed 26010 failed the listener check on `main` and found one more check that was
 
 With that correction, two 5-minute runs started from seeds 2490 and 21398. The run from 2490 ran 2,927 cases: 3,494,317 steps, 1,440,220 flushes and 613,794 user events, with 2,048 generated programs and 694 upstream-diff prefixes. The run from 21398 ran 2,963 cases: 3,563,484 steps, 1,475,625 flushes and 619,467 user events, with 2,072 generated programs and 701 upstream-diff prefixes. Neither run had a failure.
 
+The replay of seed 7000978 in `StreamingFuzzRegressionTest` then failed the stall check once, on a macOS CI runner for `b20d25c`. Its last flush took 2.47 s, and the same commit passed in the next run. That flush laid out the first emoji in the JVM, the 🚀 the user typed, and the first glyph of a script that no bundled font covers makes JavaFX load a system fallback font once per JVM: Apple Color Emoji on macOS. That cost belongs to the toolkit, not the renderer. Which flush pays it depends on what ran earlier in the JVM and on the machine's font cache. Before a case starts, the runner now lays out every non-ASCII character the case can show, in the default font and each bundled face, outside the timed flushes. On a laptop that flush took 110 to 200 ms in a fresh JVM before this change, and takes 4 ms with it. With `-Pfuzz.stallMs=50` the replay fails the same way on every run without the warm-up, and passes with it.
+
 No seed is open. Every failing seed of the runs from 7000000 to 12000000 passes, and so does seed 26010. A longer run may still find more.
 
 Replay any seed with `-Pfuzz.only=<seed>`.

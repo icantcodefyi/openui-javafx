@@ -6,8 +6,10 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.api.ActionEvent;
 import dev.openuifx.api.Binding;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.ComponentFonts;
 import javafx.application.Platform;
 import javafx.scene.AccessibleAction;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -16,6 +18,8 @@ import javafx.scene.chart.Chart;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
@@ -61,7 +65,10 @@ final class FuzzRunner {
 
     /** Runs a trace from a test thread, treating an FX thread that never returns as a stall. */
     static Outcome run(FuzzLib lib, List<FuzzStep> steps) throws Exception {
-        var task = new FutureTask<>(() -> new Execution(lib, steps).execute());
+        var task = new FutureTask<>(() -> {
+            warmFonts(steps);
+            return new Execution(lib, steps).execute();
+        });
         Platform.runLater(task);
         try {
             return task.get(CASE_TIMEOUT_S, TimeUnit.SECONDS);
@@ -69,6 +76,48 @@ final class FuzzRunner {
             throw new AssertionError("FX thread stalled for " + CASE_TIMEOUT_S + " s; the JVM cannot continue. Steps:\n"
                     + FuzzShrinker.repro("stall", lib, steps, null));
         }
+    }
+
+    /** Non-ASCII characters already laid out in the default font and every bundled face. FX thread only. */
+    private static final Set<Integer> WARM_CHARACTERS = new HashSet<>();
+    private static final java.util.regex.Pattern UNICODE_ESCAPE = java.util.regex.Pattern.compile("\\\\u([0-9a-fA-F]{4})");
+
+    /**
+     * Lays out every non-ASCII character a case can show before the case starts, outside the timed
+     * flushes. The first glyph of a script that no bundled font covers, such as an emoji or kanji,
+     * makes JavaFX load a system fallback font once per JVM, Apple Color Emoji on macOS. That cost
+     * belongs to the toolkit. Which flush pays it depends on what ran earlier in the JVM and on the
+     * machine's font cache. On a macOS CI runner it took the last flush of seed 7000978's replay
+     * to 2.47 s, past STALL_MS. With the font already loaded, that flush takes 4 ms on a laptop.
+     */
+    static void warmFonts(List<FuzzStep> steps) {
+        var text = new StringBuilder(String.join("", FuzzProgram.TEXT));
+        for (var s : steps) {
+            String source = s instanceof FuzzStep.Push p ? p.text() : s instanceof FuzzStep.Patch p ? p.text()
+                    : s instanceof FuzzStep.Type t ? t.text()
+                    : s instanceof FuzzStep.SetState set && set.values() != null ? set.values().toString() : "";
+            text.append(source);
+            // Program literals may spell a character as a Unicode escape.
+            var escape = UNICODE_ESCAPE.matcher(source);
+            while (escape.find()) text.append((char) Integer.parseInt(escape.group(1), 16));
+        }
+        var fresh = new StringBuilder();
+        text.codePoints().filter(c -> c > 0x7e && WARM_CHARACTERS.add(c)).forEach(fresh::appendCodePoint);
+        if (fresh.isEmpty()) return;
+        ComponentFonts.ensureLoaded();
+        var fonts = new ArrayList<>(List.of(Font.getDefault()));
+        for (var family : List.of(ComponentFonts.SANS_FAMILY, ComponentFonts.MONO_FAMILY))
+            for (var name : Font.getFontNames(family)) fonts.add(new Font(name, Font.getDefault().getSize()));
+        var group = new Group();
+        for (var font : fonts) {
+            var line = new Text(fresh.toString());
+            line.setFont(font);
+            group.getChildren().add(line);
+        }
+        new Scene(group);
+        group.applyCss();
+        group.layout();
+        group.getChildren().forEach(Node::getLayoutBounds);
     }
 
     /** Entry point of printed repros. */
