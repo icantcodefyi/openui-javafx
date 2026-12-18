@@ -1,0 +1,36 @@
+{
+  "runId": "01MA5KXS7J32RG4J9G1RV31MDZ",
+  "provider": "litescrape",
+  "endpoint": "/google/gemini",
+  "status": "COMPLETED",
+  "outputSizeBytes": 2651,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "cost": {
+    "value": 0.00015,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 150,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:21:25.276Z",
+  "completedAt": "2026-12-18T22:21:41.091Z",
+  "output": {
+    "text": "root = Stack([header, kpisRow, blockerCallout, velocityCard, statusCard], \"column\", \"l\")\nheader = CardHeader(\"Engineering Sprint 24 Dashboard\", \"Platform & Core Product — Dec 14 to Dec 27, 2026\")\nkpisRow = Stack([kpiCommitted, kpiCompleted, kpiVelocity, kpiBlockers], \"row\", \"m\", \"stretch\", true)\nkpiCommitted = Card([TextContent(\"Committed\", \"small\"), TextContent(\"42 pts\", \"large-heavy\")])\nkpiCompleted = Card([TextContent(\"Completed\", \"small\"), TextContent(\"31 pts\", \"large-heavy\")])\nkpiVelocity = Card([TextContent(\"Avg Velocity\", \"small\"), TextContent(\"36.5 pts\", \"large-heavy\")])\nkpiBlockers = Card([TextContent(\"Active Blockers\", \"small\"), TextContent(\"2\", \"large-heavy\")])\nblockerCallout = Callout(\"warning\", \"Active Sprint Blockers (2)\", \"ENG-412 (OAuth token refresh loop) is waiting on IdP sandbox cert rotation; ENG-419 (Billing webhook retries) is blocked by rate-limit quota increase on payment gateway.\")\nvelocityCard = Card([velocityHeader, velocityChart])\nvelocityHeader = CardHeader(\"Sprint Velocity (Story Points)\", \"Committed vs. completed across recent sprints\")\nvelocityChart = BarChart(sprintLabels, [committedSeries, completedSeries], \"grouped\", \"Sprint\", \"Story Points\", 260)\nsprintLabels = [\"Sprint 19\", \"Sprint 20\", \"Sprint 21\", \"Sprint 22\", \"Sprint 23\", \"Sprint 24 (Current)\"]\ncommittedSeries = Series(\"Committed\", [38, 40, 36, 44, 40, 42])\ncompletedSeries = Series(\"Completed\", [34, 38, 35, 37, 38, 31])\nstatusCard = Card([statusHeader, statusTable])\nstatusHeader = CardHeader(\"Sprint Work Item Status\", \"Current engineering tickets and ownership\")\nstatusTable = Table([colId, colTitle, colOwner, colPoints, colStatus])\ncolId = Col(\"Key\", [\"ENG-408\", \"ENG-411\", \"ENG-412\", \"ENG-415\", \"ENG-418\", \"ENG-419\"])\ncolTitle = Col(\"Work Item\", [\"Migrate user sessions to Redis cluster\", \"Add audit log export endpoint\", \"Fix OAuth token refresh on clock skew\", \"Optimize search index batching\", \"Implement dark mode contrast tokens\", \"Retry failed billing webhooks with backoff\"])\ncolOwner = Col(\"Assignee\", [\"Maya Lin\", \"Devon Brooks\", \"Priya Nair\", \"Liam O'Connor\", \"Hannah Kim\", \"Devon Brooks\"])\ncolPoints = Col(\"Points\", [8, 5, 5, 8, 3, 5], \"number\")\ncolStatus = Col(\"Status\", [Tag(\"Done\", null, \"sm\", \"success\"), Tag(\"In Review\", null, \"sm\", \"info\"), Tag(\"Blocked\", null, \"sm\", \"danger\"), Tag(\"In Progress\", null, \"sm\", \"warning\"), Tag(\"Done\", null, \"sm\", \"success\"), Tag(\"Blocked\", null, \"sm\", \"danger\")])",
+    "billed": true
+  }
+}

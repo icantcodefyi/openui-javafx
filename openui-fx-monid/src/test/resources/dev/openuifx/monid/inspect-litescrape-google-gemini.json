@@ -1,0 +1,71 @@
+{
+  "provider": "litescrape",
+  "providerName": "Litescrape",
+  "endpoint": "/google/gemini",
+  "description": "Get a completed text reply from Gemini.",
+  "summary": "Send a prompt to Google Gemini and read its completed reply. Returns text. Supports interface language, enable continuation, and continuation token. Suited for answer engine monitoring, AI visibility research, and grounding agent answers.",
+  "method": "GET",
+  "input": {
+    "queryParams": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000,
+          "description": "Text prompt for a new or continued Gemini conversation, up to 32,000 characters. Text only. Use subsequent_request_token to continue a conversation. Uploads, Google account cookies and model selection are not accepted."
+        },
+        "hl": {
+          "description": "Gemini web interface language code. Defaults to en; request a reply language in the prompt.",
+          "type": "string",
+          "pattern": "^[a-zA-Z]{2,3}(?:-[a-zA-Z]{2,4})?$"
+        },
+        "continuable": {
+          "description": "Return a subsequent_request_token for continuing this conversation. Defaults to false. Set to true on the first request and on each follow-up that needs another token.",
+          "type": "boolean"
+        },
+        "subsequent_request_token": {
+          "description": "Token from the previous reply. Send it with your next prompt using the same API key. Use the newest token for each follow-up. Tokens expire one hour after they are issued; an upstream conversation can become unavailable sooner.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768
+        },
+        "timeout": {
+          "default": 50,
+          "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "docUrl": "https://litescrape.com/docs",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "ai-search",
+    "litescrape"
+  ],
+  "metrics": {
+    "status": "stable",
+    "runTimeMs": {
+      "p50": 24108,
+      "p95": 42205
+    }
+  }
+}

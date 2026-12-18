@@ -3,6 +3,7 @@ package dev.openuifx.examples;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.api.ToolProvider;
 import dev.openuifx.monid.MonidChatTools;
+import dev.openuifx.monid.MonidModel;
 import dev.openuifx.monid.MonidReceipt;
 import dev.openuifx.monid.MonidToolProvider;
 import javafx.scene.control.*;
@@ -12,8 +13,11 @@ import javafx.scene.shape.Circle;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static dev.openuifx.examples.SheetUI.*;
 
@@ -29,6 +33,12 @@ final class LiveLog {
     private final ToolProvider monidProvider;
     /** The Monid tools the model may call before it answers, or null without a Monid provider. */
     private final OpenAICompatibleSseClient.Tools chatTools;
+    /** Gemini through Monid, which writes views with the Monid key alone, or null without a Monid provider. */
+    private final MonidModel monidModel;
+    /** Whether views are written by {@link #monidModel} instead of the OpenAI-compatible endpoint. */
+    private boolean viaMonid;
+    private final Button sourceEndpoint;
+    private final Button sourceMonid;
     private final OpenAICompatibleSseClient client = new OpenAICompatibleSseClient();
     private final List<OpenAICompatibleSseClient.Message> history = new ArrayList<>();
     private final List<OpenUIView> views = new ArrayList<>();
@@ -76,6 +86,11 @@ final class LiveLog {
         } else {
             this.chatTools = null;
         }
+        this.monidModel = monidProvider instanceof MonidToolProvider monid ? new MonidModel(monid) : null;
+        // With a Monid key and no model key, Gemini through Monid writes the views.
+        this.viaMonid = monidModel != null && OpenAICompatibleSseClient.defaultApiKey().isBlank() && !isLocalEndpoint();
+        this.sourceEndpoint = style(button("OpenAI-compatible", "Stream views from the endpoint below", () -> setViaMonid(false)), "toggle");
+        this.sourceMonid = style(button("Gemini via Monid", "Write views with Gemini through Monid, on the Monid key alone", () -> setViaMonid(true)), "toggle");
         this.clearBtn = button("Clear", "Clear the session log", () -> {
             cancel();
             views.clear();
@@ -101,8 +116,13 @@ final class LiveLog {
         base.setAccessibleText("Base URL");
         model.setAccessibleText("Model");
         key.setAccessibleText("API key");
+        var source = new VBox(8, label("WRITTEN BY", "micro", "muted"), row(6, sourceEndpoint, sourceMonid),
+                wrapMuted("Gemini via Monid needs only MONID_API_KEY: " + MonidModel.PROVIDER + " " + MonidModel.ENDPOINT
+                        + ", priced before each call. The reply arrives whole after 10 to 40 seconds, then renders."));
+        setShown(source, monidModel != null);
         fields = style(new VBox(8,
                 label("ENDPOINT SETTINGS", "micro", "heavy"),
+                source,
                 label("BASE URL", "micro", "muted"), base,
                 label("MODEL", "micro", "muted"), model,
                 label("API KEY", "micro", "muted"), key,
@@ -118,7 +138,8 @@ final class LiveLog {
                 label("OPENAI_BASE_URL", "micro", "env-var"),
                 label("OPENAI_API_KEY", "micro", "env-var"),
                 label("OPENAI_MODEL", "micro", "env-var"),
-                wrapMuted("Works with OpenAI, OpenUI Gateway, and local Ollama.")), "sidebar-guide");
+                label("MONID_API_KEY", "micro", "env-var"),
+                wrapMuted("Works with OpenAI, OpenUI Gateway, and local Ollama. With only MONID_API_KEY, Gemini writes the views through Monid.")), "sidebar-guide");
         model.textProperty().addListener((o, old, next) -> describe());
         key.textProperty().addListener((o, old, next) -> describe());
         describe();
@@ -145,10 +166,27 @@ final class LiveLog {
         return key.getText().isBlank() && !isLocalEndpoint();
     }
 
+    private void setViaMonid(boolean on) {
+        viaMonid = on && monidModel != null;
+        describe();
+        if (log.getChildren().isEmpty()) show();
+    }
+
+    boolean viaMonid() { return viaMonid; }
+
     private void describe() {
+        sourceEndpoint.pseudoClassStateChanged(ON, !viaMonid);
+        sourceMonid.pseudoClassStateChanged(ON, viaMonid);
+        keyBadge.getStyleClass().removeAll("signal", "ochre-text", "ok-text", "muted");
+        if (viaMonid) {
+            hostLabel.setText("api.monid.ai");
+            modelLabel.setText("Gemini via " + MonidModel.PROVIDER + " " + MonidModel.ENDPOINT);
+            keyBadge.setText("[ MONID KEY ]");
+            keyBadge.getStyleClass().add("ok-text");
+            return;
+        }
         hostLabel.setText(hostOf(base.getText()));
         modelLabel.setText(model.getText().isBlank() ? "No model set" : model.getText().strip());
-        keyBadge.getStyleClass().removeAll("signal", "ochre-text", "ok-text", "muted");
         if (!key.getText().isBlank()) {
             keyBadge.setText("[ KEY SET ]");
             keyBadge.getStyleClass().add("ok-text");
@@ -211,7 +249,7 @@ final class LiveLog {
                     label("01  /  LIVE SESSION", "micro", "muted"),
                     label("Stream any OpenUI view from an LLM", "heading"),
                     hint()), "empty");
-            if (missingRemoteKey()) {
+            if (missingRemoteKey() && !viaMonid) {
                 var keyRow = style(row(12,
                         expand(wrapMuted("No API key configured for " + hostOf(base.getText())
                                 + ". Add a key in Settings or switch Base URL to local Ollama.")),
@@ -224,12 +262,20 @@ final class LiveLog {
         } else {
             plot.content.getChildren().setAll(log);
         }
-        app.liveTitle("LIVE", model.getText().isBlank() ? "SESSION" : model.getText().strip().toUpperCase(), source);
+        app.liveTitle("LIVE", modelTitle(), source);
         updateButtons();
     }
 
+    private String modelTitle() {
+        if (viaMonid) return "GEMINI VIA MONID";
+        return model.getText().isBlank() ? "SESSION" : model.getText().strip().toUpperCase(Locale.ROOT);
+    }
+
     private Label hint() {
-        var message = label("Connect any OpenAI-compatible /v1/chat/completions endpoint. Responses stream directly into native JavaFX controls.", "muted");
+        var message = label(viaMonid
+                ? "Gemini writes each view through Monid (" + MonidModel.PROVIDER + " " + MonidModel.ENDPOINT
+                  + ", $0.00015 a call), and the view's Query calls run on the same Monid key. The reply arrives whole after 10 to 40 seconds, then renders. It is not streamed."
+                : "Connect any OpenAI-compatible /v1/chat/completions endpoint. Responses stream directly into native JavaFX controls.", "muted");
         message.setWrapText(true);
         return message;
     }
@@ -259,7 +305,7 @@ final class LiveLog {
 
     private void send(String prompt, String origin) {
         String url = base.getText().strip();
-        if (!valid(url) || model.getText().isBlank()) {
+        if (!viaMonid && (!valid(url) || model.getText().isBlank())) {
             app.plot().content.getChildren().setAll(log);
             log.getChildren().add(errorBox("Set an HTTP(S) base URL and a model in Settings."));
             updateButtons();
@@ -272,14 +318,14 @@ final class LiveLog {
         send.setDisable(false);
         status(statusText, statusDot, "CONNECTING", "warn");
         source = "";
-        app.liveTitle("LIVE", model.getText().strip().toUpperCase(), source);
+        app.liveTitle("LIVE", modelTitle(), source);
         var view = app.liveView();
         if (monidProvider != null) view.setToolProvider(monidProvider);
         views.add(view);
         view.setAssistantListener(this::followUp);
         var text = label(prompt, "log-prompt");
         text.setWrapText(true);
-        var output = label("OUTPUT  /  " + model.getText(), "micro", "muted");
+        var output = label("OUTPUT  /  " + (viaMonid ? "Gemini via Monid" : model.getText()), "micro", "muted");
         log.getChildren().addAll(label("%02d  /  %s".formatted(views.size(), origin), "micro", "signal"),
                 text, output, view);
         app.plot().content.getChildren().setAll(log);
@@ -289,6 +335,10 @@ final class LiveLog {
         messages.add(new OpenAICompatibleSseClient.Message("user", prompt));
         raw.setLength(0);
         dirty = false;
+        if (viaMonid) {
+            ask(prompt, messages, view, output, token);
+            return;
+        }
         try {
             String extraPrompt = monidProvider != null ? MonidToolProvider.systemPromptSnippet() : "";
             request = client.streamCompletion(url, key.getText().strip(), model.getText().strip(), messages,
@@ -305,20 +355,79 @@ final class LiveLog {
                         dirty = true;
                     }, () -> {
                         if (generation != token) return;
-                        finish(null);
-                        if (!view.getErrors().isEmpty() || view.getChildren().isEmpty()) {
-                            status(statusText, statusDot, "ERROR", "error");
-                            log.getChildren().add(errorBox(view.getErrors().isEmpty()
-                                    ? "No OpenUI root received. Check the model and try again."
-                                    : view.getErrors().get(0).toString()));
-                        } else {
-                            history.add(messages.get(messages.size() - 1));
-                            history.add(new OpenAICompatibleSseClient.Message("assistant", source));
-                        }
+                        completed(view, messages);
                     }, error -> { if (generation == token) finish(error); });
         } catch (IllegalArgumentException ex) {
             finish("Check the endpoint and API key format in Settings.");
         }
+    }
+
+    private void completed(OpenUIView view, List<OpenAICompatibleSseClient.Message> messages) {
+        finish(null);
+        if (!view.getErrors().isEmpty() || view.getChildren().isEmpty()) {
+            status(statusText, statusDot, "ERROR", "error");
+            log.getChildren().add(errorBox(view.getErrors().isEmpty()
+                    ? "No OpenUI root received. Check the model and try again."
+                    : view.getErrors().get(0).toString()));
+        } else {
+            history.add(messages.get(messages.size() - 1));
+            history.add(new OpenAICompatibleSseClient.Message("assistant", source));
+        }
+    }
+
+    /**
+     * Asks Gemini through Monid for the view: first the price check, shown as a line, then one
+     * call. The endpoint answers with the whole reply, so it is pushed into the view in one piece
+     * through the same path a stream takes.
+     */
+    private void ask(String prompt, List<OpenAICompatibleSseClient.Message> messages, OpenUIView view, Label output, int token) {
+        String previous = null;
+        for (int i = history.size() - 1; i >= 0 && previous == null; i--) {
+            if ("assistant".equals(history.get(i).role())) previous = history.get(i).content();
+        }
+        String last = previous;
+        var result = new CompletableFuture<Void>();
+        var inner = new AtomicReference<CompletableFuture<?>>();
+        request = result;
+        status(statusText, statusDot, "PRICING", "warn");
+        CompletableFuture<MonidModel.Reply> reply = monidModel.quote().thenCompose(quote -> {
+            boolean allowed = !Boolean.FALSE.equals(quote.get("allowed"));
+            javafx.application.Platform.runLater(() -> {
+                if (generation != token) return;
+                step(output, new OpenAICompatibleSseClient.ToolOutcome("", "model " + MonidModel.PROVIDER + " " + MonidModel.ENDPOINT
+                        + " · " + quote.get("text") + (allowed ? " · waiting for the whole reply" : " · refused"), allowed));
+                status(statusText, statusDot, "WAITING", "warn");
+            });
+            var ask = monidModel.ask(MonidModel.systemPrompt(), last, prompt);
+            inner.set(ask);
+            return ask;
+        });
+        result.whenComplete((ignored, failure) -> {
+            if (!result.isCancelled()) return;
+            var running = inner.get();
+            if (running != null) running.cancel(true);
+            reply.cancel(true);
+        });
+        reply.whenComplete((answer, failure) -> javafx.application.Platform.runLater(() -> {
+            if (generation != token || result.isDone()) return;
+            result.complete(null);
+            if (failure != null) {
+                Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+                finish("Gemini via Monid failed. " + cause.getMessage());
+                return;
+            }
+            var r = answer.receipt();
+            String sent = String.format(Locale.ROOT, "%,d", answer.prompt().text().length());
+            String left = answer.prompt().dropped().isEmpty() ? "" : ", without its " + String.join(" and ", answer.prompt().dropped().stream()
+                    .map(h -> h.replace("#", "").strip().toLowerCase(Locale.ROOT)).toList()) + " sections";
+            step(output, new OpenAICompatibleSseClient.ToolOutcome("", "model reply · " + String.format(Locale.ROOT, "%,d", answer.text().length())
+                    + " characters, whole, after " + (r.cached() ? "cache" : String.format(Locale.ROOT, "%.1f s", r.durationMs() / 1000.0))
+                    + " · prompt " + sent + " of " + String.format(Locale.ROOT, "%,d", MonidModel.MAX_PROMPT) + " characters" + left
+                    + (answer.prompt().withPrevious() ? ", with the previous view" : ""), true));
+            raw.append(answer.text());
+            dirty = true;
+            completed(view, messages);
+        }));
     }
 
     /** A line above the output for each Monid call the model makes before it answers. */
@@ -344,6 +453,8 @@ final class LiveLog {
         line.setWrapText(true);
         log.getChildren().add(line);
     }
+
+    private static final javafx.css.PseudoClass ON = javafx.css.PseudoClass.getPseudoClass("on");
 
     private static boolean valid(String url) {
         try {

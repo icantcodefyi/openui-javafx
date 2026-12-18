@@ -1,0 +1,314 @@
+{
+  "provider": "litescrape",
+  "providerName": "Litescrape",
+  "endpoint": "/google/search",
+  "description": "Run a Google search and get organic results, Knowledge Graph, and related searches.",
+  "summary": "Search Google and get the parsed results page as JSON. Returns organic_results (position, title, link, displayed_link, snippet), knowledge_graph when Google shows a panel, related_searches, local_results, ai_overview when Google generates one, and search_information (total results). Supports localization (gl, hl, google_domain, device), a named location, uule, or lat/lon origin, verticals (news, video, shopping, local, patents), date and safe-search filters, advanced operators (exact phrase, exclusions, site restriction, numeric range), paging with page_token or start and num (up to 10 per page), and fast_mode for organic results only. Suited for rank tracking, brand monitoring, competitive research, and agent research loops.",
+  "method": "GET",
+  "input": {
+    "queryParams": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "q": {
+          "description": "Search query, up to 2,048 characters. Required unless ludocid or kgmid is supplied.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "ludocid": {
+          "description": "Google local CID to search for one entity instead of a query.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^\\d+$"
+        },
+        "kgmid": {
+          "description": "Knowledge Graph machine ID, such as '/m/0k8z', to search for one entity.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "location": {
+          "description": "Human-readable search origin, such as 'Austin, Texas'. Conflicts with uule.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "uule": {
+          "description": "Pre-encoded Google location token. Conflicts with location.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "lat": {
+          "description": "Latitude of the search origin. Requires lon; conflicts with location and uule.",
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "description": "Longitude of the search origin. Requires lat; conflicts with location and uule.",
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "radius": {
+          "description": "Search-bias radius in meters around location or lat/lon: 1-199 on desktop, 1-1,000 on tablet and mobile.",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "lsig": {
+          "description": "Opaque Knowledge Graph or local-pack signature from a previous response.",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "si": {
+          "description": "Opaque cached Google search context from a previous response.",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "ibp": {
+          "description": "Google layout or expansion control token.",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "uds": {
+          "description": "Opaque Google filter token from a previous response.",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "color_scheme": {
+          "description": "Result color presentation.",
+          "type": "string",
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "hl": {
+          "description": "Interface and result language, such as 'en', 'en-GB', or 'de'. Default 'en'.",
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$"
+        },
+        "gl": {
+          "description": "Lowercase two-letter country code for result localization, such as 'us'.",
+          "type": "string",
+          "pattern": "^[a-z]{2}$"
+        },
+        "google_domain": {
+          "description": "Google domain to query, such as 'google.com' or 'google.co.uk'. Default 'google.com'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "device": {
+          "description": "Device layout Google renders. Default 'desktop'.",
+          "type": "string",
+          "enum": [
+            "desktop",
+            "tablet",
+            "mobile"
+          ]
+        },
+        "cr": {
+          "description": "Country restrictions such as 'countryUS', joined with '|'.",
+          "type": "string",
+          "pattern": "^country[A-Z]{2}(?:\\|country[A-Z]{2})*$"
+        },
+        "lr": {
+          "description": "Language restrictions such as 'lang_en', joined with '|'.",
+          "type": "string",
+          "pattern": "^lang_[a-z]{2,3}(?:\\|lang_[a-z]{2,3})*$"
+        },
+        "tbs": {
+          "description": "Google native date or search filter string.",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "safe": {
+          "description": "Adult-content filtering.",
+          "type": "string",
+          "enum": [
+            "active",
+            "off"
+          ]
+        },
+        "nfpr": {
+          "description": "Set '1' to exclude auto-corrected queries.",
+          "type": "string",
+          "enum": [
+            "0",
+            "1"
+          ]
+        },
+        "filter": {
+          "description": "Set '0' to include similar results Google would otherwise omit.",
+          "type": "string",
+          "enum": [
+            "0",
+            "1"
+          ]
+        },
+        "pws": {
+          "description": "Personalization control; '0' asks for non-personalized results.",
+          "type": "string",
+          "enum": [
+            "0",
+            "1"
+          ]
+        },
+        "peek_pws": {
+          "description": "Personalization peek flag, forwarded unchanged.",
+          "type": "string",
+          "enum": [
+            "0",
+            "1"
+          ]
+        },
+        "tbm": {
+          "description": "Google vertical: lcl (local), vid (video), nws (news), shop (shopping), pts (patents). Images are not supported.",
+          "type": "string",
+          "enum": [
+            "lcl",
+            "vid",
+            "nws",
+            "shop",
+            "pts"
+          ]
+        },
+        "start": {
+          "description": "Result offset. Default 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "num": {
+          "description": "Best-effort first-page result count, 1-10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "as_dt": {
+          "description": "Include (i) or exclude (e) the as_sitesearch host. Requires as_sitesearch.",
+          "type": "string",
+          "enum": [
+            "i",
+            "e"
+          ]
+        },
+        "as_epq": {
+          "description": "Exact phrase the results must contain.",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "as_eq": {
+          "description": "Phrase the results must not contain.",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "as_lq": {
+          "description": "Only pages that link to this URL.",
+          "type": "string",
+          "maxLength": 4096,
+          "format": "uri"
+        },
+        "as_nlo": {
+          "description": "Lower bound of an inclusive numeric range. Requires as_nhi.",
+          "type": "string",
+          "pattern": "^\\d+$"
+        },
+        "as_nhi": {
+          "description": "Upper bound of an inclusive numeric range. Requires as_nlo.",
+          "type": "string",
+          "pattern": "^\\d+$"
+        },
+        "as_oq": {
+          "description": "Any-of search terms.",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "as_q": {
+          "description": "Additional all-of search terms.",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "as_qdr": {
+          "description": "Quick date range: d, w, m, or y with an optional count, such as 'm3'.",
+          "type": "string",
+          "pattern": "^[dwmy](?:[1-9][0-9]*)?$"
+        },
+        "as_rq": {
+          "description": "Pages related to this URL.",
+          "type": "string",
+          "maxLength": 4096,
+          "format": "uri"
+        },
+        "as_sitesearch": {
+          "description": "Site hostname to include or exclude.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "gs_lp": {
+          "description": "Google gs_lp value associated with an autocomplete selection.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "oq": {
+          "description": "Original query associated with an autocomplete selection.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "sclient": {
+          "description": "Google client identifier such as 'gws-wiz-serp'.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "timeout": {
+          "default": 50,
+          "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50
+        },
+        "fast_mode": {
+          "description": "Return organic results only, skipping AI Overview and every other result group.",
+          "type": "boolean"
+        },
+        "page_token": {
+          "description": "Opaque token from pagination.next_page_token. Send it alone to fetch the next page with the original search parameters; prefer it to repeating the search with a start offset.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00015,
+      "currency": "USD"
+    }
+  },
+  "docUrl": "https://litescrape.com/docs",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "litescrape",
+    "web-search"
+  ],
+  "metrics": {
+    "status": "healthy",
+    "runTimeMs": {
+      "p50": 6838,
+      "p95": 19738
+    }
+  }
+}

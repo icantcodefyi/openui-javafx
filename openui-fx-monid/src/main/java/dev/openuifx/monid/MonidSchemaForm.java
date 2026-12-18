@@ -127,6 +127,26 @@ public class MonidSchemaForm extends VBox {
         return collect(false);
     }
 
+    /**
+     * Sets fields from {@code values}, by field name, such as an input recorded with a run. Lists
+     * become comma-separated text. Names with no field are ignored.
+     */
+    @SuppressWarnings("unchecked")
+    public void fill(Map<String, Object> values) {
+        for (Field field : fields) {
+            if (!values.containsKey(field.name())) continue;
+            Object value = values.get(field.name());
+            String text = value == null ? "" : value instanceof List<?> l
+                    ? l.stream().map(String::valueOf).reduce((a, b) -> a + ", " + b).orElse("")
+                    : value instanceof Number n ? plain(n) : String.valueOf(value);
+            Node control = field.control();
+            if (control instanceof CheckBox box) box.setSelected(Boolean.TRUE.equals(value));
+            else if (control instanceof ComboBox<?> combo) ((ComboBox<String>) combo).setValue(text);
+            else if (control instanceof Spinner<?> spinner) spinner.getEditor().setText(text);
+            else if (control instanceof TextField tf) tf.setText(text);
+        }
+    }
+
     /** Checks every field, marks the ones in error, and returns the messages. Empty means valid. */
     public List<String> validate() {
         List<String> errors = new ArrayList<>();

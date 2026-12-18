@@ -103,7 +103,17 @@ public final class Playground extends Application {
     private boolean pendingMountHighlight;
 
     public Playground() {
-        this(MonidToolProvider.fromEnv().orElse(null));
+        this(monidFromEnv());
+    }
+
+    /**
+     * The Monid provider for {@code MONID_API_KEY}, or null. Gemini through Monid may take up to 50
+     * seconds to answer in one request, so a request may take 90 here instead of the default 45.
+     */
+    static MonidToolProvider monidFromEnv() {
+        String key = System.getenv(MonidToolProvider.ENV_API_KEY);
+        if (key == null || key.isBlank()) return null;
+        return MonidToolProvider.builder(key.strip()).timeout(java.time.Duration.ofSeconds(90)).build();
     }
 
     Playground(ToolProvider liveMonidProvider) {

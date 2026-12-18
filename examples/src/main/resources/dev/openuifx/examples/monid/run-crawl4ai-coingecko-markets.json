@@ -1,0 +1,166 @@
+{
+  "runId": "01MA5M1TDQDW6SKEBVMS7JD9ES",
+  "provider": "crawl4ai",
+  "endpoint": "/coingecko/markets",
+  "status": "COMPLETED",
+  "outputSizeBytes": 2276,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00099,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "cost": {
+    "value": 0.00099,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 990,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:23:37.318Z",
+  "completedAt": "2026-12-18T22:23:38.771Z",
+  "output": {
+    "rows": [
+      {
+        "ath": 126080,
+        "change_24h": 0.29736,
+        "high_24h": 46104,
+        "id": "bitcoin",
+        "low_24h": 43849,
+        "market_cap": 921369184618,
+        "name": "Bitcoin",
+        "price": 45784,
+        "rank": 1,
+        "symbol": "BTC",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 28400698927
+      },
+      {
+        "ath": 4946.05,
+        "change_24h": 2.827,
+        "high_24h": 1530.66,
+        "id": "ethereum",
+        "low_24h": 1415.43,
+        "market_cap": 185538292395,
+        "name": "Ethereum",
+        "price": 1516.9,
+        "rank": 2,
+        "symbol": "ETH",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 11838166386
+      },
+      {
+        "ath": 1.32,
+        "change_24h": 0.03989,
+        "high_24h": 0.999296,
+        "id": "tether",
+        "low_24h": 0.998241,
+        "market_cap": 171598473994,
+        "name": "Tether",
+        "price": 0.999265,
+        "rank": 3,
+        "symbol": "USDT",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 47336635990
+      },
+      {
+        "ath": 1.043,
+        "change_24h": 0.02051,
+        "high_24h": 0.999644,
+        "id": "usd-coin",
+        "low_24h": 0.99897,
+        "market_cap": 69190811685,
+        "name": "USDC",
+        "price": 0.999651,
+        "rank": 4,
+        "symbol": "USDC",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 14775860816
+      },
+      {
+        "ath": 1369.99,
+        "change_24h": 0.18856,
+        "high_24h": 446.8,
+        "id": "binancecoin",
+        "low_24h": 428.21,
+        "market_cap": 58382002683,
+        "name": "BNB",
+        "price": 443.94,
+        "rank": 5,
+        "symbol": "BNB",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 430263591
+      },
+      {
+        "ath": 3.65,
+        "change_24h": -0.24447,
+        "high_24h": 0.778377,
+        "id": "ripple",
+        "low_24h": 0.747659,
+        "market_cap": 49221743527,
+        "name": "XRP",
+        "price": 0.772147,
+        "rank": 6,
+        "symbol": "XRP",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 1606199703
+      },
+      {
+        "ath": 293.31,
+        "change_24h": 1.11946,
+        "high_24h": 58.33,
+        "id": "solana",
+        "low_24h": 54.67,
+        "market_cap": 34547939203,
+        "name": "Solana",
+        "price": 58,
+        "rank": 7,
+        "symbol": "SOL",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 3017296002
+      },
+      {
+        "ath": 1.076,
+        "change_24h": 2.18453,
+        "high_24h": 1.031,
+        "id": "figure-heloc",
+        "low_24h": 1.007,
+        "market_cap": 29308603177,
+        "name": "Figure Heloc",
+        "price": 1.029,
+        "rank": 8,
+        "symbol": "FIGR_HELOC",
+        "updated": "2026-12-18T22:21:55.000Z",
+        "volume_24h": 620389035
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 54,
+        "llm_calls": 0,
+        "pages_fetched": 1,
+        "partial": false,
+        "warnings": [
+          "module: coingecko-markets: page 1 · 250 coins so far in usd"
+        ]
+      },
+      "recipe": "coingecko-markets",
+      "version": 2
+    }
+  }
+}

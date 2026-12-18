@@ -1,0 +1,152 @@
+{
+  "runId": "01MA5M1TD2AHA6HWNQET789CW4",
+  "provider": "crawl4ai",
+  "endpoint": "/open-meteo/forecast",
+  "status": "COMPLETED",
+  "outputSizeBytes": 2263,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00095,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "cost": {
+    "value": 0.00095,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 950,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:23:37.398Z",
+  "completedAt": "2026-12-18T22:23:39.180Z",
+  "output": {
+    "rows": [
+      {
+        "code": 53,
+        "date": "2026-12-19",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 79,
+        "precipitation_mm": 3.7,
+        "sunrise": "2026-12-19T05:39",
+        "sunset": "2026-12-19T20:04",
+        "temp_max": 21.8,
+        "temp_min": 18.7,
+        "timezone": "Australia/Sydney",
+        "weather": "drizzle",
+        "wind_max": 15.7
+      },
+      {
+        "code": 51,
+        "date": "2026-12-20",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 35,
+        "precipitation_mm": 0.5,
+        "sunrise": "2026-12-20T05:40",
+        "sunset": "2026-12-20T20:04",
+        "temp_max": 23.1,
+        "temp_min": 17.5,
+        "timezone": "Australia/Sydney",
+        "weather": "drizzle",
+        "wind_max": 14
+      },
+      {
+        "code": 0,
+        "date": "2026-12-21",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 0,
+        "precipitation_mm": 0,
+        "sunrise": "2026-12-21T05:40",
+        "sunset": "2026-12-21T20:05",
+        "temp_max": 25.3,
+        "temp_min": 15.6,
+        "timezone": "Australia/Sydney",
+        "weather": "clear",
+        "wind_max": 20
+      },
+      {
+        "code": 0,
+        "date": "2026-12-22",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 0,
+        "precipitation_mm": 0,
+        "sunrise": "2026-12-22T05:41",
+        "sunset": "2026-12-22T20:05",
+        "temp_max": 27.2,
+        "temp_min": 17.7,
+        "timezone": "Australia/Sydney",
+        "weather": "clear",
+        "wind_max": 23.5
+      },
+      {
+        "code": 51,
+        "date": "2026-12-23",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 42,
+        "precipitation_mm": 0.3,
+        "sunrise": "2026-12-23T05:41",
+        "sunset": "2026-12-23T20:06",
+        "temp_max": 32.5,
+        "temp_min": 19.9,
+        "timezone": "Australia/Sydney",
+        "weather": "drizzle",
+        "wind_max": 24.8
+      },
+      {
+        "code": 3,
+        "date": "2026-12-24",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 40,
+        "precipitation_mm": 0,
+        "sunrise": "2026-12-24T05:42",
+        "sunset": "2026-12-24T20:06",
+        "temp_max": 32.7,
+        "temp_min": 22.7,
+        "timezone": "Australia/Sydney",
+        "weather": "overcast",
+        "wind_max": 22.3
+      },
+      {
+        "code": 51,
+        "date": "2026-12-25",
+        "place": "Sydney, Australia",
+        "precipitation_chance": 56,
+        "precipitation_mm": 0.6,
+        "sunrise": "2026-12-25T05:42",
+        "sunset": "2026-12-25T20:07",
+        "temp_max": 30.3,
+        "temp_min": 22.5,
+        "timezone": "Australia/Sydney",
+        "weather": "drizzle",
+        "wind_max": 18
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 483,
+        "llm_calls": 0,
+        "pages_fetched": 2,
+        "partial": false,
+        "warnings": [
+          "module: open-meteo-forecast: Sydney, Australia · 7 days · Australia/Sydney"
+        ]
+      },
+      "recipe": "open-meteo-forecast",
+      "version": 1
+    }
+  }
+}

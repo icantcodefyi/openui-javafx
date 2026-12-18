@@ -1,0 +1,108 @@
+{
+  "runId": "01MA5M1TW7899C60RD5KZQKB01",
+  "provider": "crawl4ai",
+  "endpoint": "/google/news",
+  "status": "COMPLETED",
+  "outputSizeBytes": 3714,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00012,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "cost": {
+    "value": 0.00012,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 120,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:23:37.733Z",
+  "completedAt": "2026-12-18T22:23:41.056Z",
+  "output": {
+    "rows": [
+      {
+        "image": "https://blogs.oracle.com/java/wp-content/uploads/sites/114/2025/11/Java-horz-clr-16-1.png",
+        "published": "Tue, 17 Mar 2026 07:00:00 GMT",
+        "snippet": null,
+        "source": "Oracle Blogs",
+        "summary": null,
+        "title": "Announcing the Oracle Java Verified Portfolio including Helidon and reintroduction of JavaFX Commercial Support",
+        "url": "https://blogs.oracle.com/java/announcing-jvp"
+      },
+      {
+        "image": null,
+        "published": "Fri, 20 Nov 2026 01:06:14 GMT",
+        "snippet": null,
+        "source": "OX Security",
+        "summary": null,
+        "title": "org.openjfx:javafx-media (Maven) vulnerabilities | OX.Radar",
+        "url": "https://www.ox.security/ox-radar/maven/org-openjfx-javafx-media/"
+      },
+      {
+        "image": "https://res.infoq.com/news/2026/09/java27-released/en/headerimage/java-istock-image-01-1789513423942.jpg",
+        "published": "Wed, 16 Sep 2026 07:00:00 GMT",
+        "snippet": "Oracle has released version 27 of the Java programming language and virtual machine. As the second non-LTS release since JDK 25, the final feature set includes nine JEPs, five of which are still ...",
+        "source": "infoq.com",
+        "summary": "Oracle has released version 27 of the Java programming language and virtual machine. As the second non-LTS release since JDK 25, the final feature set includes nine JEPs, five of which are still ...",
+        "title": "Java 27 Delivers Post-Quantum Cryptography, Future Language Innovation, Helidon 27, JavaFX 27",
+        "url": "https://www.infoq.com/news/2026/09/java27-released/"
+      },
+      {
+        "image": "https://www.esri.com/arcgis-blog/app/uploads/2026/01/qt-javafx-card.png",
+        "published": "Tue, 13 Jan 2026 08:00:00 GMT",
+        "snippet": null,
+        "source": "Esri",
+        "summary": null,
+        "title": "Using ArcGIS Maps SDK for Qt in a JavaFX based application",
+        "url": "https://www.esri.com/arcgis-blog/products/sdk-java/developers/using-arcgis-maps-sdk-for-qt-in-a-javafx-based-application"
+      },
+      {
+        "image": "https://i.ytimg.com/vi/GA_iAnxznO8/maxresdefault.jpg",
+        "published": "Wed, 16 Sep 2026 07:00:00 GMT",
+        "snippet": "AtlantaFX is a modern theme for JavaFX, and its sampler uses all controls and nearly all features that JavaFX offers.This video shows the sampler running as ...",
+        "source": "YouTube",
+        "summary": "AtlantaFX is a modern theme for JavaFX, and its sampler uses all controls and nearly all features that JavaFX offers.This video shows the sampler running as ...",
+        "title": "JavaFX 27 Native Image running AtlantaFX Sampler on Raspberry Pi 5",
+        "url": "https://youtu.be/GA_iAnxznO8"
+      },
+      {
+        "image": "https://www.infoworld.com/wp-content/uploads/2026/03/4145086-0-04019200-1773756081-Michael-Vi-shutterstock_1488509006_NR_16z9_v2.jpg?quality=50&strip=all",
+        "published": "Tue, 17 Mar 2026 07:00:00 GMT",
+        "snippet": "Oracle has introduced the Java Verified Portfolio (JVP), which provides developers with a curated set of Oracle-supported tools, libraries, frameworks, and services. Assets included at the JVP launch ...",
+        "source": "InfoWorld",
+        "summary": "Oracle has introduced the Java Verified Portfolio (JVP), which provides developers with a curated set of Oracle-supported tools, libraries, frameworks, and services. Assets included at the JVP launch ...",
+        "title": "Oracle unveils the Java Verified Portfolio",
+        "url": "https://www.infoworld.com/article/4145086/oracle-unveils-the-java-verified-portfolio.html"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 2164,
+        "llm_calls": 0,
+        "pages_fetched": 16,
+        "partial": false,
+        "warnings": [
+          "module: google-news: 'JavaFX' en-US/US · 8 headlines, 4 with a snippet, 7 with an image; real addresses: 8 from the search data call, 0 from the store, 0 resolved, 0 kept Google's link; snippets: 0 rows from the store, Bing 2 of 8, article pages 2 of 6, 0 left for a later run"
+        ]
+      },
+      "recipe": "google-news",
+      "version": 5
+    }
+  }
+}

@@ -1,0 +1,45 @@
+root = Stack([header, searchCard, newsCard, pageCard], "column", "m")
+
+results = Query("monid_run",
+  {provider: "litescrape", endpoint: "/google/search",
+   input: {queryParams: {q: "javafx charts library", num: 6, fast_mode: true}}},
+  {count: 0, rows: [], cost: ""})
+news = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/google/news",
+   input: {query: "JavaFX", limit: 6}},
+  {count: 0, rows: [], cost: ""})
+page = Query("monid_run",
+  {provider: "keenable", endpoint: "/v1/fetch",
+   input: {queryParams: {url: "https://openjdk.org/projects/openjfx/", max_chars: 3000}}},
+  {output: {content: ""}, cost: ""})
+
+header = CardHeader(
+  "Research desk: JavaFX",
+  "Search, news and a page read through Monid")
+
+searchCard = Card([
+  InlineHeader("Google results for \"javafx charts library\"",
+    "litescrape /google/search  /  billed " + results.cost),
+  Table([
+    Col("#", results.rows.position, "number"),
+    Col("Title", results.rows.title),
+    Col("Site", results.rows.source),
+    Col("Snippet", results.rows.snippet)
+  ])
+])
+
+newsCard = Card([
+  InlineHeader("JavaFX in the news",
+    "crawl4ai /google/news  /  billed " + news.cost),
+  Table([
+    Col("Headline", news.rows.title),
+    Col("Source", news.rows.source),
+    Col("Published", news.rows.published)
+  ])
+])
+
+pageCard = Card([
+  InlineHeader("openjdk.org/projects/openjfx as Markdown",
+    "keenable /v1/fetch  /  billed " + page.cost),
+  MarkDownRenderer(page.output.content, "sunk")
+])

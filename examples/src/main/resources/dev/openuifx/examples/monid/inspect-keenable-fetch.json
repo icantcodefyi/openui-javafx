@@ -1,0 +1,67 @@
+{
+  "provider": "keenable",
+  "providerName": "Keenable",
+  "endpoint": "/v1/fetch",
+  "description": "Fetch a URL as clean markdown, optionally live or reduced by an extraction prompt.",
+  "summary": "Reads one page and returns its main content as markdown, from Keenable's index or live from the source. Returns url (after redirects), title, author, published_at (Unix seconds) and content. Supports a character cap, live fetching for pages that changed or were never indexed, and a natural-language prompt that has an LLM extract just the answer instead of the full text. Suited for reading a search result in full, pulling structured facts such as prices or specs from a page, and RAG ingestion.",
+  "method": "GET",
+  "input": {
+    "queryParams": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The http(s) page to fetch."
+        },
+        "max_chars": {
+          "description": "Maximum characters of content to return (default 50000). Longer content is cut and a truncation notice appended.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "live": {
+          "description": "Fetch the page live from the source instead of Keenable's indexed copy (default false). Same price; slower (a few seconds).",
+          "type": "boolean"
+        },
+        "prompt": {
+          "description": "An extraction instruction (at most 2000 characters). An LLM reads the page and `content` is only its answer, e.g. 'List all pricing tiers with their monthly prices'. Same price.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.001,
+      "currency": "USD"
+    },
+    "notes": [
+      "$0.001 per page, live or with a prompt. Errors are free."
+    ]
+  },
+  "docUrl": "https://docs.keenable.ai/api-reference/fetch",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "keenable",
+    "web-extraction"
+  ],
+  "metrics": {
+    "status": "stable",
+    "runTimeMs": {
+      "p50": 10407,
+      "p95": 14622
+    }
+  }
+}

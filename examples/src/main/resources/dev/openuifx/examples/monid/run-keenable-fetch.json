@@ -1,0 +1,44 @@
+{
+  "runId": "01MA5MM2NTMKDRJRQZHTFG1GER",
+  "provider": "keenable",
+  "endpoint": "/v1/fetch",
+  "status": "COMPLETED",
+  "outputSizeBytes": 1652,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.001,
+      "currency": "USD"
+    },
+    "notes": [
+      "$0.001 per page, live or with a prompt. Errors are free."
+    ]
+  },
+  "cost": {
+    "value": 0.001,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 1000,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T22:33:35.446Z",
+  "completedAt": "2026-12-18T22:33:36.799Z",
+  "output": {
+    "id": "fch_peg-based-alur-anas-hawk-reuse-exam-bid-organ-jar",
+    "url": "https://openjdk.org/projects/openjfx/",
+    "title": "OpenJDK: OpenJFX Project",
+    "content": "# OpenJFX Project\n\n> See the [OpenJFX Wiki](https://wiki.openjdk.org/display/OpenJFX/Main) for status, source code repositories, build instructions, mailing lists, and so forth.\n\nOpenJFX is the open source home of JavaFX development. The goal of OpenJFX is to build the next-generation Java client toolkit.\n\nThis Project is sponsored by the [Client Libraries Group](https://openjdk.org/groups/client-libs/).\n\n## Community\n\n- [Members](https://openjdk.org/census#openjfx)\n- Mailing lists\n  - [openjfx-dev](https://mail.openjdk.org/mailman/listinfo/openjfx-dev) ([archives](https://mail.openjdk.org/pipermail/openjfx-dev/)) — Technical discussion related to Project OpenJFX\n  - [openjfx-discuss](https://mail.openjdk.org/mailman/listinfo/openjfx-discuss) ([archives](https://mail.openjdk.org/pipermail/openjfx-discuss/)) — General discussion about OpenJFX features and roadmaps\n  - [openjfx-changes](https://mail.openjdk.org/mailman/listinfo/openjfx-changes) ([archives](https://mail.openjdk.org/pipermail/openjfx-changes/)) — Commit notifications for all OpenJFX repositories\n- Links\n  - Repositories\n    - [Mainline development](https://github.com/openjdk/jfx)\n    - [Committers' Sandbox](https://github.com/openjdk/jfx-sandbox)\n    - [Additional release-specific repositories](https://github.com/orgs/openjdk/repositories?q=jfx&type=all&language=&sort=name)\n  - [Wiki page](https://wiki.openjdk.org/display/openjfx)",
+    "description": "",
+    "truncated": false,
+    "total_chars": 1416
+  }
+}
