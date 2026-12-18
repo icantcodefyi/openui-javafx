@@ -73,6 +73,11 @@ public final class FrameBenchmark {
                 measureHeap();
                 return;
             }
+            if (args.length > 0 && args[0].equals("--table-chart")) {
+                tableChart(args.length > 1 ? Integer.parseInt(args[1]) : 400,
+                        args.length > 2 ? Integer.parseInt(args[2]) : 8);
+                return;
+            }
             if (args.length > 0 && args[0].equals("--per-char")) {
                 perCharacter(args.length > 1 ? Integer.parseInt(args[1]) : 400);
                 return;
@@ -192,6 +197,87 @@ public final class FrameBenchmark {
         }
         System.out.printf(Locale.ROOT, "Streamed in a scroll pane, %d pushes of %d characters, ready ms p50 / p95 / max: %s%n",
                 pushes, chunk, stats(ready));
+    }
+
+    /**
+     * {@code root} first, then a Table and a BarChart that both pluck columns from one literal of
+     * {@code rows} objects, which streams last as a single growing statement.
+     */
+    static String tableChartProgram(int rows) {
+        var sb = new StringBuilder("""
+                root = Stack([Card([CardHeader("Orders", "Revenue by order"), orders]), Card([sales])])
+                orders = Table([Col("Order", rows.id), Col("Region", rows.region), \
+                Col("Units", rows.units, "number"), Col("Revenue", rows.revenue, "number")])
+                sales = BarChart(rows.id, [Series("Revenue", rows.revenue)])
+                rows = [""");
+        String[] regions = {"US-East", "US-West", "EU-West", "EU-North", "AP-South"};
+        for (int i = 0; i < rows; i++) {
+            sb.append(i == 0 ? "" : ", ").append(String.format(Locale.ROOT,
+                    "{id: \"A-%04d\", region: \"%s\", units: %d, revenue: %d}",
+                    i + 1, regions[i % regions.length], 3 + (i * 7) % 40, 1200 + (i * 373) % 9000));
+        }
+        return sb.append("]\n").toString();
+    }
+
+    /** Nodes under {@code node}, itself included. */
+    static int nodeCount(javafx.scene.Node node) {
+        int n = 1;
+        if (node instanceof javafx.scene.Parent p) {
+            for (var child : p.getChildrenUnmodifiable()) n += nodeCount(child);
+        }
+        return n;
+    }
+
+    /**
+     * Streams {@link #tableChartProgram} in {@code chunk}-character pushes into the scroll pane, with
+     * the forced {@code applyCss()} and {@code layout()} after each flush, and reports wall time per
+     * push for the flush, CSS + layout, and both together, then FX-thread CPU time for both together,
+     * which other processes on the machine disturb less. The last column counts the view's nodes.
+     */
+    private void tableChart(int rows, int chunk) {
+        String source = tableChartProgram(rows);
+        int pushes = (source.length() + chunk - 1) / chunk;
+        System.out.printf(Locale.ROOT, "Table + BarChart over %d rows, %d characters, %d pushes of %d%n",
+                rows, source.length(), pushes, chunk);
+        System.out.println("Milliseconds per push (p50 / p95 / max)");
+        System.out.println("| Run | Flush | CSS + layout | Ready | Ready CPU | Ready over 16.7 ms | Nodes |");
+        System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+        long[][] all = new long[4][pushes * RUNS];
+        for (int run = -1; run < RUNS; run++) {
+            view.reset();
+            view.flush();
+            root.setVvalue(0);
+            root.applyCss();
+            root.layout();
+            long[][] samples = new long[4][pushes];
+            for (int i = 0; i < pushes; i++) {
+                long cpu = bean.getCurrentThreadCpuTime();
+                long start = System.nanoTime();
+                view.push(source.substring(i * chunk, Math.min(source.length(), (i + 1) * chunk)));
+                view.flush();
+                long flushed = System.nanoTime();
+                root.applyCss();
+                root.layout();
+                long end = System.nanoTime();
+                samples[3][i] = bean.getCurrentThreadCpuTime() - cpu;
+                samples[0][i] = flushed - start;
+                samples[1][i] = end - flushed;
+                samples[2][i] = end - start;
+            }
+            view.finish();
+            view.flush();
+            root.applyCss();
+            root.layout();
+            if (!view.getErrors().isEmpty() || !source.equals(view.getText())) throw new AssertionError(view.getErrors());
+            if (run < 0) continue;
+            for (int k = 0; k < 4; k++) System.arraycopy(samples[k], 0, all[k], run * pushes, pushes);
+            long over = Arrays.stream(samples[2]).filter(t -> t > 16_700_000L).count();
+            System.out.printf(Locale.ROOT, "| %d | %s | %s | %s | %s | %d | %d |%n", run + 1, stats(samples[0]),
+                    stats(samples[1]), stats(samples[2]), stats(samples[3]), over, nodeCount(view));
+        }
+        long over = Arrays.stream(all[2]).filter(t -> t > 16_700_000L).count();
+        System.out.printf(Locale.ROOT, "| All | %s | %s | %s | %s | %d | |%n", stats(all[0]), stats(all[1]),
+                stats(all[2]), stats(all[3]), over);
     }
 
     /** A stack of {@code cards} card statements, about 97 characters each. */

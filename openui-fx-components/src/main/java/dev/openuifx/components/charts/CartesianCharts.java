@@ -79,21 +79,46 @@ public final class CartesianCharts {
         return chart;
     }
 
-    /** A measured, unmanaged readout cannot impose a minimum size on a short bar. */
+    /**
+     * A measured, unmanaged readout cannot impose a minimum size on a short bar. The readout shows
+     * only where it fits with 4 px to spare on each side, so a bar narrower than 8 px never shows it.
+     * Such a bar creates no readout until it is first that wide: a chart of hundreds of thin bars
+     * then keeps one node per bar instead of two, and styles and lays out half as many.
+     */
     static final class ValueBar extends StackPane {
-        private final Text readout;
+        private final Color ink;
+        private double value;
+        private Text readout;
 
         ValueBar(double value, Color fill) {
-            readout = new Text(ComponentSupport.formatNumber(value));
-            readout.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.MEDIUM, 11));
-            readout.setFill(ChartDataSupport.contrastInkFor(fill));
-            readout.setManaged(false);
-            readout.setMouseTransparent(true);
-            AccessibilitySupport.markDecorative(readout);
-            getChildren().add(readout);
+            this.value = value;
+            this.ink = ChartDataSupport.contrastInkFor(fill);
+        }
+
+        /** The readout, or null while the bar has never been wide enough to show it. */
+        Text readout() { return readout; }
+
+        void setValue(double next) {
+            if (Double.compare(value, next) == 0) return;
+            value = next;
+            if (readout != null) {
+                readout.setText(ComponentSupport.formatNumber(next));
+                requestLayout();
+            }
         }
 
         @Override protected void layoutChildren() {
+            if (readout == null) {
+                if (getWidth() < 8) return;
+                readout = new Text(ComponentSupport.formatNumber(value));
+                readout.setFont(Font.font(ComponentFonts.MONO_FAMILY, FontWeight.MEDIUM, 11));
+                readout.setFill(ink);
+                readout.setManaged(false);
+                readout.setMouseTransparent(true);
+                AccessibilitySupport.markDecorative(readout);
+                getChildren().add(readout);
+                readout.applyCss();
+            }
             var bounds = readout.getLayoutBounds();
             boolean fits = getWidth() >= bounds.getWidth() + 8 && getHeight() >= bounds.getHeight() + 4;
             readout.setVisible(fits);
@@ -127,6 +152,78 @@ public final class CartesianCharts {
         return true;
     }
 
+    private static void setCategories(CategoryAxis axis, List<String> categories) {
+        if (!Objects.equals(new ArrayList<>(axis.getCategories()), categories)) {
+            axis.setCategories(FXCollections.observableArrayList(categories));
+        }
+    }
+
+    /**
+     * Updates a bar chart whose series are unchanged in number and name, keeping every bar while
+     * its category stays at the same position. Bars after the first moved or changed category are
+     * removed and created again, as a rebuild would create them, so style classes such as
+     * {@code data7} come out the same. Streaming a long literal appends a few bars per frame
+     * instead of creating every bar again. Returns false, having changed nothing, when only a
+     * rebuild gives the same result: duplicate categories, now or in the bars on screen, where
+     * {@link BarChart} keeps the first bar of a rebuilt series but replaces it when a bar is added
+     * later, and keys its bars by category.
+     */
+    private static boolean updateBarsInPlace(BarChart<String, Number> chart, List<String> shown,
+                                             List<String> categories,
+                                             List<ChartDataSupport.SeriesData> series, RenderContext ctx) {
+        var existing = chart.getData();
+        if (existing == null || existing.size() != series.size() || series.isEmpty()) return false;
+        if (!distinct(shown) || !distinct(categories)) return false;
+        int[] kept = new int[series.size()];
+        for (int s = 0; s < series.size(); s++) {
+            var fxSeries = existing.get(s);
+            var next = series.get(s);
+            if (!Objects.equals(fxSeries.getName(), next.category())) return false;
+            var fxData = fxSeries.getData();
+            int idx = 0;
+            for (int i = 0; i < categories.size() && i < next.values().size() && idx < fxData.size(); i++) {
+                if (next.values().get(i) == null) continue;
+                var point = fxData.get(idx);
+                if (!Objects.equals(categories.get(i), point.getXValue()) || !(point.getNode() instanceof ValueBar)) break;
+                idx++;
+            }
+            kept[s] = idx;
+        }
+        for (int s = 0; s < series.size(); s++) {
+            var fxData = existing.get(s).getData();
+            if (kept[s] < fxData.size()) fxData.remove(kept[s], fxData.size());
+        }
+        setCategories((CategoryAxis) chart.getXAxis(), categories);
+        for (int s = 0; s < series.size(); s++) {
+            var fxData = existing.get(s).getData();
+            var values = series.get(s).values();
+            Color fill = null;
+            List<XYChart.Data<String, Number>> added = new ArrayList<>();
+            int idx = 0;
+            for (int i = 0; i < categories.size() && i < values.size(); i++) {
+                Double v = values.get(i);
+                if (v == null) continue;
+                if (idx < kept[s]) {
+                    var point = fxData.get(idx);
+                    if (!Objects.equals(point.getYValue(), v)) point.setYValue(v);
+                    ((ValueBar) point.getNode()).setValue(v);
+                } else {
+                    if (fill == null) fill = ComponentSupport.paletteColor(ctx, s);
+                    XYChart.Data<String, Number> point = new XYChart.Data<>(categories.get(i), v);
+                    point.setNode(new ValueBar(v, fill));
+                    added.add(point);
+                }
+                idx++;
+            }
+            if (!added.isEmpty()) fxData.addAll(added);
+        }
+        return true;
+    }
+
+    private static boolean distinct(List<String> values) {
+        return new java.util.HashSet<>(values).size() == values.size();
+    }
+
     static void populateCategoryNumberChart(
             XYChart<String, Number> chart,
             ChartDataSupport.Chart2D data,
@@ -153,11 +250,11 @@ public final class CartesianCharts {
         yAxis.setAnimated(false);
 
         List<String> categories = data.labels();
-        if (!Objects.equals(new ArrayList<>(xAxis.getCategories()), categories)) {
-            xAxis.setCategories(FXCollections.observableArrayList(categories));
-        }
-
-        if (canUpdateSeriesInPlace(chart, categories, data.series())) {
+        if (chart instanceof BarChart<String, Number> bars && prev != null && prev.dark() == dark
+                && prev.palette().equals(palette) && updateBarsInPlace(bars, prev.data().labels(), categories, data.series(), ctx)) {
+            // Done: only the bars past the shared prefix were replaced.
+        } else if (canUpdateSeriesInPlace(chart, categories, data.series())) {
+            setCategories(xAxis, categories);
             var existing = chart.getData();
             for (int s = 0; s < data.series().size(); s++) {
                 var fxData = existing.get(s).getData();
@@ -172,6 +269,7 @@ public final class CartesianCharts {
                 }
             }
         } else {
+            setCategories(xAxis, categories);
             ObservableList<XYChart.Series<String, Number>> fxSeriesList = FXCollections.observableArrayList();
             for (ChartDataSupport.SeriesData s : data.series()) {
                 XYChart.Series<String, Number> fxSeries = new XYChart.Series<>();
