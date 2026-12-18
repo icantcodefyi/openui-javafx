@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 
 import static dev.openuifx.components.testdouble.FxTestSupport.runOnFxAndWait;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class StreamingDraftTest {
     enum Event { MERGE, EMPTY, FOLLOW, NAVIGATE, SIBLING, FINISH }
@@ -66,7 +67,10 @@ class StreamingDraftTest {
             var stage = new Stage();
             stage.setScene(new Scene(view, 400, 300));
             stage.show();
+            stage.requestFocus();
             try {
+                // Focus reaches controls only in a focused window; macOS CI keeps test windows in the background.
+                assumeTrue(stage.isFocused(), "focus needs a focused window");
                 view.push("root = Stack([DatePicker(\"d\", \"single\", null, $d)])\n$d = \"2026-05-0");
                 view.flush();
                 var picker = (DatePicker) view.lookup(".openui-datepicker");
