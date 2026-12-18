@@ -1,5 +1,8 @@
 package dev.openuifx.examples;
 
+import com.openui.lang.OpenUIArray;
+import com.openui.lang.OpenUIObject;
+import com.openui.lang.OpenUIValue;
 import javafx.application.Platform;
 
 import java.io.BufferedReader;
@@ -12,7 +15,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -189,12 +191,13 @@ public final class OpenAICompatibleSseClient {
     /** The string at {@code choices[0].delta.content}, or null when the event carries none. */
     static String extractDeltaContent(String json) {
         try {
-            if (Json.parse(json) instanceof Map<?, ?> event
-                    && event.get("choices") instanceof List<?> choices && !choices.isEmpty()
-                    && choices.get(0) instanceof Map<?, ?> choice
-                    && choice.get("delta") instanceof Map<?, ?> delta
-                    && delta.get("content") instanceof String content) return content;
-        } catch (IllegalArgumentException malformed) {
+            // The parser OpenUI Lang already depends on reads JSON too, so the client needs no JSON library.
+            if (OpenUIValue.Companion.fromJson(json) instanceof OpenUIObject event
+                    && event.get("choices") instanceof OpenUIArray choices && choices.getSize() > 0
+                    && choices.get(0) instanceof OpenUIObject choice
+                    && choice.get("delta") instanceof OpenUIObject delta
+                    && delta.get("content") instanceof OpenUIValue.Str content) return content.getValue();
+        } catch (Exception malformed) {
             // A keep-alive or a truncated event carries no text.
         }
         return null;
