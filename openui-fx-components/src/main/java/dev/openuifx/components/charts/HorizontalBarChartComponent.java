@@ -80,12 +80,9 @@ public final class HorizontalBarChartComponent implements FxComponent {
                     List.copyOf(ComponentSupport.palette(ctx)),
                     ComponentSupport.isDark(ctx), Locale.getDefault(Locale.Category.FORMAT));
             if (!inputs.equals(chart.getProperties().get(ChartComponents.ChartInputs.class))) {
-                NumberAxis xAxis = (NumberAxis) chart.getXAxis();
                 CategoryAxis yAxis = (CategoryAxis) chart.getYAxis();
-                xAxis.setAnimated(false);
-                yAxis.setAnimated(false);
-                xAxis.setLabel(xl != null && !xl.isBlank() ? xl : null);
-                yAxis.setLabel(yl != null && !yl.isBlank() ? yl : null);
+                CartesianCharts.labelAxis(chart.getXAxis(), xl);
+                CartesianCharts.labelAxis(yAxis, yl);
 
                 List<String> categories = data.labels();
                 if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {

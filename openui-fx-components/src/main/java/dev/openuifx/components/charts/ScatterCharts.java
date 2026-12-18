@@ -87,10 +87,8 @@ public final class ScatterCharts {
                         ComponentSupport.isDark(ctx));
                 if (!inputs.equals(chart.getProperties().get(ChartComponents.ScatterInputs.class))) {
                     chart.getProperties().put(ChartComponents.ScatterInputs.class, inputs);
-                    chart.getXAxis().setAnimated(false);
-                    chart.getYAxis().setAnimated(false);
-                    chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl : null);
-                    chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl : null);
+                    CartesianCharts.labelAxis(chart.getXAxis(), xl);
+                    CartesianCharts.labelAxis(chart.getYAxis(), yl);
 
                     var points = datasets.stream().flatMap(ds -> ds.points().stream()).toList();
                     var zs = points.stream().map(ChartDataSupport.ScatterPoint::z).filter(Objects::nonNull)
