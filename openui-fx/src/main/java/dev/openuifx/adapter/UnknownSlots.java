@@ -157,16 +157,13 @@ final class UnknownSlots {
         while (node instanceof AstNode.Ref ref) {
             if (seen == null) seen = new HashSet<>();
             if (!seen.add(ref.getName())) return null;
-            node = expression(ref.getName());
+            node = statements.get(ref.getName());
         }
         return node;
     }
 
-    private AstNode expression(String name) { return statements.get(name); }
-
     private static String identity(OpenUIValue value) {
-        if (!(value instanceof OpenUIElement element)) return null;
-        return element.getStatementId() != null ? element.getStatementId() : element.getComponentId();
+        return value instanceof OpenUIElement element ? Values.identity(element) : null;
     }
 
     /** Whether every item a slot's schema allows is a component reference, from more than one component, or anything. */

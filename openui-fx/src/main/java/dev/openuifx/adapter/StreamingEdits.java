@@ -150,12 +150,14 @@ public final class StreamingEdits {
     }
 
     // As snapshot(), without marking the rendering component as reading the host state.
-    private Map<String, Object> shown(Session session) {
-        var state = data(session.store.getSnapshot());
+    private Map<String, Object> shown(Session session) { return withDrafts(data(session.store.getSnapshot())); }
+
+    /** {@code state} as getState() shows it, with each pending draft in place. */
+    private Map<String, Object> withDrafts(Map<String, Object> state) {
         if (drafts.isEmpty()) return state;
         var result = new LinkedHashMap<>(state);
         result.putAll(overlay(state));
-        return result;
+        return Collections.unmodifiableMap(result);
     }
 
     // A binding or field name may have completed while the panel was hidden.
@@ -196,11 +198,5 @@ public final class StreamingEdits {
         return changes;
     }
 
-    public static Map<String, Object> snapshot(Session session) {
-        var state = session.state();
-        if (session.edits.drafts.isEmpty()) return state;
-        var result = new LinkedHashMap<>(state);
-        result.putAll(session.edits.overlay(state));
-        return Collections.unmodifiableMap(result);
-    }
+    public static Map<String, Object> snapshot(Session session) { return session.edits.withDrafts(session.state()); }
 }

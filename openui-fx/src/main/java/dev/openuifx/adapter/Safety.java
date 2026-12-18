@@ -8,6 +8,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * What one evaluation found unfinished: strings cut off by the end of the text, action plans
@@ -25,7 +26,7 @@ final class Safety {
     private final Set<OpenUIElement> missing = identitySet();
     OpenUIElement openInput;
     // While streaming: finds the strings no later text can change, on first use. Null after finish.
-    private java.util.function.Supplier<Set<String>> settling;
+    private Supplier<Set<String>> settling;
     private Set<String> settledStrings;
     private boolean settledKnown;
     // Notices for unknown calls, by the element whose slot held them (UnknownSlots).
@@ -50,7 +51,7 @@ final class Safety {
     }
 
     void markTruncated(String value) { truncated.add(value); }
-    void settling(java.util.function.Supplier<Set<String>> probe) { settling = probe; }
+    void settling(Supplier<Set<String>> probe) { settling = probe; }
 
     /**
      * Whether {@code value}, a string of this frame, can no longer change: after the stream, any
@@ -70,7 +71,7 @@ final class Safety {
 
     /** Whether an action reachable from {@code value} cannot run, including through nested elements. */
     boolean reachesUnsafe(OpenUIValue value) {
-        return !clean() && reaches(value, Collections.newSetFromMap(new IdentityHashMap<>()));
+        return !clean() && reaches(value, identitySet());
     }
 
     private boolean reaches(OpenUIValue value, Set<OpenUIValue> seen) {

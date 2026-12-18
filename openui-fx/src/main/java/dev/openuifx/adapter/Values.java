@@ -76,7 +76,8 @@ final class Values {
         return new UINode(e.getTypeName(), key, new Properties(e, key, lib, safety));
     }
 
-    private static String identity(OpenUIElement element) {
+    /** The identity an element's key carries: its statement's name, or its inline component id. */
+    static String identity(OpenUIElement element) {
         return element.getStatementId() != null ? element.getStatementId() : element.getComponentId();
     }
 
@@ -178,37 +179,32 @@ final class Values {
         return null;
     }
 
+    /** Props with no values: every read finds nothing. */
+    private interface NoProps extends Props {
+        default boolean has(String name) { return false; }
+        default String string(String name) { return null; }
+        default Double number(String name) { return null; }
+        default Boolean bool(String name) { return null; }
+        default Object raw(String name) { return null; }
+        default List<Object> list(String name) { return List.of(); }
+        default Map<String, Object> map(String name) { return Map.of(); }
+        default UINode child(String name) { return null; }
+        default List<UINode> children(String name) { return List.of(); }
+        default ActionRef action(String name) { return null; }
+        default Binding binding(String name) { return null; }
+        default List<String> names() { return List.of(); }
+    }
+
     /** Props of a {@link UINode#TEXT} node: its printed value under {@code "text"}. */
-    record TextProps(String text) implements Props {
+    record TextProps(String text) implements NoProps {
         public boolean has(String name) { return "text".equals(name); }
         public String string(String name) { return has(name) ? text : null; }
-        public Double number(String name) { return null; }
-        public Boolean bool(String name) { return null; }
         public Object raw(String name) { return string(name); }
-        public List<Object> list(String name) { return List.of(); }
-        public Map<String, Object> map(String name) { return Map.of(); }
-        public UINode child(String name) { return null; }
-        public List<UINode> children(String name) { return List.of(); }
-        public ActionRef action(String name) { return null; }
-        public Binding binding(String name) { return null; }
         public List<String> names() { return List.of("text"); }
     }
 
     /** Props of a notice for an unknown component, which has none. */
-    record NoticeProps(String name) implements Props {
-        public boolean has(String name) { return false; }
-        public String string(String name) { return null; }
-        public Double number(String name) { return null; }
-        public Boolean bool(String name) { return null; }
-        public Object raw(String name) { return null; }
-        public List<Object> list(String name) { return List.of(); }
-        public Map<String, Object> map(String name) { return Map.of(); }
-        public UINode child(String name) { return null; }
-        public List<UINode> children(String name) { return List.of(); }
-        public ActionRef action(String name) { return null; }
-        public Binding binding(String name) { return null; }
-        public List<String> names() { return List.of(); }
-    }
+    record NoticeProps(String name) implements NoProps {}
 
     /** Convert slots lazily. Repeated references can form large shared subtrees. */
     static final class Properties implements Props {
