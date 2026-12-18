@@ -57,6 +57,7 @@ public class MonidToolPanel extends VBox {
     private MonidSchemaForm form;
     private Map<String, Object> inspection;
     private CompletableFuture<?> pending;
+    private java.util.function.BiFunction<String, String, Map<String, Object>> presets = (p, e) -> null;
 
     public MonidToolPanel(MonidToolProvider monid) {
         this.monid = Objects.requireNonNull(monid, "monid");
@@ -124,6 +125,14 @@ public class MonidToolPanel extends VBox {
                 section("Results"), results, receipt);
     }
 
+    /**
+     * Values to fill in when an endpoint is chosen, by field name, or {@code null} for none. A
+     * replay uses it to start each form with the input its run was recorded with.
+     */
+    public void setInputPresets(java.util.function.BiFunction<String, String, Map<String, Object>> presets) {
+        this.presets = presets == null ? (p, e) -> null : presets;
+    }
+
     /** Runs {@code /v1/discover} for the query and lists the endpoints by price. */
     public CompletableFuture<Map<String, Object>> search(String text) {
         if (text == null || text.isBlank()) return CompletableFuture.completedFuture(Map.of());
@@ -153,6 +162,8 @@ public class MonidToolPanel extends VBox {
             String notes = String.valueOf(info.getOrDefault("priceNotes", ""));
             endpointSummary.setText(summary + (notes.isBlank() ? "" : "  " + notes));
             form = new MonidSchemaForm(MonidSchemaForm.fields(info));
+            Map<String, Object> preset = presets.apply(provider, endpoint);
+            if (preset != null) form.fill(preset);
             form.addChangeListener(this::refreshPrice);
             formHolder.getChildren().setAll(form);
             results.getItems().clear();

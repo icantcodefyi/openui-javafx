@@ -15,8 +15,16 @@ import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -50,6 +58,77 @@ public final class MonidReplay extends HttpClient {
          * @return the response JSON, or {@code null} for a 404
          */
         String answer(String method, String path, Map<String, Object> body);
+    }
+
+    /**
+     * One endpoint's recorded {@code /v1/inspect} and {@code /v1/run} replies.
+     *
+     * @param inspectJson the inspect reply
+     * @param runJson     the run reply, given back for every run of the endpoint whatever its input
+     */
+    public record Recording(String provider, String endpoint, String inspectJson, String runJson) {
+        public Recording {
+            Objects.requireNonNull(provider, "provider");
+            Objects.requireNonNull(endpoint, "endpoint");
+            Objects.requireNonNull(inspectJson, "inspectJson");
+            Objects.requireNonNull(runJson, "runJson");
+        }
+    }
+
+    private static final Set<String> STOP_WORDS = Set.of("the", "and", "for", "with", "from", "get", "list", "data", "api");
+
+    /**
+     * A resolver for a set of recordings. {@code /v1/inspect} and {@code /v1/run} answer for each
+     * recorded endpoint. {@code /v1/discover} lists the recorded endpoints that share a word with the
+     * query, in their provider, path, description, summary or categories, most shared words first;
+     * when none does, it lists them all. Every other request, and every endpoint without a
+     * recording, goes to {@code fallback}.
+     */
+    public static Resolver recordings(List<Recording> recordings, Resolver fallback) {
+        List<Recording> all = List.copyOf(recordings);
+        Objects.requireNonNull(fallback, "fallback");
+        Map<String, Recording> byEndpoint = new LinkedHashMap<>();
+        for (Recording r : all) byEndpoint.put(r.provider() + " " + r.endpoint(), r);
+        return (method, path, body) -> {
+            Recording recorded = byEndpoint.get(MonidGeneric.text(body.get("provider")) + " " + MonidGeneric.text(body.get("endpoint")));
+            return switch (path) {
+                case "/v1/inspect" -> recorded != null ? recorded.inspectJson() : fallback.answer(method, path, body);
+                case "/v1/run" -> recorded != null ? recorded.runJson() : fallback.answer(method, path, body);
+                case "/v1/discover" -> {
+                    String found = fallback.answer(method, path, body);
+                    yield found != null ? found : discover(all, MonidGeneric.text(body.get("query")));
+                }
+                default -> fallback.answer(method, path, body);
+            };
+        };
+    }
+
+    /** A {@code /v1/discover} reply built from the recordings' inspections. */
+    static String discover(List<Recording> recordings, String query) {
+        Set<String> words = words(query);
+        record Match(Map<String, Object> row, long score) {}
+        List<Match> matches = new ArrayList<>();
+        for (Recording r : recordings) {
+            Map<String, Object> inspection = MonidJson.parseObject(r.inspectJson());
+            Set<String> text = words(String.join(" ", r.provider(), r.endpoint(),
+                    MonidGeneric.text(inspection.get("description")), MonidGeneric.text(inspection.get("summary")),
+                    MonidGeneric.list(inspection.get("categories")).stream().map(String::valueOf).collect(Collectors.joining(" "))));
+            long score = words.stream().filter(w -> text.stream().anyMatch(t -> t.startsWith(w))).count();
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (String key : List.of("provider", "providerName", "endpoint", "description", "price", "tags", "categories", "metrics")) {
+                if (inspection.containsKey(key)) row.put(key, inspection.get(key));
+            }
+            matches.add(new Match(row, score));
+        }
+        boolean any = matches.stream().anyMatch(m -> m.score() > 0);
+        List<Object> results = matches.stream().filter(m -> !any || m.score() > 0)
+                .sorted(Comparator.comparingLong(Match::score).reversed()).map(m -> (Object) m.row()).toList();
+        return MonidJson.encode(Map.of("results", results));
+    }
+
+    private static Set<String> words(String text) {
+        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^a-z0-9]+"))
+                .filter(w -> w.length() > 2 && !STOP_WORDS.contains(w)).collect(Collectors.toSet());
     }
 
     private final Resolver resolver;
