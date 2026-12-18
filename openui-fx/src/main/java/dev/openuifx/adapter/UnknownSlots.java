@@ -20,7 +20,7 @@ final class UnknownSlots {
     private final Map<String, Boolean> slotKinds = new HashMap<>();
     private ParseResult analyzed;
     private Map<String, AstNode.Comp> calls = Map.of();
-    private Map<String, Statement> statements = Map.of();
+    private Map<String, AstNode> statements = Map.of();
 
     UnknownSlots(Library library) { this.library = library; }
 
@@ -46,15 +46,15 @@ final class UnknownSlots {
         calls = new HashMap<>();
         statements = new HashMap<>();
         try {
-            var closed = Statements.INSTANCE.autoClose(ParserPreprocess.INSTANCE.preprocess(text));
-            for (RawStmt row : Statements.INSTANCE.split(Lexer.INSTANCE.tokenize(closed.text))) {
-                if (row.id == null) continue;
-                Statement statement = Parser.INSTANCE.parseStatement(row);
-                statements.put(row.id, statement);
-                if (statement.expr instanceof AstNode.Comp top) calls.put(row.id, top);
-                if (statement.expr != null) Ast.INSTANCE.walk(statement.expr, node -> {
-                    if (node instanceof AstNode.Comp call && call.cid != null && !call.cid.equals(row.id)) calls.put(call.cid, call);
-                    return kotlin.Unit.INSTANCE;
+            for (var row : LangSyntax.statements(text).rows()) {
+                String id = row.id();
+                if (id == null) continue;
+                AstNode expression = row.expression();
+                statements.put(id, expression);
+                if (expression instanceof AstNode.Comp top) calls.put(id, top);
+                if (expression != null) LangSyntax.walk(expression, node -> {
+                    if (node instanceof AstNode.Comp call && call.getComponentId() != null
+                            && !call.getComponentId().equals(id)) calls.put(call.getComponentId(), call);
                 });
             }
         } catch (RuntimeException unsupported) {
@@ -127,28 +127,42 @@ final class UnknownSlots {
         return out;
     }
 
-    /** The unknown call an entry renders: written inline, or as the whole of a statement it names. */
+    /** The unknown call an entry renders: written inline, or as the whole of a statement it names, through any aliases. */
     private AstNode.Comp unknown(AstNode entry) {
-        AstNode target = entry instanceof AstNode.Ref ref ? expression(ref.getName()) : entry;
+        AstNode target = resolve(entry);
         return target instanceof AstNode.Comp call && !call.isFunctionCall() && unknownName(call.getName()) ? call : null;
     }
 
     private boolean unknownName(String name) {
-        return !library.getComponentNames().contains(name) && !Builtins.INSTANCE.isBuiltin(name)
+        return !library.getComponentNames().contains(name) && !LangSyntax.builtin(name)
                 && !name.equals("Action") && !name.equals("Query") && !name.equals("Mutation");
     }
 
     /** The identity an entry's element carries: a component's id, or a component statement's name. */
     private String id(AstNode entry) {
-        if (entry instanceof AstNode.Comp call) return call.cid;
-        if (entry instanceof AstNode.Ref ref && expression(ref.getName()) instanceof AstNode.Comp) return ref.getName();
+        if (entry instanceof AstNode.Comp call) return call.getComponentId();
+        // The parser tags an element reached through an alias with the name the entry wrote.
+        if (entry instanceof AstNode.Ref ref && resolve(ref) instanceof AstNode.Comp) return ref.getName();
         return null;
     }
 
-    private AstNode expression(String name) {
-        Statement statement = statements.get(name);
-        return statement == null ? null : statement.expr;
+    /**
+     * What an entry stands for after following references: {@code a} in {@code a = b} and
+     * {@code b = Fancy("x")} stands for the call. A reference that is undefined or that comes back
+     * to a name already followed stands for nothing.
+     */
+    private AstNode resolve(AstNode entry) {
+        Set<String> seen = null;
+        AstNode node = entry;
+        while (node instanceof AstNode.Ref ref) {
+            if (seen == null) seen = new HashSet<>();
+            if (!seen.add(ref.getName())) return null;
+            node = expression(ref.getName());
+        }
+        return node;
     }
+
+    private AstNode expression(String name) { return statements.get(name); }
 
     private static String identity(OpenUIValue value) {
         if (!(value instanceof OpenUIElement element)) return null;

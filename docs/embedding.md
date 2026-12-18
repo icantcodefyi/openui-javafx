@@ -26,6 +26,20 @@ client.streamCompletion(
         error -> { view.reset(); System.err.println(error); });
 ```
 
+### From FXML
+
+`new OpenUIView()` uses the standard library and, when `openui-fx-components` is on the classpath, its standard components. FXML calls this constructor, so the view needs no factory:
+
+```xml
+<?import dev.openuifx.OpenUIView?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="app.ChatController">
+    <OpenUIView fx:id="view"/>
+</VBox>
+```
+
+The core module has no compile dependency on the components module; the constructor finds `StandardComponents` by name and throws an `IllegalStateException` that explains the fix when it is missing. For a custom library or registry, create the view in code with `new OpenUIView(library, registry)`, or in FXML with `<fx:factory>` on a static method of your own.
+
 ## Connect your own model client
 
 Send the model the prompt of the library the view parses. `StandardLibrary.prompt()` is the full standard prompt, including its examples and the extra rules for forms, state resets and query refreshes. `LibrarySpec.prompt()` generates the syntax, signature and action sections without those examples and rules. Use it for a [custom library](#generate-a-prompt-for-a-custom-library) and pass your own `examples` and `additionalRules` in its options. On the JavaFX thread, pass a method reference such as `client::stream` to `Model.render`. The client should send the system prompt with the user request, call `onChunk` for each text delta and call `onDone` at the end.
@@ -161,7 +175,7 @@ view.setText("root = Stack([Card([Badge(\"New\")])])");
 
 Send `systemMessage` as the system message. Use `spec.toSpec().toJson()` to persist the definition. For a new catalog start with `LibrarySpec.builder("RootName")`. Declare properties in positional order. A slot is a union of component references in `anyOf`, optionally under `items`. You can omit the property name when the parent has a single slot. Use `override` to replace a definition or `remove` to take components out of unions and groups. A derived library leaves the original unchanged.
 
-For a stored assistant message, use `OpenUIMessage.parse(raw, false)` to read content, attributes and context. For a response with scripts, use `ResponseBundle.parse(raw, false)` and pass `bundle.program()` to `view.setText` when `bundle.complete()` is true. Pass the entire accumulated string and `true` while streaming. The decoder checks script metadata without executing code. Your tool provider implements the named tools.
+For a stored assistant message, use `OpenUIMessage.parse(raw, false)` to read content, attributes and context, and `message.contextData()` to read the context as plain Java maps, lists, strings, `Double`s and booleans. `OpenUIMessage.of(content, context, attributes, true)` builds a message from the same plain values, so Java code needs no `OpenUIValue.Companion` calls. For a response with scripts, use `ResponseBundle.parse(raw, false)` and pass `bundle.program()` to `view.setText` when `bundle.complete()` is true. Pass the entire accumulated string and `true` while streaming. The decoder checks script metadata without executing code. Your tool provider implements the named tools.
 
 `view.setParseResultListener` receives new parse results after the view displays them, while its window is showing. A hidden view delivers the latest result when it shows; read `view.getParseResult()` if the view is never shown. Use `view.setEditListener` to save component and action edits without echoing restored state or declared defaults. `OpenUISerializer.serialize(spec.library(), root)` accepts an evaluated `OpenUIElement` or a lang-core JSON element tree. Parsing and evaluating the output of an evaluated tree gives the same tree. Bindings come back as `$variable` and actions as `Action([...])` calls, but computed values such as `@Count(rows)` are written as their results, and `Query` and `Mutation` statements are not written. Use the JSON tree when you need to keep the expressions.
 

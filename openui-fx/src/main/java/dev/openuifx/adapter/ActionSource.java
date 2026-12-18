@@ -6,16 +6,16 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.TreeSet;
 
-import static com.openui.lang.TokenKind.*;
+import static dev.openuifx.adapter.LangSyntax.Token.*;
 
 /** Action plans lose source locations and may omit steps during error recovery. */
 final class ActionSource {
     private static final class Frame {
-        final TokenKind close;
+        final LangSyntax.Token close;
         final int call;
         boolean invalid;
 
-        Frame(TokenKind close, int call, boolean invalid) {
+        Frame(LangSyntax.Token close, int call, boolean invalid) {
             this.close = close;
             this.call = call;
             this.invalid = invalid;
@@ -36,14 +36,14 @@ final class ActionSource {
 
         // The lexer records offsets for type names but not BuiltinCall tokens.
         // Mask '@' with a single uppercase letter so offsets stay in source units.
-        var tokens = Lexer.INSTANCE.tokenize(source.replace('@', 'Z'));
+        var tokens = LangSyntax.tokenize(source.replace('@', 'Z'));
         var stack = new ArrayDeque<Frame>();
         var invalid = new TreeSet<Integer>();
         int previous = -1;
-        for (int i = 0; i < tokens.getSize(); i++) {
-            TokenKind kind = tokens.kind(i);
+        for (int i = 0; i < tokens.size(); i++) {
+            LangSyntax.Token kind = tokens.kind(i);
             if (kind == Newline || kind == EOF) continue;
-            TokenKind before = previous < 0 ? null : tokens.kind(previous);
+            LangSyntax.Token before = previous < 0 ? null : tokens.kind(previous);
             int call = -1;
             boolean bad = false;
             if (before == Type) {
@@ -91,7 +91,7 @@ final class ActionSource {
         return probe.toString();
     }
 
-    private static boolean dangling(TokenKind kind) {
+    private static boolean dangling(LangSyntax.Token kind) {
         return switch (kind) {
             case Comma, Colon, Dot, Plus, Minus, Star, Slash, Percent, EqEq, NotEq, Greater,
                     Less, GreaterEq, LessEq, And, Or, Not, Question, Equals -> true;

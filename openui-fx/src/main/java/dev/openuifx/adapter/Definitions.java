@@ -1,7 +1,5 @@
 package dev.openuifx.adapter;
 
-import com.openui.lang.*;
-
 import java.util.*;
 
 /**
@@ -20,11 +18,10 @@ final class Definitions {
     static Definitions of(String text) {
         try {
             var parsed = new HashMap<String, Statement>();
-            var tokens = Lexer.INSTANCE.tokenize(LangInternals.preprocess(text));
-            for (RawStmt raw : Statements.INSTANCE.split(tokens)) {
-                if (raw.id == null) continue;
+            for (var row : LangSyntax.split(LangInternals.preprocess(text))) {
+                if (row.id() == null) continue;
                 // A later statement with the same name replaces the earlier one, as in the parser.
-                parsed.put(raw.id, statement(raw.tokens));
+                parsed.put(row.id(), statement(row.tokens()));
             }
             return new Definitions(parsed);
         } catch (RuntimeException unsupported) {
@@ -33,31 +30,31 @@ final class Definitions {
         }
     }
 
-    private static Statement statement(TokenList tokens) {
+    private static Statement statement(LangSyntax.Tokens tokens) {
         var source = new StringBuilder();
         var references = new HashSet<String>();
-        int size = tokens.getSize();
+        int size = tokens.size();
         for (int i = 0; i < size; i++) {
-            TokenKind kind = tokens.kind(i);
-            if (kind == TokenKind.Newline) continue;
+            LangSyntax.Token kind = tokens.kind(i);
+            if (kind == LangSyntax.Token.Newline) continue;
             source.append(kind.name()).append(' ').append(tokens.value(i)).append('\n');
-            if ((kind == TokenKind.Ident || kind == TokenKind.Type) && tokens.value(i) instanceof String name
+            if ((kind == LangSyntax.Token.Ident || kind == LangSyntax.Token.Type) && tokens.value(i) instanceof String name
                     && reference(tokens, i, size)) references.add(name);
         }
         return new Statement(source.toString(), references);
     }
 
     /** A bare name, not a member after a dot, a call, or the key of an object entry or named argument. */
-    private static boolean reference(TokenList tokens, int i, int size) {
-        TokenKind before = previous(tokens, i);
-        TokenKind after = i + 1 < size ? tokens.kind(i + 1) : TokenKind.EOF;
-        if (before == TokenKind.Dot || after == TokenKind.LParen) return false;
-        return !(after == TokenKind.Colon && (before == null || before == TokenKind.LBrace
-                || before == TokenKind.Comma || before == TokenKind.LParen));
+    private static boolean reference(LangSyntax.Tokens tokens, int i, int size) {
+        LangSyntax.Token before = previous(tokens, i);
+        LangSyntax.Token after = i + 1 < size ? tokens.kind(i + 1) : LangSyntax.Token.EOF;
+        if (before == LangSyntax.Token.Dot || after == LangSyntax.Token.LParen) return false;
+        return !(after == LangSyntax.Token.Colon && (before == null || before == LangSyntax.Token.LBrace
+                || before == LangSyntax.Token.Comma || before == LangSyntax.Token.LParen));
     }
 
-    private static TokenKind previous(TokenList tokens, int i) {
-        for (int j = i - 1; j >= 0; j--) if (tokens.kind(j) != TokenKind.Newline) return tokens.kind(j);
+    private static LangSyntax.Token previous(LangSyntax.Tokens tokens, int i) {
+        for (int j = i - 1; j >= 0; j--) if (tokens.kind(j) != LangSyntax.Token.Newline) return tokens.kind(j);
         return null;
     }
 

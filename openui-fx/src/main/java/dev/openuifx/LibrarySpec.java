@@ -142,7 +142,11 @@ public final class LibrarySpec {
     public static final class Builder {
         /** Names section 1.3 of the language spec reserves. Components must not use them. */
         private static final Set<String> RESERVED = reserved();
-        /** Section 1.3: identifiers, and the uppercase ones that name components. */
+        /**
+         * Section 1.3 of the language spec: identifiers, and the uppercase ones that name
+         * components. prompt.md section 3.1 also requires an uppercase first letter for custom
+         * function and action names, although {@code @name} parses in either case.
+         */
         private static final java.util.regex.Pattern IDENTIFIER = java.util.regex.Pattern.compile("[a-zA-Z_][a-zA-Z0-9_]*"),
                 COMPONENT_NAME = java.util.regex.Pattern.compile("[A-Z][a-zA-Z0-9_]*");
         private static final OpenUIObject ACTION_DEFS = (OpenUIObject) OpenUIValue.Companion.fromJson(
@@ -202,6 +206,21 @@ public final class LibrarySpec {
         }
 
         /**
+         * Adds a component from plain Java data, as {@link #add(String, OpenUIObject, String...)}.
+         * Property order is argument order, so build ordered maps, such as {@code LinkedHashMap},
+         * or use {@link OpenUIValues#object(String)} with JSON text.
+         *
+         * @param name       component name
+         * @param definition the JSON Schema object as nested {@code Map}s and {@code List}s
+         * @param targets    slots such as {@code "Card.children"}
+         * @return this builder
+         * @throws IllegalArgumentException as {@link #add(String, OpenUIObject, String...)} does
+         */
+        public Builder add(String name, Map<String, ?> definition, String... targets) {
+            return add(name, data(definition), targets);
+        }
+
+        /**
          * Replaces a definition. References to it resolve by name.
          *
          * @param name       existing component name
@@ -214,6 +233,15 @@ public final class LibrarySpec {
             components.put(name, definition);
             return this;
         }
+
+        /**
+         * Replaces a definition with one given as plain Java data. Use ordered maps.
+         *
+         * @param name       existing component name
+         * @param definition the new JSON Schema object as nested {@code Map}s and {@code List}s
+         * @return this builder
+         */
+        public Builder override(String name, Map<String, ?> definition) { return override(name, data(definition)); }
 
         /**
          * Removes components from every union and group when the library is built.
@@ -232,14 +260,23 @@ public final class LibrarySpec {
         public Builder group(OpenUIObject group) { groups.add(group); return this; }
 
         /**
+         * Adds a prompt group given as plain Java data.
+         *
+         * @param group map with {@code name}, {@code components} and optional {@code notes}
+         * @return this builder
+         */
+        public Builder group(Map<String, ?> group) { return group(data(group)); }
+
+        /**
          * Declares a function the model may call in expressions. Pass its implementation to
          * {@link LibrarySpec#library(Map)}.
          *
          * @param name function name
          * @param call object with {@code params}, {@code description} and optional {@code returns}
          * @return this builder
-         * @throws IllegalArgumentException if the name starts with {@code $} or is not an identifier
-         *                                  (section 1.3 of the language spec)
+         * @throws IllegalArgumentException if the name starts with {@code $}, is not an identifier
+         *                                  (section 1.3 of the language spec) or does not start with
+         *                                  an uppercase letter (section 3.1 of the prompt spec)
          */
         public Builder function(String name, OpenUIObject call) {
             stateName("Function", name);
@@ -249,19 +286,48 @@ public final class LibrarySpec {
         }
 
         /**
+         * Declares a function given as plain Java data. Param order is argument order, so use
+         * ordered maps.
+         *
+         * @param name function name
+         * @param call map with {@code params}, {@code description} and optional {@code returns}
+         * @return this builder
+         * @throws IllegalArgumentException as {@link #function(String, OpenUIObject)} does
+         */
+        public Builder function(String name, Map<String, ?> call) { return function(name, data(call)); }
+
+        /**
          * Declares a custom action step. The view sends it to {@code setActionHandler(name, ...)}.
          *
          * @param name action name
          * @param call object with {@code params} and {@code description}
          * @return this builder
-         * @throws IllegalArgumentException if the name starts with {@code $} or is not an identifier
-         *                                  (section 1.3 of the language spec)
+         * @throws IllegalArgumentException if the name starts with {@code $}, is not an identifier
+         *                                  (section 1.3 of the language spec) or does not start with
+         *                                  an uppercase letter (section 3.1 of the prompt spec)
          */
         public Builder action(String name, OpenUIObject call) {
             stateName("Action", name);
             callName("Action", name);
             if (actions.putIfAbsent(name, call) != null) collision("Action", name);
             return this;
+        }
+
+        /**
+         * Declares a custom action given as plain Java data. Param order is argument order, so
+         * use ordered maps.
+         *
+         * @param name action name
+         * @param call map with {@code params} and {@code description}
+         * @return this builder
+         * @throws IllegalArgumentException as {@link #action(String, OpenUIObject)} does
+         */
+        public Builder action(String name, Map<String, ?> call) { return action(name, data(call)); }
+
+        private static OpenUIObject data(Map<String, ?> value) {
+            if (!(OpenUIValues.of(Objects.requireNonNull(value)) instanceof OpenUIObject object))
+                throw new IllegalArgumentException("Expected a JSON object");
+            return object;
         }
 
         private static Set<String> reserved() {
@@ -277,10 +343,33 @@ public final class LibrarySpec {
         }
 
         // Section 1.3: a call is @ followed by an identifier. The name is declared without the @.
+        // prompt.md section 3.1: custom function and action names start with an uppercase letter.
         private static void callName(String kind, String name) {
             if (!IDENTIFIER.matcher(name).matches()) throw new IllegalArgumentException(kind + " \"" + name
-                    + "\" is not an identifier. Declare it without @, as a letter or underscore followed by"
+                    + "\" is not an identifier. Declare it without @, as a letter A-Z followed by"
                     + " letters, digits or underscores; the model calls it as @" + name.replaceFirst("^@", "") + "(...).");
+            if (!COMPONENT_NAME.matcher(name).matches()) throw new IllegalArgumentException(kind + " \"" + name
+                    + "\" must start with an uppercase letter, like the built-ins such as @Count.");
+        }
+
+        /**
+         * prompt.md section 3.1: required props come before optional ones in positional order. A
+         * required prop with a {@code default} counts as optional, so it may come last.
+         */
+        private static void propOrder(String name, OpenUIObject definition) {
+            var props = obj(definition, "properties");
+            var required = strings(definition, "required");
+            String optional = null;
+            for (String key : props.getKeys()) {
+                boolean needed = required.contains(key) && obj(props, key).get("default") == null;
+                if (!needed) {
+                    if (optional == null) optional = key;
+                } else if (optional != null) {
+                    throw new IllegalArgumentException("Component \"" + name + "\": required prop \"" + key
+                            + "\" comes after optional prop \"" + optional + "\". Required props come first in"
+                            + " positional order; move it before \"" + optional + "\" or give it a default.");
+                }
+            }
         }
 
         private static void collision(String kind, String name) {
@@ -291,7 +380,10 @@ public final class LibrarySpec {
          * Validates names and applies all slot changes together, including recursive references.
          *
          * @return the new spec
-         * @throws IllegalArgumentException if a slot target does not exist or loses its only type
+         * @throws IllegalArgumentException if a slot target does not exist or loses its only type, an
+         *                                  added or overridden component puts a required prop after an
+         *                                  optional one, or a component group names a component the
+         *                                  library does not have (section 3.1 of the prompt spec)
          */
         public LibrarySpec build() {
             String root = str(base, "root");
@@ -306,6 +398,15 @@ public final class LibrarySpec {
                 defs.remove(name);
             }
             if (root != null && !names.contains(root)) throw new IllegalArgumentException("Missing root " + root);
+            for (String name : names) if (slots.containsKey(name) || overridden.contains(name)) propOrder(name, components.get(name));
+            // §2.8 drops removed components from groups. Any other name a group lists must exist (§3.1).
+            for (Object group : groups) {
+                var entry = SpecValues.object(group);
+                for (String name : strings(entry, "components"))
+                    if (!names.contains(name) && !removed.contains(name))
+                        throw new IllegalArgumentException("Component group \"" + str(entry, "name")
+                                + "\" names \"" + name + "\", which is not a component of the library");
+            }
             var result = with(base, "id", id);
             var claimed = new HashSet<>(names);
             claimed.addAll(RESERVED);

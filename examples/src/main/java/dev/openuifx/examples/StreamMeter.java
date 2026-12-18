@@ -1,8 +1,6 @@
 package dev.openuifx.examples;
 
-import com.openui.lang.Lexer;
 import com.openui.lang.StreamParser;
-import com.openui.lang.TokenKind;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.*;
@@ -161,12 +159,21 @@ final class StreamMeter {
         var meta = finished ? StandardLibrary.load().parse(source).getMeta() : parser.push(delta, false).getMeta();
         resolved = Math.max(0, meta.getStatementCount() - (meta.getIncomplete() ? 1 : 0));
         pending = Math.max(total - resolved, meta.getUnresolved().size() + (meta.getIncomplete() ? 1 : 0));
-        var lex = Lexer.INSTANCE.tokenize(source);
-        tokens = 0;
-        for (int i = 0; i < lex.getSize(); i++) {
-            if (lex.kind(i) != TokenKind.Newline && lex.kind(i) != TokenKind.EOF) tokens++;
-        }
+        tokens = tokens(source);
         done = finished;
+    }
+
+    // Roughly the parser's tokens: strings, numbers, $, @ and plain names, two-character operators
+    // and single punctuation. The meter shows a rate, so it needs no exact lexer.
+    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile(
+            "\"(?:\\\\.|[^\"\\\\])*\"?|'(?:\\\\.|[^'\\\\])*'?|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d*)?"
+                    + "|[$@]?[A-Za-z_]\\w*|==|!=|>=|<=|&&|\\|\\||[^\\s\\w]");
+
+    static int tokens(String source) {
+        int count = 0;
+        var matcher = TOKEN.matcher(source);
+        while (matcher.find()) count++;
+        return count;
     }
 
     /** Sample a one-second window at 8 Hz. Freeze the whole-run average on completion. */

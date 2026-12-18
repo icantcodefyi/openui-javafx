@@ -301,14 +301,14 @@ public final class Program {
     // would have received one counts as missing its action instead of sending its label.
     // A name cut at the end, as in Button("Delete", Act, may be that action: it takes its place.
     private String withTailAction(String source) {
-        var tokens = Lexer.INSTANCE.tokenize(source);
-        int last = tokens.getSize() - 1;
-        while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
+        var tokens = LangSyntax.tokenize(source);
+        int last = tokens.size() - 1;
+        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
         String action = "@ToAssistant(\"" + marker + "\")";
-        if (last >= 0 && (tokens.kind(last) == TokenKind.Ident || tokens.kind(last) == TokenKind.Type)
+        if (last >= 0 && (tokens.kind(last) == LangSyntax.Token.Ident || tokens.kind(last) == LangSyntax.Token.Type)
                 && source.endsWith(tokens.text(last)))
             return source.substring(0, source.length() - tokens.text(last).length()) + action;
-        boolean separated = last < 0 || tokens.kind(last) == TokenKind.Comma || tokens.kind(last) == TokenKind.LParen;
+        boolean separated = last < 0 || tokens.kind(last) == LangSyntax.Token.Comma || tokens.kind(last) == LangSyntax.Token.LParen;
         return source + (separated ? "" : ", ") + action;
     }
 
@@ -383,10 +383,10 @@ public final class Program {
         String tail = text().stripTrailing();
         // A pending escape (including a partial Unicode escape) must not eat the marker.
         String source = tail + "0000" + marker;
-        TokenList tokens = Lexer.INSTANCE.tokenize(source);
-        int last = tokens.getSize() - 1;
-        while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
-        return last >= 0 && tokens.kind(last) == TokenKind.Str && tokens.valueString(last).endsWith(marker) ? parse(source) : null;
+        var tokens = LangSyntax.tokenize(source);
+        int last = tokens.size() - 1;
+        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
+        return last >= 0 && tokens.kind(last) == LangSyntax.Token.Str && tokens.string(last).endsWith(marker) ? parse(source) : null;
     }
 
     /**
@@ -441,9 +441,8 @@ public final class Program {
             for (int i = 0; i < b.getSteps().size() && !safety.unsafe(a); i++) {
                 var step = b.getSteps().get(i);
                 if (step instanceof ActionStep.SetState set) {
-                    Ast.INSTANCE.walk(set.getValueAst(), node -> {
+                    LangSyntax.walk(set.getValueAst(), node -> {
                         if (node instanceof AstNode.Str str && str.getValue().contains(marker)) safety.markUnsafe(a);
-                        return kotlin.Unit.INSTANCE;
                     });
                 } else if (!step.equals(a.getSteps().get(i))) safety.markUnsafe(a);
             }

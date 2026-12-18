@@ -23,6 +23,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public record OpenUIMessage(String content, OpenUIValue context, Map<String, String> attributes, boolean end) {
     private static final String PREFIX = "]]>openui:";
     private static final Pattern MARKER = Pattern.compile("]]>openui:([a-z]+)(?:\\?(.*))?");
+    // As lang-core's RETRY_CUT: a mid-line `]]>openui:con` at the end of a stream may become a
+    // content line. A lone `]` or `]]` is not held: it closes an array far more often than it
+    // starts a marker, and holding it would cut JSON payloads and differ from the reference.
     private static final Pattern CUT = Pattern.compile("[^\\n](]]>[a-z:]*)$");
 
     /**
@@ -38,6 +41,32 @@ public record OpenUIMessage(String content, OpenUIValue context, Map<String, Str
     }
 
     /**
+     * Creates a message from plain Java data, so Java code needs no Kotlin {@code Companion} call.
+     *
+     * <pre>{@code
+     * String stored = OpenUIMessage.of(program, Map.of("formState", form), Map.of(), true).encode();
+     * }</pre>
+     *
+     * @param content    the program text
+     * @param context    a {@code String}, {@code Number}, {@code Boolean}, {@code Map} or {@code List},
+     *                   nested as JSON allows, or {@code null} for none
+     * @param attributes attributes to encode
+     * @param end        whether to write an end marker
+     * @return the message
+     */
+    public static OpenUIMessage of(String content, Object context, Map<String, String> attributes, boolean end) {
+        return new OpenUIMessage(content, context == null ? null : OpenUIValues.of(context), attributes, end);
+    }
+
+    /**
+     * Returns the context as plain Java data, as {@link OpenUIValues#toJava} converts it.
+     *
+     * @return a {@code String}, {@code Double}, {@code Boolean}, an unmodifiable {@code List} or
+     *         {@code Map}, or {@code null} when there is no context
+     */
+    public Object contextData() { return OpenUIValues.toJava(context); }
+
+    /**
      * Writes the message with form-encoded attributes.
      *
      * @return the envelope text
@@ -46,9 +75,25 @@ public record OpenUIMessage(String content, OpenUIValue context, Map<String, Str
         var query = new StringJoiner("&", "?", "").setEmptyValue("");
         attributes.forEach((k,v) -> query.add(URLEncoder.encode(k, UTF_8) + "=" + URLEncoder.encode(v, UTF_8)));
         String out = PREFIX + "content" + query + "\n" + content;
-        if (context != null && !context.isNull())
-            out += "\n" + PREFIX + "context\n" + (context.stringOrNull() != null ? context.stringOrNull() : context.toJson());
+        if (context != null && !context.isNull()) out += "\n" + PREFIX + "context\n" + contextText(context);
         return end ? out + "\n" + PREFIX + "end" : out;
+    }
+
+    /**
+     * As lang-core's buildMessage, a string is written as is and any other value as JSON, so raw
+     * text {@link #parse} could not read as JSON comes back unchanged. A string that would read
+     * back as JSON, such as {@code "123"}, {@code "true"} or {@code "{}"}, is written as a JSON
+     * string instead, so it reads back as the same string. lang-core writes those unquoted.
+     */
+    private static String contextText(OpenUIValue context) {
+        String text = context.stringOrNull();
+        if (text == null) return context.toJson();
+        try {
+            OpenUIValue.Companion.fromJson(text);
+            return context.toJson();
+        } catch (Exception raw) {
+            return text;
+        }
     }
 
     private static String decode(String s) {
