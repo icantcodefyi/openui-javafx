@@ -84,6 +84,79 @@ class TailScannerTest {
         check("Here is \"a quote\nroot = TextContent(\"x");
     }
 
+    @Test
+    void onlyANameAndEqualsStartAStatement() {
+        // Prose with '=' and an apostrophe: the line starts no statement, so it opens no string.
+        check("It's x = 'a\nroot = TextContent(\"caf|\\u00");
+        check("Score: it's = 'a\nroot = TextContent(\"x\")");
+        check("x == 'a\nroot = TextContent(\"x\")");
+        check("x =");
+        check("x =\n= 'a\nroot = TextContent(\"x\")");
+        check("1x = 'a\nroot = TextContent(\"x\")");
+        check("$ = 'a\nroot = TextContent(\"x\")");
+        check("$s = 'a\nroot = TextContent(\"x\")");
+        check("  $s='b'\nroot = TextContent(\"caf|\\u");
+    }
+
+    @Test
+    void proseBeforeAFenceEndsAtTheFence() {
+        // lang-core reads the fenced block; the prose line's quote does not run into it.
+        check("Score = it's 100:\n```openui\nroot = Card([TextContent(\"Hello world\")])\n```\n");
+        check("Score = it's 100:\n```openui\nroot = TextContent(\"caf|\\u00");
+        check("Here = Stack([a,\n```\nroot = TextContent(\"x\")");
+        // A double-quoted string hides a fence, as in lang-core.
+        check("Score =| \"it's\n```openui\nroot = TextContent(\"x\")");
+    }
+
+    @Test
+    void codeOnAnOpeningFenceLineIsRead() {
+        check("```openui root = TextContent(\"caf|\\u00");
+        check("```root = TextContent(\"caf|\\u00");
+        check("```  openui\troot = TextContent(\"x\")");
+        // A second ``` makes the line inline code in prose.
+        check("```js``` x = 'a\nroot = TextContent(\"caf|\\u");
+    }
+
+    @Test
+    void aScriptBlockIsSkipped() {
+        check("```openui-js\nconst q = \"\\u00\n```\n```openui\nroot = TextContent(\"caf|\\u");
+        check("```OpenUI-JS\nx = '\n```\nroot = TextContent(\"x\")");
+        check("```openui-js\nx = \"a\\u00");
+    }
+
+    @Test
+    void backticksThatMayStartAFenceAreHeld() {
+        check("root = Stack([a,\n|`");
+        check("root = Stack([a,\n  |``");
+        check("root = Stack([a,|\n``x");
+        check("root = TextContent('a\n|``");
+    }
+
+    @Test
+    void aCommentSplitAcrossChunksStaysAComment() {
+        // shown() feeds one character at a time, so '//' always arrives in two pieces.
+        check("// note: x = \"oops\nroot = TextContent(\"caf|\\u");
+        check("/ x = 'a\nroot = TextContent(\"x\")");
+        check("# x = 'a\nroot = TextContent(\"x\")");
+        check("root = TextContent(\"x\") // \"y\nb = TextContent(\"caf|\\u");
+    }
+
+    @Test
+    void aTernaryGoesOnAcrossLines() {
+        // A next line that starts with '?' continues the statement.
+        check("$ok = true\nroot = $ok\n  ? TextContent(\"caf|\\u00");
+        check("root = $ok\n\n  // why\n# because\n  ? TextContent(\"caf|\\u00");
+        // A '?' still waiting on its ':' carries the statement over the line break.
+        check("root = $ok ?\n  TextContent(\"caf|\\u00");
+        check("root = $ok\n  ? TextContent(\"a\")\n  : TextContent(\"caf|\\u00");
+        // Any other next line starts afresh: a ':' alone is no continuation.
+        check("root = $ok\n: 'a");
+        check("root = $ok\nx = 'a|\\");
+        check("root =| $ok ? 1 : 2\n? 'a");
+        // As in lang-core, a closed ternary ends at the line break even after a trailing ':'.
+        check("root = $ok ? 1 :\nTextContent(\"caf\\u00");
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
             "root = Stack([Input(\"a\", [1~Input",

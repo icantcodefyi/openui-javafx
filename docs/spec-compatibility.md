@@ -59,6 +59,8 @@ The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/S
 - a number's trailing dot or bare exponent, so `12345.` does not go blank and `1e` does not show `NaN`;
 - a reference or other name that the next character may still extend.
 
+The scanner splits lines the way lang-core does. A statement starts only on a line that begins with `name =` or `$name =`, so a quote in prose such as `Score = it's 100:` before a fence opens no string. A fence line ends whatever was open, and an `openui-js` block is skipped. A statement continues past a line break inside brackets, after a `?` that has no `:` yet, and onto a next line that starts with `?`. Blank and comment lines in between don't end it. [TailScannerTest](../openui-fx/src/test/java/dev/openuifx/adapter/TailScannerTest.java) feeds each case one character at a time, so a `//` split across chunks is covered too.
+
 A `$variable` alone in a bindable argument is not held, because the component waits on a binding whose name may still grow (`isProvisional`). When the held tail starts before text already shown, the view keeps its last frame. A held tail longer than 256 characters is shown anyway. The end signal parses the whole text, so finished output is unchanged: [PrefixStreamingEquivalenceTest](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) compares each streamed frame with a batch render of the prefix the view showed, and each finished view with a batch render of the whole program.
 
 ### Unknown components in place (§8.4, §10)
