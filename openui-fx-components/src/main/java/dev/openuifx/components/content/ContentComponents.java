@@ -358,12 +358,7 @@ public final class ContentComponents {
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
             VBox desc = MarkdownBuilder.create("", ctx);
-            Label severity = new Label();
-            severity.getStyleClass().add("openui-notice-key");
-            severity.setMinWidth(Region.USE_PREF_SIZE);
-            HBox heading = new HBox(8, severity, title);
-            heading.setAlignment(Pos.BASELINE_LEFT);
-            box.getChildren().addAll(heading, desc);
+            box.getChildren().addAll(title, desc);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -371,25 +366,19 @@ public final class ContentComponents {
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof VBox box) || box.getChildren().size() < 2) return false;
+            if (!(existing instanceof VBox box) || box.getChildren().size() < 2
+                    || !(box.getChildren().get(0) instanceof Label)) return false;
             String variant = ComponentSupport.str(node.props(), "variant", "neutral").toLowerCase();
             ComponentSupport.setVariantClass(box, "openui-text-callout-", variant,
                     "neutral", "info", "warning", "success", "danger");
             box.setAccessibleRoleDescription(("danger".equals(variant) || "warning".equals(variant))
                     ? variant + " alert" : variant + " callout");
-            HBox heading = (HBox) box.getChildren().get(0);
-            Label severity = (Label) heading.getChildren().get(0);
-            Label title = (Label) heading.getChildren().get(1);
-            boolean showKey = !"neutral".equals(variant);
-            severity.setText(showKey ? "[ " + variant.toUpperCase(Locale.ROOT) + " ]" : "");
-            severity.setAccessibleText(showKey ? variant : "");
-            severity.setManaged(showKey);
-            severity.setVisible(showKey);
+            // The variant shows as colour and is read out through the role description; the renderer
+            // adds no words the model did not write.
+            Label title = (Label) box.getChildren().get(0);
             VBox desc = (VBox) box.getChildren().get(1);
             String t = ComponentSupport.str(node.props(), "title", "");
             String d = ComponentSupport.str(node.props(), "description", "");
-            heading.setManaged(showKey || !t.isEmpty());
-            heading.setVisible(heading.isManaged());
             title.setText(t);
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());

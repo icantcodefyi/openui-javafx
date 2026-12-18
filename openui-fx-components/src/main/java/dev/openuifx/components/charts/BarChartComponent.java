@@ -13,7 +13,6 @@ import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.StackedBarChart;
 import javafx.scene.chart.XYChart;
-import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -34,12 +33,10 @@ public final class BarChartComponent implements FxComponent {
         String variant = ComponentSupport.str(node.props(), "variant", "grouped");
         XYChart<String, Number> chart = buildBarChart(variant);
         StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-        Label caption = ChartDataSupport.buildCaption();
 
-        box.getChildren().addAll(chart, empty, caption);
+        box.getChildren().addAll(chart, empty);
         box.getProperties().put("openui.bar.chart", chart);
         box.getProperties().put("openui.bar.empty", empty);
-        box.getProperties().put("openui.bar.caption", caption);
         update(box, node, ctx);
         PlotterMotion.animateEntrance(box, ctx);
         return box;
@@ -71,7 +68,6 @@ public final class BarChartComponent implements FxComponent {
         // Upstream reads stackGroups only in grouped mode; a stacked chart already shares one bar.
         if (chart instanceof GroupedBarChart grouped) grouped.setStackGroups(node.props().map("stackGroups"));
         StackPane empty = (StackPane) box.getProperties().get("openui.bar.empty");
-        Label caption = (Label) box.getProperties().get("openui.bar.caption");
 
         ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
         String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
@@ -85,7 +81,6 @@ public final class BarChartComponent implements FxComponent {
             populateCategoryNumberChart(chart, data, variant, xl, yl, plotHeight, ctx);
         }
         hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, null);
-        ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "BAR PLOT"));
         String desc = ChartDataSupport.describe2D(
                 "stacked".equals(variant) ? "Stacked bar chart" : "Bar chart",
                 data, xl, yl, ctx != null && ctx.isStreaming());

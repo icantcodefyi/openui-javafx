@@ -21,7 +21,6 @@ import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.chart.PieChart;
-import javafx.scene.control.Label;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
@@ -69,14 +68,12 @@ public final class RadialCharts {
             body.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(260);
-            Label caption = ChartDataSupport.buildCaption();
 
-            box.getChildren().addAll(body, empty, caption);
+            box.getChildren().addAll(body, empty);
             box.getProperties().put("openui.radar.canvas", canvas);
             box.getProperties().put("openui.radar.legend", legend);
             box.getProperties().put("openui.radar.body", body);
             box.getProperties().put("openui.radar.empty", empty);
-            box.getProperties().put("openui.radar.caption", caption);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -89,7 +86,6 @@ public final class RadialCharts {
             FlowPane legend = (FlowPane) box.getProperties().get("openui.radar.legend");
             VBox body = (VBox) box.getProperties().get("openui.radar.body");
             StackPane empty = (StackPane) box.getProperties().get("openui.radar.empty");
-            Label caption = (Label) box.getProperties().get("openui.radar.caption");
             if (canvas == null || legend == null) return false;
 
             ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
@@ -108,7 +104,6 @@ public final class RadialCharts {
             if (isEmpty) ChartHover.install(canvas, ctx, null);
             else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
                     : CartesianCharts.categoryPayload(data, radarAxisAt(canvas, data.labels().size(), sceneX, sceneY), ctx));
-            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, null, null, "RADAR PROFILE"));
             String desc = ChartDataSupport.describe2D(
                     "Radar chart", data, null, null, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
@@ -315,16 +310,14 @@ public final class RadialCharts {
             box.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(250);
-            Label caption = ChartDataSupport.buildCaption();
-            box.getChildren().addAll(empty, caption);
+            box.getChildren().addAll(empty);
             box.getProperties().put("openui.pie.empty", empty);
-            box.getProperties().put("openui.pie.caption", caption);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
         }
 
-        // Preserve the keyed container and caption when a donut variant arrives after the data.
+        // Preserve the keyed container when a donut variant arrives after the data.
         private void installBody(VBox box, boolean useNativePie, String appearance, RenderContext ctx) {
             Node previous = (Node) box.getProperties().remove("openui.pie.body");
             if (previous != null) box.getChildren().remove(previous);
@@ -365,7 +358,6 @@ public final class RadialCharts {
 
             Node body = (Node) box.getProperties().get("openui.pie.body");
             StackPane empty = (StackPane) box.getProperties().get("openui.pie.empty");
-            Label caption = (Label) box.getProperties().get("openui.pie.caption");
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
             double total = slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
@@ -410,7 +402,6 @@ public final class RadialCharts {
             else ChartHover.install(hoverTarget, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
                     : slicePayload(slices, hoverTarget instanceof PieChart chart ? nativeSliceAt(chart, sceneX, sceneY)
                             : pieSliceAt((Canvas) hoverTarget, slices, donut, semi, sceneX, sceneY), ctx));
-            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "PROPORTION SHARE"));
             String chartLabel = "donut".equals(variant) ? "Donut chart" : "Pie chart";
             String desc = ChartDataSupport.describe1D(chartLabel, slices, true, ctx != null && ctx.isStreaming());
             AccessibilitySupport.setAccessibleText(box, desc);
@@ -548,14 +539,12 @@ public final class RadialCharts {
             body.setAlignment(Pos.CENTER);
 
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(220);
-            Label caption = ChartDataSupport.buildCaption();
 
-            box.getChildren().addAll(body, empty, caption);
+            box.getChildren().addAll(body, empty);
             box.getProperties().put("openui.radial.canvas", canvas);
             box.getProperties().put("openui.radial.legend", legend);
             box.getProperties().put("openui.radial.body", body);
             box.getProperties().put("openui.radial.empty", empty);
-            box.getProperties().put("openui.radial.caption", caption);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -568,7 +557,6 @@ public final class RadialCharts {
             FlowPane legend = (FlowPane) box.getProperties().get("openui.radial.legend");
             VBox body = (VBox) box.getProperties().get("openui.radial.body");
             StackPane empty = (StackPane) box.getProperties().get("openui.radial.empty");
-            Label caption = (Label) box.getProperties().get("openui.radial.caption");
             if (canvas == null || legend == null) return false;
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
@@ -589,7 +577,6 @@ public final class RadialCharts {
             if (isEmpty) ChartHover.install(canvas, ctx, null);
             else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
                     : slicePayload(slices, radialBandAt(canvas, slices.size(), sceneX, sceneY), ctx));
-            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "RADIAL COMPLETION"));
             String desc = ChartDataSupport.describe1D("Radial chart", slices, false, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
             AccessibilitySupport.setAccessibleText(box, desc);
@@ -686,14 +673,12 @@ public final class RadialCharts {
             FlowPane legend = ChartDataSupport.buildLegend(List.of(), ctx);
             VBox body = new VBox(8, barHost, legend);
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(70);
-            Label caption = ChartDataSupport.buildCaption();
 
-            box.getChildren().addAll(body, empty, caption);
+            box.getChildren().addAll(body, empty);
             box.getProperties().put("openui.ssb.canvas", canvas);
             box.getProperties().put("openui.ssb.legend", legend);
             box.getProperties().put("openui.ssb.body", body);
             box.getProperties().put("openui.ssb.empty", empty);
-            box.getProperties().put("openui.ssb.caption", caption);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -706,7 +691,6 @@ public final class RadialCharts {
             FlowPane legend = (FlowPane) box.getProperties().get("openui.ssb.legend");
             VBox body = (VBox) box.getProperties().get("openui.ssb.body");
             StackPane empty = (StackPane) box.getProperties().get("openui.ssb.empty");
-            Label caption = (Label) box.getProperties().get("openui.ssb.caption");
             if (canvas == null || legend == null) return false;
 
             List<ChartDataSupport.SliceData> slices = ChartDataSupport.extract1D(node.props());
@@ -732,7 +716,6 @@ public final class RadialCharts {
             if (isEmpty) ChartHover.install(canvas, ctx, null);
             else ChartHover.install(canvas, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
                     : segmentPayload(slices, segmentAt(canvas, slices, sceneX, sceneY), ctx));
-            ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize1D(slices, "SEGMENT ALLOCATION"));
             String desc = ChartDataSupport.describe1D("Stacked bar chart", slices, true, ctx != null && ctx.isStreaming());
             canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
             AccessibilitySupport.setAccessibleText(box, desc);

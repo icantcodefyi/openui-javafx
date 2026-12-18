@@ -11,7 +11,6 @@ import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.PlotterMotion;
 import javafx.scene.Node;
 import javafx.scene.chart.CategoryAxis;
-import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -30,12 +29,10 @@ public final class AreaChartComponent implements FxComponent {
         chart.setCreateSymbols(true);
         chart.getStyleClass().add("openui-chart");
         StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-        Label caption = ChartDataSupport.buildCaption();
 
-        box.getChildren().addAll(chart, empty, caption);
+        box.getChildren().addAll(chart, empty);
         box.getProperties().put("openui.area.chart", chart);
         box.getProperties().put("openui.area.empty", empty);
-        box.getProperties().put("openui.area.caption", caption);
         update(box, node, ctx);
         PlotterMotion.animateEntrance(box, ctx);
         return box;
@@ -46,7 +43,6 @@ public final class AreaChartComponent implements FxComponent {
         if (!(existing instanceof VBox box)) return false;
         VariantAreaChart chart = (VariantAreaChart) box.getProperties().get("openui.area.chart");
         StackPane empty = (StackPane) box.getProperties().get("openui.area.empty");
-        Label caption = (Label) box.getProperties().get("openui.area.caption");
         if (chart == null) return false;
 
         CurveVariant variant = CurveVariant.parse(ComponentSupport.str(node.props(), "variant", "linear"));
@@ -64,7 +60,6 @@ public final class AreaChartComponent implements FxComponent {
             populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
         }
         hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, chart::setHoveredCategory);
-        ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, xl, yl, "AREA DISTRIBUTION"));
         String desc = ChartDataSupport.describe2D(
                 "Area chart", data, xl, yl, ctx != null && ctx.isStreaming());
         AccessibilitySupport.setAccessibleText(box, desc);

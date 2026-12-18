@@ -13,7 +13,6 @@ import javafx.scene.control.Label;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
 
 /**
  * Registrar and shared data-carrier/helper utilities for all 13 OpenUI Chart components:
@@ -39,31 +38,7 @@ public final class ChartComponents {
         registry.register("Point", new DataMarkerComponent("Point"));
     }
 
-    // ── Shared caption summaries and memoization keys ────────────────────────
-
-    static String summarize2D(ChartDataSupport.Chart2D data, String xLabel, String yLabel, String fallback) {
-        if (yLabel != null && !yLabel.isBlank()) {
-            return (xLabel != null && !xLabel.isBlank()) ? (yLabel + " by " + xLabel) : yLabel;
-        }
-        if (!data.series().isEmpty()) {
-            return data.series().stream()
-                    .map(ChartDataSupport.SeriesData::category)
-                    .filter(s -> s != null && !s.isBlank())
-                    .limit(3)
-                    .collect(Collectors.joining(" / "));
-        }
-        return fallback;
-    }
-
-    static String summarize1D(List<ChartDataSupport.SliceData> slices, String fallback) {
-        if (slices.isEmpty()) return fallback;
-        String joined = slices.stream()
-                .map(ChartDataSupport.SliceData::category)
-                .filter(s -> s != null && !s.isBlank())
-                .limit(4)
-                .collect(Collectors.joining(" · "));
-        return joined.isEmpty() ? fallback : joined;
-    }
+    // ── Memoization keys ─────────────────────────────────────────────────────
 
     record ChartInputs(ChartDataSupport.Chart2D data, String variant, String xLabel, String yLabel, double height,
                        List<String> palette, boolean dark, Locale numberLocale) {}

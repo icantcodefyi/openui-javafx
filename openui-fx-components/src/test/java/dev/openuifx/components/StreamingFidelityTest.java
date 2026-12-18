@@ -106,20 +106,48 @@ class StreamingFidelityTest {
     }
 
     @Test
-    void figureNumbersFollowTheTreeNotTheArrivalOrder() {
+    void chartsAndCalloutsShowOnlyWhatTheModelWrote() {
         FxTestSupport.runOnFxAndWait(() -> {
             var view = view();
-            frame(view, "root = Stack([first, second])\nsecond = BarChart([\"a\"],[Series(\"Second\",[1])])\n");
-            assertEquals(List.of("FIG. 1 \u2014 Second"), captions(view));
-            frame(view, "first = BarChart([\"a\"],[Series(\"First\",[2])])\n");
-            assertEquals(List.of("FIG. 1 \u2014 First", "FIG. 2 \u2014 Second"), captions(view), "while streaming");
+            frame(view, "root = Stack([BarChart([\"a\"],[Series(\"Rain\",[1])]), PieChart([Slice(\"A\", 1)]), "
+                    + "TextCallout(\"warning\", \"Heads up\", \"Gate closes\")])\n");
             frame(view, null);
-            assertEquals(List.of("FIG. 1 — First", "FIG. 2 — Second"), captions(view));
+            var shown = labels(view);
+            assertTrue(shown.containsAll(List.of("Heads up", "Gate closes")), shown.toString());
+            for (String text : shown) {
+                assertFalse(text.startsWith("FIG.") || text.toLowerCase(java.util.Locale.ROOT).contains("warning")
+                        || text.contains("\u2014") || INVENTED.matcher(text).find(), text);
+            }
+            var callout = view.lookup(".openui-text-callout");
+            assertEquals("warning alert", callout.getAccessibleRoleDescription(), "the variant is still announced");
         });
     }
 
-    private static List<String> captions(OpenUIView view) {
-        return labels(view).stream().filter(s -> s.startsWith("FIG.")).toList();
+    /** {@code RenderContext.position} numbers by the tree, not by the order statements arrived in. */
+    @Test
+    void positionsFollowTheTreeNotTheArrivalOrder() {
+        java.util.function.Predicate<String> numbered = "TextContent"::equals;
+        var registry = StandardComponents.createRegistry().register("TextContent", new dev.openuifx.api.FxComponent() {
+            public Node create(dev.openuifx.api.UINode node, dev.openuifx.api.RenderContext ctx) {
+                var label = new javafx.scene.control.Label();
+                update(label, node, ctx);
+                return label;
+            }
+            public boolean update(Node existing, dev.openuifx.api.UINode node, dev.openuifx.api.RenderContext ctx) {
+                ((javafx.scene.control.Label) existing).setText(ctx.position(numbered) + ". " + node.props().string("text"));
+                return true;
+            }
+        });
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), registry);
+            new Scene(view, 960, 1800);
+            frame(view, "root = Stack([first, second])\nsecond = TextContent(\"Second\")\n");
+            assertEquals(List.of("1. Second"), labels(view));
+            frame(view, "first = TextContent(\"First\")\n");
+            assertEquals(List.of("1. First", "2. Second"), labels(view), "while streaming");
+            frame(view, null);
+            assertEquals(List.of("1. First", "2. Second"), labels(view));
+        });
     }
 
     @Test

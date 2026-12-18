@@ -17,7 +17,6 @@ import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.StackedBarChart;
 import javafx.scene.chart.XYChart;
-import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -48,12 +47,10 @@ public final class HorizontalBarChartComponent implements FxComponent {
         box.getStyleClass().add("openui-chart-container");
         XYChart<Number, String> chart = buildChart(ComponentSupport.str(node.props(), "variant", "grouped"));
         StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
-        Label caption = ChartDataSupport.buildCaption();
 
-        box.getChildren().addAll(chart, empty, caption);
+        box.getChildren().addAll(chart, empty);
         box.getProperties().put("openui.hbar.chart", chart);
         box.getProperties().put("openui.hbar.empty", empty);
-        box.getProperties().put("openui.hbar.caption", caption);
         update(box, node, ctx);
         PlotterMotion.animateEntrance(box, ctx);
         return box;
@@ -73,7 +70,6 @@ public final class HorizontalBarChartComponent implements FxComponent {
             chart = next;
         }
         StackPane empty = (StackPane) box.getProperties().get("openui.hbar.empty");
-        Label caption = (Label) box.getProperties().get("openui.hbar.caption");
 
         ChartDataSupport.Chart2D data = ChartDataSupport.extract2D(node.props());
         String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
@@ -120,7 +116,6 @@ public final class HorizontalBarChartComponent implements FxComponent {
             }
         }
         hoverCategories(chart, (CategoryAxis) chart.getYAxis(), true, data, isEmpty, ctx, null);
-        ChartDataSupport.updateCaption(caption, ctx, ChartComponents.summarize2D(data, yl, xl, "HORIZONTAL BAR"));
         String desc = ChartDataSupport.describe2D(
                 "stacked".equals(variant) ? "Horizontal stacked bar chart" : "Horizontal bar chart",
                 data, yl, xl, ctx != null && ctx.isStreaming());
