@@ -92,13 +92,8 @@ final class StreamMeter {
     private static String nearestStatementId(String key) {
         int hash = key.lastIndexOf('#');
         if (hash < 0 || hash + 1 >= key.length()) return null;
-        String tail = key.substring(hash + 1);
-        int cut = tail.length();
-        int dot = tail.indexOf('.');
-        int bracket = tail.indexOf('[');
-        if (dot >= 0) cut = Math.min(cut, dot);
-        if (bracket >= 0) cut = Math.min(cut, bracket);
-        return cut > 0 ? tail.substring(0, cut) : null;
+        String owner = key.substring(hash + 1).split("[.\\[]", 2)[0];
+        return owner.isEmpty() ? null : owner;
     }
 
     /** Resolves the live JavaFX Node to highlight for the active streaming statement. */
