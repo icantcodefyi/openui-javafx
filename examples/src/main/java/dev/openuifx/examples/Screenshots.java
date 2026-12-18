@@ -20,7 +20,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.FutureTask;
+
+import static dev.openuifx.examples.VideoRenderer.fx;
 
 /**
  * Renders each bundled demo off-screen and writes PNGs, so the README images always match the code.
@@ -57,7 +58,7 @@ public final class Screenshots {
     }
 
     private static void captureFlight(Path out, boolean dark) throws Exception {
-        var replay = new FutureTask<>(() -> {
+        var root = fx(() -> {
             var app = new Playground();
             var scene = app.scene(1320, 789);
             if (dark) app.theme();
@@ -74,19 +75,16 @@ public final class Screenshots {
             }
             return scene.getRoot();
         });
-        Platform.runLater(replay);
-        var root = replay.get();
         // Let the itinerary query complete on the next FX turn.
-        var capture = new FutureTask<>(() -> {
+        var image = fx(() -> {
             root.applyCss();
             root.layout();
             var params = new SnapshotParameters();
             params.setTransform(Transform.scale(4.0 / 3, 4.0 / 3));
             return root.snapshot(params, new WritableImage(1760, 1052));
         });
-        Platform.runLater(capture);
         var file = out.resolve(dark ? "playground-dark.png" : "playground-light.png");
-        ImageIO.write(toBuffered(capture.get()), "png", file.toFile());
+        ImageIO.write(toBuffered(image), "png", file.toFile());
     }
 
     /** Drive the real transport at 1×. Keep disk encoding outside the measured replay. */
@@ -147,7 +145,7 @@ public final class Screenshots {
     }
 
     private static void render(Playground.Demo demo, boolean dark, Path file) throws Exception {
-        var create = new FutureTask<>(() -> {
+        var rendered = fx(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             view.setDark(dark);
             view.setToolProvider(new DemoTools());
@@ -156,12 +154,8 @@ public final class Screenshots {
             view.flush();
             return view;
         });
-        Platform.runLater(create);
-        var view = create.get();
         // The tool provider posts even immediately completed queries to the next FX turn.
-        var capture = new FutureTask<>(() -> snapshot(view, dark));
-        Platform.runLater(capture);
-        ImageIO.write(toBuffered(capture.get()), "png", file.toFile());
+        ImageIO.write(toBuffered(fx(() -> snapshot(rendered, dark))), "png", file.toFile());
     }
 
     private static WritableImage snapshot(OpenUIView view, boolean dark) {
