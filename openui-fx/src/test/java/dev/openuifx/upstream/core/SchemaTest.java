@@ -451,7 +451,9 @@ class SchemaTest extends CoreProbe {
     @Test @DisplayName("skips dynamic values, composites, null/omitted args, and extra keys")
     void skipsDynamicValuesCompositesNullOmittedArgsAndExtraKeys() throws Exception {
         check("TagBox([\"a\", $x])");
-        check("ObjBox({author: \"a\", views: Sum([1, 2])})");
+        // Deviation: §1.5 makes a built-in called without @ lose its arguments, and the adapter
+        // reports the call, so the host can ask for @Sum.
+        check("ObjBox({author: \"a\", views: Sum([1, 2])})", "unknown-function:null");
         // Deviation: lang-core 1.3.0 leaves every anyOf unchecked. §8.2 reports a value that matches
         // no option of a scalar union, so the object given for `string | number` is a type-mismatch.
         check("AnyBox({anything: true})", "type-mismatch:/combo");

@@ -108,11 +108,12 @@ final class Reconciler {
         if (!streamSource.endsWith(token)) return false;
         // The open literal or reference must be the token itself, inside a call of this
         // component: a stream ending in Slider("pass4 leaves complete fields "s4" and "pass4" alone.
+        // A literal opens with either quote (§1.4).
         int start = streamSource.length() - token.length();
         if (start > 0) {
             char before = streamSource.charAt(start - 1);
             boolean whole = token.startsWith("$") ? !Character.isLetterOrDigit(before) && before != '_' && before != '$'
-                    : before == '"';
+                    : before == '"' || before == '\'';
             if (!whole) return false;
         }
         return type.equals(session.openType());

@@ -18,15 +18,19 @@ package dev.openuifx.adapter;
  * were written before an escape that decides otherwise arrived is written again, see
  * {@link #append}. A string with no complete escape reads the same either way, and its raw
  * characters pass through.</li>
- * <li>An exponent marker that no digit follows, as in {@code 1e} or {@code 1e-x}. JavaScript's
- * {@code parseFloat} reads the number as 1, and the marker is dropped; a sign after it stays, as an
- * operator, so {@code 1e-x} reads as {@code 1-x}. The lexer reads the whole of {@code 1e-} as NaN.</li>
+ * <li>An exponent marker at the very end of a streamed text, as in {@code 1e} or {@code 1e-}, which
+ * may still become {@code 1e3}. The lexer reads {@code 1e} as NaN, so the marker, and a sign after
+ * it, wait for the next character, and the prefix reads the number before them, as JavaScript's
+ * {@code parseFloat} does. A marker that a character other than a digit follows is written as it
+ * was, so {@code 1e-x} and the key {@code 1e} read as the parser reads them, and so does a marker
+ * at the end of a finished text (see {@link #finish}).</li>
  * <li>Line breaks and comment lines after a statement-level ternary's {@code :}, before its first
  * operand. §1.4 keeps the ternary open until that operand, but lang-core's statement splitter ends
  * the statement at the line break. They become spaces. A fence line that follows keeps them.</li>
  * </ul>
  * Raw whitespace at the end of an open string, an exponent marker and the breaks after a
- * {@code :} wait for the next character, so the end of a stream never shows them.
+ * {@code :} wait for the next character, so the end of a stream never shows them. A finished text
+ * writes a waiting exponent marker as it was.
  */
 final class ParserText {
     /** How a double-quoted string's raw control characters are written. */
@@ -74,6 +78,7 @@ final class ParserText {
     static String of(String text) {
         var parsed = new ParserText(new TailScanner());
         parsed.append(text, 0);
+        parsed.finish();
         return text.contentEquals(parsed.source) ? text : parsed.source.toString();
     }
 
@@ -132,6 +137,17 @@ final class ParserText {
         return -1;
     }
 
+    /**
+     * The written text is finished: an exponent marker that waits at its end is written as it was,
+     * so a finished text reads as the parser alone reads it.
+     */
+    void finish() {
+        if (exponentTail.isEmpty()) return;
+        for (int j = 0; j < exponentTail.length(); j++) emit(exponentTail.charAt(j));
+        exponentTail.setLength(0);
+        mark();
+    }
+
     /** The parser's text length after the first {@code text} written characters. */
     int sourceOffset(int text) {
         int i = last(markText, Math.min(text, consumed));
@@ -187,8 +203,9 @@ final class ParserText {
                 exponentTail.append(c);
                 return;
             } else {
-                // The marker goes; a sign after it is an operator.
-                for (int j = 1; j < exponentTail.length(); j++) emit(exponentTail.charAt(j));
+                // Not an exponent after all: the parser reads the marker as written.
+                for (int j = 0; j < exponentTail.length(); j++) emit(exponentTail.charAt(j));
+                exponentRead = true;
             }
             exponentTail.setLength(0);
         }
