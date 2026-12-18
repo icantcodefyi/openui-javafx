@@ -6,6 +6,7 @@ import dev.openuifx.components.StandardComponents;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.TextField;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -82,6 +83,28 @@ class PatchStateTest {
             view.flush();
             assertTrue(view.getState().containsKey("$missing"), view.getState()::toString);
             assertNull(view.getState().get("$missing"));
+        });
+    }
+
+    /** A restored form applies once: a later patch must not undo what the user typed since. */
+    @Test void aPatchKeepsAFieldEditedAfterARestore() throws Exception {
+        fx(() -> {
+            var view = view();
+            view.setState(Map.of("f", Map.of("city", Map.of("value", "London", "componentType", "input"))));
+            view.setText("""
+                    root = Form("f", Buttons([]), [city])
+                    city = Input("city", "City", "text")
+                    """);
+            view.flush();
+            var field = (TextField) view.lookup(".openui-input");
+            assertEquals("London", field.getText());
+            field.setText("Paris");
+            view.flush();
+            view.applyPatch("$x = 42");
+            view.flush();
+            assertEquals("Paris", field.getText());
+            assertEquals("Paris", ((Map<?, ?>) ((Map<?, ?>) view.getState().get("f")).get("city")).get("value"),
+                    view.getState()::toString);
         });
     }
 
