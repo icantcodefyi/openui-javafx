@@ -66,4 +66,17 @@ class SseDeltaTest {
                 """)), deltas::add);
         assertEquals("root = Stack([])", String.join("", deltas));
     }
+
+    @Test
+    void leadingSystemMessageReplacesTheStandardPrompt() {
+        var user = new OpenAICompatibleSseClient.Message("user", "Hi");
+        String standard = OpenAICompatibleSseClient.buildRequestJson("m", java.util.List.of(user), "");
+        assertTrue(standard.contains("\"role\":\"system\""));
+        assertTrue(standard.endsWith("{\"role\":\"user\",\"content\":\"Hi\"}]}"), standard);
+
+        var own = new OpenAICompatibleSseClient.Message("system", "Custom");
+        assertEquals("{\"model\":\"m\",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":\"Custom\"},"
+                + "{\"role\":\"user\",\"content\":\"Hi\"}]}",
+                OpenAICompatibleSseClient.buildRequestJson("m", java.util.List.of(own, user), ""));
+    }
 }

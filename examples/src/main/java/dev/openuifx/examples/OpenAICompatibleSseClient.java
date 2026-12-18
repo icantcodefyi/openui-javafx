@@ -133,14 +133,20 @@ public final class OpenAICompatibleSseClient {
         return stream;
     }
 
-    private static String buildRequestJson(String model, List<Message> history, String systemPromptAddendum) {
+    static String buildRequestJson(String model, List<Message> history, String systemPromptAddendum) {
         StringBuilder sb = new StringBuilder();
         sb.append("{\"model\":").append(jsonStr(model)).append(",\"stream\":true,\"messages\":[");
-        sb.append("{\"role\":\"system\",\"content\":").append(jsonStr(systemPrompt(systemPromptAddendum))).append("}");
-        for (Message m : history) {
-            sb.append(",{\"role\":").append(jsonStr(m.role()))
-                    .append(",\"content\":").append(jsonStr(m.content())).append("}");
+        // A history that starts with its own system message, such as a custom library's
+        // prompt, replaces the standard one instead of following it.
+        boolean ownPrompt = !history.isEmpty() && "system".equals(history.get(0).role());
+        if (!ownPrompt) {
+            sb.append("{\"role\":\"system\",\"content\":").append(jsonStr(systemPrompt(systemPromptAddendum))).append("},");
         }
+        for (Message m : history) {
+            sb.append("{\"role\":").append(jsonStr(m.role()))
+                    .append(",\"content\":").append(jsonStr(m.content())).append("},");
+        }
+        if (sb.charAt(sb.length() - 1) == ',') sb.setLength(sb.length() - 1);
         sb.append("]}");
         return sb.toString();
     }
