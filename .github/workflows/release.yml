@@ -150,7 +150,7 @@ jobs:
           cat > notes.md <<EOF
           Download the archive for your platform and extract it. The Java runtime is included.
           Open OPENUI-FX Playground on macOS or Windows, or run it from the bin directory on Linux.
-          Replay and Gallery work offline. These builds are unsigned.
+          Replay and Gallery work offline. The macOS build is signed and notarized after release with scripts/notarize-macos.sh.
 
           [Embed the renderer](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/getting-started.md)
           EOF
