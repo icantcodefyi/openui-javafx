@@ -26,7 +26,7 @@ These need JDK 17 or later and open no window. For a quick pass, `./gradlew quic
 
 The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed`, `291322 states compared with upstream lang-core, 289271 equal` and a `Production prefixes` line with `compared=18080` and `identities=90531`. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass. [Verification](docs/verification.md) explains each check.
 
-To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.4.17` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
+To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.4.18` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
 
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
@@ -40,7 +40,7 @@ The renderer is on Maven Central. Add JavaFX Controls 21 to your build, then thi
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("io.github.icantcodefyi:openui-fx-components:0.4.17")
+implementation("io.github.icantcodefyi:openui-fx-components:0.4.18")
 ```
 
 Create a view and push the model's text into it as it arrives:
@@ -84,7 +84,7 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.18).
 
 ## Credits and license
 

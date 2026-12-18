@@ -16,7 +16,7 @@ You don't need these to get started. They hold the details and the evidence behi
 - [Components](components.md) lists every prop of every component.
 - [Host API details](host-api.md) covers the edge cases of embedding and custom components: unusable replies, number types, listeners, stored messages and custom functions.
 - [Core API](../openui-fx/README.md) describes the renderer, its input lifecycle and its parser notes.
-- [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17) is the Javadoc on javadoc.io.
+- [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.18) is the Javadoc on javadoc.io.
 - [Verification](verification.md) lists the test suites and how to run them, including a quick check.
 - [Spec compatibility](spec-compatibility.md) lists where OpenUI/FX follows the written spec and where the TypeScript reference differs.
 - [Streaming report](streaming-report.md) and [benchmarks](benchmarks.md) record the streaming tests, the fuzzer and the performance measurements.
