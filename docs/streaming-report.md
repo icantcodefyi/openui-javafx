@@ -139,6 +139,8 @@ A run from seed 6000000 then ran that code for 10 minutes. It ran 5,467 cases: 6
 
 A run from seed 7000000 then ran the code with fixes 18 and 19 for 10 minutes. It ran 5,598 cases: 6,561,155 steps, 2,699,429 flushes and 1,157,469 user events. 3,917 programs were generated, 1,333 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Eleven cases failed, with five distinct failures. The runner prints only the first seed of each, so six of the eleven had no seed listed. Seed 7004153 found bug 20 and seed 7001603 found bug 21. The other three were checks that were wrong, described below. Seed 7000978 shrank to 588 steps with the default budget and to 12 with `-Pfuzz.shrinkBudget=6000`. A second run over the same seeds, after fixes 20 and 21 and the three check corrections, ran 5,401 cases and three failed. Seed 7000864 found bug 22. Two cases failed the final-tree check, and the first, seed 7001956, found bug 23. A third run from seed 7000000 then ran the final code for 10 minutes. It ran 5,736 cases: 6,752,664 steps, 2,785,172 flushes and 1,194,414 user events. 4,011 programs were generated, 1,369 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. No case failed. Its seeds include all 5,598 of the first run, so its eleven failing cases pass now.
 
+Two 5-minute runs then started from seeds 8000000 and 9000000. On the code before the fixes below, the run from 8000000 ran 2,549 cases and one failed. Seed 8001755 found bug 24. With that fix, a second run from 8000000 ran 2,010 cases, and three failed the draft check, from a check that was wrong and is described below: seeds 8001407, 8001755 and 8002009. That run spent time shrinking, so it ran 405 seconds. With the check corrected, a third run from 8000000 ran 2,516 cases: 3,087,548 steps, 1,273,173 flushes and 545,495 user events. No case failed. The run from 9000000 on that code ran 2,677 cases, and three failed, each shrinking to 8 steps or fewer. Seed 9000128 found bug 25. Seeds 9000672 and 9000724 were a check that was wrong, described below. On the final code, the run from 9000000 ran 2,680 cases: 3,247,474 steps, 1,345,630 flushes and 571,456 user events. 1,871 programs were generated, 643 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. A last run from 8000000 ran the same 2,516 cases as the third. Neither run had a failure, and all six failing seeds of these runs pass.
+
 ### Bugs found and fixed
 
 Each fix has a test in `StreamingFuzzRegressionTest`. Every one of these tests fails with its fix reverted.
@@ -166,6 +168,8 @@ Each fix has a test in `StreamingFuzzRegressionTest`. Every one of these tests f
 21. A container that a redefinition gave another type, such as a `Card` redefined as a `Stack`, showed none of the children it reused. The old column still held them, and the new column dropped every child another column held. The new column now takes them over (seed 7001603). This affected any redefinition between `Card`, `Stack` and the other components drawn with the same column, streamed or not.
 22. Two text fields that took the same `$binding` while it streamed each held a draft. Both reached the binding in one render, and the field drawn last won, even when its draft was the older one. The newer draft now wins in either order (seed 7000864).
 23. An `EditableTable` number cell drawn from the state printed `1.036016125E8` where the user had typed `103601612.5`, so the finished view differed from a fresh render. Cells now print numbers as JavaScript does (seed 7001956).
+24. An `EditableTable` number cell that the host set to `" "` kept the typed `" 12.5"` after the user left it, while the state and a fresh render held 12.5. Typing `12.5` after a `0` left `"012.5"` the same way. react-ui saves `parseFloat` of the edit when the cell loses focus and then shows the number. A number cell now shows its parsed number once it loses focus (seed 8001755).
+25. A response that ended inside a name in a button's action slot, as in `Button("s0", Act`, gave the button an unresolved action, so a click after `finish()` sent its label. The probe from fix 12 added its marker action after the name, in the next argument. It now puts the marker in place of the cut name, so the button counts as missing its action (seed 9000128).
 
 Most failures in the long runs came from the checks being too strict, not from the renderer. For example, a newer host write correctly replaces a draft, a redefinition can drop a field, and a choice group that moves to its binding keeps only the items the user toggled. Each of these rules is now part of the checks, and each has a comment in `FuzzRunner`.
 
@@ -185,7 +189,12 @@ Three failures of the run from 7000000 also came from checks that were wrong. Ea
 - Seed 7000808: text typed into a field whose name was streaming gave way to a later edit the user made in another input, once the field's binding arrived and named the same `$variable`. The renderer keeps the newer edit (bug 8). The check of drafts in provisional fields now accepts it, as the check of other edits already did.
 - Seed 7000978: the same, after a host `setState` of another key. A host write made the check stop tracking drafts, so it no longer knew the draft had been typed. It now remembers every draft for this rule.
 
-No seed is open. Seeds 6001256 and 6004810, which this list held before, pass, and so does every failing seed of the three runs from 7000000. A longer run may still find more.
+The runs from 8000000 and 9000000 found two more checks that were wrong. Each corrected rule has a comment in `FuzzRunner` and a test in `StreamingFuzzRegressionTest` that fails with the old check:
+
+- Seeds 8001407, 8001755 and 8002009: after fix 24, a number cell the user left shows `12.5` where they typed `" 12.5"`. The draft check wanted the typed text. It now accepts the same number written plainly in a number cell without focus.
+- Seeds 9000672 and 9000724: a toggle or slide on a control whose `$binding` still streamed changes nothing in `getState()` until the name completes. It then reaches the binding and replaces an older edit there, as a newer typed draft does (bug 22). The check did not record such an edit, so it reported the older value as lost. It now records the control and the step, and accepts the newer value once that control binds the same `$variable`.
+
+No seed is open. Every failing seed of the runs from 7000000, 8000000 and 9000000 passes. A longer run may still find more.
 
 Replay any seed with `-Pfuzz.only=<seed>`.
 
@@ -195,7 +204,7 @@ Replay any seed with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build ran 2,661 tests across `openui-fx` (720), `openui-fx-components` (1,882), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 2,704 tests across `openui-fx` (737), `openui-fx-components` (1,908), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build
