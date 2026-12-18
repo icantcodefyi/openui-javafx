@@ -4,7 +4,32 @@ import com.openui.lang.*;
 
 import java.util.*;
 
-/** Corrections before Kotlin 1.3 lowers statements, while lexical scope and argument boundaries exist. */
+/**
+ * Corrections before Kotlin 1.3 lowers statements, while lexical scope and argument boundaries exist.
+ *
+ * <p>Why it exists: openui-lang 1.3.0, like TypeScript lang-core 1.3.0, differs from the written
+ * specification on a few inputs. This class rewrites the parsed statements so that the result
+ * follows the written rules:
+ * <ul>
+ *   <li>§1.5: a builtin called without {@code @}, such as {@code Count([1, 2])}, loses its
+ *       arguments. {@code Action} is the exception.</li>
+ *   <li>§2.3: an array leaves out a direct reference to a name that is not defined, and a direct
+ *       reference that closes a cycle. In a value statement any reference to {@code root} closes
+ *       one. The names stay in the unresolved list.</li>
+ *   <li>§3.5: a nested {@code @Each} that reuses its parent's loop variable shadows it only in its
+ *       own template. Colliding bindings are renamed there.</li>
+ *   <li>§6.3: an object whose {@code steps} array is plain JSON stays data instead of becoming an
+ *       action.</li>
+ * </ul>
+ * While streaming it also keeps the reference's behaviour that an unfinished redefinition does not
+ * replace the live statement before finish (§4). The upstream parser gets that right on its own, but
+ * this class parses the whole text again and must do the same. docs/spec-compatibility.md lists each
+ * difference with the reference output, and {@code LanguageRulesTest} pins them.
+ *
+ * <p>When it can go: once openui-lang follows these rules itself, so that {@code LanguageRulesTest}
+ * passes with {@code apply} returning the parser's result unchanged, this class and its two calls in
+ * {@link Program} can be deleted.
+ */
 final class LanguageRules {
     private static final String[] BARE = Builtins.INSTANCE.getCALLS().keySet().stream()
             .filter(n -> !n.equals("Action")).toArray(String[]::new);
