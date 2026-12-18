@@ -11,7 +11,6 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
-import javafx.scene.layout.Region;
 import javafx.scene.shape.Line;
 import javafx.stage.Window;
 import javafx.util.Duration;
@@ -37,24 +36,30 @@ public final class PlotterMotion {
         return window != null && window.isShowing();
     }
 
+    /** Marks {@code node} as animated, and returns false if it already was: nothing plays twice. */
+    private static boolean firstEntrance(Node node) {
+        return node.getProperties().put(PROP_ANIMATED, Boolean.TRUE) == null;
+    }
+
+    /** A 120ms fade from transparent; the node is left fully opaque when it finishes. */
+    private static FadeTransition fadeIn(Node node) {
+        node.setOpacity(0.0);
+        FadeTransition fade = new FadeTransition(Duration.millis(120), node);
+        fade.setFromValue(0.0);
+        fade.setToValue(1.0);
+        fade.setInterpolator(Interpolator.EASE_OUT);
+        fade.setOnFinished(e -> node.setOpacity(1.0));
+        return fade;
+    }
+
     /**
      * Plays a subtle 120ms content fade-in on first mount during streaming,
      * only when attached to a live showing Window (never hides off-screen snapshots).
      */
     public static void animateEntrance(Node node, RenderContext ctx) {
-        if (node == null || ctx == null || !ctx.isStreaming()) return;
-        if (Boolean.TRUE.equals(node.getProperties().get(PROP_ANIMATED))) return;
-        node.getProperties().put(PROP_ANIMATED, Boolean.TRUE);
-
+        if (node == null || ctx == null || !ctx.isStreaming() || !firstEntrance(node)) return;
         Platform.runLater(() -> {
-            if (!isInShowingWindow(node) || !node.isVisible()) return;
-            node.setOpacity(0.0);
-            FadeTransition fade = new FadeTransition(Duration.millis(120), node);
-            fade.setFromValue(0.0);
-            fade.setToValue(1.0);
-            fade.setInterpolator(Interpolator.EASE_OUT);
-            fade.setOnFinished(e -> node.setOpacity(1.0));
-            fade.play();
+            if (isInShowingWindow(node) && node.isVisible()) fadeIn(node).play();
         });
     }
 
@@ -109,10 +114,7 @@ public final class PlotterMotion {
          * only when attached to a live showing Window (never hides off-screen snapshots).
          */
         public void playEntrance(Node content, RenderContext ctx) {
-            if (ctx == null || !ctx.isStreaming()) return;
-            if (Boolean.TRUE.equals(getProperties().get(PROP_ANIMATED))) return;
-            getProperties().put(PROP_ANIMATED, Boolean.TRUE);
-
+            if (ctx == null || !ctx.isStreaming() || !firstEntrance(this)) return;
             Platform.runLater(() -> {
                 if (!isInShowingWindow(this) || !isVisible()) return;
                 ruleAnimating = true;
@@ -141,13 +143,7 @@ public final class PlotterMotion {
                 });
 
                 if (content != null) {
-                    content.setOpacity(0.0);
-                    FadeTransition contentFade = new FadeTransition(Duration.millis(120), content);
-                    contentFade.setFromValue(0.0);
-                    contentFade.setToValue(1.0);
-                    contentFade.setInterpolator(Interpolator.EASE_OUT);
-                    contentFade.setOnFinished(e -> content.setOpacity(1.0));
-                    new ParallelTransition(smoothRule, contentFade).play();
+                    new ParallelTransition(smoothRule, fadeIn(content)).play();
                 } else {
                     smoothRule.play();
                 }
@@ -203,10 +199,4 @@ public final class PlotterMotion {
         }
     }
 
-    /**
-     * Ensures a {@link Region} uses computed/pref size cleanly without unintended stretch.
-     */
-    public static void lockToPrefSize(Region region) {
-        region.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-    }
 }
