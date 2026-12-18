@@ -46,14 +46,16 @@ thing currently streaming. Never as a background fill for large areas.
 
 - IBM Plex Sans for reading text.
 - IBM Plex Mono for numbers, code, labels, table numerics and axis ticks.
-- Micro-labels: Plex Mono, uppercase, 10-11 px, tracked +2. Example: `FIG. 2 — STREAMING`.
+- Micro-labels: Plex Mono, uppercase, 10-11 px, tracked +2. Example: the playground's `[ STREAMING ]`.
 
 ## Drawing rules
 
 - Corners 0-2 px. Hairline 1 px rules instead of shadows. No gradients, glow or emoji.
 - 8 px grid.
-- Charts look pen-plotted: 1.5 px lines, hollow square markers, dotted gridlines, a `FIG. n` caption.
-- Status is written, not painted: `[ HEALTHY ]` with a small dot, not a coloured pill.
+- Charts look pen-plotted: 1.5 px lines, hollow square markers, dotted gridlines.
+- In the examples app, status is written, not painted: `[ HEALTHY ]` with a small dot, not a coloured pill.
+- The renderer adds no words to what the model wrote: no figure captions, no `[ WARNING ]` tags. A callout's
+  variant shows as its border and title colour, and screen readers hear it as the role description.
 - Motion: a newly mounted component draws its top rule left to right (about 180 ms). Existing
   components never re-animate.
 

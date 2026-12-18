@@ -113,9 +113,9 @@ final class ContentCases {
                 .arg("variant", q("info")).arg("title", q("Note")).arg("description", q("Mind the gap"));
         textCallout.enums("variant", v -> (n, r) -> {
             onlyVariant(n, "openui-text-callout-", v, List.of("neutral", "info", "warning", "success", "danger"));
-            Node key = Rig.styledOne(n, "openui-notice-key");
-            if (v.equals("neutral")) shown(key, false);
-            else assertEquals("[ " + upper(v) + " ]", labelText(n, "openui-notice-key"));
+            assertTrue(n.lookupAll(".openui-notice-key").isEmpty(), "no invented variant tag");
+            assertEquals(v.equals("danger") || v.equals("warning") ? v + " alert" : v + " callout",
+                    n.getAccessibleRoleDescription());
         });
         textCallout.prop("title")
                 .is(q("Note"), (n, r) -> assertEquals("Note", labelText(n, "openui-callout-title")))

@@ -17,13 +17,11 @@ import javafx.scene.Node;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.ScatterChart;
 import javafx.scene.chart.XYChart;
-import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
 
 /**
  * ScatterChart component with optional {@code z} bubble sizing for {@code Point(x, y, z)}.
@@ -50,12 +48,10 @@ public final class ScatterCharts {
             chart.setPrefHeight(260);
             chart.getStyleClass().add("openui-chart");
             StackPane empty = ChartDataSupport.buildEmptyPlaceholder(260);
-            Label caption = ChartDataSupport.buildCaption();
 
-            box.getChildren().addAll(chart, empty, caption);
+            box.getChildren().addAll(chart, empty);
             box.getProperties().put("openui.scatter.chart", chart);
             box.getProperties().put("openui.scatter.empty", empty);
-            box.getProperties().put("openui.scatter.caption", caption);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
             return box;
@@ -67,7 +63,6 @@ public final class ScatterCharts {
             if (!(existing instanceof VBox box)) return false;
             ScatterChart<Number, Number> chart = (ScatterChart<Number, Number>) box.getProperties().get("openui.scatter.chart");
             StackPane empty = (StackPane) box.getProperties().get("openui.scatter.empty");
-            Label caption = (Label) box.getProperties().get("openui.scatter.caption");
             if (chart == null) return false;
 
             String xl = ComponentSupport.strOrNull(node.props(), "xLabel");
@@ -141,9 +136,6 @@ public final class ScatterCharts {
             if (isEmpty) ChartHover.install(chart, ctx, null);
             else ChartHover.install(chart, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
                     : nearestPoint(chart, datasets, xl, yl, sceneX, sceneY, ctx));
-            String summary = (xl != null && yl != null) ? (yl + " VS " + xl)
-                    : datasets.stream().map(ChartDataSupport.ScatterSeriesData::name).collect(Collectors.joining(" / "));
-            ChartDataSupport.updateCaption(caption, ctx, summary.isEmpty() ? "SCATTER CORRELATION" : summary);
             String desc = ChartDataSupport.describeScatter(datasets, xl, yl, ctx != null && ctx.isStreaming());
             AccessibilitySupport.setAccessibleText(box, desc);
             AccessibilitySupport.setAccessibleText(chart, desc);

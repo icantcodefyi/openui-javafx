@@ -244,33 +244,6 @@ public final class ChartDataSupport {
         if (legend.isManaged() != hasItems) legend.setManaged(hasItems);
     }
 
-    /** The chart components that carry a numbered figure caption. */
-    private static final java.util.Set<String> FIGURES = java.util.Set.of("BarChart", "LineChart", "AreaChart",
-            "HorizontalBarChart", "RadarChart", "PieChart", "RadialChart", "SingleStackedBarChart", "ScatterChart");
-    /** Counts figures in the evaluated tree. One instance, so the view can track it across frames. */
-    private static final java.util.function.Predicate<String> FIGURE = FIGURES::contains;
-
-    /** Builds a technical figure caption ("FIG. 1 — ..."). */
-    public static Label buildCaption() {
-        Label caption = new Label();
-        caption.getStyleClass().add("openui-chart-caption");
-        caption.setMaxWidth(Double.MAX_VALUE);
-        caption.setWrapText(true);
-        return caption;
-    }
-
-    /**
-     * Numbers the caption by the chart's place among the charts of the evaluated tree, in document order, so
-     * a streamed answer and the same answer rendered at once number their figures alike.
-     */
-    public static void updateCaption(Label caption, RenderContext ctx, String summary) {
-        String safe = summary == null ? "" : summary.trim();
-        int figure = ctx == null ? 0 : ctx.position(FIGURE);
-        String number = "FIG. " + Math.max(1, figure);
-        String text = safe.isEmpty() ? number : number + " \u2014 " + safe;
-        if (!text.equals(caption.getText())) caption.setText(text);
-    }
-
     /**
      * Builds the empty plot box a chart shows while it has no samples. It keeps the plot's place and says
      * nothing: the model did not write a message, and the reference renderer shows none.

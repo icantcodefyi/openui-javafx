@@ -640,7 +640,7 @@
     -fx-border-radius: 1;
 }
 
-/* Severity is carried by the symbol or the printed legend. */
+/* Severity is carried by the symbol, or by the border and title colour. */
 .openui-callout, .openui-text-callout {
     -fx-padding: 12 16;
     -fx-background-color: -oui-surface;
@@ -658,14 +658,14 @@
     -fx-font-size: 14px;
     -fx-text-fill: -oui-fg;
 }
-.openui-notice-key {
-    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
-    -fx-font-size: 11px;
-}
-.openui-text-callout-info .openui-notice-key    { -fx-text-fill: -oui-info; }
-.openui-text-callout-success .openui-notice-key { -fx-text-fill: -oui-success; }
-.openui-text-callout-warning .openui-notice-key { -fx-text-fill: -oui-warning; }
-.openui-text-callout-danger .openui-notice-key  { -fx-text-fill: -oui-danger; }
+.openui-text-callout-info    { -fx-border-color: -oui-info-border; }
+.openui-text-callout-success { -fx-border-color: -oui-success-border; }
+.openui-text-callout-warning { -fx-border-color: -oui-warning-border; }
+.openui-text-callout-danger  { -fx-border-color: -oui-danger-border; }
+.openui-text-callout-info .openui-callout-title    { -fx-text-fill: -oui-info; }
+.openui-text-callout-success .openui-callout-title { -fx-text-fill: -oui-success; }
+.openui-text-callout-warning .openui-callout-title { -fx-text-fill: -oui-warning; }
+.openui-text-callout-danger .openui-callout-title  { -fx-text-fill: -oui-danger; }
 
 /* CodeBlock — crisp graphite listing with mono strip */
 .openui-codeblock {
@@ -1613,14 +1613,6 @@
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 11px;
     -fx-text-fill: -oui-fg-secondary;
-}
-.openui-chart-caption {
-    -fx-font-family: "IBM Plex Mono Medm", "IBM Plex Mono", monospace;
-    -fx-font-size: 11px;
-    -fx-text-fill: -oui-fg-secondary;
-    -fx-padding: 6 0 0 0;
-    -fx-border-color: -oui-border-subtle transparent transparent transparent;
-    -fx-border-width: 1 0 0 0;
 }
 .openui-chart-empty {
     -fx-background-color: transparent;

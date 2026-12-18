@@ -110,8 +110,8 @@ public interface RenderContext {
 
     /**
      * Returns the 1-based position of the node being rendered among the nodes of the evaluated tree
-     * whose component type {@code types} accepts, in document order. Numbering such as figure captions
-     * then depends only on the tree, not on the order statements arrived in. The node renders again when
+     * whose component type {@code types} accepts, in document order. Numbering a custom component shows,
+     * such as figure numbers, then depends only on the tree, not on the order statements arrived in. The node renders again when
      * its position changes. Pass the same predicate instance on every frame.
      *
      * @param types accepts the component types to count
