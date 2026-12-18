@@ -192,6 +192,38 @@ class MonidGenericToolsTest {
     }
 
     @Test
+    void aPostLostInTransitIsFoundBeforePayingAgain() {
+        var monid = provider((method, path, body) -> switch (path) {
+            case "/v1/run" -> throw new UncheckedIOException(new IOException("connection reset"));
+            case "/v1/runs" -> "{\"items\":[{\"runId\":\"RUN5\",\"provider\":\"crawl4ai\",\"endpoint\":\"" + REVIEWS
+                    + "\",\"status\":\"RUNNING\",\"createdAt\":\"" + java.time.Instant.now() + "\"}]}";
+            case "/v1/runs/RUN5" -> fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN5");
+            default -> null;
+        }).build();
+        assertEquals("TRANSPORT_ERROR", failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE))).errorCode());
+        var result = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        assertEquals("RUN5", result.get("runId"));
+        assertEquals(1, posts("/v1/run"));
+        assertEquals(0.00014, monid.spentUsd(), 1e-12);
+    }
+
+    @Test
+    void aLostPostWithNoRunAtMonidIsSentAgain() {
+        var attempts = new AtomicInteger();
+        var monid = provider((method, path, body) -> switch (path) {
+            case "/v1/run" -> {
+                if (attempts.getAndIncrement() == 0) throw new UncheckedIOException(new IOException("connection refused"));
+                yield fixture("run-crawl4ai-maps-reviews.json");
+            }
+            case "/v1/runs" -> "{\"items\":[]}";
+            default -> null;
+        }).build();
+        failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
+        assertEquals(5, ((List<?>) monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join().get("rows")).size());
+        assertEquals(2, posts("/v1/run"));
+    }
+
+    @Test
     void identicalCallsAtOnceShareOnePaidRun() throws Exception {
         var monid = provider((method, path, body) -> path.equals("/v1/run")
                 ? fixture("run-crawl4ai-maps-reviews.json") : null).build();

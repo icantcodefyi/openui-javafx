@@ -127,7 +127,7 @@ var monid = MonidToolProvider.builder(apiKey)
 monid.addReceiptListener(receipt -> log.append(receipt + "\n"));
 ```
 
-When Monid answers a run with `202`, the provider polls `GET /v1/runs/:runId` until the run completes or fails. Monid has no endpoint to stop a run. Cancelling the future, or reaching `runTimeout`, stops polling and keeps the run id. Calling the same run again resumes polling that run id instead of starting a second paid run. Two identical calls made at once share one run.
+When Monid answers a run with `202`, the provider polls `GET /v1/runs/:runId` until the run completes or fails. Monid has no endpoint to stop a run. Cancelling the future, or reaching `runTimeout`, stops polling and keeps the run id. Calling the same run again resumes polling that run id instead of starting a second paid run. Two identical calls made at once share one run. If the request to start a run fails in transit, Monid may still have started it, so the next identical call looks for that run in `GET /v1/runs` and resumes it before sending again.
 
 Each finished run produces a `MonidReceipt`: provider, endpoint, status, the billed cost, the estimate from the price check, time, run id, and whether it came from the cache. The billed cost comes from Monid's record, `billing.actualCost`, then `billing.reportedCost`, then `cost`. A cached result has its own receipt with a cost of zero. Listeners run on the JavaFX application thread when the toolkit is running. The result carries the receipt as `receipt`, so a program can bind `places.cost` or `places.receipt.runId`. `spentUsd()` and `receipts()` give the session totals.
 

@@ -112,6 +112,8 @@ public final class MonidToolProvider implements ToolProvider {
     private final ConcurrentHashMap<String, CompletableFuture<Map<String, Object>>> running = new ConcurrentHashMap<>();
     /** Runs Monid still holds after a timeout or cancel, by request, so a repeat call polls instead of paying again. */
     private final ConcurrentHashMap<String, String> unfinished = new ConcurrentHashMap<>();
+    /** Calls whose POST failed in transit, with when it was sent: Monid may have started them. */
+    private final ConcurrentHashMap<String, Instant> uncertain = new ConcurrentHashMap<>();
     private final List<Consumer<MonidReceipt>> listeners = new CopyOnWriteArrayList<>();
     private final List<MonidReceipt> receipts = new CopyOnWriteArrayList<>();
     private final Map<String, Double> held = new LinkedHashMap<>();
@@ -412,24 +414,72 @@ public final class MonidToolProvider implements ToolProvider {
                 poll(label, key, pending, maxPolls, quote, started, result);
                 return;
             }
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("provider", provider);
-            payload.put("endpoint", endpoint);
-            payload.put("input", runInput);
-            payload.put("maxCost", Math.min(maxCost, Math.max(0, sessionBudget - committed(key))));
-            send(label, post("/v1/run", payload)).whenComplete((response, failure) -> {
-                if (failure != null) {
-                    settle(key, 0);
-                    result.completeExceptionally(unwrap(failure));
-                    return;
-                }
-                handle(label, key, response.statusCode(), response.body(), quote, started, maxPolls, result);
-            });
+            Instant lost = uncertain.remove(key);
+            if (lost != null) {
+                // The last POST failed in transit and may have reached Monid: find that run before paying again.
+                findLostRun(provider, endpoint, lost).whenComplete((runId, failure) -> {
+                    if (runId != null) {
+                        unfinished.put(key, runId);
+                        poll(label, key, runId, maxPolls, quote, started, result);
+                    } else if (failure != null) {
+                        uncertain.put(key, lost);
+                        result.completeExceptionally(unwrap(failure));
+                    } else {
+                        submit(provider, endpoint, runInput, label, key, quote, started, result);
+                    }
+                });
+                return;
+            }
+            submit(provider, endpoint, runInput, label, key, quote, started, result);
         }).exceptionally(failure -> {
             result.completeExceptionally(unwrap(failure));
             return null;
         });
         return result;
+    }
+
+    private void submit(String provider, String endpoint, Map<String, Object> runInput, String label, String key,
+                        MonidPricing.Quote quote, long started, CompletableFuture<Map<String, Object>> result) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("provider", provider);
+        payload.put("endpoint", endpoint);
+        payload.put("input", runInput);
+        payload.put("maxCost", Math.min(maxCost, Math.max(0, sessionBudget - committed(key))));
+        Instant sent = clock.instant();
+        send(label, post("/v1/run", payload)).whenComplete((response, failure) -> {
+            if (failure != null) {
+                // Keep the reservation: the run may exist. The next identical call looks for it first.
+                uncertain.put(key, sent);
+                result.completeExceptionally(unwrap(failure));
+                return;
+            }
+            handle(label, key, response.statusCode(), response.body(), quote, started, maxPolls, result);
+        });
+    }
+
+    /**
+     * The id of a run for this endpoint that Monid created within a minute of {@code sent}, from
+     * {@code GET /v1/runs}, or null when there is none and the call can be sent again.
+     */
+    private CompletableFuture<String> findLostRun(String provider, String endpoint, Instant sent) {
+        return send("runs", request("/v1/runs?limit=20").GET().build()).thenApply(response -> {
+            Object items = checkJson("runs", response).get("items");
+            if (!(items instanceof java.util.List<?> list)) return null;
+            for (Object item : list) {
+                Map<String, Object> run = MonidGeneric.map(item);
+                if (!provider.equals(run.get("provider")) || !endpoint.equals(run.get("endpoint"))) continue;
+                try {
+                    Instant created = Instant.parse(MonidGeneric.text(run.get("createdAt")));
+                    if (Math.abs(Duration.between(sent, created).toSeconds()) <= 60) {
+                        String runId = MonidGeneric.text(run.get("runId"));
+                        if (!runId.isEmpty() && !unfinished.containsValue(runId)) return runId;
+                    }
+                } catch (java.time.format.DateTimeParseException ignored) {
+                    // A run without a readable time cannot be matched.
+                }
+            }
+            return null;
+        });
     }
 
     /** A cached result with a receipt of its own, marked as cached and costing nothing. */
