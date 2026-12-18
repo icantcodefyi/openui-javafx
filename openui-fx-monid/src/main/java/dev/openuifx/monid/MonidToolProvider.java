@@ -368,8 +368,8 @@ public final class MonidToolProvider implements ToolProvider {
      * Runs any Monid endpoint. {@code input} is the endpoint's body, or a map with {@code body},
      * {@code queryParams} and {@code pathParams}. Checks the price first, polls a {@code 202} run,
      * and completes with {@code rows}, {@code item}, {@code output}, {@code cost} and
-     * {@code receipt}. Cancelling the future stops polling; the run id is kept, so the same call
-     * later resumes polling instead of starting a second paid run.
+     * {@code receipt}. Cancelling the future stops the run at Monid. After a timeout the run id
+     * is kept, so the same call later resumes polling instead of starting a second paid run.
      */
     public CompletableFuture<Map<String, Object>> run(String provider, String endpoint, Map<String, Object> input) {
         Objects.requireNonNull(provider, "provider");
@@ -385,7 +385,10 @@ public final class MonidToolProvider implements ToolProvider {
             if (!active.isDone()) return active;
             running.remove(key, active);
         }
-        result.whenComplete((v, e) -> running.remove(key, result));
+        result.whenComplete((v, e) -> {
+            running.remove(key, result);
+            if (result.isCancelled()) stopRun(label, key);
+        });
         // A run that finished between the cache check and the claim is in the cache now.
         hit = cached(key);
         if (hit != null) {
@@ -479,6 +482,34 @@ public final class MonidToolProvider implements ToolProvider {
                 }
             }
             return null;
+        });
+    }
+
+    /**
+     * Stops a cancelled run at Monid with {@code POST /v1/runs/:id/stop}, then settles what Monid
+     * billed for it. If Monid says the run already finished (409), or cannot be reached, the run id
+     * is kept, so the same call later collects the result it paid for.
+     */
+    private void stopRun(String label, String key) {
+        String runId = unfinished.remove(key);
+        if (runId == null) return;
+        String path = "/v1/runs/" + URLEncoder.encode(runId, StandardCharsets.UTF_8);
+        HttpRequest stop = request(path + "/stop").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+        long started = System.nanoTime();
+        send(label, stop).thenCompose(response -> {
+            if (response.statusCode() >= 300) throw new MonidException(response.statusCode(), "NOT_STOPPED", "Monid did not stop " + runId + ".");
+            return send(label, request(path).GET().build());
+        }).whenComplete((response, failure) -> {
+            if (failure != null) {
+                unfinished.putIfAbsent(key, runId);
+                return;
+            }
+            double billed = MonidGeneric.billedUsd(tryParseEnvelope(response.body()));
+            settle(key, billed);
+            int split = label.indexOf(' ');
+            emit(new MonidReceipt(label.substring(0, split), label.substring(split + 1), "STOPPED", billed, null,
+                    (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant()));
         });
     }
 

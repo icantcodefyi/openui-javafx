@@ -127,9 +127,9 @@ class MonidToolPanelTest {
         onFx(() -> {
             var form = panel.form();
             assertEquals("$0.00013 exact", panel.priceLabel().getText());
-            // Ticking price picks the $0.00073 tier, over this provider's $0.0005 cap.
+            // Ticking price adds the $0.00073 tier to the $0.00013 base, over this provider's $0.0005 cap.
             ((CheckBox) form.control("price")).setSelected(true);
-            assertEquals("$0.00073 exact, over the $0.0005 cap", panel.priceLabel().getText());
+            assertEquals("$0.00086 exact, over the $0.0005 cap", panel.priceLabel().getText());
             assertTrue(panel.runButton().isDisabled());
             ((CheckBox) form.control("price")).setSelected(false);
             assertFalse(panel.runButton().isDisabled());

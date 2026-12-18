@@ -247,6 +247,32 @@ class MonidGenericToolsTest {
     }
 
     @Test
+    void cancellingStopsTheRunAtMonidAndRecordsWhatItCost() throws Exception {
+        var stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(20))
+                .httpClient(recorded((method, path, body) -> switch (path) {
+                    case "/v1/run" -> "{\"runId\":\"RUN6\",\"status\":\"RUNNING\"}";
+                    case "/v1/runs/RUN6/stop" -> {
+                        stopped.set(true);
+                        yield "{\"runId\":\"RUN6\",\"status\":\"STOPPED\"}";
+                    }
+                    case "/v1/runs/RUN6" -> stopped.get()
+                            ? "{\"runId\":\"RUN6\",\"status\":\"STOPPED\",\"billing\":{\"reportedCost\":{\"value\":20,\"unit\":\"MICRO_DOLLAR\"}}}"
+                            : "{\"runId\":\"RUN6\",\"status\":\"RUNNING\"}";
+                    default -> null;
+                })).build();
+        var pending = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        Thread.sleep(60);
+        pending.cancel(true);
+        for (int i = 0; i < 50 && monid.receipts().isEmpty(); i++) Thread.sleep(10);
+        assertTrue(stopped.get());
+        MonidReceipt receipt = monid.receipts().get(0);
+        assertEquals("STOPPED", receipt.status());
+        assertEquals("RUN6", receipt.runId());
+        assertEquals(0.00002, monid.spentUsd(), 1e-12);
+    }
+
+    @Test
     void cancellingStopsPolling() throws Exception {
         var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(20))
                 .httpClient(recorded((method, path, body) -> path.startsWith("/v1/run")
@@ -308,7 +334,19 @@ class MonidGenericToolsTest {
 
         var tiered = MonidJson.parseObject(fixture("inspect-crawl4ai-maps-places.json")).get("price");
         assertEquals(new MonidPricing.Quote(0.00013, true), MonidPricing.quote(tiered, Map.of("query", "coffee"), Map.of()));
-        assertEquals(new MonidPricing.Quote(0.00073, true), MonidPricing.quote(tiered, Map.of("price", true), Map.of()));
+        // Billed live as $0.00086: the default and the price tier add up.
+        assertEquals(0.00086, MonidPricing.quote(tiered, Map.of("price", true), Map.of()).usd(), 1e-12);
+        var model = MonidJson.parseObject("{\"type\":\"TIERED\",\"amount\":{\"value\":0.1},\"tiers\":["
+                + "{\"when\":{\"model\":\"h3\"},\"role\":\"primary\",\"price\":{\"type\":\"PER_CALL\",\"amount\":{\"value\":0.1}}},"
+                + "{\"when\":{\"model\":\"h35\"},\"role\":\"primary\",\"price\":{\"type\":\"PER_CALL\",\"amount\":{\"value\":0.3}}},"
+                + "{\"when\":{\"texture\":true},\"price\":{\"type\":\"PER_CALL\",\"amount\":{\"value\":0.1}}}]}");
+        assertEquals(new MonidPricing.Quote(0.4, true), MonidPricing.quote(model, Map.of("model", "h35", "texture", true), Map.of()));
+        assertEquals(new MonidPricing.Quote(0.1, true), MonidPricing.quote(model, Map.of(), Map.of("model", "h3")));
+        assertEquals(new MonidPricing.Quote(0.1, false), MonidPricing.quote(model, Map.of(), Map.of()));
+        var metered = MonidJson.parseObject("{\"type\":\"TIERED\",\"amount\":{\"value\":0.03},\"tiers\":["
+                + "{\"label\":\"Output images\",\"selector\":{\"key\":\"usage.output_image_count\",\"in\":\"output\"},"
+                + "\"role\":\"primary\",\"price\":{\"type\":\"PER_UNIT\",\"amount\":{\"value\":0.03}}}]}");
+        assertNull(MonidPricing.quote(metered, Map.of(), Map.of()).usd());
         assertEquals("From $0.00013 per call", MonidPricing.label(tiered));
 
         var matrix = MonidJson.parseObject("{\"type\":\"PER_UNIT_MATRIX\",\"amount\":{\"value\":0.00085},\"variants\":["
@@ -325,7 +363,7 @@ class MonidGenericToolsTest {
     void quoteWalletAndErrors() {
         var monid = provider((m, p, b) -> null).build();
         var quote = monid.quote("crawl4ai", "/google/maps-places", Map.of("query", "coffee", "price", true)).join();
-        assertEquals(0.00073, (Double) quote.get("usd"), 1e-12);
+        assertEquals(0.00086, (Double) quote.get("usd"), 1e-12);
         assertEquals(true, quote.get("exact"));
         assertEquals(true, quote.get("allowed"));
 
