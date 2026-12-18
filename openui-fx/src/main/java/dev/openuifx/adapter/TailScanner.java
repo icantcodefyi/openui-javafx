@@ -1,6 +1,8 @@
 package dev.openuifx.adapter;
 
 import com.openui.lang.Library;
+
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -685,11 +687,11 @@ final class TailScanner {
         continuable = false;
         if (statements == statementAt.length) {
             int size = statements * 2;
-            statementAt = java.util.Arrays.copyOf(statementAt, size);
-            statementName = java.util.Arrays.copyOf(statementName, size);
-            statementValue = java.util.Arrays.copyOf(statementValue, size);
-            statementEnd = java.util.Arrays.copyOf(statementEnd, size);
-            statementState = java.util.Arrays.copyOf(statementState, size);
+            statementAt = Arrays.copyOf(statementAt, size);
+            statementName = Arrays.copyOf(statementName, size);
+            statementValue = Arrays.copyOf(statementValue, size);
+            statementEnd = Arrays.copyOf(statementEnd, size);
+            statementState = Arrays.copyOf(statementState, size);
         }
         statementAt[statements] = dollar ? nameAt - 1 : nameAt;
         statementName[statements] = nameEnd;
@@ -811,32 +813,29 @@ final class TailScanner {
     private void push(char open, int at, int callee, int hold, boolean strictHold) {
         if (++depth == opens.length) {
             int size = opens.length * 2;
-            opens = java.util.Arrays.copyOf(opens, size);
-            kinds = java.util.Arrays.copyOf(kinds, size);
-            starts = java.util.Arrays.copyOf(starts, size);
-            callees = java.util.Arrays.copyOf(callees, size);
-            args = java.util.Arrays.copyOf(args, size);
-            brackets = java.util.Arrays.copyOf(brackets, size);
-            holds = java.util.Arrays.copyOf(holds, size);
-            strict = java.util.Arrays.copyOf(strict, size);
-            ops = java.util.Arrays.copyOf(ops, size);
-            ends = java.util.Arrays.copyOf(ends, size);
-            entries = java.util.Arrays.copyOf(entries, size);
-            keyed = java.util.Arrays.copyOf(keyed, size);
-            picked = java.util.Arrays.copyOf(picked, size);
+            opens = Arrays.copyOf(opens, size);
+            kinds = Arrays.copyOf(kinds, size);
+            starts = Arrays.copyOf(starts, size);
+            callees = Arrays.copyOf(callees, size);
+            args = Arrays.copyOf(args, size);
+            brackets = Arrays.copyOf(brackets, size);
+            holds = Arrays.copyOf(holds, size);
+            strict = Arrays.copyOf(strict, size);
+            ops = Arrays.copyOf(ops, size);
+            ends = Arrays.copyOf(ends, size);
+            entries = Arrays.copyOf(entries, size);
+            keyed = Arrays.copyOf(keyed, size);
+            picked = Arrays.copyOf(picked, size);
         }
+        open(depth, at + 1);
         opens[depth] = open;
-        kinds[depth] = EMPTY;
-        starts[depth] = at + 1;
         callees[depth] = callee;
         args[depth] = 0;
         brackets[depth] = at;
         holds[depth] = hold;
         strict[depth] = strictHold && hold >= 0;
-        ends[depth] = false;
         entries[depth] = at + 1;
         keyed[depth] = false;
-        picked[depth] = false;
     }
 
     private static char match(char close) {

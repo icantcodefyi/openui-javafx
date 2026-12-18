@@ -1,5 +1,7 @@
 package dev.openuifx.adapter;
 
+import java.util.Arrays;
+
 /**
  * The text the parser reads, made from the text as written, one appended chunk at a time.
  *
@@ -143,7 +145,7 @@ final class ParserText {
      */
     void finish() {
         if (exponentTail.isEmpty()) return;
-        for (int j = 0; j < exponentTail.length(); j++) emit(exponentTail.charAt(j));
+        emitAll(exponentTail);
         exponentTail.setLength(0);
         mark();
     }
@@ -177,8 +179,8 @@ final class ParserText {
         if (now == delta) return;
         delta = now;
         if (marks == markSource.length) {
-            markSource = java.util.Arrays.copyOf(markSource, marks * 2);
-            markText = java.util.Arrays.copyOf(markText, marks * 2);
+            markSource = Arrays.copyOf(markSource, marks * 2);
+            markText = Arrays.copyOf(markText, marks * 2);
         }
         markSource[marks] = source.length();
         markText[marks++] = consumed;
@@ -196,17 +198,14 @@ final class ParserText {
         }
         if (afterColon(c)) return;
         if (!exponentTail.isEmpty()) {
-            if (isDigit(c)) {
-                for (int j = 0; j < exponentTail.length(); j++) emit(exponentTail.charAt(j));
-                exponentRead = true;
-            } else if ((c == '+' || c == '-') && exponentTail.length() == 1) {
+            if ((c == '+' || c == '-') && exponentTail.length() == 1) {
                 exponentTail.append(c);
                 return;
-            } else {
-                // Not an exponent after all: the parser reads the marker as written.
-                for (int j = 0; j < exponentTail.length(); j++) emit(exponentTail.charAt(j));
-                exponentRead = true;
             }
+            // A digit completes the exponent. Anything else means it was none, and the parser
+            // reads the marker as written. Either way the marker is written as it came.
+            emitAll(exponentTail);
+            exponentRead = true;
             exponentTail.setLength(0);
         }
         if (!scanner.number()) exponentRead = false;
@@ -270,8 +269,7 @@ final class ParserText {
     }
 
     private void release(boolean asWritten) {
-        var tail = asWritten ? breakTail : breakSpaces;
-        for (int j = 0; j < tail.length(); j++) emit(tail.charAt(j));
+        emitAll(asWritten ? breakTail : breakSpaces);
         breakTail.setLength(0);
         breakSpaces.setLength(0);
         tailComment = false;
@@ -369,7 +367,7 @@ final class ParserText {
                 case '\f' -> "\\f";
                 default -> String.format("\\u%04x", (int) c);
             };
-            for (int j = 0; j < escaped.length(); j++) emit(escaped.charAt(j));
+            emitAll(escaped);
         } else {
             rawWritten = true;
             emit(c);
@@ -390,11 +388,13 @@ final class ParserText {
         inString = now;
     }
 
+    private void emitAll(CharSequence chars) {
+        for (int j = 0; j < chars.length(); j++) emit(chars.charAt(j));
+    }
+
     private static boolean whitespace(char c) {
         return c == '\n' || c == '\r' || c == '\t' || c == '\u000b' || c == '\f';
     }
 
-    private static boolean isDigit(char c) { return c >= '0' && c <= '9'; }
-
-    private static boolean isHex(char c) { return isDigit(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'; }
+    private static boolean isHex(char c) { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'; }
 }
