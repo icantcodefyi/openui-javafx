@@ -51,7 +51,7 @@ Four tools reach the whole Monid catalogue.
 | `monid_run` | `provider`, `endpoint`, `input` | `{status, runId, count, rows, item, output, cost, costUsd, receipt}` |
 | `monid_wallet` | none | `{balance, held, available, currency, text}` |
 
-`monid_discover` leaves out endpoints whose cheapest call is above the per-call cap, and endpoints Monid marks as down or not read-only. `hidden` counts them. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
+`monid_discover` leaves out endpoints whose cheapest call is above the per-call cap, endpoints Monid marks as down, and endpoints that may change something (see [Read-only runs](#read-only-runs)). `hidden` counts them. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
 
 `monid_run` takes the endpoint's body as `input`, or a map with `body`, `queryParams` and `pathParams`. Whole numbers are sent as JSON integers. When the output holds a list, each item becomes a flat row: `author: {name}` becomes `author_name`, a list of plain values becomes comma-separated text, and anything deeper becomes JSON text. An output that is a single object comes back as `item`.
 
@@ -108,7 +108,7 @@ The same calls are plain Java methods that return a `CompletableFuture`: `discov
 Before a run, the provider reads the endpoint's price from `/v1/inspect`. Inspections are free and kept until `clearCache()`. It works out the most one call can cost for this input:
 
 - `PER_CALL` is the amount. The figure is exact.
-- `PER_RESULT` is the amount times the count the input asks for, from `limit`, `maxResults`, `maxItems` or a similar field, or from the schema's default for it, plus any `flatFee`. The figure is an estimate. With no count anywhere, the price is open-ended.
+- `PER_RESULT` is the amount times the count the input asks for, from `limit`, `maxResults`, `maxItems` or a similar field in the body or the query parameters, or from the schema's default for it, plus any `flatFee`. The figure is an estimate. With no count anywhere, the price is open-ended.
 - `TIERED` uses the tier whose condition the input meets, such as `price: true`, or the default tier. The figure is exact.
 - `PER_UNIT_MATRIX` uses the variant the input selects, such as a `route`. When the input selects none, it takes the dearest variant and calls the figure an estimate.
 
@@ -130,6 +130,17 @@ monid.addReceiptListener(receipt -> log.append(receipt + "\n"));
 When Monid answers a run with `202`, the provider polls `GET /v1/runs/:runId` until the run completes or fails. Monid has no endpoint to stop a run. Cancelling the future, or reaching `runTimeout`, stops polling and keeps the run id. Calling the same run again resumes polling that run id instead of starting a second paid run. Two identical calls made at once share one run.
 
 Each finished run produces a `MonidReceipt`: provider, endpoint, status, the billed cost, the estimate from the price check, time, run id, and whether it came from the cache. The billed cost comes from Monid's record, `billing.actualCost`, then `billing.reportedCost`, then `cost`. A cached result has its own receipt with a cost of zero. Listeners run on the JavaFX application thread when the toolkit is running. The result carries the receipt as `receipt`, so a program can bind `places.cost` or `places.receipt.runId`. `spentUsd()` and `receipts()` give the session totals.
+
+## Read-only runs
+
+By default the provider runs only endpoints that read. Monid's inspect replies carry no read-only flag today, so the provider reads every sign there is:
+
+- a `readOnly: false` or `sideEffects` field, if Monid adds one;
+- a `DELETE`, `PUT` or `PATCH` method;
+- a category or tag such as `payments` or `send`;
+- a verb such as `send`, `create`, `delete`, `purchase` or `upload` in the endpoint path, so `agentmail /send-messages` and `lob /letters/send` are refused.
+
+A refused run fails with code `SIDE_EFFECTS`, and nothing is sent. `monid_inspect` returns `readOnly`, and discover leaves those endpoints out. To allow them, build the provider with `allowSideEffects(true)`.
 
 ## Native panel
 
@@ -173,7 +184,7 @@ Unknown tool names return `null` per the `ToolProvider` contract, so you can com
 
 The key comes from `MONID_API_KEY` through `fromEnv()`, or from the builder. It is sent only in the `Authorization` header. It never appears in `toString()`, logs or error messages.
 
-Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
+Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `SIDE_EFFECTS` (an endpoint that may change something), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
 
 ## Replay without a key
 
@@ -208,6 +219,22 @@ OPENAI_MODEL="gpt-4o-mini" \
 ```
 
 **Monid tools** then calls the live API. In **Live** (`⌘3` / `Ctrl+3`), a `[ MONID ]` tag shows in the toolbar, every streamed view gets the provider, and the prompt snippet goes into the system prompt. Each run a view makes adds a receipt line to the session log. Ask for *"Coffee places in Melbourne with ratings and a chart of review counts"*, or *"Find an endpoint for Google Maps reviews and show its price"*.
+
+## Live mode: the model calls the tools
+
+In Live mode the model does not have to know an endpoint in advance. The chat request carries `monid_discover`, `monid_inspect` and `monid_run` as OpenAI-compatible function tools. The model can search the catalogue, read an endpoint's fields and price, and run it once with a small `limit` to see the real field names. Then it writes the program and binds the same call with `Query("monid_run", ...)`. That second run comes from the cache and costs nothing.
+
+Each call runs off the JavaFX thread through the same provider, so a model's run passes the same price check, budget and read-only check, and leaves a receipt. The model gets compact JSON back: at most five rows, long text cut, no raw output. Each call adds a line to the session log above the output:
+
+```text
+TOOL  /  discover “coffee near sydney” · 5 endpoints · 3 hidden
+TOOL  /  inspect crawl4ai /google/maps-places · $0.00013 exact
+TOOL  /  run crawl4ai /google/maps-places · 5 rows · billed $0.00013
+```
+
+Several calls in one reply run at once. After four rounds of calls the model is asked to answer. Only the answer's text reaches the view. Without a Monid key, Live mode sends no tools. When an endpoint answers `400` and names tools, the request is sent once more without them.
+
+The tools work in any app. `MonidChatTools.toolsJson()` is the `tools` array, and `new MonidChatTools(monid).call(name, argumentsJson)` runs one call and gives its result for the `tool` message and its log line. The Playground's loop is `OpenAICompatibleSseClient.streamCompletion` with a `Tools` argument.
 
 ## Running tests
 

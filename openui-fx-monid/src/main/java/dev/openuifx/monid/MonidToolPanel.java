@@ -203,9 +203,11 @@ public class MonidToolPanel extends VBox {
 
     private void refreshPrice() {
         if (form == null || inspection == null) return;
-        var quote = MonidPricing.quote(inspection.get("rawPrice"), form.body(), MonidGeneric.defaults(inspection));
+        var quote = MonidPricing.quote(inspection.get("rawPrice"), MonidGeneric.priced(form.input()), MonidGeneric.defaults(inspection));
         String verdict;
-        if (quote.usd() == null) verdict = "open-ended, will be refused";
+        String effect = MonidGeneric.text(inspection.get("sideEffect"));
+        if (!effect.isEmpty() && !monid.allowsSideEffects()) verdict = "refused, it may change data (" + effect + ")";
+        else if (quote.usd() == null) verdict = "open-ended, will be refused";
         else if (quote.usd() > monid.maxCost()) verdict = "over the " + MonidPricing.money(monid.maxCost()) + " cap";
         else if (monid.spentUsd() + quote.usd() > monid.sessionBudget()) verdict = "past the session budget";
         else verdict = null;

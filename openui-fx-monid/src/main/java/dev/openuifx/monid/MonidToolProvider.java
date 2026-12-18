@@ -41,7 +41,8 @@ import java.util.function.Consumer;
  *
  * <p>Before a paid run the provider reads the endpoint's price and refuses the call when one call
  * could cost more than {@code maxCost}, when the price is open-ended, or when the run would take
- * the session past its budget. A run Monid answers with {@code 202} is polled until it finishes.
+ * the session past its budget. It refuses endpoints that may send, write, buy or delete unless
+ * the builder allows side effects. A run Monid answers with {@code 202} is polled until it finishes.
  * Every run produces a {@link MonidReceipt} with the cost from Monid's own billing record.
  *
  * <p>API keys are supplied via {@code MONID_API_KEY} ({@link #fromEnv()}) or constructor
@@ -102,6 +103,7 @@ public final class MonidToolProvider implements ToolProvider {
     private final Duration pollInterval;
     private final int maxPolls;
     private final int maxCacheEntries;
+    private final boolean allowSideEffects;
     private final HttpClient http;
     private final Clock clock;
     private final Executor receiptExecutor;
@@ -132,6 +134,7 @@ public final class MonidToolProvider implements ToolProvider {
         this.pollInterval = b.pollInterval;
         this.maxPolls = (int) Math.max(1, Math.min(Integer.MAX_VALUE, b.runTimeout.toMillis() / Math.max(1, b.pollInterval.toMillis())));
         this.maxCacheEntries = b.maxCacheEntries;
+        this.allowSideEffects = b.allowSideEffects;
         this.clock = b.clock;
         this.receiptExecutor = b.receiptExecutor != null ? b.receiptExecutor : MonidToolProvider::onFxThread;
         this.http = b.httpClient != null
@@ -179,8 +182,9 @@ public final class MonidToolProvider implements ToolProvider {
                 - `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.
                 - `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text.
                 - `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.
-                Runs cost real money. The provider refuses a run whose price is open-ended or above the per-call cap, and stops at the session budget; the Query then fails with a clear message. Ask for small result counts (a `limit` of 5 to 10).
-                When you know an endpoint, run it directly. When you do not, show `monid_discover` results in a Table so the user can see the options and prices, and run the cheapest fitting one.
+                Runs cost real money. The provider refuses a run whose price is open-ended or above the per-call cap, and stops at the session budget; the Query then fails with a clear message. Ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.
+                If you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query("monid_run", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: ""}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.
+                Without those functions: when you know an endpoint, run it directly. When you do not, show `monid_discover` results in a Table so the user can see the options and prices, and run the cheapest fitting one.
                 Known endpoints that work well:
                 - `crawl4ai` `/google/maps-places` `{query: "coffee", location: "Sydney NSW", limit: 8}` -> rows with name, rating, review_count, address, category, place_id. $0.00013 per call.
                 - `crawl4ai` `/google/maps-reviews` `{place: "<place_id or Maps link>", limit: 5}` -> rows with rating, text, date, author_name, likes. $0.00014 per call.
@@ -250,6 +254,11 @@ public final class MonidToolProvider implements ToolProvider {
         return sessionBudget;
     }
 
+    /** Whether runs may reach endpoints that send, write, buy or delete. False unless the builder said so. */
+    public boolean allowsSideEffects() {
+        return allowSideEffects;
+    }
+
     /** What runs have cost so far, in USD, from Monid's billing records. */
     public synchronized double spentUsd() {
         return spent;
@@ -309,7 +318,7 @@ public final class MonidToolProvider implements ToolProvider {
         body.put("query", Objects.requireNonNull(query, "query").strip());
         body.put("limit", Math.max(1, Math.min(20, limit)));
         return send("discover", post("/v1/discover", body))
-                .thenApply(r -> MonidGeneric.discover(checkJson("discover", r), query.strip(), maxCost));
+                .thenApply(r -> MonidGeneric.discover(checkJson("discover", r), query.strip(), maxCost, allowSideEffects));
     }
 
     /** An endpoint's input fields, price and documentation link. Free; kept until {@link #clearCache()}. */
@@ -344,7 +353,9 @@ public final class MonidToolProvider implements ToolProvider {
             if (quote.usd() != null) result.put("usd", quote.usd());
             result.put("exact", quote.exact());
             result.put("text", quote.label());
-            String refusal = refusal(provider + " " + endpoint, quote);
+            String label = provider + " " + endpoint;
+            String refusal = writeRefusal(label, inspection);
+            if (refusal == null) refusal = refusal(label, quote);
             result.put("allowed", refusal == null);
             result.put("reason", refusal == null ? "" : refusal);
             return Collections.unmodifiableMap(result);
@@ -380,6 +391,11 @@ public final class MonidToolProvider implements ToolProvider {
         result.whenComplete((v, e) -> running.remove(key, result));
         long started = System.nanoTime();
         inspect(provider, endpoint).thenAccept(inspection -> {
+            String unsafe = writeRefusal(label, inspection);
+            if (unsafe != null) {
+                result.completeExceptionally(new MonidException(0, "SIDE_EFFECTS", unsafe));
+                return;
+            }
             MonidPricing.Quote quote = quoteFor(inspection, runInput);
             String refusal;
             synchronized (this) {
@@ -482,7 +498,15 @@ public final class MonidToolProvider implements ToolProvider {
     }
 
     private MonidPricing.Quote quoteFor(Map<String, Object> inspection, Map<String, Object> runInput) {
-        return MonidPricing.quote(inspection.get("rawPrice"), MonidGeneric.map(runInput.get("body")), MonidGeneric.defaults(inspection));
+        return MonidPricing.quote(inspection.get("rawPrice"), MonidGeneric.priced(runInput), MonidGeneric.defaults(inspection));
+    }
+
+    /** Why a run of an endpoint that may change something is refused, or {@code null} when it only reads or side effects are allowed. */
+    private String writeRefusal(String label, Map<String, Object> inspection) {
+        String effect = MonidGeneric.text(inspection.get("sideEffect"));
+        if (allowSideEffects || effect.isEmpty()) return null;
+        return "Refused " + label + ": it may send, change, buy or delete something (" + effect
+                + "). This provider runs read-only endpoints unless it is built with allowSideEffects(true).";
     }
 
     /** Why a run at this price is refused, or {@code null} when it may go ahead. */
@@ -532,7 +556,9 @@ public final class MonidToolProvider implements ToolProvider {
         Map<String, Object> safe = input != null ? input : Map.of();
         Set<String> parts = Set.of("body", "queryParams", "pathParams");
         if (!safe.isEmpty() && parts.containsAll(safe.keySet()) && safe.values().stream().allMatch(v -> v instanceof Map<?, ?>)) {
-            return new LinkedHashMap<>(safe);
+            Map<String, Object> shaped = new LinkedHashMap<>();
+            safe.forEach((part, value) -> shaped.put(part, integral(MonidGeneric.map(value))));
+            return shaped;
         }
         Map<String, Object> shaped = new LinkedHashMap<>();
         shaped.put("body", integral(safe));
@@ -833,6 +859,7 @@ public final class MonidToolProvider implements ToolProvider {
         private HttpClient httpClient;
         private Clock clock = Clock.systemUTC();
         private Executor receiptExecutor;
+        private boolean allowSideEffects;
 
         private Builder(String apiKey) {
             if (apiKey == null || apiKey.isBlank()) {
@@ -925,6 +952,16 @@ public final class MonidToolProvider implements ToolProvider {
         /** Where receipt listeners run. By default the JavaFX application thread, or the caller's thread without a toolkit. */
         public Builder receiptExecutor(Executor receiptExecutor) {
             this.receiptExecutor = Objects.requireNonNull(receiptExecutor, "receiptExecutor");
+            return this;
+        }
+
+        /**
+         * Whether runs may reach endpoints that send, write, buy or delete, such as a mail or a
+         * payment endpoint. False by default: such runs are refused with {@code SIDE_EFFECTS}
+         * and discover leaves those endpoints out.
+         */
+        public Builder allowSideEffects(boolean allowSideEffects) {
+            this.allowSideEffects = allowSideEffects;
             return this;
         }
 
