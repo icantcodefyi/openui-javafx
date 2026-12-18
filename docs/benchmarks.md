@@ -14,7 +14,9 @@ The [earlier pipeline benchmark](#focused-fleet-comparison) also measured total 
 
 At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks.
 
-Updates stay local. In a 20-field form, a keystroke runs **4 component updates**, the path from the root to the field, and changes **1 property**, the field's text. A streamed chunk after the form skips all 40 field components. See [precise updates](streaming-report.md#precise-updates).
+Updates stay local. In a 20-field form, a keystroke runs **4 component updates**, the path from the root to the field, and changes **1 property**, the field's text. A streamed chunk after the form skips all 40 field components. See [precise updates](streaming-report.md#precise-updates). With 20 inputs bound to their own `$v1` to `$v20` and 20 readers, one edit reruns **1 of the 20 readers**, whether the user types or the host calls `setState`. The first edit after the readers are created is the exception, see [edit locality](#edit-locality).
+
+Streamed in 4-character chunks, the flight booking demo shows its first control with the 20th chunk, after **1.67 ms** of work on the FX thread, and a chunk takes **0.110 ms p50 and 0.303 ms p95** through layout. See [streaming latency](#streaming-latency).
 
 ### Reproduce the measurements
 
@@ -24,7 +26,50 @@ After the language rules pass in `50f5a21`, a [profile-guided pass](#profile-gui
 
 Run `./gradlew -q -Pmonocle :benchmarks:tokenToFrame --args="--table-chart 400 8"` to stream a 400-row literal into a Table and a BarChart, the case in [table and bar chart over one long literal](#table-and-bar-chart-over-one-long-literal), where ready p95 fell from 7.296 to 1.986 ms.
 
+Run `./gradlew -q :benchmarks:latency` for [edit locality](#edit-locality) timings and [streaming latency](#streaming-latency) per demo.
+
 `./gradlew :benchmarks:run` measures parsing, evaluation and reconciliation per chunk. The earlier [streaming report](streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push.
+
+## Edit locality
+
+[EditLocalityTest](../examples/src/test/java/dev/openuifx/examples/EditLocalityTest.java) renders a form of 20 inputs, `Input("f7", …, $v7)` and so on, and 20 readers, `r7 = TextContent("Field 7: " + $v7)` and so on, in a second `Stack`. After the first full render it changes one variable, by typing into its field and by `view.setState(Map.of("$v13", …))`. It wraps every renderer to count the components the reconciler creates and updates, records which readers it updates, and listens to each reader's text.
+
+| Change | Created | Component updates | Readers updated | Readers whose text changed |
+| --- | ---: | --- | ---: | ---: |
+| First keystroke in field 7 | 0 | 25: 2 `Stack`, `Form`, `FormControl`, `Input`, 20 `TextContent` | 20 | 1 |
+| Second keystroke in field 7 | 0 | 6: 2 `Stack`, `Form`, `FormControl`, `Input`, 1 `TextContent` | 1 | 1 |
+| Then a keystroke in field 15 | 0 | 6, the same path to field 15 and reader 15 | 1 | 1 |
+| First host `setState` of `$v13` | 0 | 25, as the first keystroke | 20 | 1 |
+| Second host `setState` of `$v13` | 0 | 6 | 1 | 1 |
+
+From the second change on, a change reruns the path to the field, the path to its reader and nothing else. The other 19 readers and 19 fields are skipped. The test asserts this exactly.
+
+The first change after the readers are created reruns all 20 `TextContent` updates. Nineteen of them change nothing on screen. The cause is in `TextContent`, not in the reconciler's dependency tracking. Its `create` first renders an empty placeholder through `MarkdownBuilder`, which asks the render context `isTruncated("")`. The reconciler skips a node only when every question it asked can be answered again from its props, and `""` is not one of the reader's prop strings. So the node is marked for one more visit, which happens on the next frame. That visit asks only about the reader's real text, and from then on the reader is skipped. The fix belongs in the component: build the box without asking about the placeholder. The same extra visit is why [PreciseUpdateTest](../openui-fx-components/src/test/java/dev/openuifx/components/forms/PreciseUpdateTest.java) measures a later edit.
+
+`./gradlew -q :benchmarks:latency` also times these edits, with 2,000 warmup and 2,000 measured changes that cycle through the fields. This is the median of three runs:
+
+| Change, through flush, CSS and layout | p50 (ms) | p95 (ms) |
+| --- | ---: | ---: |
+| Keystroke into one of 20 fields | 0.329 | 0.411 |
+| Host `setState` of one of 20 variables | 0.331 | 0.425 |
+
+## Streaming latency
+
+`./gradlew -q :benchmarks:latency` streams each demo into a fresh, unshown 960 × 1800 view in 4-character chunks, about one token each, with Monocle and software rendering. It pushes each chunk as soon as the last one has gone through flush, CSS and layout, so the times are the renderer's own work and leave out the model's pace. "First control" is the end of the first frame with a visible JavaFX control inside the scene, a label included. "First focusable" is the first frame with a visible, enabled control that takes focus, such as a tab or a field. The cold time is the first stream of that demo in the JVM. The warm time is the median of 30 streams after 30 warmup streams. The chunk percentiles pool every push and the final `finish()` of the 30 measured streams.
+
+These are the medians of three runs on an Apple M4 Pro with macOS 27.3, OpenJDK 17.0.19 and JavaFX 21.0.6.
+
+| Demo | Chunks | First control: chunk, cold / warm (ms) | First focusable: chunk, cold / warm (ms) | Chunk p50 (ms) | Chunk p95 (ms) |
+| --- | ---: | --- | --- | ---: | ---: |
+| 01 Ops dashboard | 417 | 27, 97.93 / 1.02 | 174, 353.39 / 21.74 | 0.139 | 0.499 |
+| 02 Flight booking | 390 | 20, 1.92 / 1.67 | 57, 5.27 / 3.60 | 0.110 | 0.303 |
+| 03 Trip itinerary | 413 | 22, 1.66 / 1.60 | 55, 3.72 / 3.40 | 0.110 | 0.331 |
+| 04 Analytics report | 350 | 22, 1.69 / 1.49 | 149, 22.04 / 17.88 | 0.144 | 0.480 |
+| 05 Settings panel | 406 | 23, 1.91 / 1.61 | 60, 3.80 / 3.47 | 0.133 | 0.327 |
+| 06 Product catalog | 376 | 26, 1.77 / 1.68 | 59, 3.58 / 3.48 | 0.136 | 0.561 |
+| 07 Monid live data | 456 | 95, 4.11 / 1.77 | 220, 24.30 / 12.20 | 0.075 | 0.303 |
+
+The ops dashboard runs first, so its cold times include loading the JavaFX and component classes for the whole JVM. In a real stream the wait for the first control is the model's: at 40 tokens a second, the flight booking demo's 20th chunk arrives after about half a second, and the renderer adds under 2 ms to that. The slowest single chunk in any run was 1,504 ms, once, in the Monid demo. The benchmark does not record why, and that run is the one with the 2.973 ms p95 the median sets aside. Every other demo and run stayed under 46 ms.
 
 ## Profile-guided pass on `3678700`
 

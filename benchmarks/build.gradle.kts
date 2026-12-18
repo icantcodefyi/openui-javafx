@@ -85,3 +85,12 @@ tasks.register<JavaExec>("memoryPerView") {
     javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
     maxHeapSize = "2g"
 }
+
+tasks.register<JavaExec>("latency") {
+    group = "benchmark"
+    description = "Time to first control and per-chunk latency for each demo, and edit latency in a 20-field form"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.openuifx.benchmarks.LatencyBenchmark")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    maxHeapSize = "2g"
+}

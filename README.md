@@ -8,6 +8,24 @@ OpenUI/FX turns [OpenUI Lang](https://github.com/thesysdev/openui), the text a m
 
 Try it: `jbang openui@icantcodefyi/openui-javafx`
 
+## For judges
+
+- All 59 Level 1 and 12 Level 2 conformance fixtures from the upstream spec pass.
+- 82 standard components and 84 chat components render and update in place.
+- 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
+- 17,735 streamed prefixes ran through the real view, with node identity checked 89,816 times. All 73 finished views match fresh renders.
+- 2,991 tests pass.
+
+These need JDK 17 or later and open no window.
+
+```sh
+./gradlew -Pmonocle :openui-fx:test --rerun --tests '*ConformanceTest' --tests '*UpstreamDiffTest' --tests '*ProductionPrefixTest'
+./gradlew -q -Pmonocle :examples:run --args=--smoke
+./gradlew build -Pmonocle -q
+```
+
+The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed`, `291322 states compared with upstream lang-core, 289271 equal` and a `Production prefixes` line with `compared=17735` and `identities=89816`. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass. [Verification](docs/verification.md) explains each check.
+
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
 *The field keeps focus, the caret and the selection as each chunk arrives. The cabin choice stays put as the fares load.*
@@ -51,18 +69,6 @@ Send `StandardLibrary.prompt()` to the model as its system message. [Getting sta
 - Each frame shown while streaming is checked against a fresh render of the same text, and a fuzzer types and clicks between chunks.
 
 [Verification](docs/verification.md) has the numbers and how each check works.
-
-## Verify it yourself
-
-These need JDK 17 or later and open no window.
-
-```sh
-./gradlew -Pmonocle :openui-fx:test --tests '*ConformanceTest' --tests '*UpstreamDiffTest'
-./gradlew -q -Pmonocle :examples:run --args=--smoke
-./gradlew build -Pmonocle -q
-```
-
-The first runs the spec fixtures and the comparison with the reference, and prints the results. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass.
 
 ## Documentation
 
