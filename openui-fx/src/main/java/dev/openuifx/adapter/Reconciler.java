@@ -1,15 +1,15 @@
 package dev.openuifx.adapter;
 
-import dev.openuifx.api.*;
 import com.openui.lang.OpenUIValue;
+import dev.openuifx.api.*;
 import javafx.event.Event;
 import javafx.scene.Node;
-import javafx.scene.control.TextInputControl;
-import java.util.function.UnaryOperator;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextInputControl;
 
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /** A frame visits every mounted child. Dropping the old map releases unvisited nodes. */
 final class Reconciler {
@@ -141,10 +141,9 @@ final class Reconciler {
         if (value instanceof UINode ui) {
             out.add(ui);
             for (String name : ui.props().names()) collect(ui.props().raw(name), out);
-        } else if (value instanceof List<?> list) {
-            for (Object item : list) if (item instanceof UINode || item instanceof List<?> || item instanceof Map<?, ?>) collect(item, out);
-        } else if (value instanceof Map<?, ?> map) {
-            for (Object item : map.values()) if (item instanceof UINode || item instanceof List<?> || item instanceof Map<?, ?>) collect(item, out);
+        } else if (value instanceof List<?> || value instanceof Map<?, ?>) {
+            Collection<?> items = value instanceof Map<?, ?> map ? map.values() : (List<?>) value;
+            for (Object item : items) if (item instanceof UINode || item instanceof List<?> || item instanceof Map<?, ?>) collect(item, out);
         }
     }
 
@@ -529,12 +528,12 @@ final class Reconciler {
         public void dispatch(ActionRef action) {
             String label = current.props().string("label");
             if (label == null) label = current.props().string("name");
-            session.dispatch(action, label, fields, current.props(), safety());
+            session.dispatch(action, label, fields, current.props(), safety(), null);
         }
         public void dispatch(ActionRef action, String label, Map<String, Object> item) {
             session.dispatch(action, label, fields, current.props(), safety(), item);
         }
-        public void sendMessage(String text) { session.dispatch(null, text, fields, null, safety()); }
+        public void sendMessage(String text) { session.dispatch(null, text, fields, null, safety(), null); }
         public void openUrl(String url) { session.openUrl(url, fields, safety()); }
         public boolean allowsUrl(String url) { dynamic = true; return session.isAllowedUrl(url); }
         public Object read(Binding binding) {

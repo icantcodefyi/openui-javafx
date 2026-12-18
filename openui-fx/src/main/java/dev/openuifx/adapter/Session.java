@@ -401,8 +401,6 @@ public final class Session {
         }
     }
 
-    void userEdit() { edited = true; }
-
     void markEdit() {
         // Components also populate absent field defaults during reconciliation.
         if (!rendering) edited = true;
@@ -423,15 +421,8 @@ public final class Session {
     /**
      * Run a component's action, or send {@code label} when it has none.
      * {@code props} are the component's current props, or null for a plain message, and
-     * {@code safety} the verdicts of the frame they come from.
-     */
-    void dispatch(ActionRef action, String label, Fields fields, Props props, Safety safety) {
-        dispatch(action, label, fields, props, safety, null);
-    }
-
-    /**
-     * As {@link #dispatch(ActionRef, String, Fields, Props, Safety)}, for a card block's item:
-     * {@code item} is that item's context, or null, and is judged by the same safety checks.
+     * {@code safety} the verdicts of the frame they come from. {@code item} is a card block's
+     * item context, or null, and is judged by the same safety checks.
      */
     void dispatch(ActionRef action, String label, Fields fields, Props props, Safety safety,
                   Map<String, Object> item) {
