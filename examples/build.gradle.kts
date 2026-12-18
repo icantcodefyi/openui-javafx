@@ -20,6 +20,9 @@ tasks.test {
     inputs.files(fileTree(rootProject.file("docs")) { include("*.md") })
     inputs.file(rootProject.file("README.md")).withPropertyName("readme")
     inputs.dir(rootProject.file("examples-hello")).withPropertyName("helloProject")
+    // JBangDemoTest checks the script against the demos and the release the README names.
+    inputs.dir(rootProject.file("jbang")).withPropertyName("jbangScript")
+    inputs.file(rootProject.file("jbang-catalog.json")).withPropertyName("jbangCatalog")
 }
 application { mainClass.set("dev.openuifx.examples.Playground") }
 

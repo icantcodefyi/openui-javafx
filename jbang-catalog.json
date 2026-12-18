@@ -1,0 +1,29 @@
+{
+  "aliases": {
+    "openui": {
+      "script-ref": "jbang/OpenUIDemo.java",
+      "description": "Stream a flight booking form into native JavaFX controls with OpenUI/FX"
+    },
+    "openui-smoke": {
+      "script-ref": "jbang/OpenUIDemo.java",
+      "description": "Stream the same demo headless through Monocle, check the form and print OK",
+      "arguments": ["--smoke"],
+      "dependencies": ["org.testfx:openjfx-monocle:17.0.10"],
+      "runtime-options": [
+        "--add-exports=javafx.graphics/com.sun.glass.events=ALL-UNNAMED",
+        "--add-exports=javafx.graphics/com.sun.glass.ui=ALL-UNNAMED",
+        "--add-exports=javafx.graphics/com.sun.glass.ui.delegate=ALL-UNNAMED",
+        "--add-exports=javafx.graphics/com.sun.glass.utils=ALL-UNNAMED",
+        "--add-exports=javafx.graphics/com.sun.javafx.tk=ALL-UNNAMED",
+        "--add-exports=javafx.graphics/com.sun.javafx.util=ALL-UNNAMED",
+        "--add-exports=javafx.base/com.sun.javafx.logging=ALL-UNNAMED"
+      ],
+      "properties": {
+        "glass.platform": "Monocle",
+        "monocle.platform": "Headless",
+        "prism.order": "sw",
+        "java.awt.headless": "true"
+      }
+    }
+  }
+}

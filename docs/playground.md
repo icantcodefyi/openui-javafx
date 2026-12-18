@@ -1,6 +1,15 @@
 # Playground
 
-The Playground is a desktop app for trying OpenUI/FX. Download the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS (Apple silicon), Windows x64 or Linux x64.
+The Playground is a desktop app for trying OpenUI/FX. There are two ways to run it without building:
+
+- **Download the Playground** from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS (Apple silicon), Windows x64 or Linux x64.
+- **Stream one demo with [JBang](https://www.jbang.dev/download/)**. You don't need to clone or build anything:
+
+  ```sh
+  jbang openui@icantcodefyi/openui-javafx
+  ```
+
+  JBang fetches the v0.4.12 renderer from JitPack and the JavaFX build for your platform. Then it streams the flight booking form at about 35 tokens a second, and you can type into the form while it streams. Add `--dark` for the Graphite theme. To check it without a window, run `jbang openui-smoke@icantcodefyi/openui-javafx`. That command streams the same program through Monocle and prints `OK`. The [script](../jbang/OpenUIDemo.java) needs Java 17 or later, and JBang downloads one if none is installed.
 
 ## Run from source
 
