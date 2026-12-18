@@ -73,7 +73,8 @@ public final class ContextCardItemComponent implements FxComponent {
         if (!body.isEmpty()) {
             VBox md = (VBox) tile.getProperties().get("openui.ctx.md");
             if (md == null) {
-                md = MarkdownBuilder.create(body, ctx);
+                // react-ui's InlineMarkdownRenderer parses the body with remark-gfm.
+                md = MarkdownBuilder.create(body, ctx, true);
                 tile.getProperties().put("openui.ctx.md", md);
             } else {
                 MarkdownBuilder.update(md, body, ctx);

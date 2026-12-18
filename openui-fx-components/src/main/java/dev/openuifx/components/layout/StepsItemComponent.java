@@ -26,7 +26,8 @@ public final class StepsItemComponent implements FxComponent {
         Label t = new Label(title);
         t.getStyleClass().add("openui-step-title");
         AccessibilitySupport.markHeading(t, title, 0);
-        VBox d = MarkdownBuilder.create(ComponentSupport.str(node.props(), "details"), ctx);
+        // react-ui renders details with its MarkDownRenderer, without remark-gfm.
+        VBox d = MarkdownBuilder.create(ComponentSupport.str(node.props(), "details"), ctx, false);
         box.getChildren().setAll(t, d);
         return true;
     }

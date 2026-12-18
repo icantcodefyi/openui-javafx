@@ -193,8 +193,8 @@ public final class ContentComponents {
     public static final class TextContentComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = MarkdownBuilder.create("", ctx);
-            // react-ui renders TextContent with remark-breaks: a single newline breaks the line.
+            // react-ui renders TextContent with remark-gfm and remark-breaks: a single newline breaks the line.
+            VBox box = MarkdownBuilder.create("", ctx, true);
             MarkdownBuilder.setLineBreaks(box, true);
             box.getStyleClass().add("openui-text-content");
             update(box, node, ctx);
@@ -230,7 +230,8 @@ public final class ContentComponents {
     public static final class MarkDownRendererComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = MarkdownBuilder.create(ComponentSupport.str(node.props(), "textMarkdown", ""), ctx);
+            // react-ui's MarkDownRenderer parses CommonMark without remark-gfm.
+            VBox box = MarkdownBuilder.create(ComponentSupport.str(node.props(), "textMarkdown", ""), ctx, false);
             update(box, node, ctx);
             return box;
         }
@@ -273,7 +274,8 @@ public final class ContentComponents {
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
 
-            VBox desc = MarkdownBuilder.create("", ctx);
+            // react-ui renders the description with its MarkDownRenderer, without remark-gfm.
+            VBox desc = MarkdownBuilder.create("", ctx, false);
             desc.getStyleClass().add("openui-callout-desc");
 
             VBox body = new VBox(3, title, desc);
@@ -367,7 +369,8 @@ public final class ContentComponents {
             Label title = new Label();
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
-            VBox desc = MarkdownBuilder.create("", ctx);
+            // react-ui shows the description as plain text. CommonMark is the closer of the two parsers.
+            VBox desc = MarkdownBuilder.create("", ctx, false);
             box.getChildren().addAll(title, desc);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);

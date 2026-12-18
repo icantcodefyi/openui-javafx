@@ -82,7 +82,11 @@ final class ContentCases {
                     assertEquals(1, count(n, "openui-md-list"));
                     assertEquals(List.of("two"), boldRuns(n));
                 })
-                .is(q("| a | b |\n|---|---|\n| 1 | 2 |"), (n, r) -> assertEquals(1, count(n, "openui-md-table")));
+                // react-ui's MarkDownRenderer parses CommonMark without remark-gfm, so a pipe table stays text.
+                .is(q("| a | b |\n|---|---|\n| 1 | 2 |"), (n, r) -> {
+                    assertEquals(0, count(n, "openui-md-table"));
+                    textShows(n, "| a | b |");
+                });
         markdown.enums("variant", v -> (n, r) -> onlyVariant(n, "openui-markdown-", v, List.of("clear", "card", "sunk")));
         out.add(markdown);
 

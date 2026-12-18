@@ -129,7 +129,7 @@ class ImagePolicyAndWidthTest {
                       Tabs([TabItem("a", "First long heading", []), TabItem("b", "Second long heading", []),
                             TabItem("c", "Third long heading", []), TabItem("d", "Fourth long heading", [])]),
                       Table([Col("A", ["1"]), Col("B", ["2"]), Col("C", ["3"]), Col("D", ["4"]), Col("E", ["5"])]),
-                      MarkDownRenderer("| A | B | C | D | E |\\n|---|---|---|---|---|\\n|1|2|3|4|5|"),
+                      TextContent("| A | B | C | D | E |\\n|---|---|---|---|---|\\n|1|2|3|4|5|"),
                       ImageBlock("%s"), Image("alt", "%s")
                     ])
                     """.formatted(URL, URL));

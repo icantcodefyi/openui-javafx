@@ -72,7 +72,8 @@ public final class StepsComponent implements FxComponent {
                 titleLbl.getStyleClass().add("openui-step-title");
                 titleLbl.setWrapText(true);
 
-                mdBox = MarkdownBuilder.create("", ctx);
+                // react-ui renders details with its MarkDownRenderer, without remark-gfm.
+                mdBox = MarkdownBuilder.create("", ctx, false);
                 content = new VBox(4, titleLbl);
                 content.getStyleClass().add("openui-step-details");
                 HBox.setHgrow(content, Priority.ALWAYS);

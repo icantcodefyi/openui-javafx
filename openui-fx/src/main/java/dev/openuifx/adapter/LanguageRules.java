@@ -13,6 +13,9 @@ import java.util.*;
  * <ul>
  *   <li>§1.5: a builtin, library function or library action called without {@code @}, such as
  *       {@code Count([1, 2])}, loses its arguments. {@code Action} is the exception.</li>
+ *   <li>§2.1: {@code Query} or {@code Mutation} as a direct element of an array literal is in a value
+ *       position wherever the array is, so it reports {@code inline-reserved} and is left out. As an
+ *       object value it is in a computed expression and is null with no error.</li>
  *   <li>§2.3: an array leaves out a direct reference to a name that is not defined, and a direct
  *       reference that closes a cycle. Rendering starts at the entry (§2.2), so in a value
  *       statement the entry reaches, any reference to the entry closes one. The names stay in the
@@ -46,6 +49,10 @@ final class LanguageRules {
     private String cycleTarget;
     /** Whether a reference to the entry was left out of an array. */
     private boolean closedEntry;
+    /** The reserved calls left out of arrays in the statement being rewritten, in source order. */
+    private List<String> reserved = new ArrayList<>();
+    /** The reserved calls left out of arrays, by statement. */
+    private final Map<String, List<String>> reservedBy = new LinkedHashMap<>();
     private int variable;
 
     private LanguageRules(Map<String, Statement> definitions) { this.definitions = definitions; }
@@ -63,7 +70,7 @@ final class LanguageRules {
     static ParseResult apply(Memo memo, Library library, String source, ParseResult original, boolean streaming) {
         var names = bareNames(library);
         boolean bare = hasBareCall(source, names);
-        if (!bare && !source.contains("steps") && !source.contains("@Each")
+        if (!bare && !source.contains("steps") && !source.contains("@Each") && !hasReservedName(source)
                 && (!source.contains("[") || original.getMeta().getUnresolved().isEmpty())) return original;
         var closed = Statements.INSTANCE.autoClose(ParserPreprocess.INSTANCE.preprocess(source));
         var rows = memo.rows(closed.text);
@@ -102,11 +109,45 @@ final class LanguageRules {
             unresolved.add(entryId);
         }
         var corrected = new Meta(meta.getIncomplete(), unresolved, after.meta.getOrphaned(),
-                meta.getStatementCount(), after.meta.getErrors());
+                meta.getStatementCount(), withInlineReserved(after.meta.getErrors(), rules.reservedBy, after.meta.getOrphaned()));
         boolean cycle = closesCycle(after.meta, rewritten);
         return new ParseResult(library, () -> new com.openui.lang.Program(library,
                 cycle ? lowered(after.root) : after.root, cycle ? expression(after.rootExpression) : after.rootExpression,
                 corrected, after.stateDeclarations, after.queryStatements, after.mutationStatements));
+    }
+
+    private static boolean hasReservedName(String source) {
+        return source.contains("Query") || source.contains("Mutation");
+    }
+
+    /**
+     * The parser's errors with an {@code inline-reserved} error for each reserved call left out of an
+     * array, as the parser reports one in a value position. Orphans are never lowered, so they report
+     * nothing, like the parser. Each statement's errors follow those the parser reported for it; the
+     * errors of a statement the parser reported nothing for come before a trailing {@code no-root}.
+     */
+    private static List<OpenUIError> withInlineReserved(List<OpenUIError> errors, Map<String, List<String>> reservedBy,
+                                                        List<String> orphaned) {
+        if (reservedBy.isEmpty()) return errors;
+        var out = new ArrayList<>(errors);
+        reservedBy.forEach((id, names) -> {
+            if (orphaned.contains(id)) return;
+            int at = -1;
+            for (int i = 0; i < out.size(); i++) if (id.equals(out.get(i).getStatementId())) at = i + 1;
+            if (at < 0) {
+                at = out.size();
+                while (at > 0 && out.get(at - 1).getCode() == OpenUIErrorCode.NoRoot) at--;
+            }
+            for (String name : names) out.add(at++, inlineReserved(id, name));
+        });
+        return out;
+    }
+
+    /** The error Kotlin 1.3.0 reports for a reserved call in a value position. */
+    static OpenUIError inlineReserved(String statementId, String name) {
+        return new OpenUIError(OpenUIErrorSource.Parser, OpenUIErrorCode.InlineReserved,
+                name + "() must be declared as a top-level statement, not used inline as a value",
+                statementId, name, null, null, "Declare as a top-level statement: myVar = " + name + "(...)", null);
     }
 
     /** The entry of §2.2: {@code root}, else the first value statement that calls the library's root component. */
@@ -301,18 +342,22 @@ final class LanguageRules {
         if (entry.rewritten != null && Objects.equals(entry.cycleTarget, target) && entry.lookups(definitions)) {
             changed |= entry.changed;
             closedEntry |= entry.closedEntry;
+            if (!entry.reserved.isEmpty()) reservedBy.put(id, entry.reserved);
             return entry.rewritten;
         }
         boolean changedBefore = changed, closedBefore = closedEntry;
         int renamed = variable;
         changed = false;
         closedEntry = false;
+        reserved = new ArrayList<>();
         lookups.clear();
         var s = entry.statement;
         cycleTarget = target;
         var statement = new Statement(s.kind, id, visit(s.expr, Map.of()), s.tooDeep);
+        var left = reserved.isEmpty() ? List.<String>of() : List.copyOf(reserved);
+        if (!left.isEmpty()) reservedBy.put(id, left);
         // Renamed Each bindings are numbered across statements, so only rename-free rewrites are kept.
-        entry.remember(variable == renamed ? statement : null, target, changed, closedEntry, lookups, definitions);
+        entry.remember(variable == renamed ? statement : null, target, changed, closedEntry, left, lookups, definitions);
         changed |= changedBefore;
         closedEntry |= closedBefore;
         return statement;
@@ -451,6 +496,12 @@ final class LanguageRules {
                         && (!defined(ref.getName()) || ref.getName().equals(cycleTarget))) {
                     changed = true;
                     closedEntry |= ref.getName().equals(cycleTarget);
+                } else if (isReserved(item)) {
+                    // §2.1: a direct array element is a value position, even inside a computed expression,
+                    // so the call reports inline-reserved and evaluates to nothing. Kotlin 1.3.0 reports
+                    // it only when it lowers the array as a value, and otherwise keeps a null.
+                    changed = true;
+                    reserved.add(((AstNode.Comp) item).getName());
                 }
                 else items.add(visit(item, scope));
             }
@@ -467,7 +518,16 @@ final class LanguageRules {
                     return new AstNode.Value(data);
                 }
             }
-            return new AstNode.Obj(obj.getKeys().toArray(String[]::new), children(obj.getValues(), scope), false);
+            var values = children(obj.getValues(), scope);
+            for (int i = 0; i < values.length; i++) {
+                // §2.1: an object value is a computed expression, where a reserved call is null with no
+                // error. Kotlin 1.3.0 reports inline-reserved when it lowers the object as a value.
+                if (isReserved(values[i])) {
+                    values[i] = new AstNode.Null();
+                    changed = true;
+                }
+            }
+            return new AstNode.Obj(obj.getKeys().toArray(String[]::new), values, false);
         }
         if (node instanceof AstNode.Member m) return new AstNode.Member(visit(m.getObj(), scope), m.getField(), false);
         if (node instanceof AstNode.Index i) return new AstNode.Index(visit(i.getObj(), scope), visit(i.getIndex(), scope), false);
@@ -476,6 +536,10 @@ final class LanguageRules {
         if (node instanceof AstNode.BinOp b) return new AstNode.BinOp(b.getOp(), visit(b.getLeft(), scope), visit(b.getRight(), scope), false);
         if (node instanceof AstNode.Ternary t) return new AstNode.Ternary(visit(t.getCond(), scope), visit(t.getThen(), scope), visit(t.getOtherwise(), scope), false);
         return node;
+    }
+
+    private static boolean isReserved(AstNode node) {
+        return node instanceof AstNode.Comp call && Builtins.INSTANCE.isReservedCall(call.getName());
     }
 
     private AstNode[] children(List<AstNode> nodes, Map<String, String> scope) {
@@ -585,6 +649,7 @@ final class LanguageRules {
             private String cycleTarget;
             private boolean changed;
             private boolean closedEntry;
+            private List<String> reserved = List.of();
             private String[] looked;
             private boolean[] defined;
 
@@ -613,11 +678,12 @@ final class LanguageRules {
             }
 
             void remember(Statement rewritten, String cycleTarget, boolean changed, boolean closedEntry,
-                          List<String> lookups, Map<String, Statement> definitions) {
+                          List<String> reserved, List<String> lookups, Map<String, Statement> definitions) {
                 this.rewritten = rewritten;
                 this.cycleTarget = cycleTarget;
                 this.changed = changed;
                 this.closedEntry = closedEntry;
+                this.reserved = reserved;
                 looked = lookups.toArray(String[]::new);
                 defined = new boolean[looked.length];
                 for (int i = 0; i < looked.length; i++) defined[i] = definitions.containsKey(looked[i]);

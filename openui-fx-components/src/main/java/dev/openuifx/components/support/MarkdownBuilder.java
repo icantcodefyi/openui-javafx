@@ -36,8 +36,10 @@ import java.util.regex.Pattern;
 
 /**
  * Pure-JavaFX Markdown renderer (no WebView). Supports headings, paragraphs,
- * nested inline bold/italic/strikethrough/code/links/citations, nested bullet and
- * numbered lists, GFM pipe tables, blockquotes, horizontal rules, and fenced code blocks.
+ * nested inline bold/italic/code/links/autolinks/citations, nested bullet and
+ * numbered lists, blockquotes, horizontal rules, and fenced code blocks.
+ * With GFM on, the default, it also renders what {@code remark-gfm} adds: pipe tables,
+ * {@code ~~strikethrough~~}, task list items and bare URL, {@code www.} and email autolinks.
  * Hyperlinks route activation (mouse click, Space, Enter) through {@link RenderContext#openUrl}
  * subject to {@link RenderContext#allowsUrl}.
  */
@@ -50,6 +52,11 @@ public final class MarkdownBuilder {
     /** A GFM task list marker: {@code [ ]}, {@code [x]} or {@code [X]}, whitespace, then content. */
     private static final Pattern TASK_PATTERN = Pattern.compile("^\\[([ \\txX])][ \\t]+(?=\\S)");
     private static final Pattern TABLE_SEP_CELL = Pattern.compile("^:?-{3,}:?$");
+    /** A CommonMark autolink inside {@code <>}: an absolute URI or an email address. */
+    private static final Pattern ANGLE_AUTOLINK = Pattern.compile(
+            "<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^\\s<>\\x00-\\x20]*|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)>");
+    /** A GFM extended email autolink. */
+    private static final Pattern EMAIL_AUTOLINK = Pattern.compile("[A-Za-z0-9._+-]+@[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)+");
 
     private enum InlineStyle { BOLD, ITALIC, STRIKE }
 
@@ -60,8 +67,24 @@ public final class MarkdownBuilder {
     }
 
     public static VBox create(String markdown, RenderContext ctx) {
+        return create(markdown, ctx, true);
+    }
+
+    /**
+     * Makes a box that renders {@code markdown}, with or without the GitHub Flavored Markdown
+     * extensions. react-ui renders {@code TextContent} and inline Markdown with {@code remark-gfm},
+     * and {@code MarkDownRenderer}, {@code Callout} and {@code Steps} as plain CommonMark, where
+     * tables, {@code ~~strikethrough~~}, task list items and bare URLs stay text.
+     *
+     * @param markdown the source, or null for none
+     * @param ctx      the render context links open through, or null
+     * @param gfm      {@code true} for GitHub Flavored Markdown, {@code false} for CommonMark
+     * @return the box, which {@link #update} keeps current
+     */
+    public static VBox create(String markdown, RenderContext ctx, boolean gfm) {
         VBox box = new VBox(6);
         box.getStyleClass().add("openui-markdown");
+        state(box).gfm = gfm;
         update(box, markdown, ctx);
         return box;
     }
@@ -96,6 +119,24 @@ public final class MarkdownBuilder {
         state.update(container, source, state.context);
     }
 
+    /**
+     * Turns the GitHub Flavored Markdown extensions on or off, see {@link #create(String, RenderContext, boolean)}.
+     *
+     * @param container a box made by {@link #create}
+     * @param gfm       {@code true} for GitHub Flavored Markdown, {@code false} for CommonMark
+     */
+    public static void setGfm(VBox container, boolean gfm) {
+        MarkdownState state = state(container);
+        if (state.gfm == gfm) return;
+        state.gfm = gfm;
+        if (state.previous == null) return;
+        String source = state.previous;
+        state.previous = null;
+        container.getChildren().clear();
+        state.blocks.clear();
+        state.update(container, source, state.context);
+    }
+
     private static MarkdownState state(VBox container) {
         return (MarkdownState) container.getProperties().computeIfAbsent(PROP_STATE, k -> new MarkdownState());
     }
@@ -121,6 +162,7 @@ public final class MarkdownBuilder {
         RenderContext context;
         boolean blocked;
         boolean breaks;
+        boolean gfm = true;
 
         void update(VBox box, String markdown, RenderContext ctx) {
             context = ctx;
@@ -143,20 +185,20 @@ public final class MarkdownBuilder {
             List<Node> additions = new ArrayList<>();
             String[] lines = source.isBlank() ? new String[0] : source.substring(offset).split("\n", -1);
             for (int i = 0; i < lines.length; ) {
-                Kind kind = kindAt(lines, i);
-                int next = blockEnd(lines, i, kind);
+                Kind kind = kindAt(lines, i, gfm);
+                int next = blockEnd(lines, i, kind, gfm);
                 int start = offset;
                 for (int j = i; j < next; j++) offset += lines[j].length() + 1;
                 if (kind != Kind.BLANK) {
                     Block block = new Block(kind, start, offset - 1);
                     if (index == blocks.size()) {
-                        additions.add(renderBlock(lines, i, next, kind, ctxRef, breaks));
+                        additions.add(renderBlock(lines, i, next, kind, ctxRef, breaks, gfm));
                         blocks.add(block);
                     } else {
                         Block old = blocks.set(index, block);
                         if (!block.matches(source, old, previous)
                                 || (refreshImages && source.substring(start, block.end()).contains("!["))) {
-                            children.set(index, renderBlock(lines, i, next, kind, ctxRef, breaks));
+                            children.set(index, renderBlock(lines, i, next, kind, ctxRef, breaks, gfm));
                         }
                     }
                     index++;
@@ -186,13 +228,13 @@ public final class MarkdownBuilder {
         }
     }
 
-    private static Kind kindAt(String[] lines, int i) {
+    private static Kind kindAt(String[] lines, int i, boolean gfm) {
         String trimmed = lines[i].trim();
         if (trimmed.isEmpty()) return Kind.BLANK;
         if (trimmed.startsWith("```")) return Kind.CODE;
         if (RULE_PATTERN.matcher(trimmed).matches()) return Kind.RULE;
         if (headingLevel(trimmed) > 0) return Kind.HEADING;
-        if (i + 1 < lines.length && isTableHeader(lines[i], lines[i + 1])) return Kind.TABLE;
+        if (gfm && i + 1 < lines.length && isTableHeader(lines[i], lines[i + 1])) return Kind.TABLE;
         if (trimmed.startsWith(">")) return Kind.QUOTE;
         if (LIST_LINE_PATTERN.matcher(lines[i]).matches()) return Kind.LIST;
         return Kind.PARAGRAPH;
@@ -204,7 +246,7 @@ public final class MarkdownBuilder {
         return level < trimmed.length() && trimmed.charAt(level) == ' ' ? level : 0;
     }
 
-    private static int blockEnd(String[] lines, int start, Kind kind) {
+    private static int blockEnd(String[] lines, int start, Kind kind, boolean gfm) {
         int i = start + 1;
         switch (kind) {
             case CODE -> {
@@ -222,14 +264,14 @@ public final class MarkdownBuilder {
                 while (i < lines.length && LIST_LINE_PATTERN.matcher(lines[i]).matches()) i++;
             }
             case PARAGRAPH -> {
-                while (i < lines.length && kindAt(lines, i) == Kind.PARAGRAPH) i++;
+                while (i < lines.length && kindAt(lines, i, gfm) == Kind.PARAGRAPH) i++;
             }
         }
         return i;
     }
 
     private static Node renderBlock(String[] lines, int start, int end, Kind kind,
-                                    AtomicReference<RenderContext> ctxRef, boolean breaks) {
+                                    AtomicReference<RenderContext> ctxRef, boolean breaks, boolean gfm) {
         String trimmed = lines[start].trim();
         return switch (kind) {
             case CODE -> {
@@ -249,9 +291,9 @@ public final class MarkdownBuilder {
             case HEADING -> {
                 int level = headingLevel(trimmed);
                 String text = trimmed.substring(level + 1).trim();
-                TextFlow tf = buildInlineFlow(text, ctxRef);
+                TextFlow tf = buildInlineFlow(text, ctxRef, gfm);
                 tf.getStyleClass().addAll("openui-md-heading", "openui-md-h" + Math.min(level, 4));
-                AccessibilitySupport.markHeading(tf, stripInlineSyntax(text), level);
+                AccessibilitySupport.markHeading(tf, stripInlineSyntax(text, gfm), level);
                 yield tf;
             }
             case TABLE -> {
@@ -267,16 +309,16 @@ public final class MarkdownBuilder {
                     if (q.length() > 0) q.append('\n');
                     q.append(lines[i].trim().substring(1).trim());
                 }
-                VBox quoteBox = new VBox(4, buildInlineFlow(q.toString(), ctxRef));
+                VBox quoteBox = new VBox(4, buildInlineFlow(q.toString(), ctxRef, gfm));
                 quoteBox.getStyleClass().add("openui-md-blockquote");
                 quoteBox.setAccessibleRoleDescription("quote");
                 yield quoteBox;
             }
-            case LIST -> buildList(lines, start, end, ctxRef);
+            case LIST -> buildList(lines, start, end, ctxRef, gfm);
             case PARAGRAPH -> {
                 StringBuilder para = new StringBuilder(trimmed);
                 for (int i = start + 1; i < end; i++) para.append(breaks ? '\n' : ' ').append(lines[i].trim());
-                TextFlow tf = buildInlineFlow(para.toString(), ctxRef);
+                TextFlow tf = buildInlineFlow(para.toString(), ctxRef, gfm);
                 tf.getStyleClass().add("openui-md-paragraph");
                 yield tf;
             }
@@ -284,7 +326,7 @@ public final class MarkdownBuilder {
         };
     }
 
-    private static VBox buildList(String[] lines, int start, int end, AtomicReference<RenderContext> ctxRef) {
+    private static VBox buildList(String[] lines, int start, int end, AtomicReference<RenderContext> ctxRef, boolean gfm) {
         VBox listBox = new VBox(4);
         listBox.getStyleClass().add("openui-md-list");
         Map<Integer, Integer> orderedCounters = new HashMap<>();
@@ -304,7 +346,7 @@ public final class MarkdownBuilder {
                     default -> "\u25AA";
                 };
             }
-            listBox.getChildren().add(buildListRow(markerText, lm.group(4), depth, ctxRef));
+            listBox.getChildren().add(buildListRow(markerText, lm.group(4), depth, ctxRef, gfm));
         }
         return listBox;
     }
@@ -318,7 +360,8 @@ public final class MarkdownBuilder {
         return n;
     }
 
-    private static HBox buildListRow(String bullet, String itemText, int depth, AtomicReference<RenderContext> ctxRef) {
+    private static HBox buildListRow(String bullet, String itemText, int depth, AtomicReference<RenderContext> ctxRef,
+                                     boolean gfm) {
         Label marker = new Label(bullet);
         marker.getStyleClass().add("openui-md-bullet");
         marker.setMinWidth(18);
@@ -329,16 +372,16 @@ public final class MarkdownBuilder {
         // TextContent parses GFM upstream, where a task item keeps its bullet and gains a disabled checkbox.
         Matcher task = TASK_PATTERN.matcher(itemText);
         CheckBox box = null;
-        if (task.find()) {
+        if (gfm && task.find()) {
             itemText = itemText.substring(task.end());
             box = new CheckBox();
             box.setSelected(!task.group(1).isBlank());
             box.setDisable(true);
             box.setFocusTraversable(false);
             box.getStyleClass().add("openui-md-task");
-            box.setAccessibleText(stripInlineSyntax(itemText));
+            box.setAccessibleText(stripInlineSyntax(itemText, true));
         }
-        TextFlow content = buildInlineFlow(itemText, ctxRef);
+        TextFlow content = buildInlineFlow(itemText, ctxRef, gfm);
         content.getStyleClass().add("openui-md-list-item");
         HBox.setHgrow(content, Priority.ALWAYS);
         HBox row = box == null ? new HBox(6, marker, content) : new HBox(6, marker, box, content);
@@ -421,7 +464,7 @@ public final class MarkdownBuilder {
             grid.getColumnConstraints().add(cc);
 
             Pos align = alignments.get(c);
-            String hdrPlain = stripInlineSyntax(headers.get(c));
+            String hdrPlain = stripInlineSyntax(headers.get(c), true);
             Label hdr = new Label(hdrPlain);
             hdr.getStyleClass().add("openui-table-header-cell");
             hdr.setAccessibleRole(AccessibleRole.TABLE_COLUMN);
@@ -446,7 +489,7 @@ public final class MarkdownBuilder {
             for (int c = 0; c < colCount; c++) {
                 String cellMd = c < row.size() ? row.get(c) : "";
                 Pos align = alignments.get(c);
-                TextFlow cellFlow = buildInlineFlow(cellMd, ctxRef);
+                TextFlow cellFlow = buildInlineFlow(cellMd, ctxRef, true);
                 cellFlow.getStyleClass().add("openui-table-cell");
                 cellFlow.setAccessibleRole(AccessibleRole.TABLE_CELL);
                 if (align == Pos.CENTER_RIGHT) cellFlow.setTextAlignment(TextAlignment.RIGHT);
@@ -489,27 +532,31 @@ public final class MarkdownBuilder {
     }
 
     public static TextFlow buildInlineFlow(String text, RenderContext ctx) {
-        return buildInlineFlow(text, new AtomicReference<>(ctx));
+        return buildInlineFlow(text, new AtomicReference<>(ctx), true);
     }
 
-    private static TextFlow buildInlineFlow(String text, AtomicReference<RenderContext> ctxRef) {
+    private static TextFlow buildInlineFlow(String text, AtomicReference<RenderContext> ctxRef, boolean gfm) {
         TextFlow flow = new TextFlow();
         flow.getStyleClass().add("openui-textflow");
         if (text == null || text.isEmpty()) return flow;
         List<Node> out = new ArrayList<>();
-        parseInline(text, EnumSet.noneOf(InlineStyle.class), out, ctxRef);
+        parseInline(text, EnumSet.noneOf(InlineStyle.class), out, ctxRef, gfm);
         flow.getChildren().setAll(out);
         return flow;
     }
 
     static String stripInlineSyntax(String text) {
+        return stripInlineSyntax(text, true);
+    }
+
+    static String stripInlineSyntax(String text, boolean gfm) {
         if (text == null || text.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
-        stripInlineRecursive(text, sb);
+        stripInlineRecursive(text, sb, gfm);
         return sb.toString().trim();
     }
 
-    private static void stripInlineRecursive(String text, StringBuilder sb) {
+    private static void stripInlineRecursive(String text, StringBuilder sb, boolean gfm) {
         int i = 0;
         int n = text.length();
         while (i < n) {
@@ -534,7 +581,7 @@ public final class MarkdownBuilder {
                 if (linkClose > i + 1 && linkClose + 1 < n && text.charAt(linkClose + 1) == '(') {
                     int urlClose = findMatchingParen(text, linkClose + 1);
                     if (urlClose > linkClose + 2) {
-                        stripInlineRecursive(text.substring(open + 1, linkClose), sb);
+                        stripInlineRecursive(text.substring(open + 1, linkClose), sb, gfm);
                         i = urlClose + 1;
                         continue;
                     }
@@ -549,7 +596,7 @@ public final class MarkdownBuilder {
             if (text.startsWith("***", i)) {
                 int end = findClosingDelimiter(text, i + 3, "***");
                 if (end > i + 3) {
-                    stripInlineRecursive(text.substring(i + 3, end), sb);
+                    stripInlineRecursive(text.substring(i + 3, end), sb, gfm);
                     i = end + 3;
                     continue;
                 }
@@ -558,15 +605,23 @@ public final class MarkdownBuilder {
                 String delim = text.substring(i, i + 2);
                 int end = findClosingDelimiter(text, i + 2, delim);
                 if (end > i + 2) {
-                    stripInlineRecursive(text.substring(i + 2, end), sb);
+                    stripInlineRecursive(text.substring(i + 2, end), sb, gfm);
                     i = end + 2;
                     continue;
                 }
             }
-            if (text.startsWith("~~", i)) {
+            if (ch == '<') {
+                Matcher auto = ANGLE_AUTOLINK.matcher(text).region(i, n);
+                if (auto.lookingAt()) {
+                    sb.append(auto.group(1));
+                    i = auto.end();
+                    continue;
+                }
+            }
+            if (gfm && text.startsWith("~~", i)) {
                 int end = findClosingDelimiter(text, i + 2, "~~");
                 if (end > i + 2) {
-                    stripInlineRecursive(text.substring(i + 2, end), sb);
+                    stripInlineRecursive(text.substring(i + 2, end), sb, gfm);
                     i = end + 2;
                     continue;
                 }
@@ -575,7 +630,7 @@ public final class MarkdownBuilder {
                     || (ch == '_' && isWordBoundaryBefore(text, i) && (i + 1 >= n || text.charAt(i + 1) != '_'))) {
                 int end = findSingleClosingDelimiter(text, i + 1, ch);
                 if (end > i + 1) {
-                    stripInlineRecursive(text.substring(i + 1, end), sb);
+                    stripInlineRecursive(text.substring(i + 1, end), sb, gfm);
                     i = end + 1;
                     continue;
                 }
@@ -589,7 +644,8 @@ public final class MarkdownBuilder {
             String text,
             EnumSet<InlineStyle> styles,
             List<Node> out,
-            AtomicReference<RenderContext> ctxRef
+            AtomicReference<RenderContext> ctxRef,
+            boolean gfm
     ) {
         int i = 0;
         int n = text.length();
@@ -629,8 +685,8 @@ public final class MarkdownBuilder {
                         flushStyledText(buf, styles, out);
                         String rawLabel = text.substring(open + 1, labelClose);
                         String linkUrl = text.substring(labelClose + 2, urlClose).trim();
-                        out.add(image ? buildInlineImage(stripInlineSyntax(rawLabel), linkUrl, ctxRef.get())
-                                : buildHyperlink(rawLabel, linkUrl, styles, ctxRef));
+                        out.add(image ? buildInlineImage(stripInlineSyntax(rawLabel, gfm), linkUrl, ctxRef.get())
+                                : buildHyperlink(rawLabel, linkUrl, styles, ctxRef, gfm));
                         i = urlClose + 1;
                         continue;
                     }
@@ -646,6 +702,19 @@ public final class MarkdownBuilder {
                 }
             }
 
+            // Autolink <https://example.com> or <name@example.com>, in CommonMark too
+            if (ch == '<') {
+                Matcher auto = ANGLE_AUTOLINK.matcher(text).region(i, n);
+                if (auto.lookingAt()) {
+                    flushStyledText(buf, styles, out);
+                    String target = auto.group(1);
+                    boolean email = target.indexOf('@') > 0 && target.indexOf(':') < 0;
+                    out.add(buildAutolink(target, email ? "mailto:" + target : target, ctxRef));
+                    i = auto.end();
+                    continue;
+                }
+            }
+
             // Bold + Italic ***...***
             if (text.startsWith("***", i)) {
                 int end = findClosingDelimiter(text, i + 3, "***");
@@ -654,7 +723,7 @@ public final class MarkdownBuilder {
                     EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
                     next.add(InlineStyle.BOLD);
                     next.add(InlineStyle.ITALIC);
-                    parseInline(text.substring(i + 3, end), next, out, ctxRef);
+                    parseInline(text.substring(i + 3, end), next, out, ctxRef, gfm);
                     i = end + 3;
                     continue;
                 }
@@ -668,20 +737,20 @@ public final class MarkdownBuilder {
                     flushStyledText(buf, styles, out);
                     EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
                     next.add(InlineStyle.BOLD);
-                    parseInline(text.substring(i + 2, end), next, out, ctxRef);
+                    parseInline(text.substring(i + 2, end), next, out, ctxRef, gfm);
                     i = end + 2;
                     continue;
                 }
             }
 
-            // Strikethrough ~~...~~
-            if (text.startsWith("~~", i)) {
+            // Strikethrough ~~...~~ (GFM with singleTilde off, so a lone ~ stays text)
+            if (gfm && text.startsWith("~~", i)) {
                 int end = findClosingDelimiter(text, i + 2, "~~");
                 if (end > i + 2) {
                     flushStyledText(buf, styles, out);
                     EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
                     next.add(InlineStyle.STRIKE);
-                    parseInline(text.substring(i + 2, end), next, out, ctxRef);
+                    parseInline(text.substring(i + 2, end), next, out, ctxRef, gfm);
                     i = end + 2;
                     continue;
                 }
@@ -695,8 +764,22 @@ public final class MarkdownBuilder {
                     flushStyledText(buf, styles, out);
                     EnumSet<InlineStyle> next = EnumSet.copyOf(styles);
                     next.add(InlineStyle.ITALIC);
-                    parseInline(text.substring(i + 1, end), next, out, ctxRef);
+                    parseInline(text.substring(i + 1, end), next, out, ctxRef, gfm);
                     i = end + 1;
+                    continue;
+                }
+            }
+
+            // GFM extended autolinks: a bare URL, www. address or email address
+            if (gfm) {
+                int end = extendedAutolinkEnd(text, i);
+                if (end > i) {
+                    flushStyledText(buf, styles, out);
+                    String target = text.substring(i, end);
+                    String url = target.regionMatches(true, 0, "www.", 0, 4) ? "http://" + target
+                            : target.indexOf(':') < 0 ? "mailto:" + target : target;
+                    out.add(buildAutolink(target, url, ctxRef));
+                    i = end;
                     continue;
                 }
             }
@@ -706,6 +789,75 @@ public final class MarkdownBuilder {
         }
 
         flushStyledText(buf, styles, out);
+    }
+
+    /**
+     * The end of a GFM extended autolink starting at {@code i}, or {@code i} if none starts there. Like
+     * {@code remark-gfm}, it starts a line, follows whitespace or one of {@code *_~(}, and leaves out
+     * trailing punctuation and an unmatched closing parenthesis.
+     */
+    private static int extendedAutolinkEnd(String text, int i) {
+        char before = i == 0 ? ' ' : text.charAt(i - 1);
+        int n = text.length();
+        if (Character.isWhitespace(before) || "*_~(".indexOf(before) >= 0) {
+            int prefix = text.regionMatches(true, i, "https://", 0, 8) ? 8
+                    : text.regionMatches(true, i, "http://", 0, 7) ? 7
+                    : text.regionMatches(true, i, "www.", 0, 4) ? 4 : 0;
+            if (prefix > 0) {
+                int end = i + prefix;
+                while (end < n && !Character.isWhitespace(text.charAt(end)) && text.charAt(end) != '<') end++;
+                end = trimAutolink(text, i, end);
+                int domainEnd = i + prefix;
+                while (domainEnd < end && isDomainChar(text.charAt(domainEnd))) domainEnd++;
+                return validDomain(text.substring(i + prefix, domainEnd), prefix == 4) ? end : i;
+            }
+        }
+        if (Character.isLetterOrDigit(before) || ".+-_@".indexOf(before) >= 0) return i;
+        Matcher email = EMAIL_AUTOLINK.matcher(text).region(i, n);
+        if (!email.lookingAt()) return i;
+        char last = text.charAt(email.end() - 1);
+        return last == '-' || last == '_' ? i : email.end();
+    }
+
+    private static int trimAutolink(String text, int start, int end) {
+        while (end > start) {
+            char last = text.charAt(end - 1);
+            if ("?!.,:*_~'\"".indexOf(last) >= 0) {
+                end--;
+            } else if (last == ')') {
+                int open = 0, close = 0;
+                for (int k = start; k < end; k++) {
+                    if (text.charAt(k) == '(') open++;
+                    else if (text.charAt(k) == ')') close++;
+                }
+                if (close <= open) break;
+                end--;
+            } else {
+                break;
+            }
+        }
+        return end;
+    }
+
+    private static boolean isDomainChar(char c) {
+        return c < 128 && (Character.isLetterOrDigit(c) || c == '-' || c == '_' || c == '.');
+    }
+
+    /** Segments of letters, digits, {@code -} and {@code _}, with no {@code _} in the last two. */
+    private static boolean validDomain(String domain, boolean needsDot) {
+        if (domain.isEmpty() || domain.startsWith(".") || domain.endsWith(".") || domain.contains("..")) return false;
+        String[] parts = domain.split("\\.");
+        if (needsDot && parts.length < 2) return false;
+        for (int k = Math.max(0, parts.length - 2); k < parts.length; k++) {
+            if (parts[k].indexOf('_') >= 0) return false;
+        }
+        return true;
+    }
+
+    private static Hyperlink buildAutolink(String label, String url, AtomicReference<RenderContext> ctxRef) {
+        Hyperlink link = new Hyperlink(label);
+        wireLink(link, label, url, ctxRef);
+        return link;
     }
 
     private static int linkUrlStart(int labelClose) {
@@ -736,16 +888,17 @@ public final class MarkdownBuilder {
             String rawLabel,
             String linkUrl,
             EnumSet<InlineStyle> outerStyles,
-            AtomicReference<RenderContext> ctxRef
+            AtomicReference<RenderContext> ctxRef,
+            boolean gfm
     ) {
-        String plainLabel = stripInlineSyntax(rawLabel);
+        String plainLabel = stripInlineSyntax(rawLabel, gfm);
         boolean hasNestedSyntax = !rawLabel.equals(plainLabel) || !outerStyles.isEmpty();
 
         Hyperlink link;
         if (hasNestedSyntax) {
             link = new Hyperlink();
             List<Node> innerNodes = new ArrayList<>();
-            parseInline(rawLabel, EnumSet.copyOf(outerStyles), innerNodes, ctxRef);
+            parseInline(rawLabel, EnumSet.copyOf(outerStyles), innerNodes, ctxRef, gfm);
             HBox graphic = new HBox(2);
             graphic.setAlignment(Pos.BASELINE_LEFT);
             for (Node n : innerNodes) {
@@ -759,7 +912,11 @@ public final class MarkdownBuilder {
         } else {
             link = new Hyperlink(rawLabel);
         }
+        wireLink(link, plainLabel, linkUrl, ctxRef);
+        return link;
+    }
 
+    private static void wireLink(Hyperlink link, String plainLabel, String linkUrl, AtomicReference<RenderContext> ctxRef) {
         link.getStyleClass().add("openui-md-link");
         link.setUserData(linkUrl);
         AccessibilitySupport.setAccessibleText(link,
@@ -780,7 +937,6 @@ public final class MarkdownBuilder {
                 e.consume();
             }
         });
-        return link;
     }
 
     private static void flushStyledText(StringBuilder buf, EnumSet<InlineStyle> styles, List<Node> out) {

@@ -4,6 +4,7 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.testdouble.FakeRenderContext;
 import dev.openuifx.components.testdouble.FxTestSupport;
 import dev.openuifx.components.testdouble.MapProps;
@@ -111,8 +112,8 @@ class MarkdownAndLinksTest {
                     2. Second ordered
                     """;
 
-            Node rendered = ctx.render(new UINode("MarkDownRenderer", "md-rich", MapProps.of(
-                    "textMarkdown", md, "variant", "card")));
+            // TextContent parses GFM upstream, as react-ui renders it with remark-gfm.
+            Node rendered = ctx.render(new UINode("TextContent", "md-rich", MapProps.of("text", md)));
 
             // 1. Nested bold inside italic & italic inside bold & triple ***both***
             List<Text> texts = findAll(rendered, Text.class);
@@ -232,6 +233,83 @@ class MarkdownAndLinksTest {
             String all = findAll(rendered, Text.class).stream().map(Text::getText).reduce("", String::concat);
             assertTrue(all.contains("[x]") && all.contains("[y] not a task"), "markers without content stay text");
         });
+    }
+
+    /**
+     * react-ui renders TextContent and the ContextCardItem body with remark-gfm, and MarkDownRenderer, Callout
+     * and Steps with plain CommonMark, where GFM's strikethrough, tables, task items and bare URLs stay text.
+     */
+    @Test
+    void onlyGfmComponentsRenderGfmSyntax() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            String md = String.join("\n",
+                    "Keep ~~old~~ and ~1 day, see https://openui.dev/docs.",
+                    "",
+                    "| a | b |",
+                    "|---|---|",
+                    "| 1 | 2 |",
+                    "",
+                    "- [x] done");
+            for (var gfm : List.of(
+                    new UINode("TextContent", "t", MapProps.of("text", md)),
+                    new UINode("ContextCardItem", "c", MapProps.of("id", "c", "title", "T", "body", md)))) {
+                Node rendered = ctx.render(gfm);
+                Text struck = findAll(rendered, Text.class).stream().filter(t -> t.getText().equals("old")).findFirst().orElseThrow();
+                assertTrue(struck.isStrikethrough(), gfm.type());
+                assertTrue(text(rendered).contains("~1 day"), "a single tilde stays text");
+                assertNotNull(findFirst(rendered, GridPane.class), gfm.type());
+                assertEquals(1, findAll(rendered, CheckBox.class).size(), gfm.type());
+                List<Hyperlink> links = findAll(rendered, Hyperlink.class);
+                assertEquals(List.of("https://openui.dev/docs"), links.stream().map(Hyperlink::getUserData).toList(), gfm.type());
+                assertEquals("https://openui.dev/docs", links.get(0).getText(), "the trailing period is not part of the link");
+            }
+            for (var plain : List.of(
+                    new UINode("MarkDownRenderer", "m", MapProps.of("textMarkdown", md)),
+                    new UINode("Callout", "k", MapProps.of("variant", "info", "title", "T", "description", md)),
+                    new UINode("TextCallout", "x", MapProps.of("variant", "info", "title", "T", "description", md)),
+                    new UINode("StepsItem", "s", MapProps.of("title", "T", "details", md)))) {
+                Node rendered = ctx.render(plain);
+                String all = text(rendered);
+                assertTrue(all.contains("Keep ~~old~~ and ~1 day"), plain.type() + ": " + all);
+                assertTrue(findAll(rendered, Text.class).stream().noneMatch(Text::isStrikethrough), plain.type());
+                assertNull(findFirst(rendered, GridPane.class), plain.type());
+                assertTrue(all.contains("| a | b |"), plain.type());
+                assertTrue(findAll(rendered, CheckBox.class).isEmpty(), plain.type());
+                assertTrue(all.contains("[x] done"), plain.type());
+                assertTrue(findAll(rendered, Hyperlink.class).isEmpty(), plain.type());
+                assertTrue(all.contains("https://openui.dev/docs."), plain.type());
+            }
+            // Switching the flag rebuilds what is already shown.
+            var box = MarkdownBuilder.create("~~keep~~", null, true);
+            assertTrue(findAll(box, Text.class).get(0).isStrikethrough());
+            MarkdownBuilder.setGfm(box, false);
+            assertEquals("~~keep~~", text(box));
+            assertTrue(findAll(box, Text.class).stream().noneMatch(Text::isStrikethrough));
+        });
+    }
+
+    /** CommonMark's angle autolinks work everywhere. GFM adds bare URLs, www. addresses and email addresses. */
+    @Test
+    void autolinksFollowCommonMarkAndGfm() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            String md = "Go to <https://openui.dev/a> or <ops@openui.dev>, (www.openui.dev/b_c) and mail team@openui.dev. "
+                    + "Not http:// alone, x.https://no.dev or a_b.example_.com, nor `https://code.dev`.";
+            Node gfm = ctx.render(new UINode("TextContent", "t", MapProps.of("text", md)));
+            assertEquals(List.of("https://openui.dev/a", "mailto:ops@openui.dev", "http://www.openui.dev/b_c", "mailto:team@openui.dev"),
+                    findAll(gfm, Hyperlink.class).stream().map(Hyperlink::getUserData).toList());
+            assertEquals(List.of("https://openui.dev/a", "ops@openui.dev", "www.openui.dev/b_c", "team@openui.dev"),
+                    findAll(gfm, Hyperlink.class).stream().map(Hyperlink::getText).toList());
+            Node plain = ctx.render(new UINode("MarkDownRenderer", "m", MapProps.of("textMarkdown", md)));
+            assertEquals(List.of("https://openui.dev/a", "mailto:ops@openui.dev"),
+                    findAll(plain, Hyperlink.class).stream().map(Hyperlink::getUserData).toList());
+            assertTrue(text(plain).contains("(www.openui.dev/b_c) and mail team@openui.dev."));
+        });
+    }
+
+    private static String text(Node root) {
+        return findAll(root, Text.class).stream().map(Text::getText).reduce("", String::concat);
     }
 
     private static <T extends Node> T findFirst(Node root, Class<T> cls) {

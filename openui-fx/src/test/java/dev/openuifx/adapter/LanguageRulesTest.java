@@ -171,22 +171,71 @@ class LanguageRulesTest {
         assertEquals(List.of("type-mismatch"), standalone.errors.stream().map(e -> e.get("code")).toList());
     }
 
-    // §2.1: Query and Mutation in a computed expression evaluate to null with no error, and an array
-    // inside one is computed too, so the null is kept and counted. lang-core 1.3.0 gives the same.
-    @Test void inlineQueryInAComputedArrayIsNullWithoutError() {
+    private static List<Object> codes(Canonical result) {
+        return result.errors.stream().map(e -> e.get("code")).toList();
+    }
+
+    // §2.1: a direct element of an array literal is a value position wherever the array is, so Query and
+    // Mutation there report inline-reserved and are left out. Kotlin and TypeScript lang-core 1.3.0 keep a
+    // null with no error when the array is in a computed expression (docs/spec-compatibility.md).
+    @Test void reservedCallInAComputedArrayIsLeftOutWithInlineReserved() {
         for (var c : List.of(
-                List.of("root = TextContent(\"\" + @Count([Query(\"x\", {}, {})]))", "1"),
-                List.of("root = TextContent(\"\" + @Count([Query(\"x\", {}, {}), 1]))", "2"),
-                List.of("root = TextContent(\"\" + @Count([Mutation(\"x\", {})]))", "1"),
-                List.of("root = TextContent(\"\" + (Query(\"x\", {}, {}) == null))", "true"))) {
+                List.of("root = TextContent(@First([Query(\"q\", {}), \"ok\"]))", "ok"),
+                List.of("root = TextContent(\"\" + @Count([Mutation(\"q\", {}), 1]))", "1"),
+                List.of("root = TextContent(\"\" + @Count([Query(\"x\", {}, {})]))", "0"),
+                List.of("root = TextContent(\"\" + @Count([@Query(\"x\", {}, {}), 1]))", "1"),
+                // Arrays nested in an object value, a ternary branch and a function argument.
+                List.of("root = TextContent(\"\" + @Count({a: [Query(\"q\", {}), 1]}.a))", "1"),
+                List.of("root = TextContent(\"\" + @Count(true ? [Mutation(\"m\", {}), 1] : []))", "1"),
+                List.of("root = TextContent(\"\" + @Count(@First([[Query(\"q\", {}), 1]])))", "1"),
+                List.of("root = TextContent(\"\" + @Count(@Each([1, 2], \"i\", [Query(\"q\", {}), i])))", "2"))) {
+            var result = canonical(c.get(0));
+            assertEquals(c.get(1), text(result.root), c.get(0));
+            assertEquals(List.of("inline-reserved"), codes(result), c.get(0));
+            assertEquals("root", result.errors.get(0).get("statementId"), c.get(0));
+        }
+        // The error is the one the parser reports in a value position, hint included.
+        var library = Catalog.forRenderer(StandardLibrary.load());
+        var parsed = library.parse("root = Stack([Query(\"x\", {}, {})])").getMeta().getErrors();
+        var rewritten = new Program(library);
+        rewritten.set("root = Stack([TextContent(\"\" + @Count([Query(\"x\", {}, {})]))])");
+        assertEquals(parsed, rewritten.result().getMeta().getErrors());
+    }
+
+    @Test void reservedCallOutsideArraysAndLiteralNullFollowTheirRules() {
+        // A literal null is kept and counted (§8.4), and a reserved call in a ternary branch, an object value,
+        // an operand or a function argument is in a computed expression: null with no error (§2.1).
+        for (var c : List.of(
+                List.of("root = TextContent(\"\" + @Count([null, 1]))", "2"),
+                List.of("root = TextContent(\"\" + @Count([true ? Query(\"q\", {}) : 1, 2]))", "2"),
+                List.of("root = TextContent(\"\" + ({a: Mutation(\"m\", {})}.a == null))", "true"),
+                List.of("root = TextContent(\"\" + (Query(\"x\", {}, {}) == null))", "true"),
+                List.of("root = TextContent(\"\" + (@First(Query(\"q\", {})) == null))", "true"))) {
             var result = canonical(c.get(0));
             assertEquals(c.get(1), text(result.root), c.get(0));
             assertEquals(List.of(), result.errors, c.get(0));
         }
-        // In a value position the same call reports inline-reserved and renders nothing.
-        var stack = canonical("root = Stack([Query(\"x\", {}, {})])");
-        assertEquals(List.of(), Fixtures.dict(props(stack.root)).get("children"));
-        assertEquals(List.of("inline-reserved"), stack.errors.stream().map(e -> e.get("code")).toList());
+        // An object value in a component argument is computed too, which Kotlin 1.3.0 reports as inline-reserved.
+        var table = canonical("root = Table([Col(\"a\", {x: Query(\"x\", {}, {})})])");
+        assertEquals(List.of(), table.errors);
+        assertEquals(Collections.singletonMap("x", null),
+                Fixtures.dict(props(((List<?>) Fixtures.dict(props(table.root)).get("columns")).get(0))).get("data"));
+    }
+
+    @Test void reservedCallInAValuePositionOrReferencedArrayReportsOnItsStatement() {
+        var stack = canonical("root = Stack([Query(\"x\", {}, {}), TextContent(\"a\")])");
+        assertEquals(1, ((List<?>) Fixtures.dict(props(stack.root)).get("children")).size());
+        assertEquals(List.of("inline-reserved"), codes(stack));
+        // A referenced array statement reports on that statement once, however often it is read.
+        var referenced = canonical("root = Stack([TextContent(\"\" + @Count(items)), TextContent(\"\" + @Count(items))])\n"
+                + "items = [Mutation(\"m\", {}), 2]");
+        assertEquals("1", text(((List<?>) Fixtures.dict(props(referenced.root)).get("children")).get(0)));
+        assertEquals(List.of(Map.of("code", "inline-reserved", "statementId", "items")), referenced.errors.stream()
+                .map(e -> Map.of("code", e.get("code"), "statementId", e.get("statementId"))).toList());
+        // An orphan is never lowered, so it reports nothing, as the parser does in a value position.
+        var orphan = canonical("root = Card([TextContent(\"a\")])\nunused = [Query(\"x\", {}), 1]");
+        assertEquals(List.of(), orphan.errors);
+        assertEquals(List.of("unused"), orphan.result.getMeta().getOrphaned());
     }
 
     // §1.5 lets either case parse after @, and §3.4 names the built-ins in uppercase. lang-core 1.3.0
