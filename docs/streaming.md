@@ -6,7 +6,9 @@
   <img alt="The same JavaFX label shows He before the closing quote and Hello after the next chunk" src="svg/streaming.svg" width="880">
 </picture>
 
-This program streams a heading and a form in four chunks. Set up the project as in [getting started](getting-started.md), with `mainClass` set to `HelloStream`. Save this as `src/main/java/HelloStream.java` and run `./gradlew run`.
+The view renders each chunk as it arrives and patches the controls already on screen, so people can use a form while the model is still writing it. This page shows what a frame looks like while the text is unfinished.
+
+This program streams a heading and a form in four chunks. To run it, set up the project as in [getting started](getting-started.md), with `mainClass` set to `HelloStream`, save this as `src/main/java/HelloStream.java` and run `./gradlew run`.
 
 ```java
 import dev.openuifx.OpenUIView;
@@ -34,7 +36,7 @@ public class HelloStream extends Application {
 }
 ```
 
-The [streaming example test](../openui-fx-components/src/test/java/dev/openuifx/components/ComponentBehaviorTest.java) calls `view.flush()` on the FX thread after each chunk of this example. The label shows `He` before the closing quote arrives. It changes to `Hello` as the form appears. The next chunk adds the City field, which stays in place after `finish()`.
+The label shows `He` before the closing quote arrives, then `Hello` as the form appears. The next chunk adds the City field, which stays in place after `finish()`. The [streaming example test](../openui-fx-components/src/test/java/dev/openuifx/components/ComponentBehaviorTest.java) checks each of these frames.
 
 1. `OpenUIView` buffers incoming chunks. An on-demand `AnimationTimer` drains the queue on the FX thread.
 2. `StreamParser` reads the partial program. `Session` evaluates props, bindings and form fields into a tree keyed by statement identity and location.
@@ -44,7 +46,9 @@ The [architecture guide](architecture.md) follows one frame through each layer.
 
 ## What a frame shows of an unfinished value
 
-A string shows as it arrives, and so do strings that `+` joins: `TextContent("Hello " + "wor` shows `Hello wor`, and a finished reference such as `"Hello " + name` joins in once its name ends. Some unfinished values would show something the answer never has, so the view waits for them:
+Text shows as it arrives. A value that would flash a wrong number on its way to the right one waits until it can no longer change.
+
+A string shows as it arrives, and so do strings that `+` joins: `TextContent("Hello " + "wor` shows `Hello wor`, and a finished reference such as `"Hello " + name` joins in once its name ends. The view waits for:
 
 - a number, until its argument ends, so `1 + 2` never shows `1`;
 - arithmetic, comparisons and ternaries, until the argument ends;
@@ -61,11 +65,7 @@ total = @Sum(prices)
 prices = [1, 2, 3.5, 40]
 ```
 
-`body` is finished long before `prices`, and the parser closes the list at each prefix, so the sum would pass through 0, 1, 3 and 6.5 on its way to 46.5. The view shows `Body` until `prices` ends, then `Body 46.5`. A value counts as computed when it goes through a function call, an operator, a comparison or a ternary before it reaches a component. It shows only the strings a `+` joined before the waiting operand. A required text prop with nothing settled yet, such as the text of `Tag(@Count(open) + " open")`, shows an empty string, so the component stays on screen while its data arrives. Items need no commas between them (spec §1.5): the held value ends where the next operand starts, so in `Stack([TextContent("Keep") total + 1])` only `total + 1` waits. Components that read the data directly still stream: a table's rows, a column plucked with `rows.id`, an `@Each` over the list, and a stack's children each appear as they arrive.
-
-A string shows its text as the parser reads it. A string with only JSON escapes decodes them, raw line breaks included. A string with an escape JSON does not know, such as `\d` in a regular expression, keeps its text as written, as the parser keeps it. A frame shows a string as the parser would read the text so far. Half a surrogate pair at the end of a chunk waits for its other half.
-
-While it waits, the view keeps its last frame. A component inside a ternary still streams, and shows in full once its `)` arrives. A long tail is shown after 256 characters only when it holds a component call. Arithmetic and other values wait to settle however long they are. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
+`body` is finished long before `prices`, and the parser closes the list at each prefix, so the sum would pass through 0, 1, 3 and 6.5 on its way to 46.5. The view shows `Body` until `prices` ends, then `Body 46.5`. [Details](#details) covers how far a hold reaches.
 
 ## Images while streaming
 
@@ -89,6 +89,14 @@ Reserving space for tabs and pending fields reduced cumulative vertical movement
 ## Regenerate the demo loop
 
 Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight booking GIF. The [renderer](../examples/src/main/java/dev/openuifx/examples/HeroRenderer.java) streams a shorter version of the flight demo into a headless JavaFX stage using Monocle.
+
+## Details
+
+A value counts as computed when it goes through a function call, an operator, a comparison or a ternary before it reaches a component. It shows only the strings a `+` joined before the waiting operand. A required text prop with nothing settled yet, such as the text of `Tag(@Count(open) + " open")`, shows an empty string, so the component stays on screen while its data arrives. Items need no commas between them (spec §1.5): the held value ends where the next operand starts, so in `Stack([TextContent("Keep") total + 1])` only `total + 1` waits. Components that read the data directly still stream: a table's rows, a column plucked with `rows.id`, an `@Each` over the list, and a stack's children each appear as they arrive.
+
+A string shows its text as the parser reads it. A string with only JSON escapes decodes them, raw line breaks included. A string with an escape JSON does not know, such as `\d` in a regular expression, keeps its text as written, as the parser keeps it. A frame shows a string as the parser would read the text so far. Half a surrogate pair at the end of a chunk waits for its other half.
+
+While it waits, the view keeps its last frame. A component inside a ternary still streams, and shows in full once its `)` arrives. A long tail is shown after 256 characters only when it holds a component call. Arithmetic and other values wait to settle however long they are. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
 
 ## Tests
 

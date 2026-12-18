@@ -24,23 +24,13 @@ tasks.javadoc {
         addBooleanOption("Xdoclint:all", true)
     }
 }
-tasks.test {
-    useJUnitPlatform()
+// Shared by the build's tests, the quick check and the timing tests. Everything runs on Monocle, with no window.
+tasks.withType<Test>().configureEach {
+    // The timing tests read the clock, so a busy machine can fail them. They run in timingTest instead.
+    useJUnitPlatform { if (name == "timingTest") includeTags("timing") else excludeTags("timing") }
     inputs.file(rootProject.file("docs/monid.md"))
     inputs.dir(rootProject.file("examples/src/main/resources/dev/openuifx/examples/demos"))
     inputs.file(rootProject.file("tools/upstream-diff/prefixes.jsonl.gz"))
-    val reports = rootProject.layout.buildDirectory.dir("reports")
-    systemProperty("streamReports", reports.get().asFile)
-    // Long fuzz runs: -Pfuzz.iterations=N, -Pfuzz.minutes=M, -Pfuzz.seed=S (see docs/streaming-report.md).
-    for (name in listOf("fuzz.iterations", "fuzz.minutes", "fuzz.seed", "fuzz.stallMs", "fuzz.shrinkBudget", "fuzz.only", "fuzz.trace"))
-        providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
-    // A long fuzz run outgrows the default test heap.
-    if (providers.gradleProperty("fuzz.minutes").isPresent || providers.gradleProperty("fuzz.iterations").isPresent) maxHeapSize = "2g"
-    for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff", "fuzz"))
-        outputs.file(reports.map { it.file("$name.json") })
-    val prefixReport = reports.map { it.file("prefix-streaming.json") }
-    outputs.file(prefixReport)
-    systemProperty("prefixReport", prefixReport.get().asFile)
     // Say how many upstream fixtures passed, so a conformance run prints its result.
     val levels = mapOf("dev.openuifx.adapter.ProgramConformanceTest" to "Level 1 fixtures",
         "dev.openuifx.adapter.InteractionConformanceTest" to "Level 2 fixtures")
@@ -61,4 +51,45 @@ tasks.test {
     systemProperty("monocle.platform", "Headless")
     systemProperty("prism.order", "sw")
     systemProperty("java.awt.headless", "true")
+}
+
+tasks.test {
+    val reports = rootProject.layout.buildDirectory.dir("reports")
+    systemProperty("streamReports", reports.get().asFile)
+    // Long fuzz runs: -Pfuzz.iterations=N, -Pfuzz.minutes=M, -Pfuzz.seed=S (see docs/streaming-report.md).
+    for (name in listOf("fuzz.iterations", "fuzz.minutes", "fuzz.seed", "fuzz.stallMs", "fuzz.shrinkBudget", "fuzz.only", "fuzz.trace"))
+        providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+    // A long fuzz run outgrows the default test heap.
+    if (providers.gradleProperty("fuzz.minutes").isPresent || providers.gradleProperty("fuzz.iterations").isPresent) maxHeapSize = "2g"
+    for (name in listOf("prefix-production", "typing-during-streaming", "upstream-diff", "fuzz"))
+        outputs.file(reports.map { it.file("$name.json") })
+    val prefixReport = reports.map { it.file("prefix-streaming.json") }
+    outputs.file(prefixReport)
+    systemProperty("prefixReport", prefixReport.get().asFile)
+}
+
+fun registerTestTask(name: String, configure: Test.() -> Unit) = tasks.register<Test>(name) {
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    // Reports from these runs go to their own folder, so they never replace the build's.
+    systemProperty("streamReports", layout.buildDirectory.dir("reports/$name").get().asFile)
+    systemProperty("prefixReport", layout.buildDirectory.file("reports/$name/prefix-streaming.json").get().asFile)
+    // Always run, so the summary lines print.
+    outputs.upToDateWhen { false }
+    configure()
+}
+
+registerTestTask("quickTest") {
+    description = "Conformance, a sample of the upstream diff, and streaming and identity tests, for quickCheck"
+    filter {
+        for (test in listOf("ProgramConformanceTest", "InteractionConformanceTest", "UpstreamDiffTest", "StreamingTest",
+                "StreamingTortureTest", "StreamingPoliciesTest", "TypingDuringStreamingTest", "EmbeddingTest"))
+            includeTestsMatching("dev.openuifx.adapter.$test")
+    }
+    systemProperty("upstreamDiff.every", "8")
+}
+
+registerTestTask("timingTest") {
+    description = "Tests that bound wall-clock time. Run them on an otherwise idle machine."
 }

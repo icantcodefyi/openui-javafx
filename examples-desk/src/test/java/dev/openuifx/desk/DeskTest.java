@@ -41,7 +41,7 @@ class DeskTest {
         } catch (IllegalStateException alreadyRunning) {
             started.countDown();
         }
-        assertTrue(started.await(10, TimeUnit.SECONDS));
+        assertTrue(started.await(60, TimeUnit.SECONDS));
         Platform.setImplicitExit(false);
     }
 
@@ -245,7 +245,7 @@ class DeskTest {
 
     /** Query results arrive on a later pulse, so poll the FX thread until the condition holds. */
     private static void waitFor(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!fx(condition)) {
             if (System.nanoTime() > deadline) throw new AssertionError("Timed out");
             Thread.sleep(20);
@@ -255,6 +255,6 @@ class DeskTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         var task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

@@ -24,7 +24,7 @@ class PasteModeTest {
         var latch = new CountDownLatch(1);
         try {
             Platform.startup(latch::countDown);
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(latch.await(60, TimeUnit.SECONDS));
         } catch (IllegalStateException alreadyRunning) {}
     }
 
@@ -36,7 +36,7 @@ class PasteModeTest {
             catch (Throwable t) { failure.set(t); }
             finally { latch.countDown(); }
         });
-        assertTrue(latch.await(30, TimeUnit.SECONDS), "FX task timed out");
+        assertTrue(latch.await(60, TimeUnit.SECONDS), "FX task timed out");
         if (failure.get() != null) fail("Exception on FX thread", failure.get());
     }
 

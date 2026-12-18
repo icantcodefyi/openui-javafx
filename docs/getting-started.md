@@ -1,6 +1,6 @@
 # Getting started
 
-This guide runs a small app that streams OpenUI Lang into a JavaFX window, then shows the files behind it and a test that runs without a window. You need JDK 17 or newer and Git. Gradle or Maven downloads JavaFX and the renderer.
+You'll run a small app that streams OpenUI Lang into a JavaFX window, look at its files, and test it without a window. You need JDK 17 or newer and Git.
 
 ## 1. Run the example
 
@@ -12,13 +12,13 @@ cd openui-javafx/examples-hello
 
 On Windows, run `gradlew.bat run`. With Maven, run `mvn javafx:run` in the same folder.
 
-A card appears with the heading **First stream**. Every 300 ms the app adds a chunk. The label shows **Hello** before the closing quote arrives, then **Hello from JavaFX!**. No API key is needed.
+A card titled "First stream" appears. Every 300 ms the app adds a chunk, and the text reads "Hello" before its closing quote arrives, then "Hello from JavaFX!". No API key is needed.
 
-`examples-hello` is a standalone project. It gets the renderer from Maven Central, as your own project would, so you can copy the folder to start one. Leave out `checkout.gradle.kts`, which only the repository build uses. CI builds it with Gradle and with Maven on every push, and a test checks that this page shows the same files.
+`examples-hello` gets the renderer from Maven Central, as your own project would, so you can copy the folder to start one. Leave out `checkout.gradle.kts`, which only the repository build uses. CI builds the folder with Gradle and Maven on every push, and a test checks that this page shows the same files.
 
 ## 2. The build
 
-The renderer is published on [Maven Central](https://central.sonatype.com/namespace/io.github.icantcodefyi) under `io.github.icantcodefyi`. This guide uses `0.4.17`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
+Add JavaFX Controls and `io.github.icantcodefyi:openui-fx-components` from [Maven Central](https://central.sonatype.com/namespace/io.github.icantcodefyi). It brings in the core renderer and the parser.
 
 ### Gradle
 
@@ -61,6 +61,11 @@ tasks.test {
 The folder includes the Gradle wrapper, so `./gradlew` works without installing Gradle.
 
 ### Maven
+
+The same project as a `pom.xml`. The surefire settings run tests on Monocle, and the `openui.version` property sets the renderer version in one place.
+
+<details>
+<summary>pom.xml</summary>
 
 <!-- file: examples-hello/pom.xml -->
 ```xml
@@ -131,7 +136,7 @@ The folder includes the Gradle wrapper, so `./gradlew` works without installing 
 </project>
 ```
 
-The surefire settings run tests on Monocle, a JavaFX platform without a window. The `openui.version` property sets the renderer version in one place.
+</details>
 
 ## 3. Stream into a window
 
@@ -184,8 +189,8 @@ public final class HelloStream extends Application {
 
 Three calls do the work:
 
-- `new OpenUIView(library, registry)` creates a JavaFX node. `OpenUIView` extends `VBox`, so it goes anywhere a node can. `StandardComponents.createView()` is a shorter way to write the same line.
-- `view.push(chunk)` appends model output. Call it from any thread. The view renders on the next JavaFX pulse.
+- `new OpenUIView(library, registry)` creates the view. It extends `VBox`, so it goes anywhere a node can. `StandardComponents.createView()` is a shorter way to write the same line.
+- `view.push(chunk)` adds model output. Call it from any thread. The view renders on the next JavaFX pulse.
 - `view.finish()` ends the message. The next `push` starts a new one.
 
 ## 4. Test without a window
@@ -251,32 +256,29 @@ class HelloStreamTest {
 }
 ```
 
-Run `./gradlew test` or `mvn test`. The test feeds the same chunks to a view that is not on screen. `view.flush()` renders immediately, so each step can be checked: the text reads `Hello` while the string is still open.
+Run `./gradlew test` or `mvn test`. The test feeds the same chunks to a view that is not on screen, and checks the text after each one.
 
 Four habits keep JavaFX tests simple:
 
 - Start the toolkit once per JVM. `Platform.startup` throws if it is already running, so the test catches that.
 - Touch the view only on the JavaFX thread. `onFxThread` runs a block there and waits for the result.
 - Call `flush()` instead of sleeping. It applies queued chunks and renders in one step.
-- Find controls by style class. Standard components use `openui-` classes, such as `.openui-text-content` for `TextContent` and `.openui-card` for `Card`.
+- Find controls by style class, such as `.openui-text-content` for `TextContent` and `.openui-card` for `Card`.
 
 ## If something goes wrong
 
-| What you see | Why | What to do |
-| --- | --- | --- |
-| `JavaFX runtime components are missing` | The IDE ran `main` of a class that extends `Application`, with JavaFX on the class path. | Run `./gradlew run` or `mvn javafx:run`. In the IDE, launch from a separate class whose `main` calls `Application.launch(HelloStream.class, args)`. |
-| `The JavaFX toolkit is not running` | `push` or `setText` ran before JavaFX started, for example in `main` or a plain unit test. | Create the view in `Application.start`, or call `Platform.startup` first, as in the test. |
-| `Toolkit already initialized` | A second test class called `Platform.startup`. | Catch the `IllegalStateException`, as `startJavaFx` does. |
-| `flush() must run on the JavaFX application thread` | `flush()` ran on the test thread. | Wrap the call in `Platform.runLater`, or use `onFxThread`. |
-| A gray `Unsupported component · Name` label | The registry has no renderer for that name. | Use `StandardComponents.createRegistry()`, or register a renderer. See [custom components](custom-components.md). |
-| A component is missing and `getErrors()` lists `unknown-component` | The library does not define that name, so the view drops the call. | Add it to the library, or call `setUnknownComponentRenderer` to show a notice where it was written. See [custom components](custom-components.md). |
-| A window opens during tests, or `Unable to open DISPLAY` on Linux | Monocle is missing from the test runtime or its properties are not set. | Add `org.testfx:openjfx-monocle:17.0.10` and the three system properties shown above. Version 17.0.10 works with JavaFX 21 on JDK 17. |
-| `Unsupported JavaFX configuration: classes were loaded from 'unnamed module'` | Tests put JavaFX on the class path. | Nothing. The warning is harmless in tests. |
-| An empty view and no errors | The reply has no `root = ...` statement, or the view is not in a shown scene. | On the FX thread, call `view.flush()` and read `view.correctionMessage()`. See [detect an unusable reply](embedding.md#detect-an-unusable-reply). |
+| What you see | What to do |
+| --- | --- |
+| `JavaFX runtime components are missing` | The IDE ran `main` on a class that extends `Application`. Run `./gradlew run` or `mvn javafx:run`, or launch from a separate class whose `main` calls `Application.launch(HelloStream.class, args)`. |
+| `The JavaFX toolkit is not running` | Create the view in `Application.start`, or call `Platform.startup` first, as the test does. |
+| A window opens during tests, or `Unable to open DISPLAY` on Linux | Add `org.testfx:openjfx-monocle:17.0.10` and the three system properties shown above. That version works with JavaFX 21 on JDK 17. |
+| An empty view and no errors | The reply has no `root = ...` statement, or the view is not in a shown scene. On the FX thread, call `view.flush()` and read `view.correctionMessage()`. See [detect an unusable reply](embedding.md#detect-an-unusable-reply). |
+
+[Host API details](host-api.md#troubleshooting) lists a few more messages.
 
 ## Next steps
 
-- [Embedding the view](embedding.md) connects a real model, renders chat replies, restores state, adds tools and themes the view.
-- [Architecture](architecture.md) explains how text becomes controls and where to change what.
-- [Custom components](custom-components.md) builds a rating widget with streaming updates, state, an action, theming and a test.
-- The [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `0.4.17` with another version, for other modules and versions.
+- [Embedding the view](embedding.md) connects a real model, shows chat replies, keeps state and calls your tools.
+- [Custom components](custom-components.md) adds a widget of your own.
+- [Architecture](architecture.md) explains how text becomes controls.
+- The [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17) lists every public type. For other modules, replace `openui-fx` in the address with `openui-fx-components` or `openui-fx-monid`.

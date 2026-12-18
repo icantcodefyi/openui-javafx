@@ -102,6 +102,37 @@ tasks.register<JavaExec>("componentGallery") {
     }
 }
 
+tasks.register<Test>("quickTest") {
+    group = "verification"
+    description = "The README quick start, the guide snippets and the rating example, for quickCheck"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath + monocle
+    useJUnitPlatform()
+    filter {
+        for (test in listOf("QuickStartTest", "DocSnippetsTest", "rating.RatingComponentTest"))
+            includeTestsMatching("dev.openuifx.examples.$test")
+    }
+    systemProperty("repoRoot", rootProject.projectDir.absolutePath)
+    jvmArgs(headlessArgs)
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<JavaExec>("smoke") {
+    group = "verification"
+    description = "Replay a Playground demo headless and print SMOKE OK"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("dev.openuifx.examples.Playground")
+    // Playground extends Application, so JavaFX goes on the module path with Monocle patched in.
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("--module-path", classpath.filter { it.name.startsWith("javafx") }.asPath, "--add-modules", "javafx.controls",
+            "--patch-module", "javafx.graphics=${monocle.singleFile}")
+    })
+    jvmArgs(headlessArgs)
+    args("--smoke")
+    // In quickCheck, the smoke run goes last, after the tests have printed their results.
+    mustRunAfter("quickTest", ":openui-fx:quickTest", ":openui-fx-components:quickTest")
+}
+
 // `-Pmonocle` (or `monocle=true` in ~/.gradle/gradle.properties) keeps tests and the smoke run off the desktop.
 if (headless) {
     tasks.test { classpath += monocle; jvmArgs(headlessArgs) }

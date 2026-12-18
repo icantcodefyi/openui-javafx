@@ -26,6 +26,12 @@ abstract class BinaryStylesheets @Inject constructor(private val exec: ExecOpera
         }
     }
 }
+tasks.register("quickCheck") {
+    group = "verification"
+    description = "Conformance, a sample of the upstream diff, streaming and identity tests and the smoke run, all headless"
+    dependsOn(":openui-fx:quickTest", ":openui-fx-components:quickTest", ":examples:quickTest", ":examples:smoke")
+}
+
 // JitPack serves Git tags under its own group. Maven Central releases pass -Pcentral.
 val central = providers.gradleProperty("central").isPresent
 

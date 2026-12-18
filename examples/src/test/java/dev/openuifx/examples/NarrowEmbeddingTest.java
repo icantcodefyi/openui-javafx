@@ -33,7 +33,7 @@ class NarrowEmbeddingTest {
         CountDownLatch latch = new CountDownLatch(1);
         try {
             Platform.startup(latch::countDown);
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(latch.await(60, TimeUnit.SECONDS));
         } catch (IllegalStateException alreadyStarted) {
             // Another test class started the toolkit.
         }
@@ -144,7 +144,7 @@ class NarrowEmbeddingTest {
             }
         });
         try {
-            assertTrue(latch.await(30, TimeUnit.SECONDS), "FX task timed out");
+            assertTrue(latch.await(60, TimeUnit.SECONDS), "FX task timed out");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             fail(e);

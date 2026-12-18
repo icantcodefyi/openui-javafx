@@ -1,6 +1,6 @@
 # Architecture
 
-This page explains how a string of OpenUI Lang becomes JavaFX controls, and where to look when you want to change something. Read [getting started](getting-started.md) first if you have not rendered anything yet.
+How a string of OpenUI Lang becomes JavaFX controls, and which file to open when you want to change something. If you haven't rendered anything yet, start with [getting started](getting-started.md).
 
 ## The pipeline in brief
 
@@ -8,13 +8,15 @@ This page explains how a string of OpenUI Lang becomes JavaFX controls, and wher
 text → parser → language rules → session and evaluation → reconciler → component registry → JavaFX nodes
 ```
 
-1. **Text.** The host calls `OpenUIView.push` or `setText`, from any thread. `Program` keeps the text of one message.
-2. **Parser.** The official Kotlin `openui-lang` 1.3.0 parser turns the text into a parse result, incrementally while streaming.
-3. **Language rules.** `LanguageRules` corrects the few inputs where 1.3.0 differs from the written spec. `InlineTail` speeds up one large streaming shape and gives the same result.
-4. **Session and evaluation.** `Session` holds state, forms, actions and tools. `Values` turns the evaluated program into a tree of keyed `UINode`s.
-5. **Reconciler.** `Reconciler` compares the tree with the last frame and skips, updates or creates each node by key.
-6. **Component registry.** `ComponentRegistry` maps each component name to an `FxComponent`. `StandardComponents` fills it.
-7. **JavaFX nodes.** The renderers build and patch controls, which `OpenUIView` shows.
+1. Text. The host calls `OpenUIView.push` or `setText` from any thread. `Program` keeps the text of one message.
+2. Parser. The official Kotlin `openui-lang` 1.3.0 parser reads the text, a chunk at a time while streaming.
+3. Language rules. `LanguageRules` corrects the few inputs where 1.3.0 differs from the written spec. `InlineTail` speeds up one large streaming shape and gives the same result.
+4. Session and evaluation. `Session` holds state, forms, actions and tools. `Values` turns the evaluated program into a tree of keyed `UINode`s.
+5. Reconciler. `Reconciler` compares the tree with the last frame and skips, updates or creates each node by key.
+6. Component registry. `ComponentRegistry` maps each component name to an `FxComponent`. `StandardComponents` fills it.
+7. JavaFX nodes. The renderers build and patch controls, which `OpenUIView` shows.
+
+The view never rebuilds what it can patch, so a field keeps its focus and caret while the model writes.
 
 ### Reading the code
 
@@ -29,32 +31,6 @@ Read the core in the order a chunk travels through it. Paths under `adapter/` ar
 7. [`Reconciler`](../openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) skips, updates or creates each node by key.
 8. [`ComponentRegistry`](../openui-fx/src/main/java/dev/openuifx/api/ComponentRegistry.java), [`FxComponent`](../openui-fx/src/main/java/dev/openuifx/api/FxComponent.java) and [`StandardComponents`](../openui-fx-components/src/main/java/dev/openuifx/components/StandardComponents.java) are the renderer contract and the standard set.
 9. Then, as needed: `Tools` for queries and mutations, `Fields` for forms, `StreamingEdits` for typing into a field that is still streaming.
-
-### Why the official parser
-
-OPENUI/FX uses the official JVM parser, `com.openui:openui-lang`, instead of writing its own. OpenUI's Solid and official Compose renderers make the same choice: build on the reference implementation for parity with it. A bug fixed upstream is fixed here by a version bump, and the upstream fixtures and differential tests compare like with like. Where the reference differs from the written spec, the adapter corrects it in one place, `LanguageRules`, and [spec compatibility](spec-compatibility.md) lists each difference. Where 1.3.0 has no public accessor for data the renderer needs, `LangInternals` reads the internal member, also in one place.
-
-#### The internal boundary
-
-Kotlin's `internal` compiles to public JVM classes, so Java can use parts of `openui-lang` that are not its API: the lexer, the statement splitter, the AST walker, the built-in tables and the evaluated value classes' constructors. Only three adapter classes touch them. `LangInternals` reads internal members of the parse result and values, `LangSyntax` wraps the lexer, the statement splitter and the AST helpers in adapter types, and `LanguageRules` corrects the parser output. Everything else, the examples included, goes through these classes. [LangInternalsBoundaryTest](../openui-fx/src/test/java/dev/openuifx/adapter/LangInternalsBoundaryTest.java) fails the build when any other main source names an internal type, constructor, field or file facade of 1.3.0.
-
-The adapter reads internals because a streaming renderer needs more than a parse result's public face. It must find the prop a streaming argument fills, so a field keeps its caret while its call is still open, rebuild a library with custom functions, and write an `@Set` value back as source. `openui-lang` 1.3.0 has no public accessor for any of these. It departs from the reference only where the reference disagrees with the written spec, such as counting unresolved entries in a computed array, because the conformance fixtures and the spec, not one implementation, define the language. Each departure is listed in [spec compatibility](spec-compatibility.md) and tested both ways.
-
-Internal declarations can change in any `openui-lang` release without notice. An upgrade can break these three classes even when the public API is unchanged. So the published `openui-fx` asks for `openui-lang` 1.3.0 strictly: a Gradle build that resolves another version fails at dependency resolution, not at run time. On its first use, `LangInternals` checks that the `openui-lang` on the class path has every member it reads. If one is missing, as when a host resolves another version, each call throws one `IllegalStateException` that names the required version, the version found and the missing members, instead of a `NoSuchMethodError` deep in a frame. [LangInternalsGuardTest](../openui-fx/src/test/java/dev/openuifx/adapter/LangInternalsGuardTest.java) runs it against a doctored jar. To upgrade, update the list in the boundary test from the new sources jar and the member list in `LangInternals`, compile, and run the full suite with the upstream differential tests.
-
-#### What it reads, and what would replace it
-
-`LangInternals` reads 27 members, listed in `MEMBERS`. They fall into six groups. Each would become an ordinary call if `openui-lang` made it public.
-
-| Members | Used by | Why the renderer needs it |
-| --- | --- | --- |
-| `Library` schema, functions and parameter maps | `Catalog`, `Diagnostics`, `UnknownSlots`, `Session` | Rebuild a library with a host's custom components and functions, and report an unknown component by name. |
-| `ParserPreprocess.preprocess` | `LangSyntax`, `Definitions`, `ActionSource` | Read a streaming tail exactly as the parser will, so the view and the parser agree on what has arrived. |
-| `ParseResult` and `Program` fields and constructors | `InlineTail`, `LanguageRules` | Swap the root of a parse result without parsing the whole message again, which keeps long tables fast. |
-| `AstNode.Comp` mapped keys and values | `PendingSlots`, `UnknownSlots`, `LanguageRules` | Find the prop a streaming argument fills, so a field keeps its caret while its call is still open. |
-| `MaterializeCtx`, `Lowered.Value`, `OpenUIElement` constructors | `LanguageRules` | Evaluate a corrected expression the same way the reference does, where 1.3.0 differs from the spec. |
-| `AstData.toData`, `JsCoercion.typeOf` | `OpenUISerializer`, `OpenUIValues` | Write an `@Set` value back as source and match the reference's type names. |
-
 
 ## Layers
 
@@ -219,6 +195,31 @@ The view renders at most once per pulse. A host that streams 1,000 small deltas 
 | The public view API and frame scheduling | `openui-fx/src/main/java/dev/openuifx/OpenUIView.java` |
 | Theme tokens | `openui-fx/.../api/Theme.java` and `Themes.java` |
 | Live data from Monid | `openui-fx-monid/` and [the Monid guide](monid.md) |
+
+## Why the official parser
+
+OpenUI/FX uses the official JVM parser, `com.openui:openui-lang`, instead of writing its own. OpenUI's Solid and official Compose renderers make the same choice: build on the reference implementation for parity with it. A bug fixed upstream is fixed here by a version bump, and the upstream fixtures and differential tests compare like with like. Where the reference differs from the written spec, the adapter corrects it in one place, `LanguageRules`, and [spec compatibility](spec-compatibility.md) lists each difference. Where 1.3.0 has no public accessor for data the renderer needs, `LangInternals` reads the internal member, also in one place.
+
+### The internal boundary
+
+Kotlin's `internal` compiles to public JVM classes, so Java can use parts of `openui-lang` that are not its API: the lexer, the statement splitter, the AST walker, the built-in tables and the evaluated value classes' constructors. Only three adapter classes touch them. `LangInternals` reads internal members of the parse result and values, `LangSyntax` wraps the lexer, the statement splitter and the AST helpers in adapter types, and `LanguageRules` corrects the parser output. Everything else, the examples included, goes through these classes. [LangInternalsBoundaryTest](../openui-fx/src/test/java/dev/openuifx/adapter/LangInternalsBoundaryTest.java) fails the build when any other main source names an internal type, constructor, field or file facade of 1.3.0.
+
+The adapter reads internals because a streaming renderer needs more than a parse result's public face. It must find the prop a streaming argument fills, so a field keeps its caret while its call is still open, rebuild a library with custom functions, and write an `@Set` value back as source. `openui-lang` 1.3.0 has no public accessor for any of these. It departs from the reference only where the reference disagrees with the written spec, such as counting unresolved entries in a computed array, because the conformance fixtures and the spec, not one implementation, define the language. Each departure is listed in [spec compatibility](spec-compatibility.md) and tested both ways.
+
+Internal declarations can change in any `openui-lang` release without notice. An upgrade can break these three classes even when the public API is unchanged. So the published `openui-fx` asks for `openui-lang` 1.3.0 strictly: a Gradle build that resolves another version fails at dependency resolution, not at run time. On its first use, `LangInternals` checks that the `openui-lang` on the class path has every member it reads. If one is missing, as when a host resolves another version, each call throws one `IllegalStateException` that names the required version, the version found and the missing members, instead of a `NoSuchMethodError` deep in a frame. [LangInternalsGuardTest](../openui-fx/src/test/java/dev/openuifx/adapter/LangInternalsGuardTest.java) runs it against a doctored jar. To upgrade, update the list in the boundary test from the new sources jar and the member list in `LangInternals`, compile, and run the full suite with the upstream differential tests.
+
+### What it reads, and what would replace it
+
+`LangInternals` reads 27 members, listed in `MEMBERS`. They fall into six groups. Each would become an ordinary call if `openui-lang` made it public.
+
+| Members | Used by | Why the renderer needs it |
+| --- | --- | --- |
+| `Library` schema, functions and parameter maps | `Catalog`, `Diagnostics`, `UnknownSlots`, `Session` | Rebuild a library with a host's custom components and functions, and report an unknown component by name. |
+| `ParserPreprocess.preprocess` | `LangSyntax`, `Definitions`, `ActionSource` | Read a streaming tail exactly as the parser will, so the view and the parser agree on what has arrived. |
+| `ParseResult` and `Program` fields and constructors | `InlineTail`, `LanguageRules` | Swap the root of a parse result without parsing the whole message again, which keeps long tables fast. |
+| `AstNode.Comp` mapped keys and values | `PendingSlots`, `UnknownSlots`, `LanguageRules` | Find the prop a streaming argument fills, so a field keeps its caret while its call is still open. |
+| `MaterializeCtx`, `Lowered.Value`, `OpenUIElement` constructors | `LanguageRules` | Evaluate a corrected expression the same way the reference does, where 1.3.0 differs from the spec. |
+| `AstData.toData`, `JsCoercion.typeOf` | `OpenUISerializer`, `OpenUIValues` | Write an `@Set` value back as source and match the reference's type names. |
 
 ## Tests to run after a change
 

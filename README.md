@@ -16,7 +16,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 17,735 streamed prefixes ran through the real view, with node identity checked 89,816 times. All 73 finished views match fresh renders.
 - 3,253 tests pass.
 
-These need JDK 17 or later and open no window.
+These need JDK 17 or later and open no window. For a quick pass, `./gradlew quickCheck` runs the conformance fixtures, a sample of the upstream comparison, the streaming and identity tests and the smoke run in about half a minute on a warm build.
 
 ```sh
 ./gradlew -Pmonocle :openui-fx:test --rerun --tests '*ConformanceTest' --tests '*UpstreamDiffTest' --tests '*ProductionPrefixTest'

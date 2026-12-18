@@ -38,6 +38,8 @@ jobs:
       - name: Smoke test the expense desk
         timeout-minutes: 5
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} ./gradlew :examples-desk:run --args=--smoke
+      - name: Timing tests
+        run: ./gradlew timingTest
       - name: Window geometry tests under Monocle
         if: runner.os == 'Linux'
         run: ./gradlew :openui-fx-components:windowGeometryTest

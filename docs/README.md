@@ -1,16 +1,24 @@
-# OPENUI/FX documentation
+# OpenUI/FX documentation
 
-- [Getting started](getting-started.md) runs the example project and explains its files.
-- [Embedding the view](embedding.md) covers model clients, chat replies, themes, state, tools and checking a reply.
-- [Expense desk](../examples-desk/README.md) is a small app that wires streamed answers to its own table, tools and state.
-- [How streaming works](streaming.md) follows a stream from chunks to controls.
-- [Architecture](architecture.md) explains how text becomes controls and where to change what.
-- [Custom components](custom-components.md) builds a tested rating widget.
+## Start here
+
+Read these in order. Each takes a few minutes, and together they cover what you need to ship.
+
+1. [Getting started](getting-started.md). Run a small app that streams OpenUI Lang into a window, then test it without one.
+2. [Embedding the view](embedding.md). Put the view in your app: connect a model, show chat replies, keep state and call your own tools. The [expense desk](../examples-desk/README.md) is a small app that does all of this.
+3. [Custom components](custom-components.md). Add a rating widget the model can write, with a test.
+4. [Architecture](architecture.md). How text becomes controls, and which file to open when you want to change something. [How streaming works](streaming.md) looks closer at unfinished text.
+
+## Reference
+
+You don't need these to get started. They hold the details and the evidence behind the pages above.
+
 - [Components](components.md) lists every prop of every component.
-- [Spec compatibility](spec-compatibility.md) separates fixture results, runtime comparisons and differences from the TypeScript reference.
-- [Verification](verification.md) lists the test suites, the conformance and streaming checks and how to run them.
-- [Benchmarks](benchmarks.md) and the [streaming report](streaming-report.md) describe performance measurements and streaming tests.
-- [Monid integration](monid.md) explains the Playground data provider.
-- [Core API and verification](../openui-fx/README.md) describes the renderer and its adapter.
+- [Host API details](host-api.md) covers the edge cases of embedding and custom components: unusable replies, number types, listeners, stored messages and custom functions.
+- [Core API](../openui-fx/README.md) describes the renderer, its input lifecycle and its parser notes.
 - [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17) is the Javadoc on javadoc.io.
-- [Playground](playground.md) includes download and source-build instructions.
+- [Verification](verification.md) lists the test suites and how to run them, including a quick check.
+- [Spec compatibility](spec-compatibility.md) lists where OpenUI/FX follows the written spec and where the TypeScript reference differs.
+- [Streaming report](streaming-report.md) and [benchmarks](benchmarks.md) record the streaming tests, the fuzzer and the performance measurements.
+- [Upstream tests](upstream-tests/lang-core.md) maps each ported lang-core and [renderer](upstream-tests/renderers.md) test to its Java test. The [differential report](differential-report.md) compares streamed states with the TypeScript reference.
+- [Playground](playground.md) has download and source-build instructions. [Monid](monid.md) explains its live data provider.

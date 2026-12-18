@@ -58,9 +58,16 @@ class RenderBoundaryTest {
         });
     }
 
+    // Exponential work would never finish, so the timeout catches it however busy the machine is.
+    // RenderTimingTest bounds the same frames in seconds.
     @Test
-    @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void sharedEmptySubtreesStayLinearPerFrame() throws Exception {
+        sharedEmptySubtreeFrames();
+    }
+
+    /** Renders two frames of a program with 2^40 empty occurrences and returns their time in nanoseconds. */
+    static long sharedEmptySubtreeFrames() throws Exception {
         // Each level references the next twice and the bottom is empty: 2^40 occurrences,
         // 41 distinct elements. Every per-frame walk must visit each shared value once.
         int depth = 40;
@@ -69,7 +76,7 @@ class RenderBoundaryTest {
                 .append(", n").append(i + 1).append("])\n");
         src.append("n").append(depth).append(" = Stack([])\n");
 
-        long elapsed = fx(() -> {
+        return fx(() -> {
             var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             long start = System.nanoTime();
             view.setText(src.toString());
@@ -81,13 +88,16 @@ class RenderBoundaryTest {
             assertTrue(view.getUnresolvedReferences().isEmpty(), view.getUnresolvedReferences()::toString);
             return took;
         });
-        // Exponential work would never finish; shared desktop CI runners take up to ~1.4 s for linear work.
-        assertTrue(elapsed < 5_000_000_000L, "two frames took " + elapsed / 1_000_000 + " ms");
     }
 
     @Test
-    @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void sharedDataSubtreesConvertOncePerValue() throws Exception {
+        sharedDataSubtreeFrame();
+    }
+
+    /** Renders a frame whose state and elements share 2^40 occurrences, and returns its time in nanoseconds. */
+    static long sharedDataSubtreeFrame() throws Exception {
         // State, query status and element arrays all convert language values for Java callers.
         int depth = 40;
         StringBuilder src = new StringBuilder("""
@@ -101,7 +111,7 @@ class RenderBoundaryTest {
         src.append("d").append(depth).append(" = []\n");
         src.append("e").append(depth).append(" = [TextContent(\"leaf\")]\n");
 
-        long elapsed = fx(() -> {
+        return fx(() -> {
             var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
             long start = System.nanoTime();
             view.setText(src.toString());
@@ -115,7 +125,6 @@ class RenderBoundaryTest {
             assertTrue(count(view, n -> isText(n, "leaf")) <= Reconciler.NODE_BUDGET);
             return took;
         });
-        assertTrue(elapsed < 5_000_000_000L, "frame and conversions took " + elapsed / 1_000_000 + " ms");
     }
 
     @Test
