@@ -29,6 +29,8 @@ Each randomized replay starts from seed 17, 101, 4099 or 65537. The generator us
 
 In generated variant 1, three rows exist while the inner `Stack([TextContent(row.name), Stack(...)])` is arriving. A cut within either component name gives an unresolved reference. TypeScript leaves a trailing null in each row. OPENUI/FX omits that entry and retains the unresolved name. The generator stores the original TypeScript record and a separate `written` copy that removes exactly one verified null per row. The test checks both complete snapshots and pins 1,312 single-unit, 245 random and 164 finish differences. No original fixture or demo prefix changed.
 
+The corrections for member access on a component (§3.1) and for invalid components in computed arrays (§8.4) change no frame of the corpus, so they add no difference. [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins the corrected results, and [spec compatibility](spec-compatibility.md#adapter-corrections-matches-written-spec-reference-differs) lists the reference results.
+
 ## EOF deviation
 
 At the opening parenthesis or immediately after the string argument of a replacement, both upstream streaming parsers retain the old definition even when signalled complete. Under §4 rule 7 the adapter reparses on finish and promotes the implicitly closed replacement. The result is either a missing-required diagnostic and an omitted child, or the new text. This affects two cuts in `evaluation/004-duplicate-later-wins` and two cuts in each of 164 generated cases with the root already present. In the other 82 cases the root comes later.

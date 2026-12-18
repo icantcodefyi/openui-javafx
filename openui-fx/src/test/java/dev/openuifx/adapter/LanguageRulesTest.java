@@ -131,13 +131,59 @@ class LanguageRulesTest {
         assertEquals("2", text(((List<?>) Fixtures.dict(props(other.root)).get("children")).get(0)));
     }
 
-    // Inherited from lang-core 1.3.0. §3.1 says member access on a component instance gives null, but
-    // TypeScript lang-core 1.3.0 evaluates a call to an element object {type: "element", typeName, props}
-    // and reads its fields, as Kotlin does. A change here after an upgrade means docs/spec-compatibility.md
-    // needs updating.
-    @Test void memberAccessOnAComponentReadsTheElementAsTheReferenceDoes() {
-        assertEquals("foo", text(root("root = TextContent(\"\" + TextContent(\"foo\").props.text)")));
-        assertEquals("element", text(root("root = TextContent(\"\" + TextContent(\"foo\").type)")));
+    // §3.1: in an expression a component instance acts like an object whose member access gives null.
+    // Kotlin and TypeScript lang-core 1.3.0 evaluate the call to an element object {type: "element",
+    // typeName, props} and read its fields, giving foo and element (docs/spec-compatibility.md).
+    @Test void memberAccessOnAComponentIsNull() {
+        for (var c : List.of(
+                List.of("root = TextContent(\"v=\" + TextContent(\"foo\").props.text)", "v="),
+                List.of("root = TextContent(\"v=\" + TextContent(\"foo\").type)", "v="),
+                List.of("root = TextContent(\"v=\" + TextContent(\"foo\")[\"props\"])", "v="),
+                List.of("root = TextContent(\"v=\" + (TextContent(\"foo\").props == null))", "v=true"),
+                // Through references, and a ternary whose branches are both components.
+                List.of("t = TextContent(\"foo\")\nroot = TextContent(\"v=\" + t.props.text)", "v="),
+                List.of("root = TextContent(\"v=\" + u.typeName)\nu = t\nt = Card([])", "v="),
+                List.of("$f = true\nroot = TextContent(\"v=\" + ($f ? Card([]) : Stack([])).type)", "v="),
+                // Data is still read: an object, and a ternary that may give one.
+                List.of("root = TextContent(\"v=\" + o.props.text)\no = {props: {text: \"foo\"}}", "v=foo"),
+                List.of("$f = false\nroot = TextContent(\"v=\" + ($f ? Card([]) : {type: \"x\"}).type)", "v=x"),
+                // A component that reaches the access only at run time still reads the element's fields.
+                List.of("root = TextContent(\"v=\" + @First([Card([])]).type)", "v=element"))) {
+            var result = canonical(c.get(0));
+            assertEquals(c.get(1), text(result.root), c.get(0));
+            assertEquals(List.of(), result.errors, c.get(0));
+            assertEquals(List.of(), result.result.getMeta().getOrphaned(), c.get(0));
+        }
+        // The object is still lowered: an unknown component in it reports, and a loop variable is not a statement.
+        var unknown = canonical("root = TextContent(\"v=\" + Fancy(\"x\").props)");
+        assertEquals("v=", text(unknown.root));
+        assertEquals(List.of("unknown-component"), codes(unknown));
+        var loop = canonical("t = TextContent(\"foo\")\nroot = Stack(@Each([{t: 1}], \"t\", TextContent(\"\" + t.t)))");
+        assertEquals("1", text(((List<?>) Fixtures.dict(props(loop.root)).get("children")).get(0)));
+    }
+
+    @Test void componentValueScanSkipsOnlyProgramsWithoutEither() {
+        // Programs the scan rejects have no member access and no array in a computed position, so the
+        // rules for component values cannot change them.
+        for (String source : List.of("x.y", "x [0]", "A().b", "A() [0]", "[1].length", "@Count([A()])", "\"\" + [A()]",
+                "[A()] == 1", "!x ? [A()] : 1", "x = [1]\ny = -2"))
+            assertTrue(LanguageRules.mayUseComponentValues(source), source);
+        for (String source : List.of("", "root = Stack([TextContent(\"a\")])", "root = TextContent(\"Total \" + 1.5)",
+                "x = 1.5", "x = [1, 2]", "root = Card([])"))
+            assertFalse(LanguageRules.mayUseComponentValues(source), source);
+    }
+
+    @Test void memberAccessFollowsARedefinitionWhileStreaming() {
+        // The rewrite of root is reused for each chunk only while t keeps the same definition.
+        var program = new Program(Catalog.forRenderer(StandardLibrary.load()), false);
+        program.push("root = TextContent(\"v=\" + t.type)\nt = {type: \"data\"}\n");
+        assertEquals("v=data", text(new Canonical(program.result()).root));
+        program.push("t = TextContent(\"foo\")\n");
+        assertEquals("v=", text(new Canonical(program.result()).root));
+        program.push("x = 1\n");
+        assertEquals("v=", text(new Canonical(program.result()).root));
+        program.push("t = {type: \"again\"}\n");
+        assertEquals("v=again", text(new Canonical(program.result()).root));
     }
 
     // Inherited from lang-core 1.3.0. The evaluator joins a number into a string with its own numToStr, which
@@ -148,10 +194,9 @@ class LanguageRulesTest {
         assertEquals("5.960464477539063e-8", Values.text(1 / 16777216d));
     }
 
-    @Test void computedArraysKeepComponentsAsTheReferenceDoes() {
-        // TypeScript lang-core 1.3.0 and react-lang 1.3.0 give 2 for each of these. §8.4 keeps an unknown
-        // component in a computed expression for its error and does not check the props of a library
-        // component there, so neither is left out (docs/spec-compatibility.md).
+    @Test void computedArraysKeepUnknownComponentsAsTheReferenceDoes() {
+        // TypeScript lang-core 1.3.0 and react-lang 1.3.0 give 2. §8.4 keeps an unknown component in a
+        // computed expression for its error, and an explicit null is kept (docs/spec-compatibility.md).
         var unknown = canonical("root = TextContent(\"\" + (@Count([Unknown(),null])))");
         assertEquals("2", text(unknown.root));
         assertEquals(List.of(Map.of("source", "parser", "code", "unknown-component", "statementId", "root",
@@ -160,15 +205,53 @@ class LanguageRulesTest {
                     fields.values().removeIf(Objects::isNull);
                     return fields;
                 }).toList());
-        for (String item : List.of("TextContent()", "TextContent(42)")) {
-            var computed = canonical("root = TextContent(\"\" + (@Count([" + item + ",1])))");
-            assertEquals("2", text(computed.root), item);
-            assertEquals(List.of(), computed.errors, item);
+    }
+
+    // §8.4: inside arrays, invalid components are left out in computed expressions too, with the error a
+    // value position reports. Kotlin and TypeScript lang-core 1.3.0 check a component's props only in a
+    // value position, so they count each of these as 2 with no error (docs/spec-compatibility.md).
+    @Test void invalidComponentInAComputedArrayIsLeftOut() {
+        var library = Catalog.forRenderer(StandardLibrary.load());
+        for (var c : List.of(
+                List.of("TextContent(42)", "type-mismatch"),
+                List.of("TextContent()", "missing-required"),
+                List.of("TextContent(null)", "null-required"),
+                List.of("TextContent(x)", "type-mismatch"))) {
+            String item = c.get(0);
+            String data = item.endsWith("(x)") ? "\nx = 42" : "";
+            for (String expression : List.of("@Count([" + item + ",1])", "[" + item + ", 1].length",
+                    "@Count(true ? [" + item + ", 1] : [])", "@Count(@First([[" + item + ", 1]]))")) {
+                var computed = canonical("root = TextContent(\"\" + (" + expression + "))" + data);
+                assertEquals("1", text(computed.root), expression);
+                assertEquals(List.of(c.get(1)), codes(computed), expression);
+                // The error is the one a value position reports for the same call.
+                var parsed = library.parse("root = Stack([" + item + "])" + data).getMeta().getErrors();
+                assertEquals(parsed, computed.result.getMeta().getErrors(), expression);
+                assertEquals(List.of(), computed.result.getMeta().getOrphaned(), expression);
+            }
         }
-        // Outside a computed expression the same props are checked.
-        var standalone = canonical("root = TextContent(42)");
-        assertNull(standalone.root);
-        assertEquals(List.of("type-mismatch"), standalone.errors.stream().map(e -> e.get("code")).toList());
+        // A valid component is kept, and so are components in a children slot.
+        for (var c : List.of(
+                List.of("root = TextContent(\"\" + @Count([TextContent(\"ok\"), 1]))", "2"),
+                List.of("root = TextContent(\"\" + @Count(@Each([1, 2], \"i\", TextContent(\"\" + i))))", "2"),
+                List.of("root = TextContent(\"\" + @Count([Card([TextContent(\"a\")]), 1]))", "2"))) {
+            var result = canonical(c.get(0));
+            assertEquals(c.get(1), text(result.root), c.get(0));
+            assertEquals(List.of(), result.errors, c.get(0));
+        }
+        // A call that reads a loop variable is known only when the loop runs, and is kept.
+        var loop = canonical("root = Stack(@Each([1, 2], \"i\", TextContent(\"\" + @Count([TextContent(i), 1]))))");
+        assertEquals("2", text(((List<?>) Fixtures.dict(props(loop.root)).get("children")).get(0)));
+        // An unknown function never lowers its arguments, so they report nothing.
+        assertEquals(List.of("unknown-function"), codes(canonical("root = TextContent(\"\" + @Foo([TextContent(42)]))")));
+        // Outside a computed expression the parser already checks them.
+        var standalone = canonical("root = Stack([TextContent(42), TextContent(\"a\")])");
+        assertEquals(1, ((List<?>) Fixtures.dict(props(standalone.root)).get("children")).size());
+        assertEquals(List.of("type-mismatch"), codes(standalone));
+        // An orphan is never lowered and reports nothing.
+        var orphan = canonical("root = Card([TextContent(\"a\")])\nunused = @Count([TextContent(42), 1])");
+        assertEquals(List.of(), orphan.errors);
+        assertEquals(List.of("unused"), orphan.result.getMeta().getOrphaned());
     }
 
     private static List<Object> codes(Canonical result) {
@@ -248,10 +331,13 @@ class LanguageRulesTest {
     }
 
     // §3.4 rounds with JavaScript Math.round and leaves overflow unspecified. lang-core 1.3.0 scales by
-    // 10^decimals first, so 10^309 overflows to Infinity and Infinity / Infinity is NaN.
+    // 10^decimals first, as TypeScript does: 10^310 overflows to Infinity and Infinity / Infinity is NaN,
+    // and 10^-400 underflows to 0 and 0 / 0 is NaN.
     @Test void roundOverflowFollowsTheReference() {
         for (var c : List.of(
                 List.of("@Round(1, 309)", "NaN"),
+                List.of("@Round(1, 310)", "NaN"),
+                List.of("@Round(1, -400)", "NaN"),
                 List.of("@Round(1e308, 2)", "Infinity"),
                 List.of("@Round(123.456, 308)", "Infinity"),
                 List.of("@Round(1.005, 2)", "1"),
