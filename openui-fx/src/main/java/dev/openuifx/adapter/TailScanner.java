@@ -1,6 +1,5 @@
 package dev.openuifx.adapter;
 
-import com.openui.lang.Builtins;
 import com.openui.lang.Library;
 import java.util.HashSet;
 import java.util.Set;
@@ -151,7 +150,7 @@ final class TailScanner {
 
     private static boolean builtinFunction(String name) {
         // @Each builds components from a template, which streams like any component call.
-        return Builtins.INSTANCE.isBuiltinFunction(name) && !name.equals("Each");
+        return LangSyntax.builtinFunction(name) && !name.equals("Each");
     }
 
     private static Predicate<String> functions(Library library) {

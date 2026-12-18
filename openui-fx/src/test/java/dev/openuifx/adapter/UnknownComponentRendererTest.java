@@ -69,6 +69,20 @@ class UnknownComponentRendererTest {
         });
     }
 
+    // The notice takes the place of the call even when the slot reaches it through aliases.
+    @Test
+    void noticeStaysInPlaceThroughSeveralReferences() throws Exception {
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setText("root = Stack([a, TextContent(\"after\")])\na = b\nb = Fancy(\"x\")");
+            view.flush();
+            assertEquals(List.of("Unsupported component · Fancy", "after"), PatchStateTest.texts(view));
+            view.setText("root = Stack([a, TextContent(\"after\")])\na = b\nb = c\nc = a");
+            view.flush();
+            assertEquals(List.of("after"), PatchStateTest.texts(view), "a reference cycle places nothing");
+        });
+    }
+
     private static List<String> notices(Parent root) { return texts(root, "openui-placeholder"); }
 
     private static List<String> texts(Parent root, String styleClass) {

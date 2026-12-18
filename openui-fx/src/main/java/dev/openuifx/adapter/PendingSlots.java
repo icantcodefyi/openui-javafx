@@ -48,7 +48,7 @@ final class PendingSlots {
         while (end > 0) {
             int start = text.lastIndexOf('\n', end - 1) + 1;
             String line = text.substring(start, end);
-            if (ParserPreprocess.INSTANCE.isStatementStart(line)) {
+            if (LangSyntax.statementStart(line)) {
                 int equals = line.indexOf('=');
                 String id = equals < 0 ? "" : line.substring(0, equals).trim();
                 return !id.isEmpty() && Pattern.compile("(?<![\\w$.])" + Pattern.quote(id) + "(?![\\w$])")
@@ -63,13 +63,14 @@ final class PendingSlots {
         final ParseResult result;
         private final Library library;
         private final Set<String> unresolved;
-        private final Map<String, Statement> statements = new HashMap<>();
+        /** Each statement's expression; a statement without one maps to null. */
+        private final Map<String, AstNode> statements = new HashMap<>();
         /** Component calls by the identity their elements carry: statement name or inline component id. */
         private final Map<String, AstNode.Comp> calls = new HashMap<>();
         private final Map<AstNode.Comp, String> owners = new IdentityHashMap<>();
         private final Map<String, Boolean> waiting = new HashMap<>();
         /** Parsed statements by their text, reused by the next parse result: streaming changes only the tail. */
-        private final Map<String, Statement> parsed = new HashMap<>();
+        private final Map<String, AstNode> parsed = new HashMap<>();
         private String tail;
 
         /** Parses only when a slot can wait: a name is undefined, or the statement being written is used. */
@@ -79,25 +80,25 @@ final class PendingSlots {
             return new Analysis(result, waits ? text : null, previous == null ? Map.of() : previous.parsed);
         }
 
-        private Analysis(ParseResult result, String text, Map<String, Statement> cache) {
+        private Analysis(ParseResult result, String text, Map<String, AstNode> cache) {
             this.result = result;
-            this.library = LangInternals.program(result).library;
+            this.library = LangInternals.library(result);
             this.unresolved = new HashSet<>(result.getMeta().getUnresolved());
             if (text == null) return;
             try {
-                var closed = Statements.INSTANCE.autoClose(ParserPreprocess.INSTANCE.preprocess(text));
-                var rows = Statements.INSTANCE.split(Lexer.INSTANCE.tokenize(closed.text));
-                for (RawStmt row : rows) {
-                    if (row.id == null) continue;
-                    String source = closed.text.substring(row.start, Math.min(row.end, closed.text.length()));
-                    Statement statement = cache.get(source);
-                    if (statement == null) statement = Parser.INSTANCE.parseStatement(row);
-                    parsed.put(source, statement);
+                var closed = LangSyntax.statements(text);
+                var rows = closed.rows();
+                for (var row : rows) {
+                    String id = row.id();
+                    if (id == null) continue;
+                    String source = closed.text().substring(row.start(), Math.min(row.end(), closed.text().length()));
+                    AstNode expression = cache.containsKey(source) ? cache.get(source) : row.expression();
+                    parsed.put(source, expression);
                     // A later statement with the same name replaces the earlier one, as in the parser.
-                    statements.put(row.id, statement);
-                    index(row.id, statement.expr);
+                    statements.put(id, expression);
+                    index(id, expression);
                 }
-                if (closed.wasIncomplete && !rows.isEmpty()) tail = rows.get(rows.size() - 1).id;
+                if (closed.incomplete() && !rows.isEmpty()) tail = rows.get(rows.size() - 1).id();
             } catch (RuntimeException unsupported) {
                 // Text the lexer rejects has no slots to hold.
                 statements.clear();
@@ -112,12 +113,11 @@ final class PendingSlots {
                 calls.put(id, top);
                 owners.put(top, id);
             }
-            Ast.INSTANCE.walk(expr, node -> {
-                if (node instanceof AstNode.Comp call && call.cid != null && !call.cid.equals(id)) {
-                    calls.put(call.cid, call);
+            LangSyntax.walk(expr, node -> {
+                if (node instanceof AstNode.Comp call && call.getComponentId() != null && !call.getComponentId().equals(id)) {
+                    calls.put(call.getComponentId(), call);
                     owners.put(call, id);
                 }
-                return kotlin.Unit.INSTANCE;
             });
         }
 
@@ -172,7 +172,7 @@ final class PendingSlots {
 
         private static String id(AstNode entry) {
             if (entry instanceof AstNode.Ref ref) return ref.getName();
-            if (entry instanceof AstNode.Comp call) return call.cid;
+            if (entry instanceof AstNode.Comp call) return call.getComponentId();
             return null;
         }
 
@@ -180,8 +180,7 @@ final class PendingSlots {
         private AstNode.Comp target(AstNode entry) {
             if (entry instanceof AstNode.Comp call) return call;
             if (!(entry instanceof AstNode.Ref ref)) return null;
-            Statement statement = statements.get(ref.getName());
-            return statement != null && statement.expr instanceof AstNode.Comp call ? call : null;
+            return statements.get(ref.getName()) instanceof AstNode.Comp call ? call : null;
         }
 
         private static int items(AstNode.Comp call) {
@@ -199,22 +198,21 @@ final class PendingSlots {
 
         private boolean waits(String name) {
             if (unresolved.contains(name) || name.equals(tail)) return true;
-            Statement statement = statements.get(name);
-            if (statement == null) return false;
+            if (!statements.containsKey(name)) return false;
+            AstNode expression = statements.get(name);
             Boolean known = waiting.get(name);
             if (known != null) return known;
             // A statement in progress cannot reach itself through a cycle.
             waiting.put(name, false);
-            boolean result = statement.expr != null && mentionsWaiting(statement.expr);
+            boolean result = expression != null && mentionsWaiting(expression);
             waiting.put(name, result);
             return result;
         }
 
         private boolean mentionsWaiting(AstNode expr) {
             boolean[] found = {false};
-            Ast.INSTANCE.walk(expr, node -> {
+            LangSyntax.walk(expr, node -> {
                 if (!found[0] && node instanceof AstNode.Ref ref && waits(ref.getName())) found[0] = true;
-                return kotlin.Unit.INSTANCE;
             });
             return found[0];
         }

@@ -17,6 +17,33 @@ final class Values {
         @Override public int hashCode() { return value.hashCode(); }
     }
 
+    /**
+     * A legacy action object in an action prop: {@code {type: "open_url", url: ...}},
+     * {@code {type: "continue_conversation", context: ...}} or {@code {type, params}}, the
+     * {@code ActionExpression} shapes of prompt.md §2.3. As lang-core's v0.1 path reads them,
+     * a missing type is continue_conversation and a top-level url or context joins the params.
+     */
+    record Legacy(String type, Map<String, Object> params) implements ActionRef {
+        static final String DEFAULT = "continue_conversation";
+
+        static Legacy of(Map<?, ?> object) {
+            String type = object.get("type") instanceof String t && !t.isEmpty() ? t : DEFAULT;
+            var params = new LinkedHashMap<String, Object>();
+            if (object.get("params") instanceof Map<?, ?> given) given.forEach((k, v) -> params.put(String.valueOf(k), v));
+            if (truthy(object.get("url"))) params.put("url", object.get("url"));
+            if (truthy(object.get("context"))) params.put("context", object.get("context"));
+            return new Legacy(type, Collections.unmodifiableMap(params));
+        }
+
+        /** JavaScript truthiness, as the reference tests these fields. */
+        private static boolean truthy(Object value) {
+            return value != null && !Boolean.FALSE.equals(value) && !"".equals(value)
+                    && !(value instanceof Number n && (n.doubleValue() == 0 || Double.isNaN(n.doubleValue())));
+        }
+
+        public String describe() { return "{type: " + type + "}"; }
+    }
+
     static OpenUIValue of(Object value) { return OpenUIValue.Companion.from(value); }
     static Object unwrap(OpenUIValue value) { return new Converter(null).convert(value, ""); }
 
@@ -335,7 +362,10 @@ final class Values {
                 }
             }
         }
-        public ActionRef action(String name) { return raw(name) instanceof ActionRef a ? a : null; }
+        public ActionRef action(String name) {
+            Object value = raw(name);
+            return value instanceof ActionRef a ? a : value instanceof Map<?, ?> object ? Legacy.of(object) : null;
+        }
         public Binding binding(String name) { return raw(name) instanceof Binding b ? b : null; }
         public List<String> names() {
             var params = library == null ? null : library.componentParams(element.getTypeName());

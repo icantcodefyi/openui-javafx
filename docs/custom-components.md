@@ -450,6 +450,8 @@ OpenUIView view = new OpenUIView(library, StandardComponents.createRegistry());
 view.setActionHandler("Notify", params -> System.out.println(params.get("msg")));
 ```
 
+Each builder method that takes an `OpenUIObject` also takes a plain `Map`, such as `.function("Double", Map.of("params", ..., "returns", Map.of("type", "number")))`. Function and action names start with an uppercase letter, as prompt.md §3.1 requires, and a component's required props come before its optional ones; `build()` throws otherwise.
+
 The model writes `@Double(21)` and `Button("Notify", @Notify("Saved"))`. The implementation gets its arguments keyed by param name, after defaults apply. It must be pure and synchronous, because the view may call it on every frame. `spec.library(...)` throws if a key names a function that the spec does not declare. A declared function with no implementation evaluates to null.
 
 Section 1.5 of the spec says built-ins and custom functions need the `@`. OpenUI/FX enforces it for library functions and actions too: `Double(21)` and `Notify("hi")` without the `@` are unresolved references named `Double` and `Notify`, and their arguments are lost. lang-core 1.3.0 enforces it only for built-ins and still runs both, so prompts should keep the `@` for either renderer. See [spec compatibility](spec-compatibility.md#adapter-corrections-matches-written-spec-reference-differs).

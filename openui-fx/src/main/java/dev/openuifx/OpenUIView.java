@@ -109,6 +109,49 @@ public final class OpenUIView extends VBox {
     }
 
     /**
+     * Creates a view of the standard library with the standard components, for FXML and other
+     * tools that need a no-argument constructor. Same as {@code StandardComponents.createView()}.
+     * The components come from {@code openui-fx-components}, found on the class path when the view
+     * is created; the core module does not depend on it. Call it on the JavaFX application thread.
+     *
+     * <pre>{@code
+     * <?import dev.openuifx.OpenUIView?>
+     * <OpenUIView fx:id="view" VBox.vgrow="ALWAYS"/>
+     * }</pre>
+     *
+     * For your own library or renderers, use {@link #OpenUIView(Library, ComponentRegistry)}, from
+     * FXML through a controller factory or {@code fx:factory}.
+     *
+     * @throws IllegalStateException if {@code openui-fx-components} is not on the class path
+     */
+    public OpenUIView() { this(StandardLibrary.load(), standardRegistry()); }
+
+    private static final String STANDARD_COMPONENTS = "dev.openuifx.components.StandardComponents";
+
+    /** {@code StandardComponents.createRegistry()}, looked up by name so the core stays independent of it. */
+    private static ComponentRegistry standardRegistry() {
+        var loaders = new LinkedHashSet<ClassLoader>();
+        loaders.add(OpenUIView.class.getClassLoader());
+        if (Thread.currentThread().getContextClassLoader() != null) loaders.add(Thread.currentThread().getContextClassLoader());
+        for (ClassLoader loader : loaders) {
+            Class<?> type;
+            try {
+                type = Class.forName(STANDARD_COMPONENTS, true, loader);
+            } catch (ClassNotFoundException missing) {
+                continue;
+            }
+            try {
+                return (ComponentRegistry) type.getMethod("createRegistry").invoke(null);
+            } catch (ReflectiveOperationException | ClassCastException broken) {
+                throw new IllegalStateException("Could not create the standard components from " + STANDARD_COMPONENTS, broken);
+            }
+        }
+        throw new IllegalStateException("new OpenUIView() renders with the standard components, and "
+                + STANDARD_COMPONENTS + " is not on the class path. Add the openui-fx-components dependency, "
+                + "or use new OpenUIView(library, registry) with your own ComponentRegistry.");
+    }
+
+    /**
      * Creates a view. Call it on the JavaFX application thread.
      *
      * @param library  the parser library, such as {@code StandardLibrary.load()} or {@code spec.library()}

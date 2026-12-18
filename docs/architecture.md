@@ -34,6 +34,12 @@ Read the core in the order a chunk travels through it. Paths under `adapter/` ar
 
 OPENUI/FX uses the official JVM parser, `com.openui:openui-lang`, instead of writing its own. OpenUI's Solid and official Compose renderers make the same choice: build on the reference implementation for parity with it. A bug fixed upstream is fixed here by a version bump, and the upstream fixtures and differential tests compare like with like. Where the reference differs from the written spec, the adapter corrects it in one place, `LanguageRules`, and [spec compatibility](spec-compatibility.md) lists each difference. Where 1.3.0 has no public accessor for data the renderer needs, `LangInternals` reads the internal member, also in one place.
 
+#### The internal boundary
+
+Kotlin's `internal` compiles to public JVM classes, so Java can use parts of `openui-lang` that are not its API: the lexer, the statement splitter, the AST walker, the built-in tables and the evaluated value classes' constructors. Only three adapter classes touch them. `LangInternals` reads internal members of the parse result and values, `LangSyntax` wraps the lexer, the statement splitter and the AST helpers in adapter types, and `LanguageRules` corrects the parser output. Everything else, the examples included, goes through these classes. [LangInternalsBoundaryTest](../openui-fx/src/test/java/dev/openuifx/adapter/LangInternalsBoundaryTest.java) fails the build when any other main source names an internal type, constructor, field or file facade of 1.3.0.
+
+Internal declarations can change in any `openui-lang` release without notice. An upgrade can break these three classes even when the public API is unchanged, and a host that resolves a different `openui-lang` version than the one this build was tested with can fail at run time with `NoSuchMethodError` or `NoClassDefFoundError`. To upgrade, update the list in the boundary test from the new sources jar, compile, and run the full suite with the upstream differential tests.
+
 ## Layers
 
 | Layer | Where | Role | Public |

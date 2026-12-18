@@ -1,9 +1,7 @@
 package dev.openuifx.adapter;
 
-import com.openui.lang.Lexer;
 import com.openui.lang.OpenUIValue;
 import com.openui.lang.ParseResult;
-import com.openui.lang.Statements;
 import dev.openuifx.StandardLibrary;
 import org.junit.jupiter.api.Test;
 
@@ -111,8 +109,7 @@ class UpstreamDiffTest {
     private static Map<String, Object> snapshot(ParseResult result, String source, boolean streaming) {
         var canonical = new Canonical(result);
         var fields = new LinkedHashMap<String, Object>();
-        fields.put("order", Statements.INSTANCE.split(Lexer.INSTANCE.tokenize(source)).stream()
-                .map(statement -> statement.id).toList());
+        fields.put("order", LangSyntax.split(source).stream().map(LangSyntax.Row::id).toList());
         fields.put("root", canonical.root);
         fields.put("state", Values.map(result.getStateDeclarations()));
         fields.put("errors", canonical.errors);

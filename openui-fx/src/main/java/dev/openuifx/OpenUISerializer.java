@@ -176,7 +176,7 @@ public final class OpenUISerializer {
             return "@OpenUrl(" + value(OpenUIValue.Companion.of(o.getUrl()), false) + ")";
         // The one place an evaluated tree keeps an expression: @Set's value, as lang-core's node data.
         if (step instanceof ActionStep.SetState s)
-            return "@Set(" + s.getTarget() + ", " + value(AstData.INSTANCE.toData(s.getValueAst()), true) + ")";
+            return "@Set(" + s.getTarget() + ", " + value(dev.openuifx.adapter.LangInternals.toData(s.getValueAst()), true) + ")";
         if (step instanceof ActionStep.Reset r) return "@Reset(" + join(r.getTargets()) + ")";
         if (step instanceof ActionStep.Run r) return "@Run(" + r.getStatementId() + ")";
         if (step instanceof ActionStep.Custom c) return "@" + c.getName() + "(" + customArgs(c) + ")";

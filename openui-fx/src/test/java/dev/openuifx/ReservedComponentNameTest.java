@@ -49,8 +49,8 @@ class ReservedComponentNameTest {
         assertTrue(function.getMessage().contains("\"$badFn\" uses a reserved name"), function.getMessage());
         assertTrue(action.getMessage().contains("\"$badAct\" uses a reserved name"), action.getMessage());
         assertThrows(IllegalArgumentException.class, () -> LibrarySpec.builder("$Root").add("$Root", DEFINITION));
-        var spec = builder.function("badFn", call).action("badAct", call).build();
-        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("badFn"));
+        var spec = builder.function("BadFn", call).action("BadAct", call).build();
+        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("BadFn"));
     }
 
     // §1.3: a component name is an identifier with an uppercase first letter, and a call is @ and an
@@ -75,12 +75,20 @@ class ReservedComponentNameTest {
         assertTrue(action.getMessage().contains("\"" + name + "\" is not an identifier"), action.getMessage());
     }
 
-    @Test void lowercaseAndUnderscoreCallNamesAreIdentifiers() {
+    // prompt.md §3.1: custom function and action names start with an uppercase letter, like the
+    // built-ins. §1.5 still parses @double_it, so this is a rule for libraries, not the grammar.
+    @ParameterizedTest
+    @ValueSource(strings = {"double_it", "_Helper2", "notify", "copyText"})
+    void aFunctionOrActionNameMustStartWithAnUppercaseLetter(String name) {
         var call = (OpenUIObject) OpenUIValue.Companion.fromJson("{\"params\":{\"type\":\"object\",\"properties\":{}},\"description\":\"x\"}");
-        var spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend()
-                .function("double_it", call).function("_Helper2", call).action("notify", call).build();
-        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("double_it"));
-        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("_Helper2"));
+        var builder = LibrarySpec.fromJson(StandardLibrary.spec()).extend();
+        var function = assertThrows(IllegalArgumentException.class, () -> builder.function(name, call));
+        var action = assertThrows(IllegalArgumentException.class, () -> builder.action(name, call));
+        assertTrue(function.getMessage().contains("\"" + name + "\" must start with an uppercase letter"), function.getMessage());
+        assertTrue(action.getMessage().contains("\"" + name + "\" must start with an uppercase letter"), action.getMessage());
+        var spec = builder.function("Double_it", call).function("H2", call).action("Notify", call).build();
+        assertNotNull(((OpenUIObject) spec.toSpec().get("functions")).get("Double_it"));
+        assertNotNull(((OpenUIObject) spec.toSpec().get("actions")).get("Notify"));
     }
 
     // §2.2: a library may have no root component. Then only a root statement is the entry.

@@ -231,7 +231,7 @@ public final class Session {
         }
         errors.addAll(result.getMeta().getErrors());
         var defaults = result.getStateDeclarations();
-        store.initialize(defaults, EMPTY);
+        store.initialize(streaming() ? defaults : withoutAutoDeclared(defaults), EMPTY);
         if (!restoredForms.isEmpty() && !defaults.equals(declarations)) {
             restoredForms.forEach((key, value) -> store.set(key, value, false));
         }
@@ -254,6 +254,32 @@ public final class Session {
         } finally {
             rendering = false;
         }
+    }
+
+    /**
+     * §5.1 and §7: the parser declares every {@code $name} the program uses without declaring
+     * with the default null. That null applies only to a name the store has no value for.
+     * lang-core lets it replace a value that still equals an earlier declared default, so a patch
+     * that deletes {@code $a = "keep"} while the program still reads {@code $a} would turn it into
+     * null. Here the store keeps the value, as the spec says: defaults apply only when the
+     * variable has no value yet, and deleting a declaration never deletes its store key. An
+     * explicit declaration, including {@code $a = null}, still replaces an untouched default.
+     * Only complete texts are checked, so streaming costs nothing extra.
+     */
+    private OpenUIObject withoutAutoDeclared(OpenUIObject defaults) {
+        var held = store.getSnapshot();
+        List<kotlin.Pair<String, OpenUIValue>> kept = null;
+        var keys = defaults.getKeys();
+        for (int i = 0; i < keys.size(); i++) {
+            String key = keys.get(i);
+            OpenUIValue value = defaults.get(key);
+            boolean skip = value != null && value.isNull() && held.get(key) != null && !definitions().defines(key);
+            if (skip && kept == null) {
+                kept = new ArrayList<>(keys.size());
+                for (int j = 0; j < i; j++) kept.add(new kotlin.Pair<>(keys.get(j), defaults.get(keys.get(j))));
+            } else if (!skip && kept != null) kept.add(new kotlin.Pair<>(key, value));
+        }
+        return kept == null ? defaults : new OpenUIObject(kept);
     }
 
     private static OpenUIError parseException(RuntimeException failure) {
@@ -380,6 +406,10 @@ public final class Session {
             else if (label != null) emit("continue_conversation", label, Map.of(), fields);
             return;
         }
+        if (action instanceof Values.Legacy legacy) {
+            legacy(legacy, label, fields, safety, item);
+            return;
+        }
         if (!(action instanceof Plan plan)) return;
         var steps = plan.value().getSteps();
         // Capture what each @Run names now. A patch while a mutation runs may redefine a later
@@ -388,6 +418,35 @@ public final class Session {
         for (var step : steps) if (step instanceof ActionStep.Run run) targets.putIfAbsent(run.getStatementId(),
                 target(run.getStatementId()));
         run(steps, 0, fields, null, targets, plan.frame(), item);
+    }
+
+    /**
+     * A legacy action object, as lang-core's v0.1 path runs it: the form is validated as for a
+     * button with no action, then one event goes out with the component's label as its message.
+     * open_url goes through the URL policy like {@code @OpenUrl}. A type that names one of the
+     * library's custom actions does nothing, as in the reference, since only a real {@code @Name(...)}
+     * call may run one; that is reported so the generator can be told.
+     */
+    private void legacy(Values.Legacy action, String label, Fields fields, Safety safety, Map<String, Object> item) {
+        var custom = LangInternals.actionSchemas(library);
+        if (custom != null && custom.get(action.type()) != null) {
+            actionErrors.add(new OpenUIError(OpenUIErrorSource.Runtime, OpenUIErrorCode.RuntimeError,
+                    "Action skipped because the action object {type: \"" + action.type() + "\"} names a custom action",
+                    null, null, null, null, "Call it as @" + action.type() + "(...)", null));
+            changed();
+            return;
+        }
+        if (!fields.validate()) {
+            changed();
+            return;
+        }
+        var params = new LinkedHashMap<String, Object>(action.params());
+        if (item != null) item.forEach((key, value) -> { if (value != null) params.put(key, value); });
+        if (action.type().equals("open_url")) {
+            if (params.get("url") instanceof String url) open(url, fields, safety);
+            return;
+        }
+        emit(action.type(), label == null ? "" : label, Collections.unmodifiableMap(params), fields);
     }
 
     // A mutation the action runs whose arguments hold the string the end of the text left open.
@@ -412,6 +471,11 @@ public final class Session {
             // action the probe found unfinished or misspelled (Program.trackTruncation) blocks it.
             boolean missing = props instanceof Values.Properties p && safety.missingAction(p.element());
             return !missing && !safety.truncated(label);
+        }
+        if (action instanceof Values.Legacy legacy) {
+            // Like the default action, and no string it sends may be one the end of the text cut off.
+            return !safety.truncated(label) && legacy.params().values().stream()
+                    .noneMatch(value -> value instanceof String text && safety.truncated(text));
         }
         if (!(action instanceof Plan plan)) return true;
         if (plan.frame().unsafe(plan.value())) return false;

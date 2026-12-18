@@ -2,6 +2,8 @@ package dev.openuifx.adapter;
 
 import com.openui.lang.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -58,8 +60,7 @@ final class InlineTail {
     }
 
     private static OpenUIElement staticRoot(ParseResult result) {
-        return LangInternals.program(result).root instanceof Lowered.Value value
-                && value.pv instanceof OpenUIElement e && e.getProps().getSize() == 1 ? e : null;
+        return LangInternals.staticRoot(result) instanceof OpenUIElement e && e.getProps().getSize() == 1 ? e : null;
     }
 
     /** The single prop of a static root. */
@@ -76,18 +77,10 @@ final class InlineTail {
                 || !(only(compact) instanceof OpenUIArray items)
                 || items.getSize() != 1 || !(items.get(0) instanceof OpenUIElement child)
                 || !last.getTypeName().equals(child.getTypeName())) return null;
-        var values = children.getItems().toArray(new OpenUIValue[0]);
-        values[values.length - 1] = copy(last, child.getProps());
-        var props = new OpenUIObject(root.getProps().getKeys().toArray(new String[0]),
-                new OpenUIValue[]{new OpenUIArray(values, false)}, false);
-        var updated = new Lowered.Value(copy(root, props));
-        var p = LangInternals.program(result);
-        return new ParseResult(p.library, () -> new com.openui.lang.Program(p.library, updated, null, p.meta,
-                p.stateDeclarations, p.queryStatements, p.mutationStatements));
-    }
-
-    private static OpenUIElement copy(OpenUIElement e, OpenUIObject props) {
-        return new OpenUIElement(e.getTypeName(), props, e.getStatementId(), e.getComponentId(),
-                e.getPartial(), e.getHasDynamicProps());
+        var values = new ArrayList<>(children.getItems());
+        values.set(values.size() - 1, LangInternals.withProps(last, child.getProps()));
+        var props = new OpenUIObject(List.of(new kotlin.Pair<>(root.getProps().getKeys().get(0),
+                (OpenUIValue) new OpenUIArray(values))));
+        return LangInternals.withRoot(result, LangInternals.withProps(root, props));
     }
 }

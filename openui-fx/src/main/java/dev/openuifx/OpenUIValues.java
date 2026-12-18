@@ -1,6 +1,5 @@
 package dev.openuifx;
 
-import com.openui.lang.JsCoercion;
 import com.openui.lang.OpenUIArray;
 import com.openui.lang.OpenUIObject;
 import com.openui.lang.OpenUIValue;
@@ -65,7 +64,7 @@ public final class OpenUIValues {
     public static OpenUIObject object(String json) {
         OpenUIValue value = fromJson(json);
         if (value instanceof OpenUIObject object) return object;
-        throw new IllegalArgumentException("Expected a JSON object, got " + JsCoercion.INSTANCE.typeOf(value));
+        throw new IllegalArgumentException("Expected a JSON object, got " + dev.openuifx.adapter.LangInternals.typeOf(value));
     }
 
     /**
