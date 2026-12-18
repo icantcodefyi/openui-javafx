@@ -149,6 +149,8 @@ public final class Session {
         actionErrors.clear();
     }
 
+    Program program() { return program; }
+
     /** Most recent parser output, before evaluation. */
     public ParseResult result() { return program.result(); }
     void changed() { invalidate.run(); }
@@ -167,7 +169,15 @@ public final class Session {
             unresolved = List.of();
             cyclic = List.of();
             content = false;
+            if (program.failure() != null) errors.add(parseException(program.failure()));
             return null;
+        }
+        // §8.2, as lang-core's renderer reports it: a finished response with text but no statement.
+        if (!streaming() && program.responded() && result.getMeta().getStatementCount() == 0) {
+            errors.add(new OpenUIError(OpenUIErrorSource.Parser, OpenUIErrorCode.ParseFailed,
+                    "Response could not be parsed as valid openui-lang", null, null, null, null,
+                    "The entire response must be valid openui-lang code starting with root = "
+                            + Objects.requireNonNullElse(library.getRootName(), "Root") + "(...)", null));
         }
         errors.addAll(result.getMeta().getErrors());
         var defaults = result.getStateDeclarations();
@@ -193,6 +203,13 @@ public final class Session {
         } finally {
             rendering = false;
         }
+    }
+
+    private static OpenUIError parseException(RuntimeException failure) {
+        String reason = failure.getMessage() == null ? failure.toString() : failure.getMessage();
+        return new OpenUIError(OpenUIErrorSource.Parser, OpenUIErrorCode.ParseException,
+                "Parser crashed: " + reason, null, null, null, null,
+                "The response may contain syntax the parser cannot handle", null);
     }
 
     /**

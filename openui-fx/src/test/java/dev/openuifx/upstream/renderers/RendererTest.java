@@ -1406,7 +1406,9 @@ class RendererTest {
             }
             finish();
             assertFalse(view.hasContent());
-            assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
+            // A finished response with text but no program: lang-core 1.3.0's renderer reports parse-failed.
+            assertEquals(List.of(com.openui.lang.OpenUIErrorCode.ParseFailed),
+                    view.getErrors().stream().map(com.openui.lang.OpenUIError::getCode).toList());
         });
     }
 
