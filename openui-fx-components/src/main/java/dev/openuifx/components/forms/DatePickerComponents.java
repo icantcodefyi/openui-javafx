@@ -230,8 +230,11 @@ public final class DatePickerComponents {
                 dp.getProperties().remove(DEFERRED);
                 return;
             }
-            // Text typed but not yet committed is a draft. A new value waits for the commit.
-            if (dp.getEditor().isFocused() && !dp.getEditor().getText().equals(dp.getConverter().toString(dp.getValue()))) {
+            // Text typed but not yet committed is a draft. A new value waits for the commit. The picker
+            // owns focus while the user types: its editor only mirrors that, and not when the picker took
+            // focus before its skin existed.
+            if ((dp.isFocused() || dp.getEditor().isFocused())
+                    && !dp.getEditor().getText().equals(dp.getConverter().toString(dp.getValue()))) {
                 dp.getProperties().put(DEFERRED, new Object[]{parsed, dp.getValue()});
                 return;
             }
