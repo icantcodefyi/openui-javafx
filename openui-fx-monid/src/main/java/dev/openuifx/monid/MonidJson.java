@@ -1,17 +1,11 @@
 package dev.openuifx.monid;
 
-import com.openui.lang.OpenUIArray;
-import com.openui.lang.OpenUIObject;
-import com.openui.lang.OpenUIValue;
+import dev.openuifx.OpenUIValues;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * JSON codec built on {@code com.openui:openui-lang}'s {@link OpenUIValue} parser,
+ * JSON codec built on {@code com.openui:openui-lang}'s parser, through {@link OpenUIValues},
  * avoiding extra runtime dependencies while preserving integer formatting on encode.
  */
 final class MonidJson {
@@ -21,7 +15,7 @@ final class MonidJson {
         if (json == null || json.isBlank()) {
             throw new IllegalArgumentException("Empty JSON payload");
         }
-        return unwrap(OpenUIValue.Companion.fromJson(json));
+        return OpenUIValues.toJava(OpenUIValues.fromJson(json));
     }
 
     @SuppressWarnings("unchecked")
@@ -37,27 +31,6 @@ final class MonidJson {
         StringBuilder out = new StringBuilder();
         writeValue(value, out);
         return out.toString();
-    }
-
-    private static Object unwrap(OpenUIValue value) {
-        if (value == null || value.isNull()) return null;
-        if (value instanceof OpenUIObject obj) {
-            Map<String, Object> map = new LinkedHashMap<>();
-            for (String key : obj.getKeys()) {
-                map.put(key, unwrap(obj.get(key)));
-            }
-            return Collections.unmodifiableMap(map);
-        }
-        if (value instanceof OpenUIArray arr) {
-            List<Object> items = new ArrayList<>(arr.getSize());
-            for (OpenUIValue item : arr.getItems()) {
-                items.add(unwrap(item));
-            }
-            return Collections.unmodifiableList(items);
-        }
-        if (value instanceof OpenUIValue.Str s) return s.getValue();
-        if (value instanceof OpenUIValue.Num n) return n.getValue();
-        return value.boolOrNull();
     }
 
     private static void writeValue(Object value, StringBuilder out) {
