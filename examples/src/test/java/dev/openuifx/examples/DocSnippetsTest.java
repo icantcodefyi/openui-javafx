@@ -26,7 +26,8 @@ class DocSnippetsTest {
             "docs/getting-started.md", 5,
             "docs/custom-components.md", 3,
             "README.md", 2,
-            "examples-desk/README.md", 3);
+            "examples-desk/README.md", 3,
+            "examples-swing/README.md", 4);
 
     @Test
     void guidesShowTheFilesTheBuildTests() throws IOException {
