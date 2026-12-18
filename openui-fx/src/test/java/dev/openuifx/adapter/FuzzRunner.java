@@ -96,6 +96,8 @@ final class FuzzRunner {
         final List<Anchored> drafts = new ArrayList<>();
         /** Per step, the component of a value edit that getState() did not show yet, as its binding still streamed. */
         final Map<Integer, String> hiddenOwners = new HashMap<>();
+        /** The last value the user gave each control, by component key. */
+        final Map<String, Object> ownerValues = new HashMap<>();
         final List<int[]> hostWrites = new ArrayList<>();
         final List<Set<String>> hostKeys = new ArrayList<>();
         /** The last value the host set for each top-level key. */
@@ -164,6 +166,10 @@ final class FuzzRunner {
                         || entered.stream().anyMatch(v -> meaningful(v) && covers(value, v)
                                 || v instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(value, m.get("value"))
                                 || v instanceof String text && meaningful(text) && deepContains(value, text))
+                        // The value the user last gave a control, "" included, reaching the binding that control
+                        // took over: an emptied field is no less the user's edit than a typed one.
+                        || value != null && path.size() == 1 && path.get(0).startsWith("$") && ownerValues.entrySet().stream()
+                                .anyMatch(o -> same(value, o.getValue()) && binds(o.getKey(), path.get(0)))
                         // The user's own field entry leaving the state once a binding takes the field over.
                         || value == null && expects.values().stream().anyMatch(e -> e.path.size() >= path.size()
                                 && e.path.subList(0, path.size()).equals(path));
@@ -464,9 +470,11 @@ final class FuzzRunner {
             String text = view.getText();
             var counts = FuzzSource.definitionCounts(text);
             if (key != null) expects.values().removeIf(e -> key.equals(e.key));
+            String editedOwner = typedNode != null ? componentKey(typedNode) : target != null ? componentKey(target) : null;
             for (var path : changed) {
                 Object value = at(after, path);
                 userValues.put(String.join("/", path), value);
+                if (editedOwner != null) ownerValues.put(editedOwner, inner(value));
                 entered.add(value);
                 Object expected = value;
                 if (target != null && target.getUserData() instanceof String item)
@@ -655,6 +663,11 @@ final class FuzzRunner {
                     if (node != null && !e.path.get(e.path.size() - 1).startsWith("$") && rendered.get(node) != null
                             && (Object) rendered.get(node).props().string("name") instanceof String name
                             && !name.startsWith(e.path.get(e.path.size() - 1))) node = null;
+                    // So can a redefinition or a patch that renames the form around it: form values are kept
+                    // under the form's name (§5.3), so the control now shows another form's field, and the
+                    // user's value stays under the old name.
+                    if (node != null && e.path.size() > 1 && !e.path.get(0).startsWith("$")
+                            && (Object) formOf(node) instanceof String form && !form.startsWith(e.path.get(0))) node = null;
                     // While a binding name streams the control shows that binding, and the draft waits for the name.
                     if (node != null && !bindingOpen && !node.getText().equals(e.typed) && covers(actual, e.value)
                             && !numberShown(node, e.typed)) {
@@ -704,6 +717,15 @@ final class FuzzRunner {
             for (Node n = node; n != null; n = n.getParent()) {
                 var ui = rendered.get(n);
                 if (ui != null) return ui.key() + (n == node ? "" : "/" + List.copyOf(n.lookupAll(".text-input")).indexOf(node));
+            }
+            return null;
+        }
+
+        /** The name of the form a control renders in, or null outside a form. */
+        String formOf(Node node) {
+            for (Node n = node.getParent(); n != null; n = n.getParent()) {
+                var ui = rendered.get(n);
+                if (ui != null && ui.type().equals("Form")) return ui.props().string("name");
             }
             return null;
         }

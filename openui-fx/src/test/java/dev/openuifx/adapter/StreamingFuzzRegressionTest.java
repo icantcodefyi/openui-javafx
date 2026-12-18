@@ -822,4 +822,54 @@ class StreamingFuzzRegressionTest {
                 finish(),
                 flush());
     }
+
+    /**
+     * Check correction: a root redefinition renamed the form around a field the user typed into.
+     * Form values are kept under the form's name (§5.3), so the field shows the new form's empty
+     * value and the typed text stays under the old name. The check took the control for the same
+     * field because it compared only the field name (seed 12001150).
+     */
+    @Test void redefinitionRenamingFormLeavesItsField() throws Exception {
+        FuzzRunner.replay(FuzzLib.FIXTURES,
+                push("root = Stack([Form(\"t\", [email, send])])\nemail = Input(\"il\")\nroot = Stack(["),
+                flush(),
+                type(2, 3, 0, "a"),
+                push("Form(\" \", [email, send])])"),
+                flush());
+    }
+
+    /** The same for a patch that renames the form, which a stream applies at finish (seed 12000334). */
+    @Test void patchRenamingFormLeavesItsField() throws Exception {
+        FuzzRunner.replay(FuzzLib.FIXTURES,
+                push("root = Stack([Form(\"s1\", [email, send])])\nemail = Input(\"s0\", \""),
+                patch("root = Stack([Form(\"Tab\\tstop\", [email, send])])"),
+                flush(),
+                type(0, 0, 0, "a"),
+                finish(),
+                flush());
+    }
+
+    /**
+     * Check correction: the user typed "a" into a form field and deleted it again, and then the field
+     * took a $s3 binding that streamed. Once the name completed, the user's "" reached $s3 and the
+     * listener fired. That is the user's edit, but the check counted only non-empty values as the
+     * user's and took it for hydration (seed 12000596).
+     */
+    @Test void clearedDraftReachingBindingIsUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"s3\", Buttons([B))]), [FormCont(\"s2\"), Fo"),
+                setState(map("$fuzz", "Caf\u00e9 cr\u00e8me")),
+                push("\"s1\", Input(\"s0\", \"\", \"password\", {h: 2},"),
+                flush(),
+                type(7, 0, 0, "a"),
+                push(" $"),
+                flush(),
+                type(0, 0, 7, ""),
+                push("s"),
+                flush(),
+                setState(map("$fuzz", "Caf\u00e9 cr\u00e8me")),
+                flush(),
+                push("3)"),
+                flush());
+    }
 }
