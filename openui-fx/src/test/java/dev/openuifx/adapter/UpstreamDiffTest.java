@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UpstreamDiffTest {
-    private static final int GENERATED = 82 * 3;
+    private static final int GENERATED = 82 * 3 + 6;
 
     @Test void everyPrefixAgainstLangCore() throws Exception {
         int compared = 0, equal = 0;
@@ -92,7 +92,7 @@ class UpstreamDiffTest {
                     if (!kind.equals("finish")) assertEquals(source.length(), previous);
                 }
             }
-            assertEquals(Map.of("prefix", 203144, "random", 26903, "finish", 60824), counts);
+            assertEquals(Map.of("prefix", 203470, "random", 26952, "finish", 60900), counts);
             assertEquals(Map.of("prefix", 1312, "random", 245, "finish", 164), omitted);
             assertNull(input.readLine());
         }

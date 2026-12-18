@@ -12,17 +12,23 @@ import java.util.Map;
 /** Single-owner incremental parser. Only the live tail uses pending-statement semantics. */
 public final class Program {
     private final Library library;
-    // The response's program as written, and as the parser reads it (TailScanner#append):
-    // offsets of the scanner, the parser and every probe are offsets into source.
+    // The response's program as written, and as the parser reads it (ParserText):
+    // offsets of the scanner, the parser and every probe are offsets into the parser's text.
     private final StringBuilder text = new StringBuilder();
-    private final StringBuilder source = new StringBuilder();
     private final List<String> pendingPatches = new ArrayList<>();
     private StreamParser parser;
     private InlineTail inline;
     private int renderedLength;
-    // While streaming, the parser has read source[0, shown): the text without a tail not worth showing.
+    // While streaming, the parser has read source[0, shown): the text without a tail not worth showing,
+    // with the slots that compute with a statement still arriving held (HeldValues).
     private final TailScanner scanner;
+    private final ParserText parsed;
+    private final HeldValues held;
+    private HeldValues.Shown holding;
+    private boolean reparse;
     private int shown;
+    /** What the stream showed when unsettled values were turned on. */
+    private int settledShown;
     private boolean started;
     private String textCache, sourceCache, shownCache;
     // The component the shown text leaves open innermost, or "", and its offset. An open Input
@@ -60,6 +66,8 @@ public final class Program {
         this.settled = settled;
         escapes = settled;
         scanner = new TailScanner(library);
+        parsed = new ParserText(scanner);
+        held = new HeldValues(TailScanner.functions(library));
     }
 
     public static Library library(String spec) {
@@ -76,22 +84,38 @@ public final class Program {
 
     /** {@link #text()} as the parser reads it. */
     String source() {
-        if (sourceCache == null) sourceCache = source.toString();
+        if (sourceCache == null) sourceCache = parsed.source().toString();
         return sourceCache;
     }
 
     /** The text the current result was parsed from: while streaming, a prefix of {@link #source()}. */
     String shown() {
         if (!streaming) return source();
-        if (shownCache == null) shownCache = shown == source.length() ? source() : source.substring(0, shown);
+        if (shownCache == null) shownCache = holding != null ? holding.text()
+                : shown == parsed.length() ? source() : parsed.source().subSequence(0, shown).toString();
         return shownCache;
     }
 
     /**
      * Whether the stream shows only what has settled, the default, or every prefix as the parser
-     * closes it, except an escape the prefix leaves partial. Takes effect with the next chunk.
+     * closes it, except an escape the prefix leaves partial. Takes effect at once: the text read so
+     * far is shown again under the new policy.
      */
-    void settled(boolean settled) { this.settled = settled; }
+    void settled(boolean settled) {
+        if (this.settled == settled) return;
+        this.settled = settled;
+        if (!streaming || !started || failure != null) return;
+        // The frame changes now, not with the next chunk. Settled again, it goes back to the last
+        // settled frame, or further if more has settled since.
+        if (settled) {
+            int back = Math.max(end(scanner, parsed.source(), library), Math.min(settledShown, shown));
+            if (back < shown) {
+                shown = back;
+                reparse = true;
+            }
+        } else settledShown = shown;
+        advance(false);
+    }
 
     boolean streaming() { return streaming; }
     ParseResult result() {
@@ -106,7 +130,7 @@ public final class Program {
                 result = inline == null ? null : inline.append(appended);
                 if (result == null) {
                     result = LanguageRules.apply(library, source, snapshot, true);
-                    inline = InlineTail.start(library, source, result);
+                    inline = holding == null ? InlineTail.start(library, source, result) : null;
                 }
                 inputProbe = openType.equals("Input") && result.getMeta().getIncomplete()
                         ? parse(source.substring(0, openAt) + "Input(\"" + marker + "\")") : null;
@@ -193,10 +217,13 @@ public final class Program {
             actionProbe = null;
             tailActionProbe = null;
             text.setLength(0);
-            source.setLength(0);
+            parsed.reset();
+            held.reset();
+            holding = null;
+            reparse = false;
             sourceCache = null;
-            scanner.reset();
             shown = 0;
+            settledShown = 0;
             started = false;
             streaming = true;
             responded = false;
@@ -223,25 +250,52 @@ public final class Program {
         }
         text.append(delta);
         textCache = null;
-        scanner.append(source, delta);
+        int moved = parsed.append(text, shown);
         sourceCache = null;
+        if (moved >= 0) {
+            // A string's raw characters were written again: the parser reads the new text from the start.
+            parser = library.stream();
+            inline = null;
+            held.reset();
+            shown = moved;
+            reparse = true;
+        }
+        advance(!delta.isEmpty());
+    }
+
+    /** Shows what the policy lets the stream show of the text read so far. */
+    private void advance(boolean grew) {
+        CharSequence source = parsed.source();
         int end = end(scanner, source, library);
         int escape = escapes ? scanner.partialEscape() : -1;
         int next = settled ? nextShown(scanner, shown, end, source.length())
                 : escape >= 0 ? Math.max(shown, escape) : source.length();
         // Nothing new to show: keep the frame. A fresh parser and an empty push still parse.
-        if (next < shown || next == shown && started && !delta.isEmpty()) return;
+        if (!reparse && (next < shown || next == shown && started && grew)) return;
+        if (next < shown) next = shown;
         started = true;
-        // StreamParser.push records the scan immediately but materializes its snapshot lazily.
-        // Advance it even on a cache hit so a structural edit can fall back without replay.
-        String appended = source.substring(shown, next);
-        guard(() -> pending = parser.push(appended, false));
+        var holds = settled ? held.apply(source, next, scanner) : null;
+        if (holds == null && holding == null && !reparse) {
+            // StreamParser.push records the scan immediately but materializes its snapshot lazily.
+            // Advance it even on a cache hit so a structural edit can fall back without replay.
+            String appended = source.subSequence(shown, next).toString();
+            guard(() -> pending = parser.push(appended, false));
+        } else {
+            // Held slots rewrite text before the end: set appends when only the end grew.
+            String whole = holds != null ? holds.text() : source.subSequence(0, next).toString();
+            inline = null;
+            guard(() -> pending = parser.set(whole, false));
+        }
+        reparse = false;
+        holding = holds;
         shown = next;
         shownCache = null;
         // The shown text leaves open the calls whose brackets it holds.
         openAt = next == source.length() || next == end ? scanner.openCall(next) : -1;
         if (openAt >= next) openAt = -1;
-        openType = openAt < 0 || !Character.isUpperCase(source.charAt(openAt)) ? "" : word(source, openAt);
+        if (holds != null && openAt >= 0) openAt = openAt >= holds.tail() ? openAt + holds.shift() : -1;
+        String parsedText = shown();
+        openType = openAt < 0 || !Character.isUpperCase(parsedText.charAt(openAt)) ? "" : word(parsedText, openAt);
     }
 
     private static String word(CharSequence text, int start) {
@@ -266,9 +320,11 @@ public final class Program {
         parser = library.stream();
         text.setLength(0);
         textCache = null;
-        source.setLength(0);
+        parsed.reset();
+        held.reset();
+        holding = null;
+        reparse = false;
         sourceCache = null;
-        scanner.reset();
         shown = 0;
         started = false;
         shownCache = null;
@@ -301,7 +357,11 @@ public final class Program {
     }
 
     private void load(String written) {
-        String source = TailScanner.parserText(written);
+        parsed.reset();
+        parsed.append(written, 0);
+        held.reset();
+        holding = null;
+        String source = parsed.source().toString();
         response = null;
         pendingPatches.clear();
         parser = null;
@@ -311,8 +371,6 @@ public final class Program {
         text.setLength(0);
         text.append(written);
         textCache = written;
-        this.source.setLength(0);
-        this.source.append(source);
         sourceCache = source;
         shownCache = null;
         failure = null;
@@ -374,20 +432,20 @@ public final class Program {
     private String merge(String source, String patch) {
         // §7 and editing/006 keep orphans on ordinary edits without "root".
         // Extend pruning only when replacing the §2.2 fallback entry itself.
-        var current = streaming ? parse(TailScanner.parserText(source)) : result;
+        var current = streaming ? parse(ParserText.of(source)) : result;
         String entryId = "root";
         if (current != null && current.getHasRoot() && current.getMeta().getErrors().stream()
                 .anyMatch(error -> error.getCode() == OpenUIErrorCode.NoRoot)) {
             var entry = current.evaluateRoot(new EvaluationContext());
             if (entry != null && entry.getStatementId() != null) {
                 // An empty base normalizes fences and skips incomplete patch statements.
-                var edits = Definitions.of(MergeKt.mergeStatements("", TailScanner.parserText(patch), "root"));
+                var edits = Definitions.of(MergeKt.mergeStatements("", ParserText.of(patch), "root"));
                 if (!edits.defines("root") && edits.defines(entry.getStatementId()))
                     entryId = entry.getStatementId();
             }
         }
         // §7: the merge reads both texts as the parser does, multi-line ternaries included.
-        return MergeKt.mergeStatements(TailScanner.parserText(source), TailScanner.parserText(patch), entryId);
+        return MergeKt.mergeStatements(ParserText.of(source), ParserText.of(patch), entryId);
     }
 
     /** What is unfinished in {@code root}, the evaluation of the current result. */

@@ -42,7 +42,9 @@ class PrefixStreamingEquivalenceTest {
             String source = Files.readString(demo);
             fx(() -> compare(demo.getFileName().toString(), source, StandardLibrary.load()));
         }
-        writeReport(programs.size(), demos.size());
+        var strings = ProductionPrefixTest.strings();
+        for (var test : strings) fx(() -> compare(test.name(), test.source(), test.library()));
+        writeReport(programs.size(), demos.size(), strings.size());
     }
 
     private OpenUIView compare(String name, String source, Library library) {
@@ -51,12 +53,13 @@ class PrefixStreamingEquivalenceTest {
         var stream = new OpenUIView(library, registry);
         Map<String, Node> previous = Map.of();
         OpenUIView batch = null;
-        int[] shown = shownEnds(source, library);
+        String[] shown = shownTexts(source, library);
         for (int k = 1; k <= source.length(); k++) {
             String where = name + " at prefix " + k;
-            // The stream shows the prefix without a tail it holds back (TailScanner).
-            String prefix = source.substring(0, shown[k]);
-            if (shown[k] < k) held++;
+            // The stream shows the prefix without a tail it holds back (TailScanner), and holds
+            // slots that compute with a statement still arriving (HeldValues).
+            String prefix = shown[k];
+            if (!prefix.equals(source.substring(0, k))) held++;
             stream.push(source.substring(k - 1, k));
             stream.flush();
             assertTrue(stream.isStreaming(), where);
@@ -165,16 +168,16 @@ class PrefixStreamingEquivalenceTest {
         return value;
     }
 
-    private void writeReport(int programs, int demos) throws IOException {
+    private void writeReport(int programs, int demos, int strings) throws IOException {
         int exceptions = pendingRedefinition + deferredNotice;
         assertEquals(compared, equal + exceptions);
         String json = """
                 {
-                  "programs": %d, "demos": %d, "stepUtf16": 1,
+                  "programs": %d, "demos": %d, "strings": %d, "stepUtf16": 1,
                   "compared": %d, "equal": %d, "exceptions": %d, "heldTail": %d,
                   "exceptionCounts": {"rule7PendingRedefinition": %d, "deferredUnknownComponentNotice": %d}
                 }
-                """.formatted(programs, demos, compared, equal, exceptions, held, pendingRedefinition, deferredNotice);
+                """.formatted(programs, demos, strings, compared, equal, exceptions, held, pendingRedefinition, deferredNotice);
         Path report = Path.of(System.getProperty("prefixReport", "build/reports/prefix-streaming.json"));
         Files.createDirectories(report.getParent());
         Files.writeString(report, json);

@@ -188,5 +188,16 @@ for (const [i, type] of Object.keys(standard.components).entries()) {
     generate(`generated/${type}/${variant}`, statements.join("\n") + "\n", standard);
   }
 }
+// Strings that keep their raw text because an escape is not JSON, split surrogate pairs, and a
+// total over data written after it.
+const strings = {
+  "codeblock-regex": `root = CodeBlock("python", "import re\nprint(re.findall('\\d+', s))")\n`,
+  "escape-turns-raw": `root = TextContent("tab\\there \\q\ny")\n`,
+  "backslash-line-break": `root = TextContent("a\\\nb\\u0021")\n`,
+  "surrogate-raw": `root = TextContent("Hi \u{1F600} there")\n`,
+  "surrogate-escaped": `root = TextContent("Hi \\uD83D\\uDE00 there")\n`,
+  "total-data-last": `root = Card([header, body])\nbody = TextContent("Body " + total)\ntotal = @Sum(prices)\nprices = [1, 2, 3.5, 40]\n`,
+};
+for (const [name, source] of Object.entries(strings)) generate(`generated/strings/${name}`, source, standard);
 writeFileSync("prefixes.jsonl.gz", Buffer.concat(archives));
 console.log(counts);

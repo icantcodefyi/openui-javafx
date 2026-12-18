@@ -23,7 +23,7 @@ Read the core in the order a chunk travels through it. Paths under `adapter/` ar
 1. [`OpenUIView`](../openui-fx/src/main/java/dev/openuifx/OpenUIView.java) queues calls from any thread and runs one frame per pulse in `flush()`.
 2. [`Session`](../openui-fx/src/main/java/dev/openuifx/adapter/Session.java) owns one message. `render()` ties the steps below together.
 3. [`Program`](../openui-fx/src/main/java/dev/openuifx/adapter/Program.java) feeds text to the parser, holds patches until `finish` and re-parses the whole text at the end.
-4. [`TailScanner`](../openui-fx/src/main/java/dev/openuifx/adapter/TailScanner.java) tells `Program` how much of an unfinished tail is safe to show.
+4. [`ParserText`](../openui-fx/src/main/java/dev/openuifx/adapter/ParserText.java) rewrites the few inputs the parser misreads. [`TailScanner`](../openui-fx/src/main/java/dev/openuifx/adapter/TailScanner.java) reads that text and tells `Program` how much of an unfinished tail is safe to show. [`HeldValues`](../openui-fx/src/main/java/dev/openuifx/adapter/HeldValues.java) holds values computed from a statement that is still streaming.
 5. [`LanguageRules`](../openui-fx/src/main/java/dev/openuifx/adapter/LanguageRules.java) corrects the parser result where it differs from the spec. `InlineTail` is a speed path beside it.
 6. [`Values`](../openui-fx/src/main/java/dev/openuifx/adapter/Values.java) turns evaluated values into keyed `UINode`s and `Props`.
 7. [`Reconciler`](../openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) skips, updates or creates each node by key.
