@@ -384,6 +384,45 @@ To run the tests in your own project without a display, add Monocle as shown in 
 
 Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so no prompt change is needed. See [Override a component](getting-started.md#override-a-component).
 
+## A minimal new component
+
+For a new name, use `spec.extend().add("StatusReadout", definition, "Stack.children", "Card.children").build()` with an OpenUI component definition. The targets after the definition name the slots that may hold the component. Without targets, no slot accepts it. Use the extended spec for both `prompt()` and `library()`. The [getting started guide](getting-started.md#generate-a-prompt-for-a-custom-library) shows a complete definition. This registry adds the matching renderer.
+
+```java
+import dev.openuifx.api.ComponentRegistry;
+import dev.openuifx.api.FxComponent;
+import dev.openuifx.api.RenderContext;
+import dev.openuifx.api.UINode;
+import dev.openuifx.components.StandardComponents;
+import java.util.Objects;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+
+final class StatusComponents {
+    static ComponentRegistry createRegistry() {
+        ComponentRegistry registry = StandardComponents.createRegistry();
+        registry.register("StatusReadout", new FxComponent() {
+            @Override
+            public Node create(UINode node, RenderContext ctx) {
+                Label label = new Label();
+                label.getStyleClass().add("openui-label");
+                update(label, node, ctx);
+                return label;
+            }
+
+            @Override
+            public boolean update(Node existing, UINode node, RenderContext ctx) {
+                if (!(existing instanceof Label label)) return false;
+                String text = node.props().string("label");
+                if (!Objects.equals(label.getText(), text)) label.setText(text);
+                return true;
+            }
+        });
+        return registry;
+    }
+}
+```
+
 ## Custom functions and actions
 
 A library can also declare functions the model calls in expressions, and action steps it hands back to the host. Declare them on the spec builder, then pass the function implementations to `spec.library(...)`. `OpenUIFunctionImpl` has one method, so a Java lambda is enough. `OpenUIValues` reads the JSON signatures and wraps the result, so Java code needs no Kotlin `Companion` calls:

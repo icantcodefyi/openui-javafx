@@ -18,6 +18,7 @@ tasks.test {
     // DocSnippetsTest compares code blocks in the guides with the files they show.
     systemProperty("repoRoot", rootProject.projectDir.absolutePath)
     inputs.files(fileTree(rootProject.file("docs")) { include("*.md") })
+    inputs.file(rootProject.file("README.md")).withPropertyName("readme")
     inputs.dir(rootProject.file("examples-hello")).withPropertyName("helloProject")
 }
 application { mainClass.set("dev.openuifx.examples.Playground") }

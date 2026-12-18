@@ -320,6 +320,29 @@ client.streamCompletion(
         error -> { view.reset(); System.err.println(error); });
 ```
 
+### Connect your own model client
+
+Send the model the prompt of the library the view parses. `StandardLibrary.prompt()` is the full standard prompt, including its examples and the extra rules for forms, state resets and query refreshes. `LibrarySpec.prompt()` generates the syntax, signature and action sections without those examples and rules. Use it for a [custom library](#generate-a-prompt-for-a-custom-library) and pass your own `examples` and `additionalRules` in its options. On the JavaFX thread, pass a method reference such as `client::stream` to `Model.render`. The client should send the system prompt with the user request, call `onChunk` for each text delta and call `onDone` at the end.
+
+```java
+import dev.openuifx.OpenUIView;
+import dev.openuifx.StandardLibrary;
+import dev.openuifx.components.StandardComponents;
+import java.util.function.Consumer;
+
+interface Model {
+    void stream(String systemPrompt, String request, Consumer<String> onChunk, Runnable onDone);
+
+    static OpenUIView render(Model model, String request) {
+        var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        model.stream(StandardLibrary.prompt(), request, view::push, view::finish);
+        return view;
+    }
+}
+```
+
+The [host API guide](../openui-fx/README.md#host-apis) covers parse and edit listeners, serialization, validation rules and message bundles.
+
 ### Render a chat reply
 
 For a chat response, pair the chat prompt with the chat registry. The standard library has 82 components. Chat shares 80, omits `Stack` and `Modal`, and adds four for a total of 84. Use a vertical `Card` as the root.

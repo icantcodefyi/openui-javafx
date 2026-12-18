@@ -34,7 +34,7 @@ view.push("lo\")");
 view.finish();
 ```
 
-Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../README.md#embed-a-view). For a custom library, build the prompt and the parser from the same `LibrarySpec`.
+Add `view` to a scene, for example as the content of a width-fitting `ScrollPane`. The URL example assumes a JavaFX `Application`. Send `systemPrompt` with the user request and stream the model’s text into `view.push`. See the [model callback example](../docs/getting-started.md#connect-your-own-model-client). For a custom library, build the prompt and the parser from the same `LibrarySpec`.
 
 ### Host APIs
 

@@ -2,6 +2,8 @@
 
 `openui-fx-monid` connects OpenUI Lang `Query()` statements directly to the [Monid](https://monid.ai) tool gateway (`POST https://api.monid.ai/v1/run`). A model streams a native JavaFX layout with `Query(...)` bindings, and `MonidToolProvider` fetches live data asynchronously, normalizes nested provider responses into flat rows, and updates mounted JavaFX tables and charts in place.
 
+Queries run once streaming finishes. The provider fetches Reddit or YouTube data and turns the results into rows for JavaFX tables and charts. It caches responses in memory and applies a timeout and a per-call `maxCost` limit. To try it offline, replay **Live data via Monid** in the [Playground](playground.md).
+
 ## Quick start
 
 Use the same published tag for both modules. The example uses `v0.4.7`.

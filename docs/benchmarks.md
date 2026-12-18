@@ -1,5 +1,29 @@
 # Token to frame on JavaFX
 
+## Summary
+
+At 2,000 statements on an Apple M4 Pro, [skipping unchanged components](#skipping-unchanged-components) brought median p95 through layout from **4.449 to 3.978 ms**. Core p95 was **2.355 ms**. The FX thread allocated **3,779.3 KiB per push**, down from 4,280.0 KiB. The timing ranges overlapped across three runs per version.
+
+The [earlier pipeline benchmark](#focused-fleet-comparison) also measured total time through a 960 × 720 software snapshot. Its p95 was **10.069 ms**, including layout.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="svg/pipeline-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="svg/pipeline.svg">
+  <img alt="In the earlier benchmark at 2,000 statements, p95 per push was 2.943 ms through reconciliation, 4.297 ms through layout and 10.069 ms through the software snapshot" src="svg/pipeline.svg" width="880">
+</picture>
+
+At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks.
+
+Updates stay local. In a 20-field form, a keystroke runs **4 component updates**, the path from the root to the field, and changes **1 property**, the field's text. A streamed chunk after the form skips all 40 field components. See [precise updates](streaming-report.md#precise-updates).
+
+### Reproduce the measurements
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` to measure time through layout and the software snapshot. Use `--args=5000` for the larger report.
+
+After the language rules pass in `50f5a21`, a [profile-guided pass](#profile-guided-pass-on-3678700) cut 2,000-statement core p95 from 6.111 to 3.373 ms and ready p95 from 7.523 to 4.761 ms, measured in the same session. `./gradlew -q :benchmarks:coldStart` times fresh JVMs to the first frame, and `./gradlew -q :benchmarks:memoryPerView` reports retained heap per view.
+
+`./gradlew :benchmarks:run` measures parsing, evaluation and reconciliation per chunk. The earlier [streaming report](streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push.
+
 ## Profile-guided pass on `3678700`
 
 This pass profiled the renderer at `3678700` with Java Flight Recorder, fixed the largest costs and compared the result against the unmodified jars. Behaviour is unchanged. The full build passes, the smoke run passes and the differential summaries match the documented counts.

@@ -1,8 +1,13 @@
 # OPENUI/FX documentation
 
 - [Getting started](getting-started.md) covers embedding the JavaFX renderer.
+- [How streaming works](streaming.md) follows a stream from chunks to controls.
+- [Architecture](architecture.md) explains how text becomes controls and where to change what.
+- [Custom components](custom-components.md) builds a tested rating widget.
+- [Components](components.md) lists every prop of every component.
 - [Spec compatibility](spec-compatibility.md) separates fixture results, runtime comparisons and differences from the TypeScript reference.
-- [Monid integration](monid.md) explains the Playground data provider.
+- [Verification](verification.md) lists the test suites, the conformance and streaming checks and how to run them.
 - [Benchmarks](benchmarks.md) and the [streaming report](streaming-report.md) describe performance measurements and streaming tests.
+- [Monid integration](monid.md) explains the Playground data provider.
 - [Core API and verification](../openui-fx/README.md) describes the renderer and its adapter.
-- [Playground](../README.md#run-the-playground) includes download and source-build instructions.
+- [Playground](playground.md) includes download and source-build instructions.
