@@ -88,6 +88,36 @@ class MonidChatToolsTest {
     }
 
     @Test
+    void cancellingACallSendsNoPaidRun() throws Exception {
+        var inspected = new java.util.concurrent.CountDownLatch(1);
+        var monid = MonidToolProvider.builder("test-key").receiptExecutor(Runnable::run)
+                .httpClient(new MonidReplay((method, path, body) -> switch (path) {
+                    case "/v1/inspect" -> {
+                        try {
+                            assertTrue(inspected.await(10, java.util.concurrent.TimeUnit.SECONDS));
+                        } catch (InterruptedException e) {
+                            throw new IllegalStateException(e);
+                        }
+                        yield fixture("inspect-crawl4ai-maps-reviews.json");
+                    }
+                    case "/v1/run" -> {
+                        runs.add(MonidJson.encode(body));
+                        yield fixture("run-crawl4ai-maps-reviews.json");
+                    }
+                    default -> null;
+                }, java.time.Duration.ofMillis(1))).build();
+        var call = new MonidChatTools(monid).call("monid_run",
+                "{\"provider\":\"crawl4ai\",\"endpoint\":\"/google/maps-reviews\",\"input\":{\"place\":\"x\"}}");
+        Thread.sleep(20);
+        call.cancel(true);
+        inspected.countDown();
+        Thread.sleep(60);
+        assertTrue(runs.isEmpty(), runs.toString());
+        assertTrue(monid.receipts().isEmpty());
+        assertEquals(0, monid.spentUsd());
+    }
+
+    @Test
     void failuresBecomeErrorsForTheModel() {
         var monid = provider().maxCost(0.0001).build();
         var tools = new MonidChatTools(monid);

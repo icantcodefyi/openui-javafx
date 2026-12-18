@@ -84,6 +84,8 @@ public final class MonidChatTools {
     /**
      * Runs one function call. {@code argumentsJson} is the call's arguments as the model sent
      * them. The future never fails: an error becomes {@code {"error": ...}} for the model.
+     * Cancelling it cancels the call at the provider, so a run nobody waits for is not sent, or is
+     * stopped at Monid.
      */
     public CompletableFuture<Result> call(String name, String argumentsJson) {
         Map<String, Object> args;
@@ -93,27 +95,33 @@ public final class MonidChatTools {
             return CompletableFuture.completedFuture(failure(name, "", "The arguments are not a JSON object."));
         }
         String subject = subject(name, args);
+        if (!NAMES.contains(name)) return CompletableFuture.completedFuture(failure(name, subject, "Unknown tool " + name + "."));
+        Map<String, Object> callArgs = args;
+        if (MonidToolProvider.DISCOVER.equals(name)) {
+            callArgs = new LinkedHashMap<>(args);
+            callArgs.putIfAbsent("limit", ROWS);
+        }
+        CompletableFuture<?> sent;
         CompletableFuture<Result> outcome;
         try {
+            sent = monid.call(name, callArgs);
             outcome = switch (name) {
-                case MonidToolProvider.DISCOVER -> {
-                    Map<String, Object> discoverArgs = new LinkedHashMap<>(args);
-                    discoverArgs.putIfAbsent("limit", ROWS);
-                    yield future(monid.call(name, discoverArgs)).thenApply(r -> discovered(subject, r));
-                }
+                case MonidToolProvider.DISCOVER -> future(sent).thenApply(r -> discovered(subject, r));
                 case MonidToolProvider.INSPECT -> {
                     String provider = MonidGeneric.text(args.get("provider"));
                     String endpoint = MonidGeneric.text(args.get("endpoint"));
-                    yield future(monid.call(name, args)).thenCompose(inspection ->
+                    yield future(sent).thenCompose(inspection ->
                             monid.quote(provider, endpoint, Map.of()).thenApply(quote -> inspected(subject, inspection, quote)));
                 }
-                case MonidToolProvider.RUN -> future(monid.call(name, args)).thenApply(r -> ran(subject, args.get("input"), r));
-                default -> CompletableFuture.completedFuture(failure(name, subject, "Unknown tool " + name + "."));
+                default -> future(sent).thenApply(r -> ran(subject, args.get("input"), r));
             };
         } catch (RuntimeException invalid) {
             return CompletableFuture.completedFuture(failure(name, subject, message(invalid)));
         }
-        return outcome.exceptionally(failure -> failure(name, subject, message(failure)));
+        CompletableFuture<Result> answer = new CompletableFuture<>();
+        outcome.whenComplete((result, failure) -> answer.complete(failure == null ? result : failure(name, subject, message(failure))));
+        answer.whenComplete((result, failure) -> { if (answer.isCancelled()) sent.cancel(true); });
+        return answer;
     }
 
     @SuppressWarnings("unchecked")

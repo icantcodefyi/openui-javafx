@@ -147,6 +147,48 @@ class MonidToolPanelTest {
         });
     }
 
+    @Test
+    void aSlowInspectionForAnEarlierChoiceDoesNotReplaceTheCurrentOne() throws Exception {
+        var slow = new CountDownLatch(1);
+        var monid = MonidToolProvider.builder("k").httpClient(new MonidReplay((method, path, body) -> {
+            if (!path.equals("/v1/inspect")) return null;
+            if ("/google/maps-reviews".equals(body.get("endpoint"))) {
+                try {
+                    assertTrue(slow.await(10, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return fixture("inspect-crawl4ai-maps-reviews.json");
+            }
+            return fixture("inspect-crawl4ai-maps-places.json");
+        }, java.time.Duration.ofMillis(1))).build();
+        MonidToolPanel panel = onFx(() -> new MonidToolPanel(monid));
+        join(onFx(() -> panel.select("crawl4ai", "/google/maps-places")));
+        onFx(() -> {
+            assertFalse(panel.runButton().isDisabled());
+            return null;
+        });
+        // The slow endpoint is chosen: Run waits for its fields instead of running the last one.
+        CompletableFuture<?> older = onFx(() -> panel.select("crawl4ai", "/google/maps-reviews"));
+        onFx(() -> {
+            assertTrue(panel.runButton().isDisabled());
+            assertNull(panel.form());
+            return null;
+        });
+        // Then the fast one again, before the slow reply is in.
+        join(onFx(() -> panel.select("crawl4ai", "/google/maps-places")));
+        slow.countDown();
+        assertThrows(java.util.concurrent.CancellationException.class, () -> older.get(10, TimeUnit.SECONDS));
+        Thread.sleep(50);
+        onFx(() -> {
+            assertNotNull(panel.form().control("query"), "the current endpoint's form stays");
+            assertNull(panel.form().control("place"));
+            assertFalse(panel.runButton().isDisabled());
+            assertEquals("$0.00013 exact", panel.priceLabel().getText());
+            return null;
+        });
+    }
+
     private static <T> T onFx(Supplier<T> work) throws Exception {
         var result = new AtomicReference<T>();
         var failure = new AtomicReference<Throwable>();

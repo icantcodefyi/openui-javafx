@@ -57,6 +57,8 @@ public class MonidToolPanel extends VBox {
     private MonidSchemaForm form;
     private Map<String, Object> inspection;
     private CompletableFuture<?> pending;
+    /** Counts endpoint choices, so a reply for an endpoint chosen before the current one is dropped. */
+    private int selection;
 
     public MonidToolPanel(MonidToolProvider monid) {
         this.monid = Objects.requireNonNull(monid, "monid");
@@ -129,7 +131,7 @@ public class MonidToolPanel extends VBox {
         if (text == null || text.isBlank()) return CompletableFuture.completedFuture(Map.of());
         query.setText(text.strip());
         busy("Searching");
-        return track(monid.discover(text.strip(), 12), result -> {
+        return track(monid.discover(text.strip(), 12), () -> true, result -> {
             List<Map<String, Object>> rows = rows(result);
             endpoints.getItems().setAll(rows);
             endpoints.sort();
@@ -144,8 +146,17 @@ public class MonidToolPanel extends VBox {
 
     /** Reads an endpoint with {@code /v1/inspect} and builds its form. */
     public CompletableFuture<Map<String, Object>> select(String provider, String endpoint) {
+        int chosen = ++selection;
+        // Until this endpoint's fields arrive there is nothing to run: the last endpoint's form goes.
+        inspection = null;
+        form = null;
+        formHolder.getChildren().clear();
+        price.setText("");
+        preview.setText("");
+        runButton.setDisable(true);
+        endpointTitle.setText(provider + "  " + endpoint);
         busy("Reading " + endpoint);
-        return track(monid.inspect(provider, endpoint), info -> {
+        return track(monid.inspect(provider, endpoint), () -> chosen == selection, info -> {
             inspection = info;
             endpointTitle.setText(provider + "  " + endpoint);
             String summary = String.valueOf(info.getOrDefault("summary", ""));
@@ -174,7 +185,8 @@ public class MonidToolPanel extends VBox {
         runButton.setDisable(true);
         String provider = String.valueOf(inspection.get("provider"));
         String endpoint = String.valueOf(inspection.get("endpoint"));
-        return track(monid.run(provider, endpoint, form.input()), result -> {
+        int chosen = selection;
+        return track(monid.run(provider, endpoint, form.input()), () -> chosen == selection, result -> {
             showRows(rows(result), result);
             showReceipt(MonidGeneric.map(result.get("receipt")));
             refreshPrice();
@@ -253,12 +265,16 @@ public class MonidToolPanel extends VBox {
                 + "   session " + MonidPricing.money(monid.spentUsd()) + " of " + MonidPricing.money(monid.sessionBudget()));
     }
 
-    private <T> CompletableFuture<T> track(CompletableFuture<T> work, java.util.function.Consumer<T> onFx) {
+    /** Shows {@code work}'s outcome, unless {@code current} says another endpoint was chosen since; then it is cancelled. */
+    private <T> CompletableFuture<T> track(CompletableFuture<T> work, java.util.function.BooleanSupplier current,
+                                           java.util.function.Consumer<T> onFx) {
         pending = work;
         CompletableFuture<T> shown = new CompletableFuture<>();
         work.whenComplete((value, failure) -> fx(() -> {
             if (pending == work) pending = null;
-            if (failure != null) {
+            if (!current.getAsBoolean()) {
+                shown.cancel(false);
+            } else if (failure != null) {
                 Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
                 fail(cause.getMessage());
                 refreshPrice();

@@ -197,7 +197,8 @@ class MonidGenericToolsTest {
             case "/v1/run" -> throw new UncheckedIOException(new IOException("connection reset"));
             case "/v1/runs" -> "{\"items\":[{\"runId\":\"RUN5\",\"provider\":\"crawl4ai\",\"endpoint\":\"" + REVIEWS
                     + "\",\"status\":\"RUNNING\",\"createdAt\":\"" + java.time.Instant.now() + "\"}]}";
-            case "/v1/runs/RUN5" -> fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN5");
+            // Monid's run record carries the input it was started with.
+            case "/v1/runs/RUN5" -> withInput(fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN5"), PLACE);
             default -> null;
         }).build();
         assertEquals("TRANSPORT_ERROR", failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE))).errorCode());
@@ -221,6 +222,139 @@ class MonidGenericToolsTest {
         failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
         assertEquals(5, ((List<?>) monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join().get("rows")).size());
         assertEquals(2, posts("/v1/run"));
+    }
+
+    @Test
+    void aLostPostNeverAdoptsARunStartedWithOtherInput() {
+        var posted = new AtomicInteger();
+        var monid = provider((method, path, body) -> switch (path) {
+            case "/v1/run" -> {
+                if (posted.getAndIncrement() == 0) throw new UncheckedIOException(new IOException("connection reset"));
+                yield fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN_ROME");
+            }
+            // The only run of this endpoint in the window is another call's: Paris, not Rome.
+            case "/v1/runs" -> "{\"items\":[{\"runId\":\"RUN_PARIS\",\"provider\":\"crawl4ai\",\"endpoint\":\"" + REVIEWS
+                    + "\",\"status\":\"COMPLETED\",\"createdAt\":\"" + java.time.Instant.now() + "\"}]}";
+            case "/v1/runs/RUN_PARIS" -> withInput(fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN_PARIS"), "Paris");
+            default -> null;
+        }).build();
+        failure(monid.run("crawl4ai", REVIEWS, Map.of("place", "Rome")));
+        var rome = monid.run("crawl4ai", REVIEWS, Map.of("place", "Rome")).join();
+        // Paris's run was read and ruled out by its input, so Rome was sent again and got its own run.
+        assertEquals("RUN_ROME", rome.get("runId"));
+        assertEquals(2, posts("/v1/run"));
+        assertTrue(seen.contains("GET /v1/runs/RUN_PARIS {}"), seen.toString());
+    }
+
+    @Test
+    void aLostPostWhoseCandidateCannotBeCheckedFailsWithoutPayingAgain() {
+        var monid = provider((method, path, body) -> switch (path) {
+            case "/v1/run" -> throw new UncheckedIOException(new IOException("connection reset"));
+            case "/v1/runs" -> "{\"items\":[{\"runId\":\"RUN_MAYBE\",\"provider\":\"crawl4ai\",\"endpoint\":\"" + REVIEWS
+                    + "\",\"status\":\"RUNNING\",\"createdAt\":\"" + java.time.Instant.now() + "\"}]}";
+            // The record cannot be read, so its input cannot be compared.
+            default -> null;
+        }).build();
+        failure(monid.run("crawl4ai", REVIEWS, Map.of("place", "Rome")));
+        MonidException unverified = failure(monid.run("crawl4ai", REVIEWS, Map.of("place", "Rome")));
+        assertEquals("RUN_UNVERIFIED", unverified.errorCode());
+        assertTrue(unverified.getMessage().contains("RUN_MAYBE"), unverified.getMessage());
+        assertEquals(1, posts("/v1/run"));
+        // Asked again, it still checks first rather than resending.
+        assertEquals("RUN_UNVERIFIED", failure(monid.run("crawl4ai", REVIEWS, Map.of("place", "Rome"))).errorCode());
+        assertEquals(1, posts("/v1/run"));
+    }
+
+    @Test
+    void aRetryWhileACancelledRunIsStoppingWaitsAndStaysInTheBudget() throws Exception {
+        var stopAnswered = new java.util.concurrent.CountDownLatch(1);
+        var stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        var started = new AtomicInteger();
+        // A budget for one run at $0.00014, not two.
+        var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(5))
+                .sessionBudget(0.0002)
+                .httpClient(new MonidReplay((method, path, body) -> {
+                    seen.add(method + " " + path + " " + MonidJson.encode(body));
+                    if (path.equals("/v1/inspect")) return fixture("inspect-crawl4ai-maps-reviews.json");
+                    if (path.equals("/v1/run")) return "{\"runId\":\"RUN7_" + started.incrementAndGet() + "\",\"status\":\"RUNNING\"}";
+                    if (path.equals("/v1/runs/RUN7_1/stop")) {
+                        await(stopAnswered);
+                        stopped.set(true);
+                        return "{\"runId\":\"RUN7_1\",\"status\":\"STOPPING\"}";
+                    }
+                    if (path.startsWith("/v1/runs/RUN7_")) {
+                        return stopped.get() ? "{\"runId\":\"RUN7_1\",\"status\":\"STOPPED\",\"billing\":{\"reportedCost\":{\"value\":140,\"unit\":\"MICRO_DOLLAR\"}}}"
+                                : "{\"runId\":\"RUN7_1\",\"status\":\"RUNNING\"}";
+                    }
+                    return null;
+                }, Duration.ofMillis(1))).build();
+        var first = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        for (int i = 0; i < 200 && posts("/v1/run") == 0; i++) Thread.sleep(5);
+        Thread.sleep(20);
+        first.cancel(true);
+        // Retried before Monid has answered the stop: it waits, and starts nothing.
+        var retry = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        Thread.sleep(60);
+        assertFalse(retry.isDone());
+        assertEquals(1, posts("/v1/run"));
+        stopAnswered.countDown();
+        // The stopped run cost its full price, so a second run would pass the budget.
+        MonidException refused = assertInstanceOf(MonidException.class,
+                assertThrows(java.util.concurrent.ExecutionException.class, () -> retry.get(5, java.util.concurrent.TimeUnit.SECONDS)).getCause());
+        assertEquals("COST_LIMIT", refused.errorCode());
+        assertEquals(1, posts("/v1/run"));
+        assertEquals(0.00014, monid.spentUsd(), 1e-12);
+        assertTrue(monid.spentUsd() <= monid.sessionBudget());
+    }
+
+    @Test
+    void cancellingWhileTheEndpointIsReadSendsNothingAndFreesTheReservation() throws Exception {
+        var inspected = new java.util.concurrent.CountDownLatch(1);
+        var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).sessionBudget(0.0002)
+                .httpClient(new MonidReplay((method, path, body) -> {
+                    seen.add(method + " " + path + " " + MonidJson.encode(body));
+                    if (path.equals("/v1/inspect")) {
+                        await(inspected);
+                        return fixture("inspect-crawl4ai-maps-reviews.json");
+                    }
+                    return path.equals("/v1/run") ? fixture("run-crawl4ai-maps-reviews.json") : null;
+                }, Duration.ofMillis(1))).build();
+        var cancelled = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        Thread.sleep(20);
+        cancelled.cancel(true);
+        inspected.countDown();
+        Thread.sleep(60);
+        assertEquals(0, posts("/v1/run"));
+        assertEquals(0, monid.spentUsd());
+        // Nothing stays reserved: the budget still has room for the one run it allows.
+        var result = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(5, ((List<?>) result.get("rows")).size());
+        assertEquals(1, posts("/v1/run"));
+    }
+
+    @Test
+    void oneCallerCancellingLeavesAnotherOnTheSameRun() throws Exception {
+        var finished = new java.util.concurrent.atomic.AtomicBoolean();
+        var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(10))
+                .httpClient(recorded((method, path, body) -> switch (path) {
+                    case "/v1/run" -> "{\"runId\":\"RUN8\",\"status\":\"RUNNING\"}";
+                    case "/v1/runs/RUN8" -> finished.get()
+                            ? fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN8")
+                            : "{\"runId\":\"RUN8\",\"status\":\"RUNNING\"}";
+                    default -> null;
+                })).build();
+        var leaving = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        var staying = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        assertNotSame(leaving, staying);
+        Thread.sleep(30);
+        leaving.cancel(true);
+        Thread.sleep(30);
+        assertFalse(staying.isDone());
+        assertEquals(0, posts("/v1/runs/RUN8/stop"));
+        finished.set(true);
+        assertEquals("RUN8", staying.get(5, java.util.concurrent.TimeUnit.SECONDS).get("runId"));
+        assertEquals(1, posts("/v1/run"));
+        assertEquals(0, posts("/v1/runs/RUN8/stop"));
     }
 
     @Test
@@ -274,16 +408,21 @@ class MonidGenericToolsTest {
 
     @Test
     void cancellingStopsPolling() throws Exception {
+        var stopped = new java.util.concurrent.atomic.AtomicBoolean();
         var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(20))
-                .httpClient(recorded((method, path, body) -> path.startsWith("/v1/run")
-                        ? "{\"runId\":\"RUN3\",\"status\":\"RUNNING\"}" : null)).build();
+                .httpClient(recorded((method, path, body) -> {
+                    if (path.equals("/v1/runs/RUN3/stop")) stopped.set(true);
+                    return path.startsWith("/v1/run")
+                            ? "{\"runId\":\"RUN3\",\"status\":\"" + (stopped.get() ? "STOPPED" : "RUNNING") + "\"}" : null;
+                })).build();
         var pending = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
         Thread.sleep(70);
         pending.cancel(true);
+        for (int i = 0; i < 50 && monid.receipts().isEmpty(); i++) Thread.sleep(10);
         long before = seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count();
         Thread.sleep(80);
         assertEquals(before, seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count());
-        assertTrue(before >= 1);
+        assertTrue(before >= 2);
     }
 
     @Test
@@ -377,6 +516,20 @@ class MonidGenericToolsTest {
         assertEquals("INVALID_ARGS", failure(monid.call("monid_run", Map.of("provider", "a", "endpoint", "/b", "input", "text"))).errorCode());
         assertEquals("INVALID_ARGS", failure(monid.call("monid_discover", Map.of())).errorCode());
         assertTrue(MonidToolProvider.supportedTools().containsAll(List.of("monid_discover", "monid_inspect", "monid_run", "monid_wallet")));
+    }
+
+    /** A recorded run reply with the input Monid stores for it: {@code {body: {place}}}. */
+    private static String withInput(String run, String place) {
+        return run.replaceFirst("\\{", "{\"input\":{\"body\":{\"place\":\"" + place + "\"}},");
+    }
+
+    private static void await(java.util.concurrent.CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     private static MonidException failure(CompletableFuture<?> future) {

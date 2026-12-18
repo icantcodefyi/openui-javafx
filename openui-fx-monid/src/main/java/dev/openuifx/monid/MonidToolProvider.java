@@ -69,6 +69,11 @@ public final class MonidToolProvider implements ToolProvider {
     public static final String WALLET = "monid_wallet";
 
     private static final String PROVIDER_SFT = "sft";
+    /** How many recent runs to read, and how far from the lost POST a run may start, when looking for a lost run. */
+    private static final int LOST_RUN_PAGE = 50;
+    private static final long LOST_RUN_WINDOW_SECONDS = 60;
+    /** The statuses a run ends in. */
+    private static final Set<String> ENDED = Set.of("COMPLETED", "FAILED", "STOPPED", "TIMED_OUT", "BLOCKED");
     private static final Set<String> VALID_SORTS = Set.of("hot", "new", "top");
     private static final Set<String> VALID_WINDOWS = Set.of(
             "yesterday", "this-week", "this-month", "this-year", "all-time");
@@ -109,11 +114,13 @@ public final class MonidToolProvider implements ToolProvider {
     private final Executor receiptExecutor;
     private final ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Map<String, Object>> inspections = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, CompletableFuture<Map<String, Object>>> running = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Flight> running = new ConcurrentHashMap<>();
     /** Runs Monid still holds after a timeout or cancel, by request, so a repeat call polls instead of paying again. */
     private final ConcurrentHashMap<String, String> unfinished = new ConcurrentHashMap<>();
     /** Calls whose POST failed in transit, with when it was sent: Monid may have started them. */
     private final ConcurrentHashMap<String, Instant> uncertain = new ConcurrentHashMap<>();
+    /** Runs whose cost is counted, which a lost request is never matched to. */
+    private final Set<String> countedRuns = ConcurrentHashMap.newKeySet();
     private final List<Consumer<MonidReceipt>> listeners = new CopyOnWriteArrayList<>();
     private final List<MonidReceipt> receipts = new CopyOnWriteArrayList<>();
     private final Map<String, Double> held = new LinkedHashMap<>();
@@ -368,148 +375,272 @@ public final class MonidToolProvider implements ToolProvider {
      * Runs any Monid endpoint. {@code input} is the endpoint's body, or a map with {@code body},
      * {@code queryParams} and {@code pathParams}. Checks the price first, polls a {@code 202} run,
      * and completes with {@code rows}, {@code item}, {@code output}, {@code cost} and
-     * {@code receipt}. Cancelling the future stops the run at Monid. After a timeout the run id
-     * is kept, so the same call later resumes polling instead of starting a second paid run.
+     * {@code receipt}. After a timeout the run id is kept, so the same call later resumes polling
+     * instead of starting a second paid run.
+     *
+     * <p>Each call gets its own future. Identical calls at once share one paid run, and cancelling
+     * one caller's future leaves the others waiting. When the last caller cancels, nothing is sent
+     * if the run had not been sent yet; otherwise the run is stopped at Monid and its reservation
+     * stays until Monid says what it cost. An identical call made meanwhile waits for that, then
+     * starts again with the real cost counted, so it never pays twice past the budget.
      */
     public CompletableFuture<Map<String, Object>> run(String provider, String endpoint, Map<String, Object> input) {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(endpoint, "endpoint");
         Map<String, Object> runInput = shapeInput(input);
-        String label = provider + " " + endpoint;
-        String key = label + " " + MonidJson.canonical(runInput);
+        String key = provider + " " + endpoint + " " + MonidJson.canonical(runInput);
         Map<String, Object> hit = cached(key);
         if (hit != null) return CompletableFuture.completedFuture(fromCache(provider, endpoint, hit));
-        CompletableFuture<Map<String, Object>> result = new CompletableFuture<>();
+        Flight flight = new Flight(provider, endpoint, runInput, key);
         // Claim the key atomically, so two callers at once share one paid run.
-        for (CompletableFuture<Map<String, Object>> active; (active = running.putIfAbsent(key, result)) != null; ) {
-            if (!active.isDone()) return active;
-            running.remove(key, active);
+        Flight active = running.putIfAbsent(key, flight);
+        if (active != null) {
+            CompletableFuture<Map<String, Object>> shared = active.join();
+            return shared != null ? shared : after(active, provider, endpoint, input);
         }
-        result.whenComplete((v, e) -> {
-            running.remove(key, result);
-            if (result.isCancelled()) stopRun(label, key);
-        });
+        CompletableFuture<Map<String, Object>> mine = flight.join();
         // A run that finished between the cache check and the claim is in the cache now.
         hit = cached(key);
         if (hit != null) {
-            result.complete(fromCache(provider, endpoint, hit));
-            return result;
+            flight.succeed(fromCache(provider, endpoint, hit));
+            return mine;
         }
-        long started = System.nanoTime();
-        inspect(provider, endpoint).thenAccept(inspection -> {
-            String unsafe = writeRefusal(label, inspection);
-            if (unsafe != null) {
-                result.completeExceptionally(new MonidException(0, "SIDE_EFFECTS", unsafe));
-                return;
-            }
-            MonidPricing.Quote quote = quoteFor(inspection, runInput);
-            String refusal;
-            synchronized (this) {
-                refusal = held.containsKey(key) ? null : refusal(label, quote);
-                if (refusal == null) held.putIfAbsent(key, quote.usd());
-            }
-            if (refusal != null) {
-                result.completeExceptionally(new MonidException(0, "COST_LIMIT", refusal));
-                return;
-            }
-            String pending = unfinished.get(key);
-            if (pending != null) {
-                poll(label, key, pending, maxPolls, quote, started, result);
-                return;
-            }
-            Instant lost = uncertain.remove(key);
-            if (lost != null) {
-                // The last POST failed in transit and may have reached Monid: find that run before paying again.
-                findLostRun(provider, endpoint, lost).whenComplete((runId, failure) -> {
-                    if (runId != null) {
-                        unfinished.put(key, runId);
-                        poll(label, key, runId, maxPolls, quote, started, result);
-                    } else if (failure != null) {
-                        uncertain.put(key, lost);
-                        result.completeExceptionally(unwrap(failure));
-                    } else {
-                        submit(provider, endpoint, runInput, label, key, quote, started, result);
-                    }
-                });
-                return;
-            }
-            submit(provider, endpoint, runInput, label, key, quote, started, result);
-        }).exceptionally(failure -> {
-            result.completeExceptionally(unwrap(failure));
-            return null;
+        inspect(provider, endpoint).whenComplete((inspection, failure) -> {
+            if (failure != null) flight.fail(unwrap(failure));
+            else prepare(flight, inspection);
         });
-        return result;
+        return mine;
     }
 
-    private void submit(String provider, String endpoint, Map<String, Object> runInput, String label, String key,
-                        MonidPricing.Quote quote, long started, CompletableFuture<Map<String, Object>> result) {
+    /** A call made while an identical cancelled run is still being stopped: it starts once that has settled. */
+    private CompletableFuture<Map<String, Object>> after(Flight active, String provider, String endpoint, Map<String, Object> input) {
+        CompletableFuture<Map<String, Object>> later = new CompletableFuture<>();
+        active.settled.thenRun(() -> {
+            if (later.isDone()) return;
+            CompletableFuture<Map<String, Object>> next = run(provider, endpoint, input);
+            later.whenComplete((v, e) -> { if (later.isCancelled()) next.cancel(true); });
+            next.whenComplete((v, e) -> {
+                if (e == null) later.complete(v);
+                else later.completeExceptionally(e instanceof CompletionException && e.getCause() != null ? e.getCause() : e);
+            });
+        });
+        return later;
+    }
+
+    /** Checks the endpoint and price, reserves the cost, then resumes, recovers or sends the run. */
+    private void prepare(Flight f, Map<String, Object> inspection) {
+        String unsafe = writeRefusal(f.label, inspection);
+        if (unsafe != null) {
+            f.fail(new MonidException(0, "SIDE_EFFECTS", unsafe));
+            return;
+        }
+        MonidPricing.Quote quote = quoteFor(inspection, f.runInput);
+        f.quote = quote;
+        String refusal;
+        synchronized (this) {
+            // A reservation is kept only for a run that may already exist at Monid; that run is resumed, not paid again.
+            boolean outstanding = held.containsKey(f.key) && (unfinished.containsKey(f.key) || uncertain.containsKey(f.key));
+            if (!outstanding) held.remove(f.key);
+            refusal = outstanding ? null : refusal(f.label, quote);
+            if (refusal == null) held.putIfAbsent(f.key, quote.usd());
+        }
+        if (refusal != null) {
+            f.fail(new MonidException(0, "COST_LIMIT", refusal));
+            return;
+        }
+        String pending = unfinished.get(f.key);
+        if (pending != null) {
+            resume(f, pending, maxPolls);
+            return;
+        }
+        Instant lost = uncertain.remove(f.key);
+        if (lost != null) {
+            // The last POST failed in transit and may have reached Monid: find that run before paying again.
+            findLostRun(f, lost).whenComplete((runId, failure) -> {
+                if (failure != null) {
+                    uncertain.put(f.key, lost);
+                    f.fail(unwrap(failure));
+                } else if (runId != null) {
+                    unfinished.put(f.key, runId);
+                    resume(f, runId, maxPolls);
+                } else {
+                    submit(f);
+                }
+            });
+            return;
+        }
+        submit(f);
+    }
+
+    /** Polls a run Monid already holds, or stops it when every caller has left. */
+    private void resume(Flight f, String runId, int pollsLeft) {
+        if (f.advance(Phase.POLLING)) poll(f, runId, pollsLeft);
+        else stopRun(f);
+    }
+
+    private void submit(Flight f) {
+        if (!f.advance(Phase.SENDING)) {
+            // Every caller left before anything was sent: nothing runs at Monid, so nothing stays reserved.
+            release(f.key);
+            f.end();
+            return;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("provider", provider);
-        payload.put("endpoint", endpoint);
-        payload.put("input", runInput);
-        payload.put("maxCost", Math.min(maxCost, Math.max(0, sessionBudget - committed(key))));
+        payload.put("provider", f.provider);
+        payload.put("endpoint", f.endpoint);
+        payload.put("input", f.runInput);
+        payload.put("maxCost", Math.min(maxCost, Math.max(0, sessionBudget - committed(f.key))));
         Instant sent = clock.instant();
-        send(label, post("/v1/run", payload)).whenComplete((response, failure) -> {
+        send(f.label, post("/v1/run", payload)).whenComplete((response, failure) -> {
             if (failure != null) {
                 // Keep the reservation: the run may exist. The next identical call looks for it first.
-                uncertain.put(key, sent);
-                result.completeExceptionally(unwrap(failure));
+                uncertain.put(f.key, sent);
+                f.fail(unwrap(failure));
                 return;
             }
-            handle(label, key, response.statusCode(), response.body(), quote, started, maxPolls, result);
+            handle(f, response.statusCode(), response.body(), maxPolls);
         });
     }
 
     /**
-     * The id of a run for this endpoint that Monid created within a minute of {@code sent}, from
-     * {@code GET /v1/runs}, or null when there is none and the call can be sent again.
+     * The id of the run a POST lost in transit started, or null when Monid holds no such run and
+     * the call can be sent again. Runs of the same endpoint created within a minute of
+     * {@code sent} are candidates, and each one's input is read with {@code GET /v1/runs/:id}: only
+     * a run whose input equals this call's is adopted. When a candidate's input cannot be read, or
+     * the list may not reach back far enough, the call fails with {@code RUN_UNVERIFIED} naming the
+     * candidates, and nothing is sent again.
      */
-    private CompletableFuture<String> findLostRun(String provider, String endpoint, Instant sent) {
-        return send("runs", request("/v1/runs?limit=20").GET().build()).thenApply(response -> {
-            Object items = checkJson("runs", response).get("items");
-            if (!(items instanceof java.util.List<?> list)) return null;
-            for (Object item : list) {
+    private CompletableFuture<String> findLostRun(Flight f, Instant sent) {
+        return send("runs", request("/v1/runs?limit=" + LOST_RUN_PAGE).GET().build()).thenCompose(response -> {
+            List<Object> items = MonidGeneric.list(checkJson("runs", response).get("items"));
+            List<String> candidates = new ArrayList<>();
+            Instant oldest = null;
+            for (Object item : items) {
                 Map<String, Object> run = MonidGeneric.map(item);
-                if (!provider.equals(run.get("provider")) || !endpoint.equals(run.get("endpoint"))) continue;
-                try {
-                    Instant created = Instant.parse(MonidGeneric.text(run.get("createdAt")));
-                    if (Math.abs(Duration.between(sent, created).toSeconds()) <= 60) {
-                        String runId = MonidGeneric.text(run.get("runId"));
-                        if (!runId.isEmpty() && !unfinished.containsValue(runId)) return runId;
-                    }
-                } catch (java.time.format.DateTimeParseException ignored) {
-                    // A run without a readable time cannot be matched.
+                Instant created = instant(run.get("createdAt"));
+                if (created != null && (oldest == null || created.isBefore(oldest))) oldest = created;
+                if (!f.provider.equals(run.get("provider")) || !f.endpoint.equals(run.get("endpoint"))) continue;
+                String runId = MonidGeneric.text(run.get("runId"));
+                if (runId.isEmpty() || unfinished.containsValue(runId) || countedRuns.contains(runId)) continue;
+                // A run without a readable time cannot be ruled out by it.
+                if (created == null || Math.abs(Duration.between(sent, created).toSeconds()) <= LOST_RUN_WINDOW_SECONDS) {
+                    candidates.add(runId);
                 }
             }
-            return null;
+            boolean reachesBack = items.size() < LOST_RUN_PAGE
+                    || oldest != null && oldest.isBefore(sent.minusSeconds(LOST_RUN_WINDOW_SECONDS));
+            List<CompletableFuture<Boolean>> checks = candidates.stream().map(id -> sameInput(f, id)).toList();
+            return CompletableFuture.allOf(checks.toArray(CompletableFuture[]::new)).thenApply(ignored -> {
+                List<String> unverified = new ArrayList<>();
+                for (int i = 0; i < candidates.size(); i++) {
+                    Boolean same = checks.get(i).join();
+                    if (same == null) unverified.add(candidates.get(i));
+                    else if (same) return candidates.get(i);
+                }
+                if (!unverified.isEmpty()) {
+                    throw new MonidException(0, "RUN_UNVERIFIED", "The last request for " + f.label
+                            + " was lost in transit, and Monid run " + String.join(", ", unverified)
+                            + " may be it, but its input could not be read to confirm that. Nothing was sent again,"
+                            + " so it is not paid for twice. Check the run at Monid, then try again.");
+                }
+                if (!reachesBack) {
+                    throw new MonidException(0, "RUN_UNVERIFIED", "The last request for " + f.label
+                            + " was lost in transit, and Monid lists too many recent runs to tell whether it started."
+                            + " Nothing was sent again, so it is not paid for twice. Try again in a minute.");
+                }
+                return null;
+            });
         });
     }
 
+    /** Whether run {@code runId} was started with this call's input, or null when its input cannot be read. */
+    private CompletableFuture<Boolean> sameInput(Flight f, String runId) {
+        HttpRequest get = request("/v1/runs/" + URLEncoder.encode(runId, StandardCharsets.UTF_8)).GET().build();
+        return send("runs", get).handle((response, failure) -> {
+            if (failure != null || response.statusCode() >= 400) return null;
+            Map<String, Object> run = tryParseEnvelope(response.body());
+            if (!(run.get("input") instanceof Map<?, ?> theirs)) return null;
+            return comparable(MonidGeneric.map(theirs)).equals(comparable(f.runInput));
+        });
+    }
+
+    /** An input as canonical JSON, with empty parts left out, so a stored input compares with a sent one. */
+    private static String comparable(Map<String, Object> input) {
+        Map<String, Object> parts = new LinkedHashMap<>();
+        input.forEach((part, value) -> {
+            if (value != null && !(value instanceof Map<?, ?> m && m.isEmpty())) parts.put(part, value);
+        });
+        return MonidJson.canonical(MonidJson.parse(MonidJson.encode(parts)));
+    }
+
+    private static Instant instant(Object value) {
+        try {
+            return value == null ? null : Instant.parse(MonidGeneric.text(value));
+        } catch (java.time.format.DateTimeParseException unreadable) {
+            return null;
+        }
+    }
+
     /**
-     * Stops a cancelled run at Monid with {@code POST /v1/runs/:id/stop}, then settles what Monid
-     * billed for it. If Monid says the run already finished (409), or cannot be reached, the run id
-     * is kept, so the same call later collects the result it paid for.
+     * Stops a run every caller left with {@code POST /v1/runs/:id/stop}, then watches it until
+     * Monid says how it ended and what it cost. Its reservation is kept until then. If Monid cannot
+     * be reached, or the run does not end in time, the run id is kept, so the same call later
+     * resumes it instead of starting a second paid run.
      */
-    private void stopRun(String label, String key) {
-        String runId = unfinished.remove(key);
-        if (runId == null) return;
+    private void stopRun(Flight f) {
+        if (!f.claimStop()) return;
+        String runId = unfinished.remove(f.key);
+        if (runId == null) {
+            f.end();
+            return;
+        }
         String path = "/v1/runs/" + URLEncoder.encode(runId, StandardCharsets.UTF_8);
         HttpRequest stop = request(path + "/stop").header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{}")).build();
         long started = System.nanoTime();
-        send(label, stop).thenCompose(response -> {
-            if (response.statusCode() >= 300) throw new MonidException(response.statusCode(), "NOT_STOPPED", "Monid did not stop " + runId + ".");
-            return send(label, request(path).GET().build());
-        }).whenComplete((response, failure) -> {
-            if (failure != null) {
-                unfinished.putIfAbsent(key, runId);
+        send(f.label, stop).whenComplete((response, failure) -> {
+            // 409 means the run had already finished: read how.
+            if (failure != null || response.statusCode() >= 300 && response.statusCode() != 409) {
+                unfinished.putIfAbsent(f.key, runId);
+                f.end();
                 return;
             }
-            double billed = MonidGeneric.billedUsd(tryParseEnvelope(response.body()));
-            settle(key, billed);
-            int split = label.indexOf(' ');
-            emit(new MonidReceipt(label.substring(0, split), label.substring(split + 1), "STOPPED", billed, null,
-                    (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant()));
+            awaitStop(f, runId, path, maxPolls, started);
+        });
+    }
+
+    private void awaitStop(Flight f, String runId, String path, int pollsLeft, long started) {
+        send(f.label, request(path).GET().build()).whenComplete((response, failure) -> {
+            Map<String, Object> envelope = failure != null ? Map.of() : tryParseEnvelope(response.body());
+            String status = MonidGeneric.text(envelope.get("status")).toUpperCase(Locale.ROOT);
+            if (failure != null || response.statusCode() >= 400 || !ENDED.contains(status)) {
+                if (failure == null && response.statusCode() < 400 && pollsLeft > 1) {
+                    Executor later = CompletableFuture.delayedExecutor(pollInterval.toMillis(), TimeUnit.MILLISECONDS);
+                    later.execute(() -> awaitStop(f, runId, path, pollsLeft - 1, started));
+                    return;
+                }
+                unfinished.putIfAbsent(f.key, runId);
+                f.end();
+                return;
+            }
+            double billed = MonidGeneric.billedUsd(envelope);
+            if (f.claimCount()) {
+                settle(f.key, runId, billed);
+                boolean completed = status.equals("COMPLETED");
+                MonidReceipt receipt = new MonidReceipt(f.provider, f.endpoint, completed ? "COMPLETED" : "STOPPED", billed,
+                        f.quote == null ? null : f.quote.usd(), (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant());
+                emit(receipt);
+                if (completed) {
+                    // It finished before the stop: keep what was paid for, so the same call later costs nothing.
+                    try {
+                        validateEnvelope(f.label, response.statusCode(), envelope, maxCost);
+                        putCache(f.key, MonidGeneric.run(envelope, receipt));
+                    } catch (RuntimeException unusable) {
+                        // Nothing to keep.
+                    }
+                }
+            }
+            f.end();
         });
     }
 
@@ -522,70 +653,171 @@ public final class MonidToolProvider implements ToolProvider {
         return MonidGeneric.withReceipt(hit, copy);
     }
 
-    private void handle(String label, String key, int httpStatus, String body, MonidPricing.Quote quote,
-                        long started, int pollsLeft, CompletableFuture<Map<String, Object>> result) {
+    private void handle(Flight f, int httpStatus, String body, int pollsLeft) {
+        String label = f.label;
         try {
             Map<String, Object> envelope = tryParseEnvelope(body);
             String status = MonidGeneric.text(envelope.get("status")).toUpperCase(Locale.ROOT);
             String runId = MonidGeneric.text(envelope.get("runId"));
             if ((httpStatus == 202 || status.equals("RUNNING") || status.equals("READY")) && !runId.isEmpty()) {
-                unfinished.put(key, runId);
-                poll(label, key, runId, pollsLeft, quote, started, result);
+                unfinished.put(f.key, runId);
+                resume(f, runId, pollsLeft);
                 return;
             }
-            String pending = unfinished.get(key);
+            String pending = unfinished.get(f.key);
             if (pending != null && !status.equals("COMPLETED") && !status.equals("FAILED")) {
                 // A status check failed, not the run: keep its id and reservation so a retry resumes it.
-                result.completeExceptionally(new MonidException(httpStatus, httpStatus == 429 ? "RATE_LIMITED" : "RUN_PENDING",
+                f.fail(new MonidException(httpStatus, httpStatus == 429 ? "RATE_LIMITED" : "RUN_PENDING",
                         "Could not read Monid run " + pending + " for " + label + ". Run the same call again to keep waiting; it will not start a second run."));
                 return;
             }
-            unfinished.remove(key);
+            unfinished.remove(f.key);
             double billed = MonidGeneric.billedUsd(envelope);
-            settle(key, billed);
+            // A stop racing the last status check must not count the run twice.
+            boolean first = f.claimCount();
+            if (first) settle(f.key, runId, billed);
             Object pr = envelope.get("providerResponse");
             int providerStatus = pr instanceof Map<?, ?> m && m.get("httpStatus") instanceof Number n ? n.intValue() : 0;
             boolean ok = status.equals("COMPLETED") && providerStatus < 400 && httpStatus < 400;
-            MonidReceipt receipt = new MonidReceipt(label.substring(0, label.indexOf(' ')), label.substring(label.indexOf(' ') + 1),
-                    ok ? "COMPLETED" : "FAILED", billed, quote.usd(),
-                    (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant());
-            if (!runId.isEmpty()) emit(receipt);
+            MonidReceipt receipt = new MonidReceipt(f.provider, f.endpoint, ok ? "COMPLETED" : "FAILED", billed,
+                    f.quote == null ? null : f.quote.usd(), (System.nanoTime() - f.started) / 1_000_000, runId, false, clock.instant());
+            if (!runId.isEmpty() && first) emit(receipt);
             validateEnvelope(label, httpStatus, envelope, maxCost);
             if (runId.isEmpty()) {
                 throw new MonidException(httpStatus, "INVALID_RESPONSE", "Monid returned no run id for " + label + ".");
             }
             Map<String, Object> normalized = MonidGeneric.run(envelope, receipt);
-            putCache(key, normalized);
-            result.complete(normalized);
+            putCache(f.key, normalized);
+            f.succeed(normalized);
         } catch (MonidException failed) {
-            result.completeExceptionally(failed);
+            f.fail(failed);
         } catch (RuntimeException unexpected) {
-            result.completeExceptionally(new MonidException(httpStatus, "INVALID_RESPONSE",
+            f.fail(new MonidException(httpStatus, "INVALID_RESPONSE",
                     "Monid returned a reply that could not be read for " + label + ".", unexpected));
         }
     }
 
-    private void poll(String label, String key, String runId, int pollsLeft, MonidPricing.Quote quote,
-                      long started, CompletableFuture<Map<String, Object>> result) {
-        if (result.isDone()) return;
+    private void poll(Flight f, String runId, int pollsLeft) {
+        if (f.over()) return;
         if (pollsLeft <= 0) {
-            result.completeExceptionally(new MonidException(0, "TIMEOUT",
-                    "Monid run " + runId + " for " + label + " is still running. Run the same call again to keep waiting; it will not start a second run."));
+            f.fail(new MonidException(0, "TIMEOUT",
+                    "Monid run " + runId + " for " + f.label + " is still running. Run the same call again to keep waiting; it will not start a second run."));
             return;
         }
         Executor later = CompletableFuture.delayedExecutor(pollInterval.toMillis(), TimeUnit.MILLISECONDS);
         CompletableFuture.runAsync(() -> { }, later).thenCompose(ignored -> {
-            if (result.isDone()) return CompletableFuture.completedFuture(null);
+            if (f.over()) return CompletableFuture.completedFuture(null);
             String path = "/v1/runs/" + URLEncoder.encode(runId, StandardCharsets.UTF_8);
-            return send(label, request(path).GET().build());
+            return send(f.label, request(path).GET().build());
         }).whenComplete((response, failure) -> {
-            if (result.isDone()) return;
+            // A flight every caller left is stopped by stopRun, which also reads how it ended.
+            if (f.over()) return;
             if (failure != null) {
-                result.completeExceptionally(unwrap(failure));
+                f.fail(unwrap(failure));
             } else if (response != null) {
-                handle(label, key, response.statusCode(), response.body(), quote, started, pollsLeft - 1, result);
+                handle(f, response.statusCode(), response.body(), pollsLeft - 1);
             }
         });
+    }
+
+    private enum Phase { PREPARING, SENDING, POLLING }
+
+    /**
+     * One paid run in progress for a request key. Each caller gets a future of its own; the run
+     * leaves {@link #running} only once it has a result or, after every caller left, once Monid
+     * has said what the stopped run cost.
+     */
+    private final class Flight {
+        final String provider;
+        final String endpoint;
+        final String label;
+        final String key;
+        final Map<String, Object> runInput;
+        final long started = System.nanoTime();
+        /** The run's outcome, shared by every caller. */
+        final CompletableFuture<Map<String, Object>> work = new CompletableFuture<>();
+        /** Completes when the flight has left {@link #running}. */
+        final CompletableFuture<Void> settled = new CompletableFuture<>();
+        volatile MonidPricing.Quote quote;
+        private int callers;
+        private boolean cancelled;
+        private boolean stopClaimed;
+        private boolean counted;
+        private Phase phase = Phase.PREPARING;
+
+        Flight(String provider, String endpoint, Map<String, Object> runInput, String key) {
+            this.provider = provider;
+            this.endpoint = endpoint;
+            this.label = provider + " " + endpoint;
+            this.runInput = runInput;
+            this.key = key;
+        }
+
+        /** A future of the caller's own for this run, or null when the run is over or winding down. */
+        synchronized CompletableFuture<Map<String, Object>> join() {
+            if (cancelled || work.isDone()) return null;
+            callers++;
+            CompletableFuture<Map<String, Object>> mine = new CompletableFuture<>();
+            work.whenComplete((value, failure) -> {
+                if (failure == null) mine.complete(value);
+                else mine.completeExceptionally(failure);
+            });
+            mine.whenComplete((value, failure) -> { if (mine.isCancelled()) leave(); });
+            return mine;
+        }
+
+        /** A caller cancelled. When it was the last one, the run is not sent, or is stopped. */
+        private void leave() {
+            boolean stop;
+            synchronized (this) {
+                if (--callers > 0 || cancelled || work.isDone()) return;
+                cancelled = true;
+                stop = phase == Phase.POLLING;
+            }
+            work.cancel(false);
+            // A flight still preparing or sending winds down when that step returns.
+            if (stop) stopRun(this);
+        }
+
+        /** Moves on to {@code next}, unless every caller has left. */
+        synchronized boolean advance(Phase next) {
+            if (cancelled) return false;
+            phase = next;
+            return true;
+        }
+
+        /** True once, for whoever counts the run's cost. */
+        synchronized boolean claimCount() {
+            if (counted) return false;
+            counted = true;
+            return true;
+        }
+
+        /** True once, for whoever stops the run at Monid. */
+        synchronized boolean claimStop() {
+            if (stopClaimed) return false;
+            stopClaimed = true;
+            return true;
+        }
+
+        synchronized boolean over() {
+            return cancelled || work.isDone();
+        }
+
+        void succeed(Map<String, Object> value) {
+            work.complete(value);
+            end();
+        }
+
+        void fail(Throwable failure) {
+            work.completeExceptionally(failure);
+            end();
+        }
+
+        void end() {
+            running.remove(key, this);
+            settled.complete(null);
+        }
     }
 
     private MonidPricing.Quote quoteFor(Map<String, Object> inspection, Map<String, Object> runInput) {
@@ -623,9 +855,15 @@ public final class MonidToolProvider implements ToolProvider {
         return total;
     }
 
-    private synchronized void settle(String key, double billed) {
+    /** Counts what a run cost and frees its reservation. */
+    private synchronized void settle(String key, String runId, double billed) {
+        if (!runId.isEmpty()) countedRuns.add(runId);
         held.remove(key);
         spent += billed;
+    }
+
+    private synchronized void release(String key) {
+        held.remove(key);
     }
 
     private void emit(MonidReceipt receipt) {
@@ -749,8 +987,8 @@ public final class MonidToolProvider implements ToolProvider {
         return send(tool, post("/v1/run", payload)).thenApply(response -> {
             Map<String, Object> envelope = tryParseEnvelope(response.body());
             double billed = MonidGeneric.billedUsd(envelope);
-            settle(cacheKey, billed);
             String runId = MonidGeneric.text(envelope.get("runId"));
+            settle(cacheKey, "", billed);
             if (!runId.isEmpty()) {
                 boolean ok = response.statusCode() < 400 && MonidGeneric.text(envelope.get("status")).equalsIgnoreCase("COMPLETED");
                 emit(new MonidReceipt(PROVIDER_SFT, endpoint, ok ? "COMPLETED" : "FAILED", billed, 0.0,
