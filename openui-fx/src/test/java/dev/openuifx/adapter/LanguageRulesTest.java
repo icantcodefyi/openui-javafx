@@ -387,7 +387,8 @@ class LanguageRulesTest {
     }
 
     @Test void forwardReferenceReappearsAndExplicitNullStillCounts() {
-        var program = new Program(StandardLibrary.load());
+        // The parser's own frames: the settled default holds the count, as the next test shows.
+        var program = new Program(StandardLibrary.load(), false);
         program.push("root = TextContent(\"\" + @Count(items))\nitems = [null, b, 1]\n");
         assertEquals(List.of("b"), program.result().getMeta().getUnresolved());
         assertEquals("2", Fixtures.dict(props(new Canonical(program.result()).root)).get("text"));
@@ -396,6 +397,40 @@ class LanguageRulesTest {
         assertEquals("3", Fixtures.dict(props(new Canonical(program.result()).root)).get("text"));
         program.finish();
         assertTrue(program.result().getMeta().getUnresolved().isEmpty());
+    }
+
+    @Test void aCountOverAnUndefinedNameWaitsForIt() {
+        var program = new Program(StandardLibrary.load());
+        program.push("root = TextContent(\"n=\" + @Count(items))\nitems = [null, b, 1]\n");
+        // b is not defined yet, so the count would change: the text before it shows alone.
+        assertEquals("n=", Fixtures.dict(props(new Canonical(program.result()).root)).get("text"));
+        program.push("b = 3\n");
+        assertEquals("n=3", Fixtures.dict(props(new Canonical(program.result()).root)).get("text"));
+        program.finish();
+        assertTrue(program.result().getMeta().getUnresolved().isEmpty());
+    }
+
+    @Test void aCodeBlockWithARegexKeepsItsLineBreaks() {
+        // \\d is no JSON escape, so the parser keeps the string raw, line break included.
+        String source = "root = CodeBlock(\"python\", \"import re\nprint(re.findall('\\d+', s))\")";
+        var library = StandardLibrary.load();
+        String whole = "import re\nprint(re.findall('\\d+', s))";
+        for (boolean settled : new boolean[] {true, false}) {
+            var program = new Program(library, settled);
+            for (int i = 0; i < source.length(); i += 3) {
+                program.push(source.substring(i, Math.min(source.length(), i + 3)));
+                var result = program.result();
+                if (result == null || new Canonical(result).root == null) continue;
+                Object code = Fixtures.dict(props(new Canonical(result).root)).get("codeString");
+                if (code == null) continue;
+                String text = code.toString();
+                assertFalse(text.contains("\\n"), text);
+                // The parser alone may show a lone backslash doubled; the settled view waits for it.
+                if (settled) assertTrue(whole.startsWith(text), text);
+            }
+            program.finish();
+            assertEquals(whole, Fixtures.dict(props(new Canonical(program.result()).root)).get("codeString"));
+        }
     }
 
     @Test void discardedArgumentsHaveNoDependenciesAndDefinedNameStillResolves() {

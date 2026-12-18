@@ -620,10 +620,12 @@ public final class OpenUIView extends VBox {
      * Shows every streamed prefix as the parser closes it, instead of holding back a tail that has
      * not settled. Off by default: the view then waits for a value that would otherwise pass through
      * values the finished text never has, such as {@code 1} on the way to {@code 1 + 2}, or
-     * {@code Total 6} for {@code "Total " + @Sum([1,2,3]} before its {@code )} arrives. Turned on,
-     * frames match the reference parser's implicit closing (spec §4) exactly, so each value appears
-     * as soon as any of it can, at the cost of such transient values. The finished view is the same
-     * either way. Takes effect with the next chunk.
+     * {@code Total 6} for {@code "Total " + @Sum([1,2,3]} before its {@code )} arrives, or a total
+     * over data still streaming in a later statement. Turned on, frames match the reference parser's
+     * implicit closing (spec §4) exactly, except an escape or surrogate pair still arriving, so each
+     * value appears as soon as any of it can, at the cost of such transient values. The finished
+     * view is the same either way. Takes effect at once: the next frame shows the text read so far
+     * under the new setting, with no new chunk.
      *
      * @param show {@code true} to show unsettled values
      */

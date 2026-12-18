@@ -234,26 +234,63 @@ class TailScannerTest {
 
     /** The parser's text for {@code raw}, read whole and one character at a time, which must agree. */
     private static String parserText(String raw) {
-        var scanner = new TailScanner();
-        var source = new StringBuilder();
-        for (int i = 0; i < raw.length(); i++) scanner.append(source, raw.subSequence(i, i + 1));
-        String whole = TailScanner.parserText(raw);
-        assertEquals(whole, source.toString(), raw);
+        var parsed = new ParserText(new TailScanner());
+        for (int i = 1; i <= raw.length(); i++) parsed.append(raw.subSequence(0, i), 0);
+        String whole = ParserText.of(raw);
+        assertEquals(whole, parsed.source().toString(), raw);
         return whole;
     }
 
-    @Test void theParserTextEscapesRawControlCharactersInDoubleQuotedStrings() {
-        assertEquals("a = T(\"x\\ny\\tz\")", parserText("a = T(\"x\ny\tz\")"));
-        assertEquals("a = T(\"x\\u0001\")", parserText("a = T(\"x\u0001\")"));
+    @Test void theParserTextEscapesRawControlCharactersWhenTheStringsEscapesAreValid() {
+        // With a valid escape in the string, its raw characters are written as escapes, so it decodes.
+        assertEquals("a = T(\"x\\ny\\tz\\u0021\")", parserText("a = T(\"x\ny\tz\\u0021\")"));
+        assertEquals("a = T(\"\\\"q\\\"\\nz\")", parserText("a = T(\"\\\"q\\\"\nz\")"));
+        assertEquals("a = T(\"x\\u0001\\n\")", parserText("a = T(\"x\u0001\\n\")"));
+        // With no escape it reads the same either way, and passes through.
+        assertEquals("a = T(\"x\ny\tz\")", parserText("a = T(\"x\ny\tz\")"));
         // Single-quoted strings take raw line breaks as they are.
-        assertEquals("a = T('x\ny')", parserText("a = T('x\ny')"));
+        assertEquals("a = T('x\ny\\n')", parserText("a = T('x\ny\\n')"));
         // Prose opens no string, and a quote in it escapes nothing.
-        assertEquals("He said \"hi\nroot = T(\"a\")", parserText("He said \"hi\nroot = T(\"a\")"));
+        assertEquals("He said \"hi\n\\n\nroot = T(\"a\")", parserText("He said \"hi\n\\n\nroot = T(\"a\")"));
         // Line breaks that end an open string are whitespace at its end.
         assertEquals("a = T(\"x", parserText("a = T(\"x\n\n"));
         // Unchanged text is returned as it is.
         String plain = "root = Card([TextContent(\"x\")])\n";
-        assertSame(plain, TailScanner.parserText(plain));
+        assertSame(plain, ParserText.of(plain));
+    }
+
+    @Test void aStringWithAnInvalidEscapeKeepsItsRawCharacters() {
+        // The parser keeps such a string as written, so a raw line break must stay one.
+        String code = "root = CodeBlock(\"python\", \"import re\nprint(re.findall('\\d+', s))\")";
+        assertEquals(code, parserText(code));
+        assertEquals("a = T(\"tab\\there \\q\ny\")", parserText("a = T(\"tab\\there \\q\ny\")"));
+        // A backslash before a raw line break is not a JSON escape either.
+        assertEquals("a = T(\"a\\\nb\\u0021\")", parserText("a = T(\"a\\\nb\\u0021\")"));
+        assertEquals("a = T(\"a\nb\\u00zz\")", parserText("a = T(\"a\nb\\u00zz\")"));
+        // Each string decides for itself.
+        assertEquals("a = T(\"x\ny\\d\")\nb = T(\"x\\ny\\n\")", parserText("a = T(\"x\ny\\d\")\nb = T(\"x\ny\\n\")"));
+    }
+
+    @Test void aStringIsWrittenAgainWhenALaterChunkDecidesIt() {
+        // The raw line break went out raw; the escape that arrives later makes it an escape.
+        var parsed = new ParserText(new TailScanner());
+        String written = "a = T(\"x\ny\\n\")";
+        int cut = written.indexOf('\\');
+        assertEquals(-1, parsed.append(written.substring(0, cut), 0));
+        assertEquals("a = T(\"x\ny", parsed.source().toString());
+        int shown = parsed.length();
+        int moved = parsed.append(written, shown);
+        assertEquals("a = T(\"x\\ny\\n\")", parsed.source().toString());
+        // The shown text maps to the same written characters in the new text.
+        assertEquals("a = T(\"x\\ny", parsed.source().subSequence(0, moved).toString());
+        assertEquals(cut, parsed.textOffset(moved));
+        // And back to raw when an invalid escape follows escaped ones.
+        var again = new ParserText(new TailScanner());
+        String regex = "a = T(\"\\n\nx\\d\")";
+        again.append(regex.substring(0, regex.lastIndexOf('\\')), 0);
+        assertEquals("a = T(\"\\n\\nx", again.source().toString());
+        assertTrue(again.append(regex, again.length()) >= 0);
+        assertEquals(regex, again.source().toString());
     }
 
     @Test void theParserTextDropsADanglingExponent() {
@@ -261,6 +298,9 @@ class TailScannerTest {
         assertEquals("x = 1", parserText("x = 1E-"));
         assertEquals("x = 1 + 2", parserText("x = 1e + 2"));
         assertEquals("x = 1e5 + 2.5E-3", parserText("x = 1e5 + 2.5E-3"));
+        // A sign after the marker stays an operator.
+        assertEquals("x = (1-y)", parserText("x = (1e-y)"));
+        assertEquals("x = 1+ 2", parserText("x = 1e+ 2"));
         // Not a number: a name, a member after a dot, a second exponent and a string.
         assertEquals("x = a1e + b.e + \"1e\"", parserText("x = a1e + b.e + \"1e\""));
         assertEquals("x = 1.e", parserText("x = 1.e"));
@@ -270,10 +310,44 @@ class TailScannerTest {
     @Test void theParserTextJoinsALineBreakAfterATernarysColon() {
         assertEquals("x = $f ? 1 :   2", parserText("x = $f ? 1 :\n  2"));
         assertEquals("x = $f ? 1 :    2", parserText("x = $f ? 1 :\n\n  2"));
-        // A fence or a comment line keeps the break, and a ':' inside brackets or after an operand is not one.
+        // Comment lines and a comment after the ':' go with the break.
+        assertEquals("x = $f ? 1 :      2", parserText("x = $f ? 1 :\n// c\n2"));
+        assertEquals("x = $f ? 1 :     2", parserText("x = $f ? 1 :\n# c\n2"));
+        assertEquals("x = $f ? 1 :      2", parserText("x = $f ? 1 : // c\n2"));
+        // A fence line keeps the break, and a ':' inside brackets or after an operand is not one.
         assertEquals("x = $f ? 1 :\n```", parserText("x = $f ? 1 :\n```"));
-        assertEquals("x = $f ? 1 :\n// c\n2", parserText("x = $f ? 1 :\n// c\n2"));
+        assertEquals("x = $f ? 1 :\n// c\n```", parserText("x = $f ? 1 :\n// c\n```"));
+        assertEquals("x = $f ? 1 : / 2", parserText("x = $f ? 1 : / 2"));
         assertEquals("x = {a:\n1}", parserText("x = {a:\n1}"));
         assertEquals("x = $f ? 1 : 2\ny = 3", parserText("x = $f ? 1 : 2\ny = 3"));
+    }
+
+    @Test void halfASurrogatePairWaits() {
+        // A raw high surrogate at the end, and the escape of one, wait for the low half.
+        check("root = TextContent(\"Hi |\uD83D");
+        check("root = TextContent(\"Hi \uD83D\uDE00");
+        check("root = TextContent(\"Hi |\\uD83D");
+        check("root = TextContent(\"Hi |\\uD83D\\uDE");
+        check("root = TextContent(\"Hi \\uD83D\\uDE00");
+        check("root = TextContent(\"Hi \\uD83D!");
+        var scanner = new TailScanner();
+        scanner.append("root = TextContent(\"Hi \\uD83D");
+        assertEquals("root = TextContent(\"Hi ".length(), scanner.partialEscape());
+    }
+
+    @Test void statementsAreRecordedWithTheirOffsets() {
+        var scanner = new TailScanner();
+        String text = "Intro x = 1\nroot = Stack([a,\n b])\n$s = 1\nx == 2\nb = $f\n  ? 1\n  : 2\nc = \"open";
+        scanner.append(text);
+        assertEquals(4, scanner.statements());
+        assertEquals(text.indexOf("root"), scanner.statementAt(0));
+        assertEquals(text.indexOf("root") + 4, scanner.statementName(0));
+        assertEquals(text.indexOf("Stack") - 1, scanner.statementValue(0));
+        assertEquals(text.indexOf("\n$s"), scanner.statementEnd(0));
+        assertTrue(scanner.stateStatement(1));
+        assertEquals(text.indexOf("$s"), scanner.statementAt(1));
+        // A ternary continued on later lines ends at the last.
+        assertEquals(text.indexOf("\nc ="), scanner.statementEnd(2));
+        assertEquals(-1, scanner.statementEnd(3));
     }
 }

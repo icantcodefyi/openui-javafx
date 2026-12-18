@@ -54,13 +54,13 @@ Observations:
 
 ## Streaming comparisons
 
-The [differential replay](differential-report.md) checks 290,871 frames from 311 programs across all 82 standard components. Of these, 288,820 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
+The [differential replay](differential-report.md) checks 291,322 frames from 317 programs across all 82 standard components. Of these, 289,271 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
 The [compatibility matrix](spec-compatibility.md) breaks down the differences between streaming controls and fresh renders. The widget test checks which tab or accordion section should be open before comparing the two views.
 
-The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. Each frame is compared with a one-shot render of the prefix the view showed, which leaves out a tail it holds back (see [held tails](spec-compatibility.md#tails-held-back-while-streaming-4)); 4,868 frames showed a shorter prefix than the text received. It matched **17,277 of 17,286** one-shot trees, with nine pending redefinitions (rule 7). Both tests turn on the notice for unknown components, which the view drops by default. The notice takes the call's place while streaming, so the 30 notices that used to wait for the end signal match. All 65 final trees matched a one-shot render of the whole program.
+The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. Each frame is compared with a one-shot render of the prefix the view showed, which leaves out a tail it holds back (see [held tails](spec-compatibility.md#tails-held-back-while-streaming-4)); 5,847 frames showed a shorter prefix than the text received. It matched **17,726 of 17,735** one-shot trees, with nine pending redefinitions (rule 7). An unknown component's notice now takes the call's place while streaming, so the 30 notices that used to wait for the end signal match. All 73 final trees matched a one-shot render of the whole program.
 
-No frame shows a placeholder. A child whose statement has not arrived is left out with no hole or skeleton (§4 rule 5), and empty tables, charts and images show no text the model did not write. [StreamingFidelityTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingFidelityTest.java) streams the seven demos and 58 conformance programs in random chunks, with one seed of 1-4 characters and three of 1-48. After `finish()`, the visible and accessible text of every streamed view equals a batch render of the same text. Holding space for pending children is an opt-in (`setHoldPendingSlots(true)`); in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement) it changed no demo's vertical movement, so the defaults measured 46, 202, 0, 9, 48, 69 and 5 px for demos 01-07.
+No frame shows a placeholder. A child whose statement has not arrived is left out with no hole or skeleton (§4 rule 5), and empty tables, charts and images show no text the model did not write. [StreamingFidelityTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingFidelityTest.java) streams the seven demos, 58 conformance programs and a dashboard written root first and data last in random chunks, with one seed of 1-4 characters and three of 1-48. After `finish()`, the visible and accessible text of every streamed view equals a batch render of the same text. Holding space for pending children is an opt-in (`setHoldPendingSlots(true)`); in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement) it changed no demo's vertical movement, so the defaults measured 46, 202, 0, 9, 48, 69 and 5 px for demos 01-07.
 
 ## Per-character pushes on a long document
 
@@ -235,8 +235,6 @@ Seed 26010 failed the listener check on `main` and found one more check that was
 
 With that correction, two 5-minute runs started from seeds 2490 and 21398. The run from 2490 ran 2,927 cases: 3,494,317 steps, 1,440,220 flushes and 613,794 user events, with 2,048 generated programs and 694 upstream-diff prefixes. The run from 21398 ran 2,963 cases: 3,563,484 steps, 1,475,625 flushes and 619,467 user events, with 2,072 generated programs and 701 upstream-diff prefixes. Neither run had a failure.
 
-The replay of seed 7000978 in `StreamingFuzzRegressionTest` then failed the stall check once, on a macOS CI runner for `b20d25c`. Its last flush took 2.47 s, and the same commit passed in the next run. That flush laid out the first emoji in the JVM, the 🚀 the user typed, and the first glyph of a script that no bundled font covers makes JavaFX load a system fallback font once per JVM: Apple Color Emoji on macOS. That cost belongs to the toolkit, not the renderer. Which flush pays it depends on what ran earlier in the JVM and on the machine's font cache. Before a case starts, the runner now lays out every non-ASCII character the case can show, in the default font and each bundled face, outside the timed flushes. On a laptop that flush took 110 to 200 ms in a fresh JVM before this change, and takes 4 ms with it. With `-Pfuzz.stallMs=50` the replay fails the same way on every run without the warm-up, and passes with it.
-
 No seed is open. Every failing seed of the runs from 7000000 to 12000000 passes, and so does seed 26010. A longer run may still find more.
 
 Replay any seed with `-Pfuzz.only=<seed>`.
@@ -247,7 +245,7 @@ Replay any seed with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build ran 2,979 tests across `openui-fx` (961), `openui-fx-components` (1,954), `examples` (56), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 2,960 tests across `openui-fx` (948), `openui-fx-components` (1,953), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

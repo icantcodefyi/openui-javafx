@@ -21,7 +21,8 @@ class ProductionPrefixTest {
     private int aligned, accordion;
 
     @Test void everyProductionPrefix() throws Exception {
-        var cases = StreamingCases.all();
+        var cases = new ArrayList<>(StreamingCases.all());
+        cases.addAll(strings());
         var registry = fx(ProductionPrefixTest::observedRegistry);
         for (var test : cases) compare(test, registry);
         var counts = Map.of("compared", compared, "equal", equal, "identities", identities,
@@ -35,6 +36,21 @@ class ProductionPrefixTest {
         assertEquals(0, notices);
         assertEquals(1, pending);
         assertTrue(identities > 0 && followed > 0 && accordion > 0);
+    }
+
+    /** Strings that keep their raw text, split surrogate pairs and a total over data written after it. */
+    static List<StreamingCases> strings() {
+        var standard = dev.openuifx.StandardLibrary.load();
+        return List.of(
+                new StreamingCases("codeblock-regex", "root = CodeBlock(\"python\", \"import re\nprint(re.findall('\\d+', s))\")\n", standard),
+                new StreamingCases("escape-turns-raw", "root = TextContent(\"tab\\there \\q\ny\")\n", standard),
+                new StreamingCases("backslash-line-break", "root = TextContent(\"a\\\nb\\u0021\")\n", standard),
+                new StreamingCases("surrogate-raw", "root = TextContent(\"Hi \uD83D\uDE00 there\")\n", standard),
+                new StreamingCases("surrogate-escaped", "root = TextContent(\"Hi \\uD83D\\uDE00 there\")\n", standard),
+                new StreamingCases("total-data-last", "root = Card([header, body])\nbody = TextContent(\"Body \" + total)\n"
+                        + "total = @Sum(prices)\nprices = [1, 2, 3.5, 40]\n", standard),
+                new StreamingCases("ternary-comment", "$f = false\nroot = $f ? TextContent(\"yes\") :\n// comment\nTextContent(\"no\")\n", standard),
+                new StreamingCases("exponent-operator", "x = 5\nroot = TextContent(\"v \" + (1e-x) + (1e+ 2))\n", standard));
     }
 
     // Record the key on each real component root. Leave all rendering and update decisions to the catalog.
@@ -138,7 +154,7 @@ class ProductionPrefixTest {
             return view;
         });
         Frame last = fx(() -> new Frame(stream));
-        int[] shown = Fixtures.shownEnds(test.source(), test.library());
+        String[] shown = Fixtures.shownTexts(test.source(), test.library());
         // Yield between frames so runLater tasks don't retain thousands of complete views.
         for (int i = 1; i <= test.source().length(); i++) {
             int end = i;
@@ -147,7 +163,7 @@ class ProductionPrefixTest {
                 stream.push(test.source().substring(end - 1, end));
                 stream.flush();
                 assertTrue(stream.isStreaming());
-                return check(test, registry, stream, previous, shown[end]);
+                return check(test, registry, stream, previous, shown[end].length(), shown[end]);
             });
         }
         var previous = last;
@@ -155,11 +171,12 @@ class ProductionPrefixTest {
             stream.finish();
             stream.flush();
             assertFalse(stream.isStreaming());
-            check(test, registry, stream, previous, test.source().length());
+            check(test, registry, stream, previous, test.source().length(), test.source());
         });
     }
 
-    private Frame check(StreamingCases test, ComponentRegistry registry, OpenUIView stream, Frame previous, int end) {
+    private Frame check(StreamingCases test, ComponentRegistry registry, OpenUIView stream, Frame previous, int end,
+                        String prefix) {
         String where = test.name() + " prefix " + end;
         var actual = new Frame(stream);
         for (var entry : actual.nodes.entrySet()) {
@@ -171,7 +188,6 @@ class ProductionPrefixTest {
         }
         var batch = new OpenUIView(test.library(), registry);
         batch.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
-        String prefix = test.source().substring(0, end);
         batch.setText(prefix);
         batch.flush();
         var expected = new Frame(batch);

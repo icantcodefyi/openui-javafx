@@ -19,7 +19,12 @@ import java.util.function.Predicate;
  * settled, with all it encloses. {@link Program} parses only that
  * much, so such a tail never reaches the screen, and it keeps the last frame when the tail began
  * before the text it already showed. Finished output is never affected: the end signal parses the
- * whole text.
+ * whole text. Half a surrogate pair at the end, raw or as a {@code &#92;u} escape, waits for its other
+ * half in the same way, so a chunk split inside an emoji never shows a broken glyph.
+ *
+ * <p>It reads the text the parser reads, as {@link ParserText} writes it, and records where each
+ * statement starts and ends, for {@link HeldValues} to hold a value computed from a statement still
+ * streaming.
  *
  * <p>This is a light lexer, not the parser. It follows strings, comments, brackets and the kind of
  * the argument each open bracket is collecting. It splits lines as lang-core does:
@@ -99,8 +104,15 @@ final class TailScanner {
 
     private char quote;
     private int escape = -1;
-    /** Hex digits after a backslash and {@code u}, or -1 right after the backslash. */
-    private int hex;
+    /** Hex digits after a backslash and {@code u}, or -1 right after the backslash, and their value. */
+    private int hex, code;
+    /**
+     * Where an escape of a high surrogate starts that no escape has followed yet, or -1. The pair
+     * shows as one character, so the first half waits for the second.
+     */
+    private int pair = -1;
+    /** The offset of the last character read when it is a high surrogate, which waits for its pair. */
+    private int surrogate = -1;
     private boolean comment;
     private int slash = -1;
 
@@ -128,6 +140,18 @@ final class TailScanner {
     private boolean continuable;
     private int heldKind, heldStart;
 
+    /**
+     * The statements read, in order: where the name starts (at its {@code $} for a state
+     * variable), where it ends, where the value starts after the {@code =}, and where the
+     * statement ends, at the line break or fence that ends it, or -1 while it is open.
+     */
+    private int[] statementAt = new int[16], statementName = new int[16], statementValue = new int[16],
+            statementEnd = new int[16];
+    private boolean[] statementState = new boolean[16];
+    private int statements;
+    /** Whether the name on a NAME line started with {@code $}. */
+    private boolean dollar;
+
     /** Whether no character but spaces and tabs came since the last line break. */
     private boolean lineStart;
     /** Backticks at the start of a line, fewer than three, and the offset of the first. */
@@ -148,12 +172,13 @@ final class TailScanner {
         reset();
     }
 
-    private static boolean builtinFunction(String name) {
+    static boolean builtinFunction(String name) {
         // @Each builds components from a template, which streams like any component call.
         return LangSyntax.builtinFunction(name) && !name.equals("Each");
     }
 
-    private static Predicate<String> functions(Library library) {
+    /** Whether {@code @name} calls a function of the built-ins or of {@code library}, whose value waits for its {@code )}. */
+    static Predicate<String> functions(Library library) {
         var schemas = LangInternals.functionSchemas(library);
         Set<String> own = new HashSet<>();
         if (schemas != null) for (String name : schemas.getKeys()) own.add(name);
@@ -162,12 +187,10 @@ final class TailScanner {
 
     void reset() {
         read = 0;
-        exponentTail.setLength(0);
-        exponentRead = false;
-        breakTail.setLength(0);
-        stringTail.setLength(0);
-        branchOpen = false;
         component = -1;
+        statements = 0;
+        surrogate = -1;
+        pair = -1;
         clear();
         lineStart = true;
         ticks = 0;
@@ -182,6 +205,7 @@ final class TailScanner {
         depth = 0;
         quote = 0;
         escape = -1;
+        pair = -1;
         comment = false;
         slash = -1;
         wordStart = -1;
@@ -206,130 +230,12 @@ final class TailScanner {
         read = text.length();
     }
 
-    /**
-     * An exponent marker after a number's digits, with its sign, that no digit has followed yet.
-     * It stays out of the parser's text until a digit arrives, and is dropped if anything else does.
-     */
-    private final StringBuilder exponentTail = new StringBuilder();
-    /** Whether the number being read already has an exponent, so a further {@code e} starts a name. */
-    private boolean exponentRead;
-    /**
-     * Whether a statement-level ternary's {@code :} has no operand after it yet, and the line breaks
-     * and spaces read since, held until the next character shows whether they continue the statement.
-     */
-    private boolean branchOpen;
-    private final StringBuilder breakTail = new StringBuilder();
-    /**
-     * Raw whitespace control characters at the end of an open string, escaped once more of it
-     * arrives. At the end of the text they are whitespace that §1.2 trims, as lang-core does.
-     */
-    private final StringBuilder stringTail = new StringBuilder();
-
-    /**
-     * Appends {@code delta}, a raw chunk, to {@code source}, the text the parser reads, and reads it.
-     * Two inputs that lang-core 1.3.0 misreads are rewritten on the way, so offsets stay those of
-     * {@code source}:
-     * <ul>
-     * <li>A raw control character inside a double-quoted string, such as a line break, becomes its
-     * JSON escape. §1.4 allows raw line breaks in strings, but the lexer decodes a string with
-     * {@code JSON.parse}, which rejects them, and then keeps every escape in it undecoded.</li>
-     * <li>An exponent marker that no digit follows is dropped, as JavaScript's {@code parseFloat}
-     * reads {@code 1e} as 1. The lexer reads it as NaN.</li>
-     * <li>A line break after a statement-level ternary's {@code :}, before its first operand, becomes
-     * a space. §1.4 keeps the ternary open until that operand, but lang-core's statement splitter
-     * ends the statement there. A fence or comment line that follows keeps the break.</li>
-     * </ul>
-     */
-    void append(StringBuilder source, CharSequence delta) {
-        for (int k = 0, n = delta.length(); k < n; k++) {
-            char c = delta.charAt(k);
-            if (!stringTail.isEmpty()) {
-                if (whitespace(c)) {
-                    stringTail.append(c);
-                    continue;
-                }
-                for (int j = 0; j < stringTail.length(); j++) escape(source, stringTail.charAt(j));
-                stringTail.setLength(0);
-            }
-            if (!breakTail.isEmpty()) {
-                if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-                    breakTail.append(c);
-                    continue;
-                }
-                boolean keep = c == '`' || c == '#' || c == '/';
-                for (int j = 0; j < breakTail.length(); j++) {
-                    char space = breakTail.charAt(j);
-                    emit(source, keep || space != '\n' && space != '\r' ? space : ' ');
-                }
-                breakTail.setLength(0);
-                branchOpen = false;
-            } else if (branchOpen && c == '\n' && quote == 0 && !comment && depth == 0 && !script) {
-                breakTail.append(c);
-                continue;
-            }
-            if (!exponentTail.isEmpty()) {
-                if (isDigit(c)) {
-                    for (int j = 0; j < exponentTail.length(); j++) emit(source, exponentTail.charAt(j));
-                    exponentTail.setLength(0);
-                    exponentRead = true;
-                } else if ((c == '+' || c == '-') && exponentTail.length() == 1) {
-                    exponentTail.append(c);
-                    continue;
-                } else exponentTail.setLength(0);
-            }
-            if (!number) exponentRead = false;
-            if (number && (c == 'e' || c == 'E') && dot < 0 && !exponentRead && !script) {
-                exponentTail.append(c);
-                continue;
-            }
-            if (c < ' ' && quote == '"' && escape < 0 && !script) {
-                if (whitespace(c)) stringTail.append(c);
-                else escape(source, c);
-            } else {
-                boolean colon = c == ':' && quote == 0 && !comment && !script && depth == 0
-                        && kinds[0] != NAME && ternary > 0;
-                emit(source, c);
-                if (colon) branchOpen = true;
-                else if (c != ' ' && c != '\t' && c != '\r') branchOpen = false;
-            }
-        }
-    }
-
-    private static boolean whitespace(char c) {
-        return c == '\n' || c == '\r' || c == '\t' || c == '\u000b' || c == '\f';
-    }
-
-    /** Emits the JSON escape of a control character. */
-    private void escape(StringBuilder source, char c) {
-        String escaped = switch (c) {
-            case '\n' -> "\\n";
-            case '\r' -> "\\r";
-            case '\t' -> "\\t";
-            case '\b' -> "\\b";
-            case '\f' -> "\\f";
-            default -> String.format("\\u%04x", (int) c);
-        };
-        for (int j = 0; j < escaped.length(); j++) emit(source, escaped.charAt(j));
-    }
-
-    private void emit(StringBuilder source, char c) {
-        source.append(c);
-        step(source, source.length() - 1, c);
-        read = source.length();
-    }
-
-    /** The text the parser reads for a complete {@code text}: see {@link #append(StringBuilder, CharSequence)}. */
-    static String parserText(String text) {
-        var source = new StringBuilder(text.length() + 16);
-        new TailScanner().append(source, text);
-        return text.contentEquals(source) ? text : source.toString();
-    }
-
     /** How much of the text read so far is safe to show while it streams. */
     int end() {
         int end = settled();
-        // Backticks that may become a fence line.
-        return ticks > 0 ? Math.min(end, tickAt) : end;
+        // Backticks that may become a fence line, and half of a surrogate pair.
+        if (ticks > 0) end = Math.min(end, tickAt);
+        return surrogate >= 0 ? Math.min(end, surrogate) : end;
     }
 
     private int settled() {
@@ -337,7 +243,7 @@ final class TailScanner {
         int top = kinds[depth];
         // An object entry shows once its value starts: a key alone reads as a key set to null.
         if (depth > 0 && opens[depth] == '{' && (!keyed[depth] || top == EMPTY)) return entries[depth];
-        if (quote != 0) return top == EXPR ? starts[depth] : escape >= 0 ? escape : read;
+        if (quote != 0) return top == EXPR ? starts[depth] : partial() >= 0 ? partial() : read;
         if (top == NAME) return read;
         // "a" + with no operand yet, or one still being read: show "a".
         if (top == PLUS) return ops[depth];
@@ -349,8 +255,60 @@ final class TailScanner {
         return slash >= 0 ? slash : read;
     }
 
-    /** Where an escape that the end of an open string leaves partial starts, or -1. */
-    int partialEscape() { return quote != 0 ? escape : -1; }
+    /**
+     * Where a character that the end of the text leaves partial starts, or -1: an escape at the end
+     * of an open string, an escape of a high surrogate whose low half has not come, or a raw high
+     * surrogate. Its value is not known yet, so even unsettled values wait for it.
+     */
+    int partialEscape() {
+        int partial = partial();
+        return surrogate >= 0 && (partial < 0 || surrogate < partial) ? surrogate : partial;
+    }
+
+    private int partial() {
+        if (quote == 0) return -1;
+        return pair >= 0 ? pair : escape;
+    }
+
+    /** The quote of the string the text ends in, or 0. */
+    char quote() { return quote; }
+
+    /** Whether the text ends in a comment. */
+    boolean inComment() { return comment; }
+
+    /** Whether the text ends in an {@code openui-js} block, which the parser skips. */
+    boolean inScript() { return script; }
+
+    /** Open brackets above the statement level. */
+    int depth() { return depth; }
+
+    /** Whether the text ends in a number, and whether that number ends in a dot no digit followed yet. */
+    boolean number() { return number; }
+
+    boolean dotted() { return dot >= 0; }
+
+    /** Whether a statement is open on the last line. */
+    boolean statementOpen() { return kinds[0] != NAME; }
+
+    /** Statement-level {@code ?} that no {@code :} matched yet. */
+    int ternaries() { return ternary; }
+
+    /** How many statements started; the {@code k}th one's offsets are below. */
+    int statements() { return statements; }
+
+    int statementAt(int k) { return statementAt[k]; }
+
+    /** Where the name ends, at the first character after it. */
+    int statementName(int k) { return statementName[k]; }
+
+    /** Where the value starts, right after the {@code =}. */
+    int statementValue(int k) { return statementValue[k]; }
+
+    /** Where the statement ends, or -1 while it is open. */
+    int statementEnd(int k) { return statementEnd[k]; }
+
+    /** Whether the statement declares a state variable. */
+    boolean stateStatement(int k) { return statementState[k]; }
 
     /**
      * When the tail {@link #end} holds back is a {@code $name} that is the whole argument so far of a
@@ -386,6 +344,7 @@ final class TailScanner {
     }
 
     private void step(CharSequence text, int i, char c) {
+        surrogate = Character.isHighSurrogate(c) ? i : -1;
         if (ticks > 0) {
             if (c == '`') {
                 if (++ticks == 3) fence(i);
@@ -413,6 +372,7 @@ final class TailScanner {
                 opener = false;
                 fenced = false;
                 script = false;
+                endStatement(i - 2);
                 clear();
                 head = SKIP;
                 return;
@@ -425,6 +385,7 @@ final class TailScanner {
     /** The third backtick at the start of a line: a fence line, which ends whatever was open. */
     private void fence(int i) {
         ticks = 0;
+        endStatement(tickAt);
         clear();
         starts[0] = tickAt;
         if (fenced) {
@@ -462,6 +423,7 @@ final class TailScanner {
             // name == ...: a comparison, not a statement.
             kinds[0] = NAME;
             head = SKIP;
+            statements--;
             return;
         }
         if (slash >= 0) {
@@ -640,6 +602,7 @@ final class TailScanner {
             }
             if (isWord(c) || c == '.' || c == '+' || c == '-') return;
             nameEnd = i;
+            dollar = false;
             if (isTag(text, nameAt, i, "openui-js")) {
                 // A script block: nothing in it is read until a fence line closes it.
                 script = true;
@@ -658,6 +621,7 @@ final class TailScanner {
                     continuable = false;
                     kinds[0] = heldKind;
                     starts[0] = heldStart;
+                    if (statements > 0) statementEnd[statements - 1] = -1;
                     read(text, i, c);
                     return;
                 }
@@ -665,6 +629,7 @@ final class TailScanner {
                 else if (c == '/') head = SLASH;
                 else {
                     continuable = false;
+                    dollar = c == '$';
                     nameAt = c == '$' ? i + 1 : i;
                     head = c == '$' || isLetter(c) ? IDENT : SKIP;
                 }
@@ -713,6 +678,24 @@ final class TailScanner {
         assign = i;
         ternary = 0;
         continuable = false;
+        if (statements == statementAt.length) {
+            int size = statements * 2;
+            statementAt = java.util.Arrays.copyOf(statementAt, size);
+            statementName = java.util.Arrays.copyOf(statementName, size);
+            statementValue = java.util.Arrays.copyOf(statementValue, size);
+            statementEnd = java.util.Arrays.copyOf(statementEnd, size);
+            statementState = java.util.Arrays.copyOf(statementState, size);
+        }
+        statementAt[statements] = dollar ? nameAt - 1 : nameAt;
+        statementName[statements] = nameEnd;
+        statementValue[statements] = i + 1;
+        statementEnd[statements] = -1;
+        statementState[statements++] = dollar;
+    }
+
+    /** The open statement, if any, ends at {@code at}. */
+    private void endStatement(int at) {
+        if (kinds[0] != NAME && statements > 0 && statementEnd[statements - 1] < 0) statementEnd[statements - 1] = at;
     }
 
     /** A line break outside strings. At statement level it may end the statement. */
@@ -721,6 +704,7 @@ final class TailScanner {
         if (kinds[0] != NAME) {
             // A ternary waiting on its ':' goes on to the next line.
             if (ternary > 0) return;
+            endStatement(at);
             continuable = true;
             heldKind = kinds[0];
             heldStart = starts[0];
@@ -742,19 +726,31 @@ final class TailScanner {
             if (hex < 0) {
                 if (quote == '"' && c == 'u') {
                     hex = 0;
+                    code = 0;
                     return;
                 }
                 escape = -1;
+                pair = -1;
                 return;
             }
-            if (isHex(c) && ++hex < 4) return;
+            if (isHex(c)) {
+                code = code * 16 + Character.digit(c, 16);
+                if (++hex < 4) return;
+                // A high surrogate waits for the escape of its low half.
+                pair = code >= 0xD800 && code <= 0xDBFF ? escape : -1;
+                escape = -1;
+                return;
+            }
             escape = -1;
-            if (isHex(c)) return;
+            pair = -1;
         }
         if (c == '\\') {
             escape = i;
             hex = -1;
-        } else if (c == quote) {
+            return;
+        }
+        pair = -1;
+        if (c == quote) {
             quote = 0;
             ends[depth] = true;
         }

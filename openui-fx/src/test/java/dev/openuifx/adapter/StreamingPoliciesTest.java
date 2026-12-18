@@ -219,4 +219,188 @@ class StreamingPoliciesTest {
             }
         });
     }
+
+    private static String joined(List<String> frame) { return String.join("", frame); }
+
+    private static OpenUIView view(boolean unsettled) {
+        var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+        new Scene(view, 640, 480);
+        view.setShowUnsettledValues(unsettled);
+        return view;
+    }
+
+    // A string with an escape JSON does not know, here \d, keeps its raw text, line breaks included:
+    // the parser keeps such a string as written. A rewrite of the line break to an escape showed one
+    // line with a literal \n.
+    @Test void aCodeBlockWithARegexKeepsItsLineBreaksWhileItStreams() throws Exception {
+        String code = "import re\nprint(re.findall('\\d+', s))";
+        String source = "root = CodeBlock(\"python\", \"" + code + "\")";
+        fx(() -> {
+            assertEquals(code, joined(batch(source)).replaceFirst("^pythonCopy", ""));
+            for (boolean unsettled : new boolean[]{false, true}) {
+                var run = stream(source, unsettled);
+                assertEquals("[]", run.errors());
+                assertEquals(code, joined(run.done()).replaceFirst("^pythonCopy", ""));
+                for (var frame : run.frames()) {
+                    String shown = joined(frame).replaceFirst("^pythonCopy", "");
+                    assertFalse(shown.contains("\\n"), shown);
+                    // Held, every frame is the start of the answer.
+                    if (!unsettled) assertTrue(code.startsWith(shown), shown);
+                }
+            }
+        });
+    }
+
+    // Each string decides for itself whether its escapes decode, as the parser does: while every
+    // escape so far is JSON, the text decodes, and an escape JSON does not know turns it raw.
+    @Test void aStringTurnsRawWhenAnEscapeJsonDoesNotKnowArrives() throws Exception {
+        String source = "root = TextContent(\"tab\\there \\q\ny\")";
+        var raw = List.of("tab\\there \\q\ny");
+        fx(() -> {
+            assertEquals(raw, batch(source));
+            for (boolean unsettled : new boolean[]{false, true}) {
+                var run = stream(source, unsettled);
+                assertEquals(raw, run.done());
+                assertTrue(run.frames().contains(List.of("tab\there")), run.frames()::toString);
+                assertTrue(run.frames().contains(List.of("tab\\there \\q")), run.frames()::toString);
+            }
+        });
+    }
+
+    // A backslash before a raw line break is no JSON escape, so the string keeps its text as written.
+    @Test void aBackslashBeforeARawLineBreakKeepsTheStringRaw() throws Exception {
+        String source = "root = TextContent(\"a\\\nb\\u0021\")";
+        var raw = List.of("a\\\nb\\u0021");
+        fx(() -> {
+            assertEquals(raw, batch(source));
+            for (boolean unsettled : new boolean[]{false, true}) {
+                var run = stream(source, unsettled);
+                assertEquals(raw, run.done());
+                assertEquals("[]", run.errors());
+                if (!unsettled)
+                    for (var frame : run.frames()) assertTrue(frame.isEmpty() || raw.get(0).startsWith(frame.get(0)), frame::toString);
+            }
+        });
+    }
+
+    // A total over data that is still streaming waits for it, with the root written first and the
+    // data last. It showed Body 0, 1, 3 and 6.5 on its way to 46.5.
+    @Test void aTotalWaitsForItsData() throws Exception {
+        String source = "root = Card([header, body])\nbody = TextContent(\"Body \" + total)\ntotal = @Sum(prices)\n"
+                + "prices = [1, 2, 3.5, 40]";
+        var wrong = List.of(List.of("Body 0"), List.of("Body 1"), List.of("Body 3"), List.of("Body 6.5"));
+        fx(() -> {
+            var held = stream(source, false);
+            assertEquals(List.of("Body 46.5"), held.done());
+            for (var frame : held.frames())
+                assertTrue(frame.isEmpty() || "Body ".startsWith(frame.get(0)) || frame.equals(List.of("Body 46.5")), held.frames()::toString);
+            // The parser's own frames, shown unsettled.
+            var open = stream(source, true);
+            assertTrue(wrong.stream().anyMatch(open.frames()::contains), open.frames()::toString);
+            assertEquals(held.done(), open.done());
+            // Directly in the root, too.
+            var direct = stream("root = TextContent(\"Total \" + @Sum(prices))\nprices = [1, 2, 3.5, 40]", false);
+            assertEquals(List.of(List.of(), List.of("T"), List.of("To"), List.of("Tot"), List.of("Tota"), List.of("Total")),
+                    direct.frames());
+            assertEquals(List.of("Total 46.5"), direct.done());
+        });
+    }
+
+    // Components that read data that is still streaming show it as it arrives.
+    @Test void componentsOverStreamingDataStillStream() throws Exception {
+        fx(() -> {
+            for (boolean unsettled : new boolean[]{false, true}) {
+                var table = stream("root = Table([Col(\"Name\", names)])\nnames = [\"Ann\", \"Bob\", \"Cy\"]", unsettled);
+                int ann = table.first(List.of("Name", "Ann")), bob = table.first(List.of("Name", "Ann", "Bob"));
+                int cy = table.first(List.of("Name", "Ann", "Bob", "Cy"));
+                assertTrue(0 < ann && ann < bob && bob < cy, table.frames()::toString);
+                var plucked = stream("root = Table([Col(\"Name\", rows.name)])\nrows = [{name: \"Ann\"}, {name: \"Bob\"}, {name: \"Cy\"}]", unsettled);
+                int plucked1 = plucked.first(List.of("Name", "Ann")), plucked2 = plucked.first(List.of("Name", "Ann", "Bob"));
+                int plucked3 = plucked.first(List.of("Name", "Ann", "Bob", "Cy"));
+                assertTrue(0 < plucked1 && plucked1 < plucked2 && plucked2 < plucked3, plucked.frames()::toString);
+                var stack = stream("root = Stack(kids)\nkids = [TextContent(\"a\"), TextContent(\"b\"), TextContent(\"c\")]", unsettled);
+                int a = stack.first(List.of("a")), b = stack.first(List.of("a", "b")), c = stack.first(List.of("a", "b", "c"));
+                assertTrue(0 < a && a < b && b < c, stack.frames()::toString);
+            }
+        });
+    }
+
+    // A comment between a ternary's ':' and its last branch, on its own line or after the ':'.
+    @Test void aCommentAfterATernarysColonKeepsItGoing() throws Exception {
+        String[] sources = {
+                "$f = false\nroot = $f ? TextContent(\"yes\") :\n// comment\nTextContent(\"no\")",
+                "$f = false\nroot = $f ? TextContent(\"yes\") :\n# comment\nTextContent(\"no\")",
+                "$f = false\nroot = $f ? TextContent(\"yes\") : // comment\nTextContent(\"no\")",
+        };
+        fx(() -> {
+            for (String source : sources) {
+                assertEquals(List.of("no"), batch(source), source);
+                for (boolean unsettled : new boolean[]{false, true}) {
+                    var run = stream(source, unsettled);
+                    assertEquals(List.of("no"), run.done(), source);
+                    assertEquals("[]", run.errors(), source);
+                }
+            }
+        });
+    }
+
+    // A dangling exponent drops its marker alone: the sign after it stays an operator.
+    @Test void aSignAfterADanglingExponentStaysAnOperator() throws Exception {
+        fx(() -> {
+            assertEquals(List.of("v -4"), batch("x = 5\nroot = TextContent(\"v \" + (1e-x))"));
+            assertEquals(List.of("v 3"), batch("root = TextContent(\"v \" + (1e+ 2))"));
+            for (boolean unsettled : new boolean[]{false, true}) {
+                var run = stream("x = 5\nroot = TextContent(\"v \" + (1e-x))", unsettled);
+                assertEquals(List.of("v -4"), run.done());
+                var spaced = stream("root = TextContent(\"v \" + (1e+ 2))", unsettled);
+                assertEquals(List.of("v 3"), spaced.done());
+                if (!unsettled) assertFalse(spaced.frames().contains(List.of("v 1")), spaced.frames()::toString);
+            }
+        });
+    }
+
+    // A chunk that ends between the halves of a surrogate pair shows the text before the pair.
+    @Test void aSurrogatePairSplitBetweenChunksWaitsForItsLowHalf() throws Exception {
+        String[][] chunks = {
+                {"root = TextContent(\"Hi \uD83D", "\uDE00!\")"},
+                {"root = TextContent(\"Hi \\uD83D", "\\uDE00!\")"},
+                {"root = TextContent(\"Hi \\uD83D\\uDE", "00!\")"},
+        };
+        fx(() -> {
+            for (String[] parts : chunks) {
+                for (boolean unsettled : new boolean[]{false, true}) {
+                    var view = view(unsettled);
+                    view.push(parts[0]);
+                    view.flush();
+                    assertEquals(List.of("Hi"), texts(view), parts[0]);
+                    view.push(parts[1]);
+                    view.finish();
+                    view.flush();
+                    assertEquals(List.of("Hi \uD83D\uDE00!"), texts(view), parts[0]);
+                }
+            }
+        });
+    }
+
+    // Turning unsettled values on or off mid-stream changes the frame at once, with no new chunk.
+    @Test void showUnsettledValuesTakesEffectWithoutANewChunk() throws Exception {
+        fx(() -> {
+            var view = view(false);
+            view.push("root = TextContent(\"Total \"");
+            view.flush();
+            view.push(" + @Sum([1,2,3]");
+            view.flush();
+            assertEquals(List.of("Total"), texts(view));
+            view.setShowUnsettledValues(true);
+            view.flush();
+            assertEquals(List.of("Total 6"), texts(view));
+            view.setShowUnsettledValues(false);
+            view.flush();
+            assertEquals(List.of("Total"), texts(view));
+            view.push("]))");
+            view.finish();
+            view.flush();
+            assertEquals(List.of("Total 6"), texts(view));
+        });
+    }
 }

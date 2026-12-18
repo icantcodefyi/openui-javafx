@@ -216,10 +216,12 @@ class StreamingFidelityTest {
                 }
             });
         }
-        // 13 of 6,994 frames, 52 before held function calls and enclosing expressions: charts redrawn
-        // from a series still arriving (an axis tick, a slice's share) and a fixture placeholder that
-        // prints a whole object as its entries arrive. docs/streaming-report.md lists them.
-        assertEquals(6994, frames[0], "frames");
+        // 13 of 7,163 frames, 52 before held function calls and enclosing expressions, and 23 before
+        // values over data still streaming in a later statement (the KPI case alone had 10): charts
+        // redrawn from a series still arriving (an axis tick, a slice's share) and a fixture
+        // placeholder that prints a whole object as its entries arrive. docs/streaming-report.md
+        // lists them.
+        assertEquals(7163, frames[0], "frames");
         System.out.printf("Frames with a value the answer never has: %d of %d%n", transients.size(), frames[0]);
         assertTrue(transients.size() <= 13, transients.size() + " frames: " + String.join("\n", transients));
     }
@@ -276,10 +278,22 @@ class StreamingFidelityTest {
                         if (source != null) sources.add(new Case(FIXTURES.relativize(dir).toString().replace('\\', '/'), source, fixtureLibrary));
                     });
         }
-        assertEquals(7, sources.stream().filter(c -> c.library == null).count());
-        assertEquals(65, sources.size(), "demos and conformance programs");
+        // Root first and data last, as a model often writes a dashboard: every total waits for its data.
+        sources.add(new Case("kpi-root-first", KPI, null));
+        assertEquals(8, sources.stream().filter(c -> c.library == null).count());
+        assertEquals(66, sources.size(), "demos, conformance programs and the KPI case");
         return sources;
     }
+
+    private static final String KPI = """
+            root = Stack([title, kpis, table])
+            title = TextContent("Quarterly revenue")
+            kpis = Stack([TextContent("Total " + @Sum(revenue)), TextContent("Average " + @Round(@Avg(revenue), 1)), \
+            TextContent("Regions " + @Count(regions)), TextContent("Best " + @Max(revenue))], "row")
+            table = Table([Col("Region", regions), Col("Revenue", revenue, "number")])
+            regions = ["North", "South", "East", "West"]
+            revenue = [1200, 950.5, 1430, 880]
+            """;
 
     private record Case(String name, String source, String library) {}
 

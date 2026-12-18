@@ -49,7 +49,21 @@ A string shows as it arrives, and so do strings that `+` joins: `TextContent("He
 - a number, until its argument ends, so `1 + 2` never shows `1`;
 - arithmetic, comparisons and ternaries, until the argument ends;
 - a function call such as `@Count([...])` or `@Sort(xs, "", "desc")`, until its `)`, so a count never passes through 1 and 2 on its way to 3;
-- an index or member chain, such as `rows[1].a`, until it ends.
+- an index or member chain, such as `rows[1].a`, until it ends;
+- a value computed from a statement that is still streaming or not written yet, until that statement ends.
+
+The last rule covers the order OpenUI's prompt asks for, root first and data last:
+
+```openui
+root = Card([header, body])
+body = TextContent("Body " + total)
+total = @Sum(prices)
+prices = [1, 2, 3.5, 40]
+```
+
+`body` is finished long before `prices`, and the parser closes the list at each prefix, so the sum would pass through 0, 1, 3 and 6.5 on its way to 46.5. The view shows `Body` until `prices` ends, then `Body 46.5`. A value counts as computed when it goes through a function call, an operator, a comparison or a ternary before it reaches a component. It shows only the strings a `+` joined before the waiting operand. Components that read the data directly still stream: a table's rows, a column plucked with `rows.id`, an `@Each` over the list, and a stack's children each appear as they arrive.
+
+A string shows its text as the parser reads it. A string with only JSON escapes decodes them, raw line breaks included. A string with an escape JSON does not know, such as `\d` in a regular expression, keeps its text as written, as the parser keeps it. A frame shows a string as the parser would read the text so far. Half a surrogate pair at the end of a chunk waits for its other half.
 
 While it waits, the view keeps its last frame. A component inside a ternary still streams, and shows in full once its `)` arrives. A long tail is shown after 256 characters only when it holds a component call. Arithmetic and other values wait to settle however long they are. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
 
@@ -62,7 +76,7 @@ There are two policies, and the finished view is the same under both.
 | Settled values, the default | `Total`, then `Total 6` once `)` arrives | A reader may act on a frame: totals, counts, prices, a ternary that picks a control. |
 | `view.setShowUnsettledValues(true)` | `Total 0`, `Total 1`, `Total 3`, `Total 6` as each number arrives | The earliest frame matters more than a passing wrong value, or you compare frames with another renderer built on the reference parser. |
 
-The second policy shows exactly what the parser's implicit closing (spec §4) gives for each prefix. The one exception is an escape still arriving, such as `caf\u00`, which waits for its last character, since the spec leaves its value implementation-defined. It takes effect with the next chunk.
+The second policy shows exactly what the parser's implicit closing (spec §4) gives for each prefix, including totals over data still arriving. The exceptions are an escape still arriving, such as `caf\u00`, which waits for its last character, since the spec leaves its value implementation-defined, and half a surrogate pair. A change takes effect at once: the next `flush()` shows the text read so far under the new policy, with no new chunk.
 
 ## Layout while streaming
 

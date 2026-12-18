@@ -1,25 +1,26 @@
 # Differential replay against lang-core 1.3.0
 
-The default Gradle build compares **290,871 frames across 311 programs**. Of those frames, **288,820 match** the TypeScript streaming API exactly. The other 2,051 frames have two checked outcomes each.
+The default Gradle build compares **291,322 frames across 317 programs**. Of those frames, **289,271 match** the TypeScript streaming API exactly. The other 2,051 frames have two checked outcomes each.
 
 | Schedule | Compared | Exact streaming matches | Differences |
 | --- | ---: | ---: | ---: |
-| One UTF-16 unit per push | 203,144 | 201,832 | 1,312 |
-| Four randomized streams | 26,903 | 26,658 | 245 |
-| Finish at each token end | 60,824 | 60,330 | 494 |
-| Total | 290,871 | 288,820 | 2,051 |
+| One UTF-16 unit per push | 203,470 | 202,158 | 1,312 |
+| Four randomized streams | 26,952 | 26,707 | 245 |
+| Finish at each token end | 60,900 | 60,406 | 494 |
+| Total | 291,322 | 289,271 | 2,051 |
 
 | Source | Programs | Single unit | Random | Finish |
 | --- | ---: | ---: | ---: | ---: |
 | Conformance fixtures | 58 | 6,094 | 861 | 2,298 |
 | Bundled demos | 7 | 11,192 | 1,436 | 2,766 |
 | Generated | 246 | 185,858 | 24,606 | 55,760 |
+| Strings and data order | 6 | 326 | 49 | 76 |
 
-These counts include repeated offsets reached through different chunk histories. The original 58 fixtures and seven demos supply 17,286 of the single-unit prefixes. The separate production-renderer tests still use those original programs.
+These counts include repeated offsets reached through different chunk histories. The original 58 fixtures and seven demos supply 17,286 of the single-unit prefixes. The separate production-renderer tests use those original programs and the string and data-order programs.
 
 ## Inputs and comparison
 
-The [generator](../tools/upstream-diff/generate.mjs) reads the standard catalog and generates three programs per component (246 total). The three variants change argument shape and the order of the root and data definitions. Some arguments deliberately violate the schema to exercise diagnostics. The programs include forward references, replacements, nested `@Each`, member access, ternaries, arithmetic, Query and Mutation, and action plans with `@Set`, `@Reset`, `@Run`, `@OpenUrl` and `@ToAssistant`. Actions are compared as data. No tools are called.
+The [generator](../tools/upstream-diff/generate.mjs) reads the standard catalog and generates three programs per component (246 total). The three variants change argument shape and the order of the root and data definitions. Some arguments deliberately violate the schema to exercise diagnostics. The programs include forward references, replacements, nested `@Each`, member access, ternaries, arithmetic, Query and Mutation, and action plans with `@Set`, `@Reset`, `@Run`, `@OpenUrl` and `@ToAssistant`. Actions are compared as data. No tools are called. Six more programs cover strings and statement order: a code block with a regular expression and a raw line break, a string that an unknown escape turns raw, a backslash before a raw line break, a surrogate pair raw and escaped, and a total written before its data.
 
 Each randomized replay starts from seed 17, 101, 4099 or 65537. The generator uses the high six bits of a 32-bit linear congruential sequence plus one, clipping the last chunk to the remaining length. Among the generated programs, 59 random boundaries fall after an escape backslash, 837 between digits and one inside a surrogate pair. The API consumes UTF-16 strings, so this measures decoded text streaming. Each finish case starts with an independent truncated source, pushes it once, then signals EOF. Only the resulting finished frame counts.
 
