@@ -87,6 +87,7 @@ class PlaygroundDemosTest {
         AtomicReference<OpenUIView> rendered = new AtomicReference<>();
         onFx(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
             rendered.set(view);
             view.setToolProvider(new DemoTools());
             new Scene(view, 720, 900);
@@ -128,6 +129,7 @@ class PlaygroundDemosTest {
         assertEquals(java.util.Set.copyOf(StandardComponents.ALL_COMPONENT_NAMES), categories.keySet());
         onFx(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
             for (Map.Entry<String, String> entry : categories.entrySet()) {
                 view.reset();
                 assertTrue(entry.getValue().contains(entry.getKey() + "("), entry.getKey());
@@ -343,6 +345,7 @@ class PlaygroundDemosTest {
         AtomicReference<OpenUIView> rendered = new AtomicReference<>();
         onFx(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
             rendered.set(view);
             view.setToolProvider(new DemoTools());
             new Scene(view, 900, 960);

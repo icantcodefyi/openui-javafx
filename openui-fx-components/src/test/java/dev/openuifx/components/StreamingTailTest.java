@@ -30,8 +30,16 @@ class StreamingTailTest {
     }
 
     /** Every distinct frame of the labels, pushing one character at a time, then the finished frame. */
-    private static List<List<String>> frames(String source) {
+    /** A view that shows the ready-made notice for an unknown component, where the call was written. */
+    private static OpenUIView noticeView() {
         var view = view();
+        view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
+        return view;
+    }
+
+    private static List<List<String>> frames(String source) { return frames(view(), source); }
+
+    private static List<List<String>> frames(OpenUIView view, String source) {
         Set<List<String>> seen = new LinkedHashSet<>();
         for (int i = 0; i < source.length(); i++) {
             view.push(source.substring(i, i + 1));
@@ -45,8 +53,9 @@ class StreamingTailTest {
         return out;
     }
 
-    private static List<String> batch(String source) {
-        var view = view();
+    private static List<String> batch(String source) { return batch(view(), source); }
+
+    private static List<String> batch(OpenUIView view, String source) {
         view.setText(source);
         view.flush();
         return labels(view);
@@ -198,11 +207,20 @@ class StreamingTailTest {
         FxTestSupport.runOnFxAndWait(() -> {
             String source = "root = Stack([Fancy(\"x\"), TextContent(\"after\")])";
             String notice = "Unsupported component · Fancy";
-            for (var frame : frames(source)) {
+            for (var frame : frames(noticeView(), source)) {
                 int after = frame.indexOf("after");
                 if (after >= 0) assertEquals(notice, frame.get(after - 1), frame.toString());
             }
-            assertEquals(List.of(notice, "after"), batch(source));
+            assertEquals(List.of(notice, "after"), batch(noticeView(), source));
+        });
+    }
+
+    @Test
+    void unknownComponentIsDroppedWhileStreamingByDefault() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            String source = "root = Stack([Fancy(\"x\"), TextContent(\"after\")])";
+            for (var frame : frames(source)) assertFalse(frame.contains("Unsupported component · Fancy"), frame.toString());
+            assertEquals(List.of("after"), batch(source));
         });
     }
 

@@ -28,7 +28,7 @@ A component has two parts that share one name.
 | A JSON Schema definition | `LibrarySpec` | The prompt, so the model knows the arguments, and the parser, so it accepts the call |
 | A renderer | `ComponentRegistry` | `OpenUIView`, to turn each evaluated call into a JavaFX node |
 
-If the schema is missing, the parser drops the call and the view shows `Unsupported component` where the call was written, among its siblings. If the renderer is missing, the view shows the same notice in place of the node. To show something else for a name the library does not define, or nothing, pass a function to `OpenUIView.setUnknownComponentRenderer`. It gets the component name and returns a node, or `null` to show nothing; `null` as the function restores the default notice. The `UnknownComponent` diagnostic is reported either way.
+If the schema is missing, the parser drops the call, the view shows nothing for it and `getErrors()` reports an `UnknownComponent` error. If the renderer is missing, the view shows a gray `Unsupported component` notice in place of the node. To show something for a name the library does not define, pass a function to `OpenUIView.setUnknownComponentRenderer`. It gets the component name and returns a node, which appears where the call was written, among its siblings, or `null` to show nothing. `OpenUIView::unknownComponentNotice` shows the gray notice, and `null` as the function drops the call again. The `UnknownComponent` error is reported either way.
 
 ```java
 view.setUnknownComponentRenderer(name -> new Label(name + " is not available in this app"));

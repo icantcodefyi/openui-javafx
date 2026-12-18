@@ -48,7 +48,9 @@ class PrefixStreamingEquivalenceTest {
     private OpenUIView compare(String name, String source, Library library) {
         var registry = new ComponentRegistry();
         for (String type : library.getComponentNames()) registry.register(type, new GenericRenderer());
+        // Both views show the notice for an unknown call, so its place is compared too.
         var stream = new OpenUIView(library, registry);
+        stream.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
         Map<String, Node> previous = Map.of();
         OpenUIView batch = null;
         int[] shown = shownEnds(source, library);
@@ -108,6 +110,7 @@ class PrefixStreamingEquivalenceTest {
 
     private static OpenUIView oneShot(Library library, ComponentRegistry registry, String source) {
         var view = new OpenUIView(library, registry);
+        view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
         view.setText(source);
         view.flush();
         return view;

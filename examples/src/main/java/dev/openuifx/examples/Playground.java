@@ -593,6 +593,8 @@ public final class Playground extends Application {
         pendingMountHighlight = false;
         meter = new StreamMeter((id, node) -> pendingMountHighlight = true);
         view = meter.view();
+        // Show where the model wrote a component the library lacks, instead of dropping it.
+        view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
         if (mode == Mode.REPLAY || mode == Mode.PASTE) view.setToolProvider(tools);
         view.setDark(dark);
         view.setAssistantListener((message, context, fields) -> {
