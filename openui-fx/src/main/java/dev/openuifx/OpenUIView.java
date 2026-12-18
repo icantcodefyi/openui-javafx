@@ -572,6 +572,29 @@ public final class OpenUIView extends VBox {
     public boolean isHoldPendingSlots() { return session.holdsPendingSlots(); }
 
     /**
+     * Shows every streamed prefix as the parser closes it, instead of holding back a tail that has
+     * not settled. Off by default: the view then waits for a value that would otherwise pass through
+     * values the finished text never has, such as {@code 1} on the way to {@code 1 + 2}, or
+     * {@code Total 6} for {@code "Total " + @Sum([1,2,3]} before its {@code )} arrives. Turned on,
+     * frames match the reference parser's implicit closing (spec §4) exactly, so each value appears
+     * as soon as any of it can, at the cost of such transient values. The finished view is the same
+     * either way. Takes effect with the next chunk.
+     *
+     * @param show {@code true} to show unsettled values
+     */
+    public void setShowUnsettledValues(boolean show) {
+        session.showUnsettled(show);
+        invalidateFrame();
+    }
+
+    /**
+     * Tells whether the view shows values that have not settled while streaming.
+     *
+     * @return {@code true} after {@code setShowUnsettledValues(true)}
+     */
+    public boolean isShowUnsettledValues() { return session.showsUnsettled(); }
+
+    /**
      * Sets the main listener for {@code @ToAssistant} and follow-up messages. Listeners added
      * with {@link #addAssistantListener} stay registered.
      *

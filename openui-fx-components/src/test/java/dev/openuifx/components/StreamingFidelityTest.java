@@ -220,6 +220,7 @@ class StreamingFidelityTest {
         // from a series still arriving (an axis tick, a slice's share) and a fixture placeholder that
         // prints a whole object as its entries arrive. docs/streaming-report.md lists them.
         assertEquals(6994, frames[0], "frames");
+        System.out.printf("Frames with a value the answer never has: %d of %d%n", transients.size(), frames[0]);
         assertTrue(transients.size() <= 13, transients.size() + " frames: " + String.join("\n", transients));
     }
 

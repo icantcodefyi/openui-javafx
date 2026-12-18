@@ -231,4 +231,49 @@ class TailScannerTest {
         scanner.append(text);
         assertEquals(name == null ? -1 : text.indexOf(name), scanner.openCall());
     }
+
+    /** The parser's text for {@code raw}, read whole and one character at a time, which must agree. */
+    private static String parserText(String raw) {
+        var scanner = new TailScanner();
+        var source = new StringBuilder();
+        for (int i = 0; i < raw.length(); i++) scanner.append(source, raw.subSequence(i, i + 1));
+        String whole = TailScanner.parserText(raw);
+        assertEquals(whole, source.toString(), raw);
+        return whole;
+    }
+
+    @Test void theParserTextEscapesRawControlCharactersInDoubleQuotedStrings() {
+        assertEquals("a = T(\"x\\ny\\tz\")", parserText("a = T(\"x\ny\tz\")"));
+        assertEquals("a = T(\"x\\u0001\")", parserText("a = T(\"x\u0001\")"));
+        // Single-quoted strings take raw line breaks as they are.
+        assertEquals("a = T('x\ny')", parserText("a = T('x\ny')"));
+        // Prose opens no string, and a quote in it escapes nothing.
+        assertEquals("He said \"hi\nroot = T(\"a\")", parserText("He said \"hi\nroot = T(\"a\")"));
+        // Line breaks that end an open string are whitespace at its end.
+        assertEquals("a = T(\"x", parserText("a = T(\"x\n\n"));
+        // Unchanged text is returned as it is.
+        String plain = "root = Card([TextContent(\"x\")])\n";
+        assertSame(plain, TailScanner.parserText(plain));
+    }
+
+    @Test void theParserTextDropsADanglingExponent() {
+        assertEquals("x = 1", parserText("x = 1e"));
+        assertEquals("x = 1", parserText("x = 1E-"));
+        assertEquals("x = 1 + 2", parserText("x = 1e + 2"));
+        assertEquals("x = 1e5 + 2.5E-3", parserText("x = 1e5 + 2.5E-3"));
+        // Not a number: a name, a member after a dot, a second exponent and a string.
+        assertEquals("x = a1e + b.e + \"1e\"", parserText("x = a1e + b.e + \"1e\""));
+        assertEquals("x = 1.e", parserText("x = 1.e"));
+        assertEquals("x = 1e5e", parserText("x = 1e5e"));
+    }
+
+    @Test void theParserTextJoinsALineBreakAfterATernarysColon() {
+        assertEquals("x = $f ? 1 :   2", parserText("x = $f ? 1 :\n  2"));
+        assertEquals("x = $f ? 1 :    2", parserText("x = $f ? 1 :\n\n  2"));
+        // A fence or a comment line keeps the break, and a ':' inside brackets or after an operand is not one.
+        assertEquals("x = $f ? 1 :\n```", parserText("x = $f ? 1 :\n```"));
+        assertEquals("x = $f ? 1 :\n// c\n2", parserText("x = $f ? 1 :\n// c\n2"));
+        assertEquals("x = {a:\n1}", parserText("x = {a:\n1}"));
+        assertEquals("x = $f ? 1 : 2\ny = 3", parserText("x = $f ? 1 : 2\ny = 3"));
+    }
 }

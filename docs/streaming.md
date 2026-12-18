@@ -51,7 +51,18 @@ A string shows as it arrives, and so do strings that `+` joins: `TextContent("He
 - a function call such as `@Count([...])` or `@Sort(xs, "", "desc")`, until its `)`, so a count never passes through 1 and 2 on its way to 3;
 - an index or member chain, such as `rows[1].a`, until it ends.
 
-While it waits, the view keeps its last frame. A component inside a ternary still streams. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
+While it waits, the view keeps its last frame. A component inside a ternary still streams, and shows in full once its `)` arrives. A long tail is shown after 256 characters only when it holds a component call. Arithmetic and other values wait to settle however long they are. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
+
+## Two policies for unsettled values
+
+There are two policies, and the finished view is the same under both.
+
+| Policy | `root = TextContent("Total " + @Sum([1,2,3]))` while it streams | Use it when |
+| --- | --- | --- |
+| Settled values, the default | `Total`, then `Total 6` once `)` arrives | A reader may act on a frame: totals, counts, prices, a ternary that picks a control. |
+| `view.setShowUnsettledValues(true)` | `Total 0`, `Total 1`, `Total 3`, `Total 6` as each number arrives | The earliest frame matters more than a passing wrong value, or you compare frames with another renderer built on the reference parser. |
+
+The second policy shows exactly what the parser's implicit closing (spec §4) gives for each prefix. The one exception is an escape still arriving, such as `caf\u00`, which waits for its last character, since the spec leaves its value implementation-defined. It takes effect with the next chunk.
 
 ## Layout while streaming
 
