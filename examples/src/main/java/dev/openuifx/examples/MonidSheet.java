@@ -131,13 +131,21 @@ final class MonidSheet {
      * recorded endpoints that match.
      */
     static MonidToolProvider replayProvider() {
+        return replayProvider(Duration.ofMillis(350));
+    }
+
+    /**
+     * The same, answering after {@code delay}. Coffee places in Melbourne and Brisbane have
+     * recordings of their own, for the city switch in sheet 07; every other place gets Sydney's.
+     */
+    static MonidToolProvider replayProvider(Duration delay) {
         var provider = new AtomicReference<MonidToolProvider>();
         List<MonidReplay.Recording> recordings = new ArrayList<>();
         for (Map<String, Object> r : recordingIndex()) {
             recordings.add(new MonidReplay.Recording(String.valueOf(r.get("provider")), String.valueOf(r.get("endpoint")),
                     fixture(String.valueOf(r.get("inspect"))), fixture(String.valueOf(r.get("run")))));
         }
-        var transport = new MonidReplay(MonidReplay.recordings(recordings, (method, path, body) -> switch (path) {
+        var recorded = MonidReplay.recordings(recordings, (method, path, body) -> switch (path) {
             case "/v1/discover" -> {
                 String query = String.valueOf(body.get("query")).toLowerCase(Locale.ROOT);
                 yield query.contains("review") ? fixture("discover-google-maps-reviews.json")
@@ -147,7 +155,15 @@ final class MonidSheet {
             case "/v1/wallet/balance" -> fixture("wallet.json").replace("0.99973",
                     String.format(Locale.ROOT, "%.6f", 0.99973 - provider.get().spentUsd()));
             default -> null;
-        }), Duration.ofMillis(350));
+        });
+        var transport = new MonidReplay((method, path, body) -> {
+            String input = String.valueOf(body.get("input"));
+            if (path.equals("/v1/run") && "/google/maps-places".equals(body.get("endpoint"))) {
+                if (input.contains("Melbourne")) return fixture("run-crawl4ai-maps-places-melbourne.json");
+                if (input.contains("Brisbane")) return fixture("run-crawl4ai-maps-places-brisbane.json");
+            }
+            return recorded.answer(method, path, body);
+        }, delay);
         provider.set(MonidToolProvider.builder("replay").httpClient(transport).build());
         return provider.get();
     }

@@ -334,7 +334,7 @@ class PlaygroundDemosTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void monidReplayDemoStreamsPopulatesAndRequeriesOnSubredditChange() throws Exception {
+    void monidReplayDemoRunsPaidEndpointsAndRequeriesOnCityChange() throws Exception {
         String resource = "/dev/openuifx/examples/demos/07-monid-live-data.openui";
         String source;
         try (InputStream in = Playground.class.getResourceAsStream(resource)) {
@@ -365,17 +365,19 @@ class PlaygroundDemosTest {
             OpenUIView view = rendered.get();
             view.flush();
             assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
-            Map<String, Object> posts = (Map<String, Object>) view.getQueryStatus().get("posts");
-            assertEquals("java", posts.get("subreddit"));
-            assertEquals(8, ((java.util.List<?>) posts.get("rows")).size());
-            Map<String, Object> videos = (Map<String, Object>) view.getQueryStatus().get("videos");
-            assertEquals(6, ((java.util.List<?>) videos.get("rows")).size());
+            Map<String, Object> places = (Map<String, Object>) view.getQueryStatus().get("places");
+            assertEquals(8, ((java.util.List<?>) places.get("rows")).size());
+            assertEquals("$0.00013", places.get("cost"));
+            Map<String, Object> stories = (Map<String, Object>) view.getQueryStatus().get("stories");
+            assertEquals(8, ((java.util.List<?>) stories.get("rows")).size());
 
             view.applyCss();
             assertTrue(view.lookupAll(".label").stream().filter(Label.class::isInstance).map(Label.class::cast)
-                    .anyMatch(l -> l.getText().contains("Java RCE CVE-2026-114938")));
+                    .anyMatch(l -> l.getText().contains("Diggy Doo's Coffee")));
+            assertTrue(view.lookupAll(".label").stream().filter(Label.class::isInstance).map(Label.class::cast)
+                    .anyMatch(l -> l.getText().contains("crawl4ai /google/maps-places  /  billed $0.00013 a run")));
 
-            // Switch Select to r/kotlin and verify Query re-runs
+            // Switch the city to Melbourne and verify the paid Query re-runs
             ComboBox<?> select = view.lookupAll(".combo-box").stream()
                     .filter(ComboBox.class::isInstance).map(ComboBox.class::cast)
                     .findFirst().orElseThrow();
@@ -386,10 +388,10 @@ class PlaygroundDemosTest {
             OpenUIView view = rendered.get();
             view.flush();
             assertTrue(view.getErrors().isEmpty(), () -> view.getErrors().toString());
-            Map<String, Object> posts = (Map<String, Object>) view.getQueryStatus().get("posts");
-            assertEquals("kotlin", posts.get("subreddit"));
+            assertEquals("Melbourne VIC", view.getState().get("$city"));
+            view.applyCss();
             assertTrue(view.lookupAll(".label").stream().filter(Label.class::isInstance).map(Label.class::cast)
-                    .anyMatch(l -> l.getText().contains("Kotlin Coroutines: Full 4-Hour Course")));
+                    .anyMatch(l -> l.getText().contains("Little Rogue.")));
         });
     }
 

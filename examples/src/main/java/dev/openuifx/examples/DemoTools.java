@@ -9,12 +9,15 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Offline replay tools: a session-local notebook for sheets 01-06 plus recorded Monid JSON
- * fixtures normalized through {@link MonidToolProvider#parseAndNormalize} for sheet 07.
- * Never attached to live model-generated views.
+ * Offline replay tools: a session-local notebook for sheets 01-06, and for sheet 07 the paid
+ * Monid endpoints answered from replies recorded from the real API, through the same
+ * {@link MonidToolProvider} as a live run, receipts included. The free Reddit and YouTube presets
+ * replay their recorded JSON through {@link MonidToolProvider#parseAndNormalize}. Never attached
+ * to live model-generated views.
  */
 final class DemoTools implements ToolProvider {
     private final Map<String, String> notes = new HashMap<>();
+    private MonidToolProvider monid;
 
     @Override public CompletableFuture<?> call(String tool, Map<String, Object> args) {
         Map<String, Object> safe = args != null ? args : Map.of();
@@ -29,6 +32,8 @@ final class DemoTools implements ToolProvider {
                 yield CompletableFuture.completedFuture(notes.containsKey(sheet)
                         ? "Saved locally · " + notes.get(sheet) : "No entry saved in this session");
             }
+            case MonidToolProvider.RUN, MonidToolProvider.INSPECT, MonidToolProvider.DISCOVER, MonidToolProvider.WALLET ->
+                    monid().call(tool, safe);
             case "reddit_top" -> CompletableFuture.completedFuture(
                     MonidToolProvider.parseAndNormalize("reddit_top", loadFixture(redditTopFixture(safe.get("subreddit")))));
             case "reddit_post" -> CompletableFuture.completedFuture(
@@ -39,6 +44,12 @@ final class DemoTools implements ToolProvider {
                     MonidToolProvider.parseAndNormalize("youtube_video", loadFixture("youtube-video-java.json")));
             default -> null;
         };
+    }
+
+    /** The recorded Monid replies, answered at once. Made on first use. */
+    MonidToolProvider monid() {
+        if (monid == null) monid = MonidSheet.replayProvider(java.time.Duration.ZERO);
+        return monid;
     }
 
     private static String redditTopFixture(Object subredditArg) {
