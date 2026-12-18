@@ -449,9 +449,11 @@ class MonidGenericToolsTest {
                             ? "{\"runId\":\"RUN3\",\"status\":\"" + (stopped.get() ? "STOPPED" : "RUNNING") + "\"}" : null;
                 })).build();
         var pending = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
-        Thread.sleep(70);
+        // Wait for real polling rather than a fixed time, so a slow CI machine cannot cancel first.
+        for (int i = 0; i < 500 && seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count() < 2; i++) Thread.sleep(10);
         pending.cancel(true);
-        for (int i = 0; i < 50 && monid.receipts().isEmpty(); i++) Thread.sleep(10);
+        for (int i = 0; i < 500 && monid.receipts().isEmpty(); i++) Thread.sleep(10);
+        assertFalse(monid.receipts().isEmpty(), "the stopped run should leave a receipt");
         long before = seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count();
         Thread.sleep(80);
         assertEquals(before, seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count());
