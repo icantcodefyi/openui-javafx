@@ -139,12 +139,17 @@ public final class Program {
     // A response can end inside a call before its action argument: Button("Delete", was cut
     // before @Run(delete). Give the innermost open call an action at the cut, so a button that
     // would have received one counts as missing its action instead of sending its label.
+    // A name cut at the end, as in Button("Delete", Act, may be that action: it takes its place.
     private String withTailAction(String source) {
         var tokens = Lexer.INSTANCE.tokenize(source);
         int last = tokens.getSize() - 1;
         while (last >= 0 && (tokens.kind(last) == TokenKind.EOF || tokens.kind(last) == TokenKind.Newline)) last--;
+        String action = "@ToAssistant(\"" + marker + "\")";
+        if (last >= 0 && (tokens.kind(last) == TokenKind.Ident || tokens.kind(last) == TokenKind.Type)
+                && source.endsWith(tokens.text(last)))
+            return source.substring(0, source.length() - tokens.text(last).length()) + action;
         boolean separated = last < 0 || tokens.kind(last) == TokenKind.Comma || tokens.kind(last) == TokenKind.LParen;
-        return source + (separated ? "" : ", ") + "@ToAssistant(\"" + marker + "\")";
+        return source + (separated ? "" : ", ") + action;
     }
 
     private ParseResult parse(String source) {

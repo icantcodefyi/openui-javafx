@@ -652,4 +652,17 @@ class StreamingFuzzRegressionTest {
                 finish(),
                 flush());
     }
+
+    /**
+     * A response that ended inside a name in a button's action slot, as in Button("s0", Act,
+     * sent the label once finished. The cut name counts as the missing action (seed 9000128).
+     */
+    @Test void buttonCutInsideItsActionNameSendsNothing() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([title, sample, list, submit, status])\nsubmit = Button(\"s0\", Act"),
+                finish(),
+                flush(),
+                click(1, false));
+    }
+
 }
