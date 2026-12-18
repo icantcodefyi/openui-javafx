@@ -1,0 +1,43 @@
+name: Maven Central
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Sign and stage the three libraries
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./gradlew publishAllPublicationsToStagingRepository -Pcentral -PreleaseVersion="${GITHUB_REF_NAME#v}"
+      - name: Upload to Maven Central
+        env:
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+        run: |
+          cd build/central-staging
+          find . -name 'maven-metadata*' -delete
+          zip -qr ../central.zip .
+          id=$(curl --fail-with-body -sS -H "Authorization: Bearer $CENTRAL_TOKEN" -F bundle=@../central.zip \
+            "https://central.sonatype.com/api/v1/publisher/upload?name=openui-javafx-$GITHUB_REF_NAME&publishingType=AUTOMATIC")
+          echo "Deployment $id"
+          # Validation takes a minute or two. Publishing to the search index takes longer and is not awaited.
+          for i in $(seq 60); do
+            sleep 10
+            state=$(curl -sS -X POST -H "Authorization: Bearer $CENTRAL_TOKEN" \
+              "https://central.sonatype.com/api/v1/publisher/status?id=$id" | jq -r .deploymentState)
+            echo "$state"
+            case $state in PUBLISHING|PUBLISHED) exit 0 ;; FAILED) exit 1 ;; esac
+          done
+          exit 1

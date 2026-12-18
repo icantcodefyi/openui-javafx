@@ -26,8 +26,11 @@ abstract class BinaryStylesheets @Inject constructor(private val exec: ExecOpera
         }
     }
 }
+// JitPack serves Git tags under its own group. Maven Central releases pass -Pcentral.
+val central = providers.gradleProperty("central").isPresent
+
 allprojects {
-    group = "com.github.icantcodefyi.openui-javafx"
+    group = if (central) "io.github.icantcodefyi" else "com.github.icantcodefyi.openui-javafx"
     version = providers.gradleProperty("releaseVersion").getOrElse("0.4.15-SNAPSHOT")
     repositories { mavenCentral() }
 }
@@ -81,6 +84,18 @@ subprojects {
                         url.set(repo)
                     }
                 }
+            }
+            // .github/workflows/central.yml zips this folder and uploads it to Maven Central.
+            repositories.maven {
+                name = "staging"
+                url = uri(rootProject.layout.buildDirectory.dir("central-staging"))
+            }
+        }
+        if (central) {
+            apply(plugin = "signing")
+            extensions.configure<SigningExtension> {
+                useInMemoryPgpKeys(System.getenv("SIGNING_KEY"), System.getenv("SIGNING_PASSWORD"))
+                sign(extensions.getByType<PublishingExtension>().publications)
             }
         }
     }
