@@ -84,6 +84,31 @@ class StreamingDialogImageAndWidthTest {
         });
     }
 
+    /** Moving the dialog to its modal stage at finish is no blur: a number cell keeps the text being typed. */
+    @Test
+    void finishKeepsNumberCellTextInModal() {
+        onFx(() -> {
+            Fixture fixture = open();
+            try {
+                pushCharacters(fixture.view, "$open = true\nroot = Stack([Modal(\"M\",$open,[EditableTable(\"t\","
+                        + "[{type: \"number\", key: \"n\", header: \"N\"}],[{id: \"r1\", values: [0]}])])])");
+                Stage preview = newStage(fixture.before);
+                TextField cell = all(preview.getScene().getRoot(), TextField.class).stream()
+                        .filter(f -> f.getStyleClass().contains("openui-inline-number")).findFirst().orElseThrow();
+                cell.requestFocus();
+                cell.setText(" 12.5");
+                fixture.view.finish();
+                fixture.view.flush();
+                Stage dialog = newStage(fixture.before);
+                assertEquals(Modality.WINDOW_MODAL, dialog.getModality());
+                assertSame(cell, dialog.getScene().getFocusOwner());
+                assertEquals(" 12.5", cell.getText());
+            } finally {
+                close(fixture);
+            }
+        });
+    }
+
     @Test
     void onlyTheUnfinishedExpressionSuppressesAnImage() {
         withLoader(loads -> {

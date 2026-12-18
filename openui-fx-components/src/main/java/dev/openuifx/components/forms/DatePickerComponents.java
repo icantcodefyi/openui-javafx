@@ -241,10 +241,14 @@ public final class DatePickerComponents {
 
         private static final String DEFERRED = "openui.date.deferred";
 
-        /** After a commit that left the value unchanged, apply a value that arrived while typing. */
+        /**
+         * After a commit that left the value unchanged, apply a value that arrived while typing. A
+         * scene the renderer moves to another window loses focus for a moment: the value keeps waiting.
+         */
         private static void applyDeferred(DatePicker dp, DateState state) {
             dp.focusedProperty().addListener((obs, was, focused) -> {
-                if (focused || !(dp.getProperties().remove(DEFERRED) instanceof Object[] deferred)) return;
+                if (focused || ComponentSupport.sceneMoving(dp)) return;
+                if (!(dp.getProperties().remove(DEFERRED) instanceof Object[] deferred)) return;
                 // A commit of valid typed text changed the value and wins.
                 if (!Objects.equals(dp.getValue(), deferred[1])) return;
                 state.syncing = true;

@@ -1302,8 +1302,9 @@ final class FuzzRunner {
 
         void compareFresh() {
             // The user leaves the field: a focused editor's uncommitted text commits or is dropped,
-            // and a value deferred for it applies.
-            view.requestFocus();
+            // and a value deferred for it applies. Each modal is its own window with its own focus
+            // owner, so the user leaves the field there too.
+            for (var root : roots()) root.requestFocus();
             drain();
             view.flush();
             drain();

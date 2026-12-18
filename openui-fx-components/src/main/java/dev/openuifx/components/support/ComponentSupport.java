@@ -58,6 +58,18 @@ public final class ComponentSupport {
 
     private ComponentSupport() {}
 
+    /** Scene property present while the renderer moves the scene to another window. */
+    public static final String MOVING_SCENE = "openui.scene.moving";
+
+    /**
+     * Whether {@code node} is losing focus only because the renderer is moving its scene to another
+     * window, as a modal does when its stream finishes. The user has not left the control then.
+     */
+    public static boolean sceneMoving(Node node) {
+        Scene scene = node.getScene();
+        return scene != null && scene.getProperties().containsKey(MOVING_SCENE);
+    }
+
     /** A scene can have a focus owner even when its window is in the background. */
     public static boolean panelHasFocus(Node container, String bodyClass) {
         if (container.getScene() == null) return false;

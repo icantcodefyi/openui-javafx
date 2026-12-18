@@ -709,4 +709,19 @@ class StreamingFuzzRegressionTest {
                 flush(),
                 click(1, false));
     }
+
+    /**
+     * Text typed into a DatePicker in a Modal while its $d2 default streamed was replaced by that
+     * date at finish. The modal moved its scene to a window-modal stage, so the picker lost focus
+     * for a moment, and the date that waited for the user to leave applied (seed 10002779).
+     */
+    @Test void modalStageChangeKeepsDateDraft() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("fc15 = FormControl(\"s7\", DatePicker(\"s6\", \"s5\", null, $d2))\n$open2 = true\nf8 = Form(\"s4\", Buttons([Button(\"s3\", @Run(m18)),\n  b19]), [fc11, FormControl(\" \", in13), fc15, fc17])\ns1 = Stack([Buttons([Button(\"s2\", @Set($open2, true))]), Modal(\"s1\", $open2, [f3, f8])])\n"),
+                flush(),
+                push("$d2 = \"2026-08-17\"\n"),
+                type(3, 2, 0, "a"),
+                finish(),
+                flush());
+    }
 }
