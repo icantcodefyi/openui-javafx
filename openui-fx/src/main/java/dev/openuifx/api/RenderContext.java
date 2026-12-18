@@ -36,6 +36,13 @@ public interface RenderContext {
     Node render(UINode child);
 
     /**
+     * Asks for a frame that visits this node again, after a change only the component knows
+     * about, such as a dialog the user closed. Call it from an event handler. The next visit
+     * calls {@code update} even when no argument changed.
+     */
+    default void requestRender() {}
+
+    /**
      * Tells whether the reply is still streaming. Interactive controls may show a pending state.
      *
      * @return {@code true} until the host calls {@code finish}

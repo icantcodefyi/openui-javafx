@@ -452,7 +452,11 @@ class SchemaTest extends CoreProbe {
     void skipsDynamicValuesCompositesNullOmittedArgsAndExtraKeys() throws Exception {
         check("TagBox([\"a\", $x])");
         check("ObjBox({author: \"a\", views: Sum([1, 2])})");
-        check("AnyBox({anything: true})");
+        // Deviation: lang-core 1.3.0 leaves every anyOf unchecked. §8.2 reports a value that matches
+        // no option of a scalar union, so the object given for `string | number` is a type-mismatch.
+        check("AnyBox({anything: true})", "type-mismatch:/combo");
+        check("AnyBox(\"a\")");
+        check("AnyBox(2)");
         check("ObjBox(null)");
         check("ObjBox()");
         check("ObjBox({author: \"a\", bonus: 99})");

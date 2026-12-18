@@ -180,13 +180,13 @@ public final class TextInputComponents {
             if (state == null) return false;
 
             // A type argument that has started and may still become "password" masks the field. Before
-            // the type argument appears, any open Input could still become a password field. It then
-            // takes no typing, so it never shows typed text in plain. Text it already holds, such as a
-            // restored value, stays masked.
+            // the type argument appears, any open Input could still become a password field, so it
+            // takes typing but masks it, and a restored value too. The mask is in place before the
+            // first keystroke, so typed text never shows in plain. Once the type is known to be
+            // something else, the text shows; a password type swaps in a PasswordField that keeps it.
             boolean untyped = ctx.isStreaming() && node.props().isOpenInput() && !node.props().has("type");
-            if (tf.isEditable() == untyped) tf.setEditable(!untyped);
             state.sync(tf, node, ctx);
-            maskPrefix(tf, type.equals("p") || type.isEmpty() || untyped && !tf.getText().isEmpty());
+            maskPrefix(tf, type.equals("p") || type.isEmpty() || untyped);
 
             ComponentSupport.setStyleFlag(tf, "openui-inline-number", "number".equals(type));
             ComponentSupport.setStyleFlag(tf, "openui-input-url", "url".equals(type));

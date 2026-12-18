@@ -82,6 +82,7 @@ final class Fields implements FormScope {
         }
     }
 
+    /** Registers a node the reconciler knows to be a field, with its type, value binding and declared rules. */
     void track(UINode node) {
         var props = node.props();
         String field = props.string("name");
