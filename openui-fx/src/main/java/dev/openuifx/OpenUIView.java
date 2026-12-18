@@ -251,11 +251,12 @@ public final class OpenUIView extends VBox {
             if (root != null) getChildren().add(0, root);
             mountedRoot = root;
         }
-        // The parser drops out-of-catalog calls. Keep their notices outside the
-        // evaluated tree, so valid siblings retain both their position and focus.
+        // The parser drops out-of-catalog calls. The session shows a notice where a slot held one.
+        // A name with no such place gets its notice below the tree.
         var missing = new LinkedHashSet<String>();
         for (var problem : problems) {
-            if (problem.getCode() == OpenUIErrorCode.UnknownComponent && problem.getComponent() != null) {
+            if (problem.getCode() == OpenUIErrorCode.UnknownComponent && problem.getComponent() != null
+                    && !session.placedUnknown().contains(problem.getComponent())) {
                 missing.add(problem.getComponent());
             }
         }
@@ -617,10 +618,13 @@ public final class OpenUIView extends VBox {
     /**
      * Replaces the notice shown for a component the library does not define (spec §10). The
      * parser drops such a call and reports an {@link OpenUIErrorCode#UnknownComponent} diagnostic.
-     * By default the view then shows {@link #unknownComponentNotice(String)} below the rendered
-     * tree, once for each name. The renderer is called once for each unknown name while the name
-     * stays in the program; return {@code null} to show nothing. Notices already shown are rebuilt
-     * on the next frame. Call on the JavaFX application thread.
+     * By default the view then shows {@link #unknownComponentNotice(String)} in the place of the
+     * call, among its siblings, when the call is an entry of a slot that takes components, such
+     * as {@code Stack([Fancy("x"), TextContent("after")])}. A name with no such call, as in a
+     * ternary or a single-component prop, gets one notice below the rendered tree after the stream
+     * ends. The renderer is called once for each notice, and again only when the notice's place
+     * changes; return {@code null} to show nothing. Notices already shown are rebuilt on the next
+     * frame. Call on the JavaFX application thread.
      *
      * <pre>{@code
      * view.setUnknownComponentRenderer(name -> null);                 // suppress
@@ -631,6 +635,7 @@ public final class OpenUIView extends VBox {
      */
     public void setUnknownComponentRenderer(Function<String, Node> renderer) {
         unknownRenderer = renderer;
+        session.unknownRenderer(renderer);
         for (Node notice : unknown.values()) if (notice != null) getChildren().remove(notice);
         unknown.clear();
         invalidateFrame();

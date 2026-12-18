@@ -1272,6 +1272,8 @@ final class FuzzRunner {
                 fail(ACTION, "opened " + url + ", which is not a complete literal");
         }
 
+        private static final Set<String> RENDERER_MESSAGES = Set.of("Save Changes");
+
         void checkStrings(List<Object> values, String message) {
             String text = view.getText();
             String open = FuzzSource.openLiteral(text);
@@ -1280,6 +1282,9 @@ final class FuzzRunner {
             var found = new ArrayList<String>();
             collectStrings(values, found);
             for (String s : found) {
+                // A message the renderer writes itself, such as EditableTable's "Save Changes", holds no
+                // literal from the source, even when it happens to end with the open one, as with "s.
+                if (RENDERER_MESSAGES.contains(s)) continue;
                 if ((s.equals(open) || s.endsWith(open) || s.trim().equals(open.trim())) && !complete.contains(s)) {
                     fail(ACTION, message + ": " + FuzzStep.quote(s));
                     return;

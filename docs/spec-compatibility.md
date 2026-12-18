@@ -48,6 +48,21 @@ Where a field's schema is a choice of object shapes, Kotlin 1.3.0 lists the JSON
 
 The [mounted-label regression](../openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java) starts with a completed title of `Second` and appends `title = TextContent("Third`. While the tail is pending, the label still reads `Second`. On finish, [Program.finish()](../openui-fx/src/main/java/dev/openuifx/adapter/Program.java) merges queued patches and batch-parses the accumulated source. The same label now reads `Third`, as §4 requires. Both Kotlin 1.3.0’s incremental finish and TypeScript 1.3.0’s `push("", true)` retain `Second` on this input. The adapter therefore differs from the streaming reference **after** the end signal.
 
+### Tails held back while streaming (§4)
+
+§4 has the parser close what the stream leaves open, and the reference renders every such prefix. Some closed prefixes show values the finished text never has, so the view parses only the part of the stream that has settled. [TailScanner](../openui-fx/src/main/java/dev/openuifx/adapter/TailScanner.java) reads each chunk once and holds back:
+
+- a partial escape at the end of an open string, so `caf\` and `caf\u00` never show before `café`;
+- an argument that is an unfinished expression, so `$n > 3 ? "big" : "small"` does not pass through `5`, `true` and nothing on its way to `big`, and `"Total " + 12345.678` does not show `Total 1`;
+- a number's trailing dot or bare exponent, so `12345.` does not go blank and `1e` does not show `NaN`;
+- a reference or other name that the next character may still extend.
+
+A `$variable` alone in a bindable argument is not held, because the component waits on a binding whose name may still grow (`isProvisional`). When the held tail starts before text already shown, the view keeps its last frame. A held tail longer than 256 characters is shown anyway. The end signal parses the whole text, so finished output is unchanged: [PrefixStreamingEquivalenceTest](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) compares each streamed frame with a batch render of the prefix the view showed, and each finished view with a batch render of the whole program.
+
+### Unknown components in place (§8.4, §10)
+
+§8.4 drops an unknown component, and the reference renders nothing for it. The view reports the `UnknownComponent` diagnostic and, as §10 suggests, lets the host show something: by default a gray `Unsupported component · Name` notice. The notice takes the place where the call was written in a children slot, so `Stack([Fancy("x"), TextContent("after")])` shows the notice before `after`, while streaming and after. A name with no such place, such as a call inside an expression, gets one notice below the tree once the stream ends.
+
 ### Adapter corrections (matches written spec; reference differs)
 
 [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) exercises the adapter before Kotlin 1.3.0 lowers statements. These are the results of the same examples with the standard library in TypeScript `@openuidev/lang-core` 1.3.0.
@@ -69,7 +84,7 @@ The adapter discards balanced argument tokens, removes unresolved and cycle-clos
 
 §3.6 checks literal arguments of a custom function when parsing and reports `runtime-error` for arguments known only when the call runs. A reference is not a literal in the grammar, but both the Kotlin and TypeScript 1.3.0 parsers inline a referenced literal statement first. With `x = 5`, `Text(@Upper(x))` therefore reports `type-mismatch` from the parser instead of `runtime-error`. The call evaluates to null either way. OPENUI/FX inherits this, and [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins the observed code. A `$variable` argument reports `runtime-error` as written.
 
-§1.3 says an exponent marker with no digits after it, as in `1e` or `1E-`, is not a usable number, but gives it no value. Both 1.3.0 lexers read it as JavaScript's `+"1e"`, which is NaN. A stream cut at `root = TextContent("Total " + 1e` therefore shows `Total NaN` until the exponent's digits arrive, in TypeScript as in OPENUI/FX, and a batch parse of the same text gives the same. The finished stream equals the batch parse. [IncompleteExponentTest](../openui-fx/src/test/java/dev/openuifx/adapter/IncompleteExponentTest.java) pins the reference's output.
+§1.3 says an exponent marker with no digits after it, as in `1e` or `1E-`, is not a usable number, but gives it no value. Both 1.3.0 lexers read it as JavaScript's `+"1e"`, which is NaN. A batch parse of `root = TextContent("Total " + 1e` therefore shows `Total NaN`, in TypeScript as in OPENUI/FX. A stream cut there shows `Total NaN` in TypeScript; OPENUI/FX holds the unfinished expression back (see above) until the exponent's digits arrive. The finished stream equals the batch parse. [IncompleteExponentTest](../openui-fx/src/test/java/dev/openuifx/adapter/IncompleteExponentTest.java) pins the reference's output.
 
 In a computed expression, a component call inside an array stays in the array. [LanguageRulesTest](../openui-fx/src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) pins these results, which TypeScript `@openuidev/lang-core` 1.3.0 and `@openuidev/react-lang` 1.3.0 give with the standard library.
 

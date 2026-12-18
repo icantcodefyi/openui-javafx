@@ -58,9 +58,32 @@ The [differential replay](differential-report.md) checks 290,871 frames from 311
 
 The [compatibility matrix](spec-compatibility.md) breaks down the differences between streaming controls and fresh renders. The widget test checks which tab or accordion section should be open before comparing the two views.
 
-The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. It matched **17,247 of 17,286** one-shot trees, with nine pending redefinitions (rule 7) and 30 deferred notices. All 65 final trees matched.
+The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. Each frame is compared with a one-shot render of the prefix the view showed, which leaves out a tail it holds back (see [held tails](spec-compatibility.md#tails-held-back-while-streaming-4)); 4,868 frames showed a shorter prefix than the text received. It matched **17,277 of 17,286** one-shot trees, with nine pending redefinitions (rule 7). An unknown component's notice now takes the call's place while streaming, so the 30 notices that used to wait for the end signal match. All 65 final trees matched a one-shot render of the whole program.
 
 No frame shows a placeholder. A child whose statement has not arrived is left out with no hole or skeleton (§4 rule 5), and empty tables, charts and images show no text the model did not write. Figure captions are numbered by each chart's place in the evaluated tree, so `FIG. 2` stays `FIG. 2` whichever statement arrives first. [StreamingFidelityTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingFidelityTest.java) streams the seven demos and 58 conformance programs in random chunks, with one seed of 1-4 characters and three of 1-48. After `finish()`, the visible and accessible text of every streamed view equals a batch render of the same text. Holding space for pending children is an opt-in (`setHoldPendingSlots(true)`); in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement) it changed no demo's vertical movement, so the defaults measured 46, 202, 0, 9, 48, 69 and 5 px for demos 01-07.
+
+## Per-character pushes on a long document
+
+`./gradlew -q :benchmarks:tokenToFrame --args="--per-char 400"` streams a 400-card document (45,979 characters, `root = Stack([c0, …, c399])` followed by one `Card` statement per card) one character per `push()` and `flush()`, without layout, and sums the time per quarter of the text. Three runs after a warmup, Apple M4 Pro:
+
+| Version | Q1 ms | Q2 ms | Q3 ms | Q4 ms | Q4 / Q1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before | 1,913-1,973 | 6,302-6,757 | 10,978-13,965 | 15,909-19,039 | 8.1-10.0 |
+| After | 1,124-1,148 | 3,491-3,506 | 5,882-5,923 | 8,242-8,324 | 7.2-7.4 |
+
+Two costs grew with the document on every push. Each `TextContent` asked whether a string it built was truncated, which made the reconciler update every card on every push; a string from the component's own props now needs no visit, since the skip check already compares their verdicts. And the root column walked every card's subtree to find the first and last focusable child, because a card that was never laid out always reports that it needs layout. The reconciler now stamps each node it creates or updates (`FxComponent.RENDERED`), and the column reuses what it found for a card whose stamp is unchanged. The remaining growth is parsing: lang-core rebuilds the whole program on every push, and the adapter's corrections re-read the whole text while an array still names statements that have not arrived (about 60% of the profiled samples).
+
+## Precise updates
+
+[PreciseUpdateTest](../openui-fx-components/src/test/java/dev/openuifx/components/forms/PreciseUpdateTest.java) renders a `Form` of 20 `FormControl(…, Input(…))` fields and counts, for one change, the component updates the reconciler runs and every change to a node property: text, prompt, editable, disabled, visible, managed, style, style classes, accessible text and help, graphic and skin. A control's skin nodes are not counted.
+
+| Change | Component updates | Property changes | Before |
+| --- | --- | --- | --- |
+| The user types one character in field 7 | 4: `Stack`, `Form`, `FormControl`, `Input` | 1: the field's text | 4 updates |
+| A chunk extends field 20's placeholder | 4: the same path to field 20 | 1: its prompt text | 42 updates, 41 changes |
+| A chunk extends a statement after the form | 3: `Stack`, `Form`, `TextContent`; all 40 field components skipped | 1: the text's accessible name | 43 updates, 41 changes |
+
+Before, every input whose call had closed still ran on every streaming frame, because asking whether a field name was still streaming (`isProvisional`) or whether an edit waited (`resolveEdit`) opted the node out of skipping. The node now runs again only when the answer changes, or when an edit is made. Each run also set an input's accessible name to its placeholder for its `FormControl` to set back to the label; the input now keeps the name its `FormControl` gives it.
 
 ## Torture suite coverage
 
@@ -106,7 +129,7 @@ After every flush the runner checks these invariants:
 4. After `finish()`, the tree equals a fresh render of the final program with the same state. So `finish()` converges to what `setText()` of the whole program shows.
 5. No action or URL fires from content that is truncated or unsafe.
 6. The state listener fires only for user edits, never for defaults or hydration, and every user edit that changes `getState()` notifies it.
-7. An input whose type could still become `password` never shows its text unmasked.
+7. An input whose type could still become `password` never shows its text unmasked. A type that has started and may still become `password` (`""`, `"p"`, `"pa"`) masks the field. Before the type argument appears, the field is not masked and takes no typing, so `Input("passenger"` shows no bullets; text it already holds, such as a restored value, stays masked.
 
 When a case fails, the shrinker removes steps and characters while the same kind of failure still happens. It then prints the smallest trace as a JUnit test that replays it. After a fix, that test goes into `StreamingFuzzRegressionTest`, and it must fail when the fix is reverted.
 
@@ -140,6 +163,8 @@ A run from seed 6000000 then ran that code for 10 minutes. It ran 5,467 cases: 6
 A run from seed 7000000 then ran the code with fixes 18 and 19 for 10 minutes. It ran 5,598 cases: 6,561,155 steps, 2,699,429 flushes and 1,157,469 user events. 3,917 programs were generated, 1,333 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. Eleven cases failed, with five distinct failures. The runner prints only the first seed of each, so six of the eleven had no seed listed. Seed 7004153 found bug 20 and seed 7001603 found bug 21. The other three were checks that were wrong, described below. Seed 7000978 shrank to 588 steps with the default budget and to 12 with `-Pfuzz.shrinkBudget=6000`. A second run over the same seeds, after fixes 20 and 21 and the three check corrections, ran 5,401 cases and three failed. Seed 7000864 found bug 22. Two cases failed the final-tree check, and the first, seed 7001956, found bug 23. A third run from seed 7000000 then ran the final code for 10 minutes. It ran 5,736 cases: 6,752,664 steps, 2,785,172 flushes and 1,194,414 user events. 4,011 programs were generated, 1,369 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. No case failed. Its seeds include all 5,598 of the first run, so its eleven failing cases pass now.
 
 Two 5-minute runs then started from seeds 8000000 and 9000000. On the code before the fixes below, the run from 8000000 ran 2,549 cases and one failed. Seed 8001755 found bug 24. With that fix, a second run from 8000000 ran 2,010 cases, and three failed the draft check, from a check that was wrong and is described below: seeds 8001407, 8001755 and 8002009. That run spent time shrinking, so it ran 405 seconds. With the check corrected, a third run from 8000000 ran 2,516 cases: 3,087,548 steps, 1,273,173 flushes and 545,495 user events. No case failed. The run from 9000000 on that code ran 2,677 cases, and three failed, each shrinking to 8 steps or fewer. Seed 9000128 found bug 25. Seeds 9000672 and 9000724 were a check that was wrong, described below. On the final code, the run from 9000000 ran 2,680 cases: 3,247,474 steps, 1,345,630 flushes and 571,456 user events. 1,871 programs were generated, 643 were upstream-diff prefixes, and the rest came from the demos and conformance fixtures. A last run from 8000000 ran the same 2,516 cases as the third. Neither run had a failure, and all six failing seeds of these runs pass.
+
+A 5-minute run from seed 10000000 then ran the code with held tails, in-place unknown notices and the narrower skip rules. It ran 2,920 cases: 3,653,755 steps, 1,507,383 flushes and 650,411 user events. Two cases failed, and both fail the same way on `1557c5f`, before those changes. Seed 10000229 was a check that was wrong: EditableTable's Save Changes button sends `Save Changes`, which ends with the open literal `"s` at the end of the text, and the check took the message for that literal cut short. The check now skips messages the renderer writes itself. With that correction a second run from 10000000 ran 2,915 cases: 3,648,843 steps, 1,505,220 flushes and 649,516 user events, and one failed. Seed 10002779 is open. The user types `a` into a DatePicker inside a `Modal` while `$d2 = "2026-08-17"` streams; at finish the modal replaces its stage, focus leaves the picker, and the picker applies the declared date over the unparsed text.
 
 ### Bugs found and fixed
 
@@ -204,7 +229,7 @@ Replay any seed with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build ran 2,704 tests across `openui-fx` (737), `openui-fx-components` (1,908), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 2,753 tests across `openui-fx` (776), `openui-fx-components` (1,918), `examples` (51), `openui-fx-monid` (7) and `examples-hello` (1), with no failures. One live Monid test was skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

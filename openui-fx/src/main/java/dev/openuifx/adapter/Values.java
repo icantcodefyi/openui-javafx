@@ -155,6 +155,22 @@ final class Values {
         public List<String> names() { return List.of("text"); }
     }
 
+    /** Props of a notice for an unknown component, which has none. */
+    record NoticeProps(String name) implements Props {
+        public boolean has(String name) { return false; }
+        public String string(String name) { return null; }
+        public Double number(String name) { return null; }
+        public Boolean bool(String name) { return null; }
+        public Object raw(String name) { return null; }
+        public List<Object> list(String name) { return List.of(); }
+        public Map<String, Object> map(String name) { return Map.of(); }
+        public UINode child(String name) { return null; }
+        public List<UINode> children(String name) { return List.of(); }
+        public ActionRef action(String name) { return null; }
+        public Binding binding(String name) { return null; }
+        public List<String> names() { return List.of(); }
+    }
+
     /** Convert slots lazily. Repeated references can form large shared subtrees. */
     static final class Properties implements Props {
         private final OpenUIElement element;
@@ -187,6 +203,7 @@ final class Values {
             Safety next = other.safety;
             boolean judged = !safety.clean() || !next.clean();
             return isOpenInput() == other.isOpenInput()
+                    && safety.notices(element).equals(next.notices(other.element))
                     && (!judged || safety.missingAction(element) == next.missingAction(other.element))
                     && same(element.getProps(), other.element.getProps(), next, judged);
         }
@@ -195,6 +212,7 @@ final class Values {
             if (--comparisons < 0) return false;
             if (a instanceof OpenUIElement x) {
                 return b instanceof OpenUIElement y && (x == safety.openInput) == (y == next.openInput)
+                        && safety.notices(x).equals(next.notices(y))
                         && x.getTypeName().equals(y.getTypeName())
                         && Objects.equals(identity(x), identity(y))
                         && (!judged || safety.missingAction(x) == next.missingAction(y))
@@ -223,12 +241,26 @@ final class Values {
         /** Whether an action reachable from these props cannot run in their frame. */
         boolean reachesUnsafe() { return safety.reachesUnsafe(element); }
 
+        /** Whether {@code value} is the very string one of these props holds. */
+        boolean holds(String value) {
+            var props = element.getProps();
+            for (String key : props.getKeys())
+                if (props.get(key) instanceof OpenUIValue.Str s && s.getValue() == value) return true;
+            return false;
+        }
+
         public boolean isOpenInput() { return safety.openInput != null && element == safety.openInput; }
         public boolean has(String name) { return element.getProps().get(name) != null; }
         public Object raw(String name) {
             // Most component reads are absent optional slots or immutable strings.
             // Neither needs a path, a conversion graph or a cache entry.
             var value = element.getProps().get(name);
+            var notices = safety.notices(element);
+            if (!notices.isEmpty() && (value == null || value instanceof OpenUIArray || value.isNull())
+                    && notices.stream().anyMatch(notice -> notice.slot().equals(name))) {
+                if (cache == null) cache = new HashMap<>(4);
+                return cache.computeIfAbsent(name, slot -> withNotices(value, slot, notices));
+            }
             if (value == null || value.isNull()) return null;
             if (value instanceof OpenUIValue.Str s) return s.getValue();
             if (cache == null) cache = new HashMap<>(4);
@@ -238,6 +270,21 @@ final class Values {
             if (converted != null) cache.put(name, converted);
             return converted;
         }
+        /** The slot's items with a notice node in the place of each unknown call it held. */
+        private Object withNotices(OpenUIValue value, String slot, List<UnknownSlots.Notice> notices) {
+            List<?> items = value instanceof OpenUIArray
+                    && new Converter(library, safety).convert(value, path + "." + slot) instanceof List<?> list ? list : List.of();
+            var out = new ArrayList<Object>(items.size() + 1);
+            int at = 0;
+            for (var notice : notices) {
+                if (!notice.slot().equals(slot)) continue;
+                while (at < notice.index() && at < items.size()) out.add(items.get(at++));
+                out.add(new UINode(notice.name(), path + "." + slot + "[unknown]#" + notice.id(), new NoticeProps(notice.name())));
+            }
+            while (at < items.size()) out.add(items.get(at++));
+            return Collections.unmodifiableList(out);
+        }
+
         public String string(String name) { return raw(name) instanceof String s ? s : null; }
         public Double number(String name) { return raw(name) instanceof Double n ? n : null; }
         public Boolean bool(String name) { return raw(name) instanceof Boolean b ? b : null; }
@@ -291,8 +338,8 @@ final class Values {
         public ActionRef action(String name) { return raw(name) instanceof ActionRef a ? a : null; }
         public Binding binding(String name) { return raw(name) instanceof Binding b ? b : null; }
         public List<String> names() {
-            return library == null ? element.getProps().getKeys()
-                    : library.componentParams(element.getTypeName()).stream().map(ParamDef::getName).toList();
+            var params = library == null ? null : library.componentParams(element.getTypeName());
+            return params == null ? element.getProps().getKeys() : params.stream().map(ParamDef::getName).toList();
         }
         ReactiveAssign assignment(Binding binding) {
             for (String name : element.getProps().getKeys()) {

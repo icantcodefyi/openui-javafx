@@ -44,7 +44,7 @@ class UpstreamDiffTest {
                     assertEquals(kind, schedule.get("kind"));
                     var ends = (List<?>) schedule.get("ends");
                     assertEquals(kind.equals("prefix"), ends == null);
-                    var stream = new Program(test.library());
+                    var stream = new Program(test.library(), false);
                     int previous = 0;
                     int frames = ends == null ? source.length() : ends.size();
                     counts.merge(kind, frames, Integer::sum);

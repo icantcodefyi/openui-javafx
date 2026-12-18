@@ -61,7 +61,7 @@ For a stream, replace `setText(program)` with `view.push(chunk)` for each chunk.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,700 tests passed" src="docs/svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,781 tests passed" src="docs/svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -194,7 +194,7 @@ Run `./gradlew :examples:hero` with FFmpeg on your path to regenerate the flight
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**2,700 tests passed locally** across `openui-fx` (734), `openui-fx-components` (1,908), `openui-fx-monid` (6), `examples` (51) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**2,781 tests passed locally** across `openui-fx` (805), `openui-fx-components` (1,918), `openui-fx-monid` (6), `examples` (51) and `examples-hello` (1). One live Monid test was skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -227,6 +227,8 @@ The [earlier pipeline benchmark](docs/benchmarks.md#focused-fleet-comparison) al
 </picture>
 
 At 5,000 statements, a separate single-JVM run measured **8.378 ms** through layout with 1,024-character chunks.
+
+Updates stay local. In a 20-field form, a keystroke runs **4 component updates**, the path from the root to the field, and changes **1 property**, the field's text. A streamed chunk after the form skips all 40 field components. See [precise updates](docs/streaming-report.md#precise-updates).
 
 ### Reproduce the measurements
 

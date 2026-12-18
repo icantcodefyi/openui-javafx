@@ -2,8 +2,11 @@ package dev.openuifx.adapter;
 
 import com.openui.lang.*;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,6 +24,8 @@ final class Safety {
     private final Set<OpenUIActionPlanValue> unsafe = identitySet();
     private final Set<OpenUIElement> missing = identitySet();
     OpenUIElement openInput;
+    // Notices for unknown calls, by the element whose slot held them (UnknownSlots).
+    private Map<OpenUIElement, List<UnknownSlots.Notice>> notices = Map.of();
 
     private static <T> Set<T> identitySet() { return Collections.newSetFromMap(new IdentityHashMap<>()); }
 
@@ -29,6 +34,16 @@ final class Safety {
     boolean missingAction(OpenUIElement element) { return !missing.isEmpty() && missing.contains(element); }
     /** Whether no value of this frame is unfinished, so comparisons can skip the lookups. */
     boolean clean() { return truncated.isEmpty() && unsafe.isEmpty() && missing.isEmpty(); }
+
+    void addNotices(OpenUIElement element, List<UnknownSlots.Notice> placed) {
+        if (notices.isEmpty()) notices = new IdentityHashMap<>();
+        notices.computeIfAbsent(element, key -> new ArrayList<>()).addAll(placed);
+    }
+
+    /** The notices placed in the slots of {@code element}, in slot order. */
+    List<UnknownSlots.Notice> notices(OpenUIElement element) {
+        return notices.isEmpty() ? List.of() : notices.getOrDefault(element, List.of());
+    }
 
     void markTruncated(String value) { truncated.add(value); }
     void markUnsafe(OpenUIActionPlanValue plan) { unsafe.add(plan); }

@@ -122,9 +122,10 @@ public final class SelectComponents {
 
             String err = ComponentSupport.fieldError(state.fieldName, ctx);
             ComponentSupport.setStyleFlag(cb, "openui-input-error", err != null && !err.isBlank());
-            AccessibilitySupport.setAccessibleText(cb,
-                    AccessibilitySupport.firstNonBlank(placeholder, AccessibilitySupport.humanizeName(state.fieldName), "Select"));
-            AccessibilitySupport.setAccessibleHelp(cb, AccessibilitySupport.combineHelp(null, err));
+            String formLabel = AccessibilitySupport.formLabel(cb);
+            AccessibilitySupport.setAccessibleText(cb, AccessibilitySupport.firstNonBlank(formLabel, placeholder,
+                    AccessibilitySupport.humanizeName(state.fieldName), "Select"));
+            if (formLabel == null) AccessibilitySupport.setAccessibleHelp(cb, AccessibilitySupport.combineHelp(null, err));
             ComponentSupport.applyStreamingState(cb, ctx);
             return true;
         }

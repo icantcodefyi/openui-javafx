@@ -27,6 +27,22 @@ final class Fixtures {
         }
     }
 
+    /**
+     * How much of {@code source} a view streaming it one character at a time shows after each
+     * character: the prefix Program parses, without a tail TailScanner holds back.
+     */
+    static int[] shownEnds(String source, Library library) {
+        var scanner = new TailScanner();
+        var text = new StringBuilder();
+        int[] ends = new int[source.length() + 1];
+        for (int i = 1; i <= source.length(); i++) {
+            text.append(source.charAt(i - 1));
+            scanner.append(text);
+            ends[i] = Program.nextShown(ends[i - 1], Program.end(scanner, text, library), i);
+        }
+        return ends;
+    }
+
     static String text(Path dir, String file) {
         try { return Files.readString(dir.resolve(file)); }
         catch (IOException ex) { throw new UncheckedIOException(ex); }

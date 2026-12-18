@@ -137,7 +137,7 @@ public interface RenderContext {
     /**
      * Tells whether the stream ends inside {@code token}, so a field name or {@code $variable}
      * may still grow, as {@code $st} may become {@code $stars}. Check {@link #isStreaming()}
-     * first: calling this opts the node out of skipping.
+     * first. The node is visited again whenever the answer changes.
      *
      * @param token a field name or binding name from this node's arguments
      * @return {@code true} while the token may still change
