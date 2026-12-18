@@ -624,11 +624,22 @@ public final class MonidToolProvider implements ToolProvider {
         payload.put("provider", PROVIDER_SFT);
         payload.put("endpoint", endpoint);
         payload.put("input", Map.of("body", inputBody));
-        payload.put("maxCost", maxCost);
+        // Presets are free, but they still go through the session budget and leave a receipt.
+        double cap = Math.min(maxCost, Math.max(0, sessionBudget - committed(cacheKey)));
+        payload.put("maxCost", cap);
+        long started = System.nanoTime();
 
         return send(tool, post("/v1/run", payload)).thenApply(response -> {
             Map<String, Object> envelope = tryParseEnvelope(response.body());
-            validateEnvelope(tool, response.statusCode(), envelope, maxCost);
+            double billed = MonidGeneric.billedUsd(envelope);
+            settle(cacheKey, billed);
+            String runId = MonidGeneric.text(envelope.get("runId"));
+            if (!runId.isEmpty()) {
+                boolean ok = response.statusCode() < 400 && MonidGeneric.text(envelope.get("status")).equalsIgnoreCase("COMPLETED");
+                emit(new MonidReceipt(PROVIDER_SFT, endpoint, ok ? "COMPLETED" : "FAILED", billed, 0.0,
+                        (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant()));
+            }
+            validateEnvelope(tool, response.statusCode(), envelope, cap);
             Map<String, Object> normalized = MonidNormalizer.normalize(tool, envelope.get("output"), inputBody);
             putCache(cacheKey, normalized);
             return normalized;

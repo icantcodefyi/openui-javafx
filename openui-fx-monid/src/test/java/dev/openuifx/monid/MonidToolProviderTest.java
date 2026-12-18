@@ -169,6 +169,22 @@ class MonidToolProviderTest {
             """;
 
     @Test
+    void presetsLeaveAReceiptAndStayWithinTheSessionBudget() {
+        String reply = REDDIT_TOP_RESPONSE.replaceFirst("\\{", "{ \"runId\": \"RUNP\",");
+        var fake = new FakeHttpClient((req, body) -> FakeHttpResponse.of(req, 200, reply));
+        var provider = MonidToolProvider.builder("k").maxCost(0.002).sessionBudget(0.001)
+                .receiptExecutor(Runnable::run).httpClient(fake).build();
+        provider.call("reddit_top", Map.of("subreddit", "java")).join();
+
+        assertEquals(0.001, ((Number) MonidJson.parseObject(fake.bodies.get(0)).get("maxCost")).doubleValue(), 1e-12);
+        assertEquals(1, provider.receipts().size());
+        MonidReceipt receipt = provider.receipts().get(0);
+        assertEquals("RUNP", receipt.runId());
+        assertEquals("/free/reddit/subreddit-posts", receipt.endpoint());
+        assertEquals("COMPLETED", receipt.status());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void sendsExpectedRequestShapeAuthHeaderAndNormalizesRedditTop() {
         var fake = new FakeHttpClient((req, body) -> FakeHttpResponse.of(req, 200, REDDIT_TOP_RESPONSE));
