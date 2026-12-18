@@ -35,6 +35,13 @@ public final class LangInternals {
         return library.getActionSchemas$com_openui_openui_lang();
     }
 
+    /**
+     * The program text the parser reads: fenced blocks extracted with {@code openui-js} scripts
+     * skipped, comments stripped and the result trimmed (§1.2). {@code ParserPreprocess} is a
+     * module-internal object, like the lexer the adapter tokenizes with.
+     */
+    static String preprocess(String text) { return ParserPreprocess.INSTANCE.preprocess(text); }
+
     /** The lowered program a parse result evaluates. */
     static com.openui.lang.Program program(ParseResult result) {
         return result.getProgram$com_openui_openui_lang();

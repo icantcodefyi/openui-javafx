@@ -220,6 +220,47 @@ class ActionSafetyTest {
         });
     }
 
+    // §1.5: trailing commas are ignored, and lang-core 1.3.0 builds the same steps with them.
+    @Test void trailingCommasBeforeAClosingBracketAreComplete() throws Exception {
+        fx(() -> {
+            record Case(String source, List<String> messages, Object x) {}
+            var cases = List.of(
+                    new Case("root = Button(\"Save\", Action([@Set($x, 1), @ToAssistant(\"Hi\"),]))\n$x = 0", List.of("Hi"), 1L),
+                    new Case("root = Button(\"Save\", Action([@ToAssistant(\"Hi\",)]))", List.of("Hi"), null),
+                    new Case("root = Button(\"Save\", Action([@ToAssistant(\"Hi\", {a: 1,})]))", List.of("Hi"), null),
+                    new Case("root = Button(\"Save\", @ToAssistant(\"Hi\",))", List.of("Hi"), null),
+                    new Case("root = Button(\"Save\", @OpenUrl(\"" + URL + "\",))", List.of(), null));
+            for (var c : cases) {
+                var view = view(null);
+                var recorder = record(view);
+                view.setText(c.source);
+                view.flush();
+                click(view, ".button");
+                view.flush();
+                assertFalse(skipped(view), () -> c.source + " " + view.getErrors());
+                assertEquals(c.messages, recorder.messages, c.source);
+                assertEquals(c.messages.isEmpty() ? List.of(URL) : List.of(), recorder.urls, c.source);
+                if (c.x != null) assertEquals(((Number) c.x).doubleValue(),
+                        ((Number) view.getState().get("$x")).doubleValue(), c.source);
+            }
+        });
+    }
+
+    @Test void danglingOperatorsBeforeAClosingBracketStayBlocked() throws Exception {
+        fx(() -> {
+            for (String source : List.of(
+                    "root = Button(\"Save\", Action([@ToAssistant(\"Hi\" +)]))",
+                    "root = Button(\"Save\", Action([@ToAssistant(\"Hi\", {a:})]))")) {
+                var view = view(null);
+                var recorder = record(view);
+                view.setText(source);
+                view.flush();
+                click(view, ".button");
+                assertBlocked(view, recorder, source);
+            }
+        });
+    }
+
     @Test void urlPolicyChangeRefreshesRenderedLinks() throws Exception {
         fx(() -> {
             var view = new OpenUIView(dev.openuifx.ChatLibrary.load(),

@@ -5,7 +5,7 @@ import com.openui.lang.*;
 import java.util.*;
 
 /**
- * The statements of one program text, as the parser's own lexer splits them: what each
+ * The statements of one program text, as the parser prepares and splits them: what each
  * statement says, ignoring layout and comments, and which other statements it names.
  * The parse result exposes neither, and both outlive a reparse, unlike its syntax trees.
  */
@@ -20,7 +20,8 @@ final class Definitions {
     static Definitions of(String text) {
         try {
             var parsed = new HashMap<String, Statement>();
-            for (RawStmt raw : Statements.INSTANCE.split(Lexer.INSTANCE.tokenize(text))) {
+            var tokens = Lexer.INSTANCE.tokenize(LangInternals.preprocess(text));
+            for (RawStmt raw : Statements.INSTANCE.split(tokens)) {
                 if (raw.id == null) continue;
                 // A later statement with the same name replaces the earlier one, as in the parser.
                 parsed.put(raw.id, statement(raw.tokens));
