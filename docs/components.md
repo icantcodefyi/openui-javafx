@@ -155,7 +155,7 @@ Text callout with variant, title, and description
 
 ```openui
 root = Stack([TextCallout("info",
-  "Time zone", "Readings use **UTC**."
+  "Time zone", "Readings use UTC."
 )])
 ```
 

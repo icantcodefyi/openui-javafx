@@ -72,7 +72,7 @@ root = Stack([Callout("warning",
 
 # TextCallout
 root = Stack([TextCallout("info",
-  "Time zone", "Readings use **UTC**."
+  "Time zone", "Readings use UTC."
 )])
 
 # Image

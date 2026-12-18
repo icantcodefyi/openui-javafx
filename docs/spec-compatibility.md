@@ -20,7 +20,7 @@ OPENUI/FX targets OpenUI Lang 1.1, the [language spec](https://github.com/thesys
 | §7 Editing | All edit fixtures. | A patch that deletes a `$variable` the program still reads keeps its value. The reference resets an untouched one to null. |
 | §8 Errors | All error fixtures. An unknown component is dropped and reported (§8.4). | Diagnostics are published when the stream ends. A host can opt in to a notice where an unknown component was written (§10). An invalid component in an array in a computed expression is left out with its error (§8.4). The reference keeps it with no error. |
 | §9 Serialization | Fixture round trip and 4,000 random trees. | Computed values are written as their results. |
-| Components | All 82 standard and 84 chat components, with every prop. | Five small differences, such as TeX shown as source and Markdown markers held back while streaming. |
+| Components | All 82 standard and 84 chat components, with every prop. | Three small differences, such as TeX shown as source and Markdown markers held back while streaming. |
 | Cloud prompt | `LibrarySpec.cloudPrompt` matches lang-core. | A spec's own `promptOptions` already move to `systemPromptOptions`, as in lang-core 1.3.1. |
 | Stored messages | `OpenUIMessage` reads and writes the markers of prompt.md §7 as lang-core does. | A string context that would read back as JSON, such as `"123"`, is written as a JSON string. A mid-line `]` or `]]` at the end of a stream shows, as in lang-core. |
 
@@ -185,8 +185,6 @@ The bundled [standard catalog, chat catalog and prompts](../openui-fx/README.md#
 
 | Area | React reference | OPENUI/FX |
 | --- | --- | --- |
-| `TextCallout` description | Shows the text as written, with no Markdown. | Parses CommonMark, as `MarkDownRenderer` does, so `**bold**` and links render. |
 | `TextContent` math | `$$…$$` renders with KaTeX through `remark-math` and `rehype-katex`. | Shows the source text. Typesetting TeX in JavaFX needs a math layout engine such as JLaTeXMath, which the library does not bundle. |
 | Markdown while streaming | Shows an unclosed `**bold`, `` `code ``, `~~` or `[link` as raw text until it closes. | While the reply streams, the last block of a Markdown string shows the content of an unclosed marker as if it were closed, and a link label as a link once its URL starts. An unclosed `[`, a marker with nothing after it yet and a run of marker characters at the very end are hidden. A marker inside a word, or more than 256 characters back, streams as written. The finished reply renders as CommonMark does. See [MarkdownStreamingTest](../openui-fx-components/src/test/java/dev/openuifx/components/MarkdownStreamingTest.java). |
 | Long chart tooltips | With more than 10 series the tooltip lists 5 and ends with `Click to view all N`. | Lists 5 and ends with `N more`, because the tooltip has nothing to open. |
-| Value axis spacing | d3 spaces ticks by 1, 2 or 5 times a power of ten. | JavaFX also spaces them by 2.5 or 0.25. Those labels keep the decimals the spacing needs, so `7.5` is not rounded to `8`. |
