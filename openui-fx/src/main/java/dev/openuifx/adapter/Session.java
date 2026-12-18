@@ -477,7 +477,7 @@ public final class Session {
             return;
         }
         var params = new LinkedHashMap<String, Object>(action.params());
-        if (item != null) item.forEach((key, value) -> { if (value != null) params.put(key, value); });
+        params.putAll(present(item));
         if (action.type().equals("open_url")) {
             if (params.get("url") instanceof String url) open(url, fields, safety);
             return;
@@ -594,13 +594,18 @@ public final class Session {
 
     /** Upstream withItemContext: the item, without empty fields, follows any existing context. */
     private static Object withItem(Object context, Map<String, Object> item) {
-        if (item == null) return context;
-        var present = new LinkedHashMap<String, Object>();
-        item.forEach((key, value) -> { if (value != null) present.put(key, value); });
+        var present = present(item);
         if (present.isEmpty()) return context;
         String suffix = "Selected item: " + json(present);
         if (context == null) return suffix;
         return (context instanceof String text ? text : json(context)) + "\n" + suffix;
+    }
+
+    /** The fields of a card block's item that have a value, in order; none for no item. */
+    private static Map<String, Object> present(Map<String, Object> item) {
+        var present = new LinkedHashMap<String, Object>();
+        if (item != null) item.forEach((key, value) -> { if (value != null) present.put(key, value); });
+        return present;
     }
 
     /** JSON.stringify for the plain values an item context holds. */
