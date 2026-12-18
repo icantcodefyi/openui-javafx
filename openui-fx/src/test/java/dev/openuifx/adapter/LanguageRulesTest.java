@@ -92,6 +92,62 @@ class LanguageRulesTest {
         assertEquals("1", text(new Canonical(streaming.result()).root));
     }
 
+    @Test void onlyStatementsTheEntryReachesCloseACycleOnIt() {
+        // §2.3: rendering starts at the entry, so only a statement it reaches can close a cycle on it.
+        // An orphan that lists root neither changes the render nor makes root unresolved.
+        var program = new Program(Catalog.forRenderer(StandardLibrary.load()));
+        program.set("root = Card([TextContent(\"steps\")])\nunused = [root, 1]\n");
+        assertEquals(List.of(), program.result().getMeta().getUnresolved());
+        assertEquals(List.of("unused"), program.result().getMeta().getOrphaned());
+        var card = props(new Canonical(program.result()).root);
+        assertEquals("steps", text(((List<?>) Fixtures.dict(card).get("children")).get(0)));
+        // The same orphan through a statement the entry does reach still closes the cycle there.
+        var reached = new Program(Catalog.forRenderer(StandardLibrary.load()));
+        reached.set("root = Stack([TextContent(\"\" + @Count(a))])\na = [root, 1]\n");
+        // lang-core resolves root once more, so a closes the cycle inside it too.
+        assertEquals(List.of("a", "root"), reached.result().getMeta().getUnresolved().stream().sorted().toList());
+        var stack = props(new Canonical(reached.result()).root);
+        assertEquals("1", text(((List<?>) Fixtures.dict(stack).get("children")).get(0)));
+    }
+
+    @Test void fallbackEntryClosesACycleLikeRoot() {
+        // §2.2: with no root statement the first call to the library's root component (Stack) is the
+        // entry, and §2.3 treats a reference to it the same way. TypeScript lang-core 1.3.0 counts 2.
+        for (String source : List.of("page = Stack([TextContent(\"\" + @Count([page, 1]))])",
+                "page = Stack([a])\na = TextContent(\"\" + @Count([page, 1]))")) {
+            var program = new Program(Catalog.forRenderer(StandardLibrary.load()));
+            program.set(source);
+            var stack = props(new Canonical(program.result()).root);
+            assertEquals("1", text(((List<?>) Fixtures.dict(stack).get("children")).get(0)), source);
+            assertTrue(program.result().getMeta().getUnresolved().contains("page"), source);
+            // Streaming gives the same before the end signal.
+            var streaming = new Program(Catalog.forRenderer(StandardLibrary.load()));
+            streaming.push(source + "\n");
+            var streamed = props(new Canonical(streaming.result()).root);
+            assertEquals("1", text(((List<?>) Fixtures.dict(streamed).get("children")).get(0)), source);
+        }
+        // A name that is not the entry is an ordinary reference: page is an orphan here and root renders 2.
+        var other = canonical("root = Stack([TextContent(\"\" + @Count(a))])\na = [page, 1]\npage = Stack([])");
+        assertEquals("2", text(((List<?>) Fixtures.dict(props(other.root)).get("children")).get(0)));
+    }
+
+    // Inherited from lang-core 1.3.0. §3.1 says member access on a component instance gives null, but
+    // TypeScript lang-core 1.3.0 evaluates a call to an element object {type: "element", typeName, props}
+    // and reads its fields, as Kotlin does. A change here after an upgrade means docs/spec-compatibility.md
+    // needs updating.
+    @Test void memberAccessOnAComponentReadsTheElementAsTheReferenceDoes() {
+        assertEquals("foo", text(root("root = TextContent(\"\" + TextContent(\"foo\").props.text)")));
+        assertEquals("element", text(root("root = TextContent(\"\" + TextContent(\"foo\").type)")));
+    }
+
+    // Inherited from lang-core 1.3.0. The evaluator joins a number into a string with its own numToStr, which
+    // prints 2^-24 with 17 digits where JavaScript prints the shortest 16. A number the view prints itself, such
+    // as a number child, takes the JavaScript form (OpenUIValues.text).
+    @Test void stringConcatenationPrintsNumbersWithLangCoreDigits() {
+        assertEquals("5.9604644775390625e-8", text(root("root = TextContent(\"\" + 1 / 16777216)")));
+        assertEquals("5.960464477539063e-8", Values.text(1 / 16777216d));
+    }
+
     @Test void computedArraysKeepComponentsAsTheReferenceDoes() {
         // TypeScript lang-core 1.3.0 and react-lang 1.3.0 give 2 for each of these. §8.4 keeps an unknown
         // component in a computed expression for its error and does not check the props of a library

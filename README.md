@@ -60,7 +60,7 @@ With a real model, send `StandardLibrary.prompt()` as the system message, call `
 
 ## Where we follow the spec over the reference
 
-The TypeScript reference differs from the written spec in a few places, such as unresolved entries in computed arrays, nested loop scope, reserved names and failed dependent queries. OpenUI/FX corrects these in one layer, and the compatibility page lists the reference result next to each one. A few differences it inherits from lang-core 1.3.0 are listed too. See [spec compatibility](docs/spec-compatibility.md#adapter-corrections-matches-written-spec-reference-differs).
+The TypeScript reference differs from the written spec in a few places, such as unresolved entries in computed arrays, library calls without `@`, nested loop scope, reserved names and failed dependent queries. OpenUI/FX corrects these in one layer, and the compatibility page lists the reference result next to each one. A few differences it inherits from lang-core 1.3.0 are listed too. See [spec compatibility](docs/spec-compatibility.md#adapter-corrections-matches-written-spec-reference-differs).
 
 ## Architecture
 

@@ -6,9 +6,11 @@ import dev.openuifx.components.StandardComponents;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 
 import static dev.openuifx.adapter.FxHarness.fx;
@@ -61,6 +63,47 @@ class OpenUIValuesTest {
         assertNull(OpenUIValues.wholeNumber(Double.NaN));
         assertNull(OpenUIValues.wholeNumber("7"));
         assertNull(OpenUIValues.wholeNumber(null));
+        // A long the double cannot hold is not rounded to its neighbour 2^53.
+        assertEquals(9007199254740992L, OpenUIValues.wholeNumber(9007199254740992L));
+        assertEquals(-9007199254740992L, OpenUIValues.wholeNumber(-9007199254740992L));
+        assertNull(OpenUIValues.wholeNumber(9007199254740993L));
+        assertNull(OpenUIValues.wholeNumber(-9007199254740993L));
+        assertNull(OpenUIValues.wholeNumber(Long.MAX_VALUE));
+        assertNull(OpenUIValues.wholeNumber(Long.MIN_VALUE));
+        assertEquals(42L, OpenUIValues.wholeNumber(42));
+        assertEquals(42L, OpenUIValues.wholeNumber(new java.math.BigDecimal("42.000")));
+        assertNull(OpenUIValues.wholeNumber(new java.math.BigDecimal("42.5")));
+        assertNull(OpenUIValues.wholeNumber(new java.math.BigInteger("9007199254740993")));
+        assertEquals(9007199254740992L, OpenUIValues.wholeNumber(new java.math.BigInteger("9007199254740992")));
+    }
+
+    @Test
+    void printsTheShortestDigitsThatReadBack() {
+        // Values from Node's String(d). Where two decimals of the same length read back, JavaScript takes
+        // the closer one; lang-core 1.3.0's numToStr takes the nearest at each length and prints the first
+        // three with 17 digits, as Java 17's Double.toString can.
+        var expected = new LinkedHashMap<Double, String>();
+        expected.put(1 / 16777216d, "5.960464477539063e-8");
+        expected.put(Math.pow(2, -44), "5.684341886080802e-14");
+        expected.put(Math.pow(2, -1023), "1.1125369292536007e-308");
+        expected.put(Math.pow(2, 60), "1152921504606847000");
+        expected.put(5e-324, "5e-324");
+        expected.put(Double.MAX_VALUE, "1.7976931348623157e+308");
+        expected.put(0.1 + 0.2, "0.30000000000000004");
+        expected.put(123e-20, "1.23e-18");
+        expected.put(0.000001, "0.000001");
+        expected.put(1e-7, "1e-7");
+        expected.put(1e21, "1e+21");
+        expected.put(123456789012345680000d, "123456789012345680000");
+        expected.put(-1.5, "-1.5");
+        expected.forEach((value, text) -> assertEquals(text, OpenUIValues.text(value), String.valueOf(value)));
+        var random = new Random(11);
+        for (int i = 0; i < 20_000; i++) {
+            double d = Double.longBitsToDouble(random.nextLong());
+            if (Double.isNaN(d) || Double.isInfinite(d)) continue;
+            String text = OpenUIValues.text(d);
+            assertEquals(d, Double.parseDouble(text), text);
+        }
     }
 
     @Test

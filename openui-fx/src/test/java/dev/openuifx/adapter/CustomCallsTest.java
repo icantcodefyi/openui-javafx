@@ -55,20 +55,36 @@ class CustomCallsTest {
         assertTrue(error.getMessage().contains("Triple"), error.getMessage());
     }
 
-    // §1.5 says Count(x) is a reference, but lang-core 1.3.0 only demotes built-ins: a bare call to
-    // a library function or action keeps its arguments and runs (parser/expressions.ts, and
-    // materialize keeps every name in the call registry). We follow the reference.
-    @Test void bareLibraryCallsRunAsInTheReference() throws Exception {
+    // §1.5: built-ins and custom functions need the @, and only Action works without it. A bare call
+    // to a library function or action is the reference to its name and loses its arguments, as a bare
+    // built-in does. lang-core 1.3.0 runs both (docs/spec-compatibility.md).
+    @Test void bareLibraryCallsLoseTheirArguments() throws Exception {
         fx(() -> {
-            assertEquals(List.of("v42"), click(view("a = [Double(21), 9]\nroot = Button(\"v\" + a[0])")));
+            assertTrue(texts(view("root = Card([TextContent(\"n\" + @Double(5))])")).contains("n10"));
+            var bare = view("root = Card([TextContent(\"n\" + Double(5))])");
+            assertTrue(texts(bare).contains("n"), texts(bare)::toString);
+            assertEquals(List.of("Double"), bare.getUnresolvedReferences());
+            assertEquals(List.of("v42"), click(view("a = [@Double(21), 9]\nroot = Button(\"v\" + a[0])")));
+            assertEquals(List.of("v9"), click(view("a = [Double(21), 9]\nroot = Button(\"v\" + a[0])")));
             var notices = new ArrayList<Map<String, Object>>();
             for (String action : List.of("Notify(\"hi\")", "@Notify(\"hi\")")) {
                 var view = view("root = Button(\"Go\", " + action + ")");
                 view.setActionHandler("Notify", notices::add);
-                assertEquals(List.of(), click(view), action);
-                assertTrue(view.getErrors().isEmpty(), view.getErrors()::toString);
+                click(view);
             }
-            assertEquals(List.of(Map.of("msg", "hi"), Map.of("msg", "hi")), notices);
+            assertEquals(List.of(Map.of("msg", "hi")), notices);
         });
+    }
+
+    private static List<String> texts(OpenUIView view) {
+        var out = new ArrayList<String>();
+        collect(view, out);
+        return out;
+    }
+
+    private static void collect(javafx.scene.Node node, List<String> out) {
+        if (node instanceof javafx.scene.control.Labeled l) out.add(l.getText());
+        if (node instanceof javafx.scene.text.Text t) out.add(t.getText());
+        if (node instanceof javafx.scene.Parent p) for (var child : p.getChildrenUnmodifiable()) collect(child, out);
     }
 }

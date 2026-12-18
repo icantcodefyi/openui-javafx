@@ -55,6 +55,18 @@ class ContentDiagnosticsTest {
             assertEquals(List.of("Reference cycle: root → t → root"), app.view.getErrors().stream()
                     .map(e -> e.getMessage()).filter(m -> m.startsWith("Reference cycle")).toList());
 
+            // An orphan that lists root is not on the way from the entry, so it closes no cycle (§2.3).
+            app.load("root = Card([TextContent(\"steps\")])\nunused = [root, 1]\n");
+            assertEquals(List.of(), app.view.getUnresolvedReferences());
+            assertEquals(List.of(), app.view.getCyclicReferences());
+
+            // With no root statement the fallback entry closes a cycle on itself in the same way (§2.2).
+            app.load("page = Stack([t])\nt = Text(\"\" + @Count([page, 1]))");
+            assertEquals("1", ((javafx.scene.control.Label) app.find("t")).getText());
+            assertEquals(List.of("page", "t"), app.view.getCyclicReferences());
+            assertEquals(List.of("Reference cycle: page → t → page"), app.view.getErrors().stream()
+                    .map(e -> e.getMessage()).filter(m -> m.startsWith("Reference cycle")).toList());
+
             // Object keys, members and named calls are not references.
             app.load("""
                     root = Stack([a])

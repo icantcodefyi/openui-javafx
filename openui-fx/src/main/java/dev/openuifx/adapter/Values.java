@@ -134,7 +134,7 @@ final class Values {
     /** How the TypeScript renderer prints a primitive child: Number::toString and String(boolean). */
     static String text(Object value) {
         if (value instanceof String s) return s;
-        if (value instanceof Double d) return JsCoercion.INSTANCE.numToStr(d);
+        if (value instanceof Double d) return dev.openuifx.OpenUIValues.text(d);
         if (value instanceof Boolean b) return b.toString();
         return null;
     }
