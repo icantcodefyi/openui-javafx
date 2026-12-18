@@ -82,14 +82,75 @@ public final class ChartFormat {
         return precision <= 100 ? fixed(value, precision) : plain(value);
     }
 
+    /** About how many intervals an axis is split into, as react-ui's charts ask d3 for 5 ticks. */
+    static final int TICK_COUNT = 5;
+
     /**
-     * A number axis whose labels follow react-ui: abbreviated from 1000 up, and below that with
-     * the decimals of the tick spacing.
+     * The tick spacing d3's {@code tickIncrement} picks for about {@code count} intervals over
+     * {@code [start, stop]}: 1, 2 or 5 times a power of ten.
      *
-     * <p>JavaFX measures the labels to size the axis before it settles the tick spacing, so the
-     * labels are measured with the spacing of the previous layout. When the settled spacing needs
-     * a different number of decimals, the chart is laid out again to fit the wider or narrower
-     * labels.
+     * @param start the low end
+     * @param stop  the high end
+     * @param count the number of intervals wanted
+     * @return the spacing, or NaN for an empty or non-finite span
+     */
+    public static double niceStep(double start, double stop, int count) {
+        double span = Math.abs(stop - start);
+        if (!Double.isFinite(span) || span == 0 || count <= 0) return Double.NaN;
+        double rough = span / count;
+        double power = Math.pow(10, Math.floor(Math.log10(rough)));
+        double error = rough / power;
+        double factor = error >= Math.sqrt(50) ? 10 : error >= Math.sqrt(10) ? 5 : error >= Math.sqrt(2) ? 2 : 1;
+        return factor * power;
+    }
+
+    /**
+     * Widens {@code [min, max]} to whole multiples of a {@link #niceStep}, as d3's {@code nice} does.
+     *
+     * @param min   the lowest value
+     * @param max   the highest value
+     * @param count the number of intervals wanted
+     * @return the low end, the high end and the spacing
+     */
+    public static double[] niceRange(double min, double max, int count) {
+        if (max < min) {
+            double t = min;
+            min = max;
+            max = t;
+        }
+        if (min == max) {
+            double pad = min == 0 ? 1 : Math.abs(min) / 2;
+            if (min >= 0 && min - pad < 0) min = 0;
+            else min -= pad;
+            max += pad;
+        }
+        double step = niceStep(min, max, count);
+        // As d3: the wider range can call for a coarser step, so settle it again.
+        for (int i = 0; i < 10; i++) {
+            double lower = Math.floor(min / step) * step;
+            double upper = Math.ceil(max / step) * step;
+            double next = niceStep(lower, upper, count);
+            if (next == step) return new double[]{clean(lower, step), clean(upper, step), step};
+            step = next;
+        }
+        return new double[]{clean(Math.floor(min / step) * step, step), clean(Math.ceil(max / step) * step, step), step};
+    }
+
+    /** Rounds away the binary error in a multiple of {@code step}, so 3 * 0.1 is 0.3. */
+    private static double clean(double value, double step) {
+        int decimals = Math.max(0, -(int) Math.floor(Math.log10(step)));
+        return BigDecimal.valueOf(value).setScale(decimals + 1, RoundingMode.HALF_EVEN).doubleValue() + 0.0;
+    }
+
+    /**
+     * A number axis that spaces and labels its ticks as react-ui does: ticks at 1, 2 or 5 times a
+     * power of ten over a range widened to whole ticks, and labels abbreviated from 1000 up, and
+     * below that with the decimals of the tick spacing.
+     *
+     * <p>Call {@link #fitAxis} with the data's extent whenever the data changes. Until then the
+     * axis ranges itself as JavaFX does. A fitted range depends only on the data, not on the axis
+     * length, so the labels JavaFX measures to size the axis are the labels it then shows, and an
+     * axis title never runs into them.
      *
      * @return the axis
      */
@@ -116,6 +177,31 @@ public final class ChartFormat {
             if (axis.getSide() != null && axis.getSide().isHorizontal()) axis.setTickLabelFormatter(new AxisLabels(axis));
         });
         return axis;
+    }
+
+    /**
+     * Ranges {@code axis} over d3's nice range for values from {@code min} to {@code max}, with
+     * zero in it when the axis forces zero. Without finite values the axis ranges itself again.
+     *
+     * @param axis an axis from {@link #numberAxis}
+     * @param min  the lowest value shown
+     * @param max  the highest value shown
+     */
+    public static void fitAxis(NumberAxis axis, double min, double max) {
+        if (!Double.isFinite(min) || !Double.isFinite(max)) {
+            axis.setAutoRanging(true);
+            return;
+        }
+        if (axis.isForceZeroInRange()) {
+            min = Math.min(min, 0);
+            max = Math.max(max, 0);
+        }
+        double[] range = niceRange(min, max, TICK_COUNT);
+        axis.setAutoRanging(false);
+        // The bounds first: the tick spacing listener reads them to work out label decimals.
+        if (axis.getLowerBound() != range[0]) axis.setLowerBound(range[0]);
+        if (axis.getUpperBound() != range[1]) axis.setUpperBound(range[1]);
+        if (axis.getTickUnit() != range[2]) axis.setTickUnit(range[2]);
     }
 
     private static final class AxisLabels extends StringConverter<Number> {

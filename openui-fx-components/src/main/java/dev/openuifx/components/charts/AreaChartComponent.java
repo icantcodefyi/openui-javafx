@@ -58,6 +58,7 @@ public final class AreaChartComponent implements FxComponent {
         ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
         if (!isEmpty) {
             populateCategoryNumberChart(chart, data, variant.name(), xl, yl, plotHeight, ctx);
+            CartesianCharts.fitValueAxis(chart, data);
         }
         hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, chart::setHoveredCategory);
         String desc = ChartDataSupport.describe2D(

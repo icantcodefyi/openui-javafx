@@ -109,6 +109,7 @@ public final class HorizontalBarChartComponent implements FxComponent {
                     fxSeriesList.add(fxSeries);
                 }
                 chart.setData(fxSeriesList);
+                CartesianCharts.fitValueAxis(chart, data);
                 chart.setLegendVisible(fxSeriesList.size() != 1 || !fxSeriesList.get(0).getName().equalsIgnoreCase(xl));
                 chart.setPrefHeight(Math.max(220, categories.size() * 38 + 76));
                 ChartDataSupport.applySeriesColorsToChart(chart, ctx);

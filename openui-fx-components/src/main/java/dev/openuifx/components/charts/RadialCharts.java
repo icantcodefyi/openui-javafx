@@ -96,6 +96,7 @@ public final class RadialCharts {
                         ChartComponents.CanvasTheme.capture(ctx), Locale.getDefault(Locale.Category.FORMAT));
                 if (!inputs.equals(canvas.getProperties().get(ChartComponents.RadarInputs.class))) {
                     canvas.getProperties().put(ChartComponents.RadarInputs.class, inputs);
+                    canvas.setHeight(radarHeight(canvas.getWidth(), data.labels().size()));
                     drawRadar(canvas, data, ctx);
                     List<String> names = data.series().stream().map(ChartDataSupport.SeriesData::category).toList();
                     ChartDataSupport.updateLegend(legend, names, ctx, true);
@@ -130,8 +131,8 @@ public final class RadialCharts {
             }
 
             double cx = radarCenterX(w);
-            double cy = radarCenterY(h);
-            double radius = radarRadius(w, h);
+            double cy = radarCenterY(w, n);
+            double radius = radarRadius(w);
             Color gridColor = ComponentSupport.themeBorder(ctx);
             Color textColor = ComponentSupport.themeMuted(ctx);
             Color surfaceColor = ComponentSupport.themeSurface(ctx);
@@ -237,18 +238,52 @@ public final class RadialCharts {
         }
     }
 
+    /** Space kept above and below the web and its labels. */
+    private static final double RADAR_PAD = 6;
+    /** How far an axis label sits beyond the end of its axis. */
+    private static final double RADAR_LABEL_GAP = 14;
+
     static double radarCenterX(double w) { return w / 2.0; }
-    static double radarCenterY(double h) { return h / 2.0 + 4.0; }
-    static double radarRadius(double w, double h) { return Math.min(w * 0.27, h * 0.34); }
+    static double radarRadius(double w) { return Math.min(w * 0.27, 88.4); }
+
+    /** How far the top axis label reaches above the centre. */
+    private static double radarTop(double radius) { return radius + RADAR_LABEL_GAP + 12; }
+
+    /**
+     * How far the web and its labels reach below the centre. With an odd number of axes no axis
+     * points straight down, so the web ends higher than its top.
+     */
+    private static double radarBottom(double radius, int n) {
+        double lowest = 0;
+        double lowestCos = 1;
+        for (int i = 0; i < n; i++) {
+            double angle = -Math.PI / 2 + (2 * Math.PI * i / n);
+            if (Math.sin(angle) > lowest + 1e-9) {
+                lowest = Math.sin(angle);
+                lowestCos = Math.cos(angle);
+            }
+        }
+        // drawRadar puts a label under its axis 10 px lower when it is centred, 3.5 px when beside it.
+        double label = lowest * (radius + RADAR_LABEL_GAP) + (Math.abs(lowestCos) <= 0.22 ? 13 : 7);
+        return Math.max(lowest * radius + 4, label);
+    }
+
+    /** The canvas height that fits the web of {@code n} axes and its labels, with no band left over. */
+    static double radarHeight(double w, int n) {
+        double radius = radarRadius(w);
+        return Math.ceil(2 * RADAR_PAD + radarTop(radius) + radarBottom(radius, n));
+    }
+
+    static double radarCenterY(double w, int n) { return RADAR_PAD + radarTop(radarRadius(w)); }
 
     /** The axis nearest the pointer's angle, within the web and its labels, or -1. */
     static int radarAxisAt(Canvas canvas, int n, double sceneX, double sceneY) {
         if (n < 3) return -1;
         Point2D p = canvas.sceneToLocal(sceneX, sceneY);
         if (p == null) return -1;
-        double w = canvas.getWidth(), h = canvas.getHeight();
-        double dx = p.getX() - radarCenterX(w), dy = p.getY() - radarCenterY(h);
-        if (Math.hypot(dx, dy) > radarRadius(w, h) + 14) return -1;
+        double w = canvas.getWidth();
+        double dx = p.getX() - radarCenterX(w), dy = p.getY() - radarCenterY(w, n);
+        if (Math.hypot(dx, dy) > radarRadius(w) + RADAR_LABEL_GAP) return -1;
         double angle = Math.atan2(dy, dx);
         int nearest = -1;
         double best = Double.POSITIVE_INFINITY;

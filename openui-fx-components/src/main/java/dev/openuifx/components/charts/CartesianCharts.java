@@ -224,6 +224,50 @@ public final class CartesianCharts {
         return new java.util.HashSet<>(values).size() == values.size();
     }
 
+    /**
+     * Ranges the value axis of {@code chart} over d3's nice range for {@code data}: each value, and
+     * for series that share a bar, each category's total of negative values and of positive values.
+     * Call it after the data or the stack groups change.
+     */
+    static void fitValueAxis(XYChart<?, ?> chart, ChartDataSupport.Chart2D data) {
+        int seriesCount = data.series().size();
+        List<List<Integer>> slots;
+        if (chart instanceof StackedBarChart<?, ?>) {
+            slots = List.of(java.util.stream.IntStream.range(0, seriesCount).boxed().toList());
+        } else if (chart instanceof GroupedBarChart grouped && grouped.getData().size() == seriesCount) {
+            slots = grouped.slots();
+        } else {
+            slots = java.util.stream.IntStream.range(0, seriesCount).mapToObj(List::of).toList();
+        }
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+        int categories = data.labels().size();
+        for (List<Integer> slot : slots) {
+            for (int i = 0; i < categories; i++) {
+                double below = 0, above = 0;
+                boolean any = false;
+                for (int s : slot) {
+                    List<Double> values = data.series().get(s).values();
+                    Double v = i < values.size() ? values.get(i) : null;
+                    if (v == null || !Double.isFinite(v)) continue;
+                    any = true;
+                    if (slot.size() == 1) {
+                        below = above = v;
+                    } else if (v < 0) {
+                        below += v;
+                    } else {
+                        above += v;
+                    }
+                }
+                if (!any) continue;
+                min = Math.min(min, below);
+                max = Math.max(max, above);
+            }
+        }
+        NumberAxis axis = (NumberAxis) (chart.getYAxis() instanceof NumberAxis ? chart.getYAxis() : chart.getXAxis());
+        ChartFormat.fitAxis(axis, min, max);
+    }
+
     static void populateCategoryNumberChart(
             XYChart<String, Number> chart,
             ChartDataSupport.Chart2D data,

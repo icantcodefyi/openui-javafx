@@ -34,6 +34,18 @@ public final class ScatterCharts {
         registry.register("ScatterChart", new ScatterChartComponent());
     }
 
+    /**
+     * react-ui's {@code calculateScatterDomain}: the data's extent padded by a tenth of its span on
+     * each side, not below zero when the data is not. Upstream also clamps negative data at zero,
+     * which would hide those points, so here a negative minimum keeps its padding.
+     */
+    static void fitPadded(NumberAxis axis, double min, double max) {
+        double pad = (max - min) * 0.1;
+        double low = min - pad;
+        if (min >= 0) low = Math.max(0, low);
+        ChartFormat.fitAxis(axis, low, max + pad);
+    }
+
     public static final class ScatterChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
@@ -114,6 +126,18 @@ public final class ScatterCharts {
                         fxSeriesList.add(s);
                     }
                     chart.setData(fxSeriesList);
+                    double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
+                    double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+                    for (ChartDataSupport.ScatterSeriesData ds : datasets) {
+                        for (ChartDataSupport.ScatterPoint pt : ds.points()) {
+                            minX = Math.min(minX, pt.x());
+                            maxX = Math.max(maxX, pt.x());
+                            minY = Math.min(minY, pt.y());
+                            maxY = Math.max(maxY, pt.y());
+                        }
+                    }
+                    fitPadded((NumberAxis) chart.getXAxis(), minX, maxX);
+                    fitPadded((NumberAxis) chart.getYAxis(), minY, maxY);
                     // Apply scale to any nodes created synchronously during setData
                     if (hasZ) {
                         for (int si = 0; si < datasets.size() && si < chart.getData().size(); si++) {

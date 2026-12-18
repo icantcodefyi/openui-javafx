@@ -196,23 +196,23 @@ class ChartHoverAndFormatTest {
             Scene scene = new Scene(root, 600, 10);
             scene.getStylesheets().add(StandardComponents.stylesheetUrl());
             view.setText("""
-                    root = BarChart(["Mon", "Tue"], [Series("Rain", [7, 18])], "grouped", "", "Rain (mm)")
+                    root = BarChart(["Mon", "Tue"], [Series("Rain", [0.7, 1.8])], "grouped", "", "Rain (mm)")
                     """);
             view.flush();
             root.applyCss();
             root.layout();
-            // Taller, the axis settles on a spacing of 2.5, whose labels are wider than "20".
+            // A spacing of 0.5 gives labels like "1.5", wider than the "1" and "2" of whole steps.
             root.resize(600, 400);
             root.layout();
             root.layout();
 
             XYChart<String, Number> chart = chart(view);
             NumberAxis y = (NumberAxis) chart.getYAxis();
-            assertEquals(2.5, y.getTickUnit());
+            assertEquals(0.5, y.getTickUnit());
             double labelsEnd = y.getWidth() - y.getTickLabelGap() - y.getTickLength();
             List<Text> labels = y.getChildrenUnmodifiable().stream()
                     .filter(Text.class::isInstance).map(Text.class::cast).toList();
-            assertTrue(labels.stream().anyMatch(t -> t.getText().equals("17.5")), "labels: " + labels);
+            assertTrue(labels.stream().anyMatch(t -> t.getText().equals("1.5")), "labels: " + labels);
             for (var label : labels) {
                 if (!label.isVisible()) continue;
                 assertEquals(labelsEnd, label.getBoundsInParent().getMaxX(), 0.5, label.getText() + " ends at the tick");
@@ -299,9 +299,9 @@ class ChartHoverAndFormatTest {
                     root = RadarChart(["Speed", "Power", "Range"], [Series("A", [3, 4, null]), Series("B", [5, 2, 1])])
                     """);
             Canvas canvas = canvas(view);
-            double w = canvas.getWidth(), h = canvas.getHeight();
+            double w = canvas.getWidth();
             // Speed is the axis at twelve o'clock.
-            Point2D top = canvas.localToScene(RadialCharts.radarCenterX(w), RadialCharts.radarCenterY(h) - 20);
+            Point2D top = canvas.localToScene(RadialCharts.radarCenterX(w), RadialCharts.radarCenterY(w, 3) - 20);
             var payload = ChartHover.hover(canvas, top.getX(), top.getY());
             assertEquals("Speed", payload.label());
             assertEquals(List.of("3", "5"), payload.items().stream().map(ChartHover.Item::value).toList());

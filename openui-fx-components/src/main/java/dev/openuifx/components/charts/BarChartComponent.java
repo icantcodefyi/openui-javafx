@@ -79,6 +79,8 @@ public final class BarChartComponent implements FxComponent {
         ChartDataSupport.setEmptyState(empty, chart, isEmpty, ctx);
         if (!isEmpty) {
             populateCategoryNumberChart(chart, data, variant, xl, yl, plotHeight, ctx);
+            // After the stack groups too, which can change while the data stays the same.
+            CartesianCharts.fitValueAxis(chart, data);
         }
         hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, null);
         String desc = ChartDataSupport.describe2D(
