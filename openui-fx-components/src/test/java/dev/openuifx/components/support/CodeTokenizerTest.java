@@ -1,4 +1,4 @@
-package dev.openuifx.components.content;
+package dev.openuifx.components.support;
 
 import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;

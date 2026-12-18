@@ -382,6 +382,39 @@ class MarkdownAndLinksTest {
         });
     }
 
+    @Test
+    void fencedCodeRendersAsHighlightedCodeBlock() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            for (String program : List.of(
+                    "root = MarkDownRenderer(\"```js title\\n  const x = 1;\\n```\")",
+                    "root = TextContent(\"```js\\nconst x = 1;\\n```\")")) {
+                OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+                new Scene(view, 480, 300);
+                view.setText(program);
+                view.finish();
+                view.flush();
+                view.applyCss();
+                // react-ui's MarkDownRenderer hands fenced code to its CodeBlock, so the fence looks like one.
+                var body = (javafx.scene.text.TextFlow) view.lookup(".openui-markdown .openui-codeblock-text");
+                assertNotNull(body, program);
+                assertEquals("js", ((Label) view.lookup(".openui-codeblock-lang")).getText());
+                assertNotNull(view.lookup(".openui-codeblock-copy"));
+                assertEquals("const x = 1;", text(body));
+                Text keyword = (Text) body.lookup(".openui-code-keyword");
+                assertEquals("const", keyword.getText());
+                Text plain = (Text) body.lookup(".openui-code-plain");
+                assertEquals(javafx.scene.paint.Color.web("#ECE8DE"), plain.getFill(), program);
+            }
+
+            OpenUIView bare = new OpenUIView(StandardLibrary.load(), registry);
+            new Scene(bare, 480, 300);
+            bare.setText("root = MarkDownRenderer(\"```\\nplain\\n```\")");
+            bare.finish();
+            bare.flush();
+            assertEquals("text", ((Label) bare.lookup(".openui-codeblock-lang")).getText());
+        });
+    }
+
     private static List<String> codes(Node root) {
         return findAll(root, Label.class).stream()
                 .filter(l -> l.getStyleClass().contains("openui-md-inline-code")).map(Label::getText).toList();

@@ -544,7 +544,8 @@ public final class MarkdownBuilder {
                     if (code.length() > 0) code.append('\n');
                     code.append(lines[i]);
                 }
-                yield buildCodeSnippet(trimmed.substring(3).trim(), code.toString());
+                String info = trimmed.substring(3).trim();
+                yield buildCodeSnippet(info.isEmpty() ? "" : info.split("\\s+", 2)[0], code.toString());
             }
             case RULE -> {
                 Separator sep = new Separator();
@@ -785,18 +786,10 @@ public final class MarkdownBuilder {
     }
 
     private static VBox buildCodeSnippet(String lang, String code) {
-        VBox box = new VBox(4);
-        box.getStyleClass().add("openui-codeblock");
-        if (lang != null && !lang.isEmpty()) {
-            Label header = new Label(lang);
-            header.getStyleClass().add("openui-codeblock-lang");
-            box.getChildren().add(header);
-        }
-        Label body = new Label(code);
-        body.getStyleClass().add("openui-codeblock-text");
-        body.setWrapText(true);
-        body.setAccessibleRoleDescription(lang != null && !lang.isEmpty() ? lang + " code block" : "code block");
-        box.getChildren().add(body);
+        // react-ui renders fenced code with its CodeBlock: language "text" when the fence names none,
+        // and the code trimmed.
+        VBox box = CodeBlockView.create();
+        CodeBlockView.update(box, lang == null || lang.isEmpty() ? "text" : lang, code.strip());
         return box;
     }
 
