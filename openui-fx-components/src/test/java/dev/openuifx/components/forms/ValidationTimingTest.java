@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * react-ui 0.20.6 checks an {@code Input} or {@code TextArea} when it loses focus and clears the
@@ -38,7 +39,11 @@ class ValidationTimingTest {
         Scene scene = new Scene(new StackPane(view), 640, 640);
         stage.setScene(scene);
         stage.show();
+        stage.requestFocus();
         try {
+            // Focus changes, and so blur, reach controls only in a window that has focus. A desktop
+            // runner whose window stays in the background (macOS CI) cannot exercise them.
+            assumeTrue(stage.isFocused(), "blur needs a focused window");
             body.accept(scene);
         } finally {
             stage.close();

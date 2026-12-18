@@ -81,7 +81,8 @@ class RenderBoundaryTest {
             assertTrue(view.getUnresolvedReferences().isEmpty(), view.getUnresolvedReferences()::toString);
             return took;
         });
-        assertTrue(elapsed < 1_000_000_000L, "two frames took " + elapsed / 1_000_000 + " ms");
+        // Exponential work would never finish; shared desktop CI runners take up to ~1.4 s for linear work.
+        assertTrue(elapsed < 5_000_000_000L, "two frames took " + elapsed / 1_000_000 + " ms");
     }
 
     @Test
@@ -114,7 +115,7 @@ class RenderBoundaryTest {
             assertTrue(count(view, n -> isText(n, "leaf")) <= Reconciler.NODE_BUDGET);
             return took;
         });
-        assertTrue(elapsed < 1_000_000_000L, "frame and conversions took " + elapsed / 1_000_000 + " ms");
+        assertTrue(elapsed < 5_000_000_000L, "frame and conversions took " + elapsed / 1_000_000 + " ms");
     }
 
     @Test
