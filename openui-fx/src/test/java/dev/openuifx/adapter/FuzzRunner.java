@@ -172,7 +172,12 @@ final class FuzzRunner {
                                 .anyMatch(o -> same(value, o.getValue()) && binds(o.getKey(), path.get(0)))
                         // The user's own field entry leaving the state once a binding takes the field over.
                         || value == null && expects.values().stream().anyMatch(e -> e.path.size() >= path.size()
-                                && e.path.subList(0, path.size()).equals(path));
+                                && e.path.subList(0, path.size()).equals(path))
+                        // The same for a draft typed into a provisional field, which has no expectation: it
+                        // showed under the form's name once the field name completed, and leaves it for the
+                        // binding. A host write forgets anchored drafts, so this cannot rely on them.
+                        || value == null && drafts.stream().anyMatch(d -> meaningful(d.typed)
+                                && deepContains(at(flushedState, path), d.typed) && deepContains(snapshot, d.typed));
                 if (derived) {
                     any = true;
                     continue;
