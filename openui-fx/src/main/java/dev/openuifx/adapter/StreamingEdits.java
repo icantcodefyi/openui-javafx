@@ -173,6 +173,17 @@ public final class StreamingEdits {
         else drafts.put(new Key(prior.form, field, null), new Edit(nextSequence(), draft.value()));
     }
 
+    /**
+     * A retry section replaced the answer the edits were made in. They go with it, as the
+     * abandoned program's state does. Host updates and the revision they set are kept.
+     */
+    void abandon() {
+        drafts.clear();
+        paths.clear();
+        userWrites.clear();
+        moved.clear();
+    }
+
     // Inactive panels have no component to perform the final write.
     void finish(Session session) {
         if (drafts.isEmpty()) return;

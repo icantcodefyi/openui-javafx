@@ -6,9 +6,11 @@ import dev.openuifx.ResponseBundle;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.components.StandardComponents;
 import javafx.scene.Scene;
+import javafx.scene.control.TextField;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static dev.openuifx.adapter.FxHarness.fx;
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,6 +80,44 @@ class ResponseEnvelopeTest {
                     assertTrue(view.getErrors().isEmpty(), () -> raw + " " + view.getErrors());
                 }
             }
+        });
+    }
+    /** A retry section replaces the answer: what the user typed into the abandoned form goes with it. */
+    @Test void retryDropsDraftsTypedIntoTheAbandonedAnswer() throws Exception {
+        fx(() -> {
+            var view = view();
+            view.push("root = Form(\"f\", Buttons([]), [city])\ncity = Input(\"city\", \"City\", \"text\")\n");
+            view.flush();
+            assertTrue(view.isStreaming());
+            var field = (TextField) view.lookup(".openui-input");
+            field.setText("Paris");
+            view.flush();
+            assertTrue(view.getState().toString().contains("Paris"), view.getState()::toString);
+            view.push("]]>openui:content\nroot = Card([TextContent(\"Only text\")])\n");
+            view.flush();
+            assertFalse(view.getState().containsKey("f"), view.getState()::toString);
+            view.finish();
+            view.flush();
+            assertNull(view.lookup(".openui-input"));
+            assertTrue(view.getState().isEmpty(), view.getState()::toString);
+        });
+    }
+
+    /** The same form growing as it streams keeps what the user typed. */
+    @Test void draftsSurviveTheSameFormGrowing() throws Exception {
+        fx(() -> {
+            var view = view();
+            view.push("root = Form(\"f\", Buttons([]), [city, note])\ncity = Input(\"city\", \"City\", \"text\")\n");
+            view.flush();
+            var field = (TextField) view.lookup(".openui-input");
+            field.setText("Paris");
+            view.flush();
+            view.push("note = Input(\"note\", \"Note\", \"text\")\n");
+            view.flush();
+            view.finish();
+            view.flush();
+            assertEquals("Paris", ((Map<?, ?>) ((Map<?, ?>) view.getState().get("f")).get("city")).get("value"),
+                    view.getState()::toString);
         });
     }
 }

@@ -136,8 +136,18 @@ final class Tools {
             errors.remove(id);
             return true;
         });
+        syncMutations();
+        active.addAll(mutations.keySet());
+        errors.keySet().retainAll(active);
+    }
+
+    /**
+     * Matches mutation results to the current definitions. It runs before the root is evaluated,
+     * so a frame that reads {@code m.status} sees the same result as {@link #status()}.
+     */
+    void syncMutations() {
         var mutationIds = new HashSet<String>();
-        for (var m : program.getMutationStatements()) {
+        for (var m : session.result().getMutationStatements()) {
             String id = m.getStatementId();
             mutationIds.add(id);
             String target = session.target(id);
@@ -151,8 +161,6 @@ final class Tools {
         }
         mutations.keySet().retainAll(mutationIds);
         definitions.keySet().retainAll(mutationIds);
-        active.addAll(mutationIds);
-        errors.keySet().retainAll(active);
     }
 
     // Kotlin can throw a checked OpenUIException from a property getter without

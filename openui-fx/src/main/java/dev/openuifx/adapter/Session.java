@@ -46,6 +46,9 @@ public final class Session {
     private boolean showUnsettled;
     private final Map<String, OpenUIValue> restoredForms = new LinkedHashMap<>();
     private OpenUIObject declarations;
+    // setText replaced the program since the last frame. Restored forms apply again when its
+    // declarations differ. A patch or a streamed chunk edits the same program and keeps edits.
+    private boolean replaced;
     private boolean edited;
     private boolean rendering;
     // The root the last frame returned. A frame that fails as a whole keeps it on screen.
@@ -87,13 +90,14 @@ public final class Session {
 
     /**
      * A retry section replaces the answer streamed so far. Drop what the abandoned program
-     * declared or fetched, as if the message had held only the retry. Host-restored forms
-     * apply again on the next render.
+     * declared or fetched, and what the user typed into it, as if the message had held only
+     * the retry. Host-restored forms apply again on the next render.
      */
     private void retry() {
         tools.clear();
         endPrograms();
         store = new Store();
+        edits.abandon();
         declarations = null;
     }
 
@@ -101,6 +105,7 @@ public final class Session {
     public void set(String text) {
         if (streaming() || !text.equals(program.text())) endPrograms();
         program.set(text);
+        replaced = true;
     }
     public void patch(String patch) { program.patch(patch); }
     public String text() { return program.text(); }
@@ -288,10 +293,12 @@ public final class Session {
         errors.addAll(result.getMeta().getErrors());
         var defaults = result.getStateDeclarations();
         store.initialize(streaming() ? defaults : withoutAutoDeclared(defaults), EMPTY);
-        if (!restoredForms.isEmpty() && !defaults.equals(declarations)) {
+        if (!restoredForms.isEmpty() && (declarations == null || replaced && !defaults.equals(declarations))) {
             restoredForms.forEach((key, value) -> store.set(key, value, false));
         }
         declarations = defaults;
+        replaced = false;
+        if (!streaming()) tools.syncMutations();
         var context = context();
         var element = result.evaluateRoot(context);
         frame = program.trackTruncation(element, context);

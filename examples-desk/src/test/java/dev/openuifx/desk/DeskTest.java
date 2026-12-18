@@ -123,6 +123,10 @@ class DeskTest {
                 held.onChunk.accept(chunks.get(next[0]++));
                 desk.answer().flush();
             }
+            // The field came from a flush in this same runnable, so no pulse has given it a skin,
+            // and a key typed into a control without one is lost. Do not wait for the next pulse.
+            desk.applyCss();
+            assertNotNull(questionField().getSkin());
             stage.requestFocus();
             questionField().requestFocus();
             return questionField();
