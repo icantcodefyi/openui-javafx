@@ -11,11 +11,12 @@ import java.util.*;
  * specification on a few inputs. This class rewrites the parsed statements so that the result
  * follows the written rules:
  * <ul>
- *   <li>§1.5: a builtin called without {@code @}, such as {@code Count([1, 2])}, loses its
- *       arguments. {@code Action} is the exception.</li>
+ *   <li>§1.5: a builtin, library function or library action called without {@code @}, such as
+ *       {@code Count([1, 2])}, loses its arguments. {@code Action} is the exception.</li>
  *   <li>§2.3: an array leaves out a direct reference to a name that is not defined, and a direct
- *       reference that closes a cycle. In a value statement any reference to {@code root} closes
- *       one. The names stay in the unresolved list.</li>
+ *       reference that closes a cycle. Rendering starts at the entry (§2.2), so in a value
+ *       statement the entry reaches, any reference to the entry closes one. The names stay in the
+ *       unresolved list.</li>
  *   <li>§3.5: a nested {@code @Each} that reuses its parent's loop variable shadows it only in its
  *       own template. Colliding bindings are renamed there.</li>
  *   <li>§6.3: an object whose {@code steps} array is plain JSON stays data instead of becoming an
@@ -33,16 +34,18 @@ import java.util.*;
 final class LanguageRules {
     private static final String[] BARE = Builtins.INSTANCE.getCALLS().keySet().stream()
             .filter(n -> !n.equals("Action")).toArray(String[]::new);
+    /** {@link #BARE} plus each library's own functions and actions, per library. */
+    private static final Map<Library, String[]> NAMES = Collections.synchronizedMap(new WeakHashMap<>());
     // Streaming applies the rules to every growing prefix. Content checks decide every reuse,
     // so a thread that alternates between unrelated programs only loses the speedup.
     private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
     private final Map<String, Statement> definitions;
     private final List<String> lookups = new ArrayList<>();
     private boolean changed;
-    /** Whether the statement being rewritten is a value statement, which rendering reaches from root. */
-    private boolean value;
-    /** Whether a reference to root was left out of an array. */
-    private boolean closedRoot;
+    /** The entry when rendering reaches the statement being rewritten from it, else null. */
+    private String cycleTarget;
+    /** Whether a reference to the entry was left out of an array. */
+    private boolean closedEntry;
     private int variable;
 
     private LanguageRules(Map<String, Statement> definitions) { this.definitions = definitions; }
@@ -58,7 +61,8 @@ final class LanguageRules {
     }
 
     static ParseResult apply(Memo memo, Library library, String source, ParseResult original, boolean streaming) {
-        boolean bare = hasBareCall(source);
+        var names = bareNames(library);
+        boolean bare = hasBareCall(source, names);
         if (!bare && !source.contains("steps") && !source.contains("@Each")
                 && (!source.contains("[") || original.getMeta().getUnresolved().isEmpty())) return original;
         var closed = Statements.INSTANCE.autoClose(ParserPreprocess.INSTANCE.preprocess(source));
@@ -70,14 +74,16 @@ final class LanguageRules {
             // An unfinished redefinition does not own the live statement until finish (§4).
             if (streaming && closed.wasIncomplete && row == rows.get(rows.size() - 1)
                     && statements.containsKey(row.id)) continue;
-            var entry = memo.parsed(row, bare);
+            var entry = memo.parsed(row, bare ? names : null);
             removed |= entry.removed;
             entries.put(row.id, entry);
             statements.put(row.id, entry.statement);
         }
         var rules = new LanguageRules(statements);
+        String entryId = entry(statements, library.getRootName());
+        var reached = reached(entries, entryId);
         var rewritten = new LinkedHashMap<String, Statement>();
-        entries.forEach((id, entry) -> rewritten.put(id, rules.rewrite(id, entry)));
+        entries.forEach((id, entry) -> rewritten.put(id, rules.rewrite(id, entry, reached.contains(id) ? entryId : null)));
         if (!removed && !rules.changed)
             return closesCycle(original.getMeta(), statements) ? withoutPlaceholders(library, LangInternals.program(original)) : original;
         var meta = original.getMeta();
@@ -91,9 +97,9 @@ final class LanguageRules {
             partial = new PartialRef(tail.name(), Set.of(rewritten.get(rows.get(rows.size() - 1).id)));
         var after = Parser.INSTANCE.buildResult(rewritten, meta.getIncomplete(), meta.getStatementCount(), library, partial);
         var unresolved = before.getUnresolved();
-        if (rules.closedRoot && !unresolved.contains("root")) {
+        if (rules.closedEntry && !unresolved.contains(entryId)) {
             unresolved = new ArrayList<>(unresolved);
-            unresolved.add("root");
+            unresolved.add(entryId);
         }
         var corrected = new Meta(meta.getIncomplete(), unresolved, after.meta.getOrphaned(),
                 meta.getStatementCount(), after.meta.getErrors());
@@ -101,6 +107,73 @@ final class LanguageRules {
         return new ParseResult(library, () -> new com.openui.lang.Program(library,
                 cycle ? lowered(after.root) : after.root, cycle ? expression(after.rootExpression) : after.rootExpression,
                 corrected, after.stateDeclarations, after.queryStatements, after.mutationStatements));
+    }
+
+    /** The entry of §2.2: {@code root}, else the first value statement that calls the library's root component. */
+    private static String entry(Map<String, Statement> statements, String rootName) {
+        if (statements.containsKey("root")) return "root";
+        for (var s : statements.values()) {
+            if (s.kind == Statement.Kind.Value && Parser.INSTANCE.isComponentCall(s.expr)
+                    && ((AstNode.Comp) s.expr).getName().equals(rootName)) return s.id;
+        }
+        return null;
+    }
+
+    /** Value statements that rendering evaluates from the entry, the entry included. */
+    private static Set<String> reached(Map<String, Memo.Entry> entries, String entryId) {
+        var start = entryId == null ? null : entries.get(entryId);
+        if (start == null || start.statement.kind != Statement.Kind.Value) return Set.of();
+        var reached = new HashSet<String>();
+        var queue = new ArrayDeque<String>();
+        reached.add(entryId);
+        queue.add(entryId);
+        while (!queue.isEmpty()) {
+            for (String name : entries.get(queue.removeFirst()).references()) {
+                var next = entries.get(name);
+                if (next != null && next.statement.kind == Statement.Kind.Value && reached.add(name)) queue.add(name);
+            }
+        }
+        return reached;
+    }
+
+    /** The statement names {@code node} refers to, leaving out loop variables in their templates. */
+    private static void references(AstNode node, Set<String> scope, Set<String> out) {
+        if (node instanceof AstNode.Ref ref) {
+            if (!scope.contains(ref.getName())) out.add(ref.getName());
+        } else if (node instanceof AstNode.Comp call) {
+            var args = call.getArgs();
+            String name = call.getName().equals("Each") && args.size() >= 3
+                    ? args.get(1) instanceof AstNode.Str s ? s.getValue() : args.get(1) instanceof AstNode.Ref r ? r.getName() : ""
+                    : "";
+            if (name.isEmpty()) {
+                for (var arg : args) references(arg, scope, out);
+                return;
+            }
+            references(args.get(0), scope, out);
+            var inner = new HashSet<>(scope);
+            inner.add(name);
+            for (int i = 2; i < args.size(); i++) references(args.get(i), i == 2 ? inner : scope, out);
+        } else if (node instanceof AstNode.Arr array) {
+            for (var item : array.getElements()) references(item, scope, out);
+        } else if (node instanceof AstNode.Obj obj) {
+            for (var value : obj.getValues()) references(value, scope, out);
+        } else if (node instanceof AstNode.Member m) {
+            references(m.getObj(), scope, out);
+        } else if (node instanceof AstNode.Index i) {
+            references(i.getObj(), scope, out);
+            references(i.getIndex(), scope, out);
+        } else if (node instanceof AstNode.Assign a) {
+            references(a.getValue(), scope, out);
+        } else if (node instanceof AstNode.UnaryOp u) {
+            references(u.getOperand(), scope, out);
+        } else if (node instanceof AstNode.BinOp b) {
+            references(b.getLeft(), scope, out);
+            references(b.getRight(), scope, out);
+        } else if (node instanceof AstNode.Ternary t) {
+            references(t.getCond(), scope, out);
+            references(t.getThen(), scope, out);
+            references(t.getOtherwise(), scope, out);
+        }
     }
 
     /**
@@ -224,24 +297,24 @@ final class LanguageRules {
     }
 
     /** The statement with the rules applied. Reuses the last rewrite when every definition it looked up is unchanged. */
-    private Statement rewrite(String id, Memo.Entry entry) {
-        if (entry.rewritten != null && entry.lookups(definitions)) {
+    private Statement rewrite(String id, Memo.Entry entry, String target) {
+        if (entry.rewritten != null && Objects.equals(entry.cycleTarget, target) && entry.lookups(definitions)) {
             changed |= entry.changed;
-            closedRoot |= entry.closedRoot;
+            closedEntry |= entry.closedEntry;
             return entry.rewritten;
         }
-        boolean changedBefore = changed, closedBefore = closedRoot;
+        boolean changedBefore = changed, closedBefore = closedEntry;
         int renamed = variable;
         changed = false;
-        closedRoot = false;
+        closedEntry = false;
         lookups.clear();
         var s = entry.statement;
-        value = s.kind == Statement.Kind.Value;
+        cycleTarget = target;
         var statement = new Statement(s.kind, id, visit(s.expr, Map.of()), s.tooDeep);
         // Renamed Each bindings are numbered across statements, so only rename-free rewrites are kept.
-        entry.remember(variable == renamed ? statement : null, changed, closedRoot, lookups, definitions);
+        entry.remember(variable == renamed ? statement : null, target, changed, closedEntry, lookups, definitions);
         changed |= changedBefore;
-        closedRoot |= closedBefore;
+        closedEntry |= closedBefore;
         return statement;
     }
 
@@ -277,19 +350,40 @@ final class LanguageRules {
     }
 
     /**
-     * Whether a builtin name not preceded by {@code @} or a word character is followed by
+     * The names that need {@code @} (§1.5): the builtins other than {@code Action}, and the
+     * library's functions and actions that the lexer reads as a component name, which starts with
+     * an uppercase letter. A lowercase name before {@code (} is a reference already.
+     */
+    static String[] bareNames(Library library) {
+        return NAMES.computeIfAbsent(library, l -> {
+            var names = new LinkedHashSet<>(Arrays.asList(BARE));
+            for (var schemas : new OpenUIObject[] {LangInternals.functionSchemas(l), LangInternals.actionSchemas(l)}) {
+                if (schemas == null) continue;
+                for (String name : schemas.getKeys()) {
+                    if (!name.isEmpty() && name.charAt(0) >= 'A' && name.charAt(0) <= 'Z' && !name.equals("Action"))
+                        names.add(name);
+                }
+            }
+            return names.toArray(String[]::new);
+        });
+    }
+
+    static boolean hasBareCall(String source) { return hasBareCall(source, BARE); }
+
+    /**
+     * Whether one of {@code names} not preceded by {@code @} or a word character is followed by
      * optional whitespace and an opening parenthesis. Same matches as the regular expression
      * {@code (?<![@\w])(?:Count|...)\s*\(}, but it only inspects the word before each
      * parenthesis instead of trying every name at every offset of the streamed source.
      */
-    static boolean hasBareCall(String source) {
+    static boolean hasBareCall(String source, String[] names) {
         for (int paren = source.indexOf('('); paren >= 0; paren = source.indexOf('(', paren + 1)) {
             int end = paren;
             while (end > 0 && isSpace(source.charAt(end - 1))) end--;
             int start = end;
             while (start > 0 && isWord(source.charAt(start - 1))) start--;
             if (start == end || start > 0 && source.charAt(start - 1) == '@') continue;
-            for (String name : BARE) {
+            for (String name : names) {
                 if (name.length() == end - start && source.startsWith(name, start)) return true;
             }
         }
@@ -304,13 +398,13 @@ final class LanguageRules {
         return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
     }
 
-    private static RawStmt discardArguments(RawStmt row) {
+    private static RawStmt discardArguments(RawStmt row, String[] names) {
         var t = row.tokens;
         TokenList out = null;
         int copy = 0;
         for (int i = 0; i < t.getSize(); i++) {
             if (t.kind(i) != TokenKind.Type || t.kind(i + 1) != TokenKind.LParen
-                    || !Builtins.INSTANCE.isBuiltin(t.text(i)) || t.text(i).equals("Action")) continue;
+                    || !Arrays.asList(names).contains(t.text(i))) continue;
             if (out == null) out = new TokenList(t.getSize());
             for (; copy <= i; copy++) out.add(t.kind(copy), t.value(copy), t.start(copy));
             int depth = 1;
@@ -350,12 +444,13 @@ final class LanguageRules {
         if (node instanceof AstNode.Arr array) {
             var items = new ArrayList<AstNode>();
             for (var item : array.getElements()) {
-                // Rendering starts at root, so within a value statement a reference to root closes a
-                // cycle and is unresolved there (§2.3). Kotlin 1.3.0 resolves it once more first.
+                // Rendering starts at the entry, so within a value statement it reaches, a reference to
+                // the entry closes a cycle and is unresolved there (§2.3). Kotlin 1.3.0 resolves it once
+                // more first.
                 if (item instanceof AstNode.Ref ref && !scope.containsKey(ref.getName())
-                        && (!defined(ref.getName()) || value && ref.getName().equals("root"))) {
+                        && (!defined(ref.getName()) || ref.getName().equals(cycleTarget))) {
                     changed = true;
-                    closedRoot |= ref.getName().equals("root");
+                    closedEntry |= ref.getName().equals(cycleTarget);
                 }
                 else items.add(visit(item, scope));
             }
@@ -466,12 +561,15 @@ final class LanguageRules {
             return next;
         }
 
-        /** The parsed statement for a row returned by the last {@link #rows} call. */
-        Entry parsed(RawStmt row, boolean bare) {
+        /**
+         * The parsed statement for a row returned by the last {@link #rows} call. With {@code names},
+         * calls to them without {@code @} lose their arguments first.
+         */
+        Entry parsed(RawStmt row, String[] names) {
             var entry = entries.get(row);
-            if (entry == null || entry.bare != bare) {
-                var clean = bare ? discardArguments(row) : row;
-                entry = new Entry(Parser.INSTANCE.parseStatement(clean), bare, clean != row);
+            if (entry == null || !Arrays.equals(entry.names, names)) {
+                var clean = names != null ? discardArguments(row, names) : row;
+                entry = new Entry(Parser.INSTANCE.parseStatement(clean), names, clean != row);
                 entries.put(row, entry);
             }
             return entry;
@@ -479,36 +577,50 @@ final class LanguageRules {
 
         static final class Entry {
             final Statement statement;
-            final boolean bare;
+            /** The names whose bare calls lost their arguments, or null. */
+            final String[] names;
             final boolean removed;
+            private Set<String> references;
             private Statement rewritten;
+            private String cycleTarget;
             private boolean changed;
-            private boolean closedRoot;
-            private String[] names;
+            private boolean closedEntry;
+            private String[] looked;
             private boolean[] defined;
 
-            private Entry(Statement statement, boolean bare, boolean removed) {
+            private Entry(Statement statement, String[] names, boolean removed) {
                 this.statement = statement;
-                this.bare = bare;
+                this.names = names;
                 this.removed = removed;
+            }
+
+            /** The statement names the statement refers to. */
+            Set<String> references() {
+                if (references == null) {
+                    var out = new HashSet<String>();
+                    LanguageRules.references(statement.expr, Set.of(), out);
+                    references = out;
+                }
+                return references;
             }
 
             /** Whether every definition the last rewrite looked up still has the same presence. */
             boolean lookups(Map<String, Statement> definitions) {
-                for (int i = 0; i < names.length; i++) {
-                    if (definitions.containsKey(names[i]) != defined[i]) return false;
+                for (int i = 0; i < looked.length; i++) {
+                    if (definitions.containsKey(looked[i]) != defined[i]) return false;
                 }
                 return true;
             }
 
-            void remember(Statement rewritten, boolean changed, boolean closedRoot, List<String> lookups,
-                          Map<String, Statement> definitions) {
+            void remember(Statement rewritten, String cycleTarget, boolean changed, boolean closedEntry,
+                          List<String> lookups, Map<String, Statement> definitions) {
                 this.rewritten = rewritten;
+                this.cycleTarget = cycleTarget;
                 this.changed = changed;
-                this.closedRoot = closedRoot;
-                names = lookups.toArray(String[]::new);
-                defined = new boolean[names.length];
-                for (int i = 0; i < names.length; i++) defined[i] = definitions.containsKey(names[i]);
+                this.closedEntry = closedEntry;
+                looked = lookups.toArray(String[]::new);
+                defined = new boolean[looked.length];
+                for (int i = 0; i < looked.length; i++) defined[i] = definitions.containsKey(looked[i]);
             }
         }
     }

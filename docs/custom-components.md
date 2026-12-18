@@ -444,7 +444,7 @@ view.setActionHandler("Notify", params -> System.out.println(params.get("msg")))
 
 The model writes `@Double(21)` and `Button("Notify", @Notify("Saved"))`. The implementation gets its arguments keyed by param name, after defaults apply. It must be pure and synchronous, because the view may call it on every frame. `spec.library(...)` throws if a key names a function that the spec does not declare. A declared function with no implementation evaluates to null.
 
-Section 1.5 of the spec says built-ins and custom functions need the `@`. lang-core 1.3.0 enforces this only for built-ins: `Double(21)` and `Notify("hi")` without the `@` still run. OpenUI/FX does the same, so prompts should keep the `@`.
+Section 1.5 of the spec says built-ins and custom functions need the `@`. OpenUI/FX enforces it for library functions and actions too: `Double(21)` and `Notify("hi")` without the `@` are unresolved references named `Double` and `Notify`, and their arguments are lost. lang-core 1.3.0 enforces it only for built-ins and still runs both, so prompts should keep the `@` for either renderer. See [spec compatibility](spec-compatibility.md#adapter-corrections-matches-written-spec-reference-differs).
 
 ## Checklist
 
