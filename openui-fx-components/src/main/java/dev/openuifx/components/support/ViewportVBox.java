@@ -72,6 +72,7 @@ public final class ViewportVBox extends VBox {
     private final IdentityHashMap<Node, double[]> probedHeights = new IdentityHashMap<>(SMALL);
 
     private boolean virtualizing;
+    private boolean detached;
     private boolean allowVirtualize = true;
     private boolean syncingChildren;
     private boolean inLayout;
@@ -134,8 +135,6 @@ public final class ViewportVBox extends VBox {
         if (scrollPane == null && logicalChildren.size() >= SCENE_THRESHOLD) onViewportChanged();
     }
 
-    private boolean detached;
-
     public ViewportVBox() {
         parentProperty().addListener((obs, oldP, newP) -> {
             detached = newP == null;
@@ -188,7 +187,7 @@ public final class ViewportVBox extends VBox {
         boolean sameList = common == logicalChildren.size() && common == desired.size();
         if (common == logicalChildren.size()) {
             // A streaming append leaves every cached row and hidden flag valid.
-            for (int i = common; i < desired.size(); i++) logicalChildren.add(desired.get(i));
+            logicalChildren.addAll(desired.subList(common, desired.size()));
         } else {
             // Prune cached heights and hidden flags for removed children.
             if (!logicalChildren.isEmpty()) {
@@ -330,22 +329,8 @@ public final class ViewportVBox extends VBox {
         if (vp == null || vp.getHeight() <= 0) return;
         double vpH = vp.getHeight();
 
-        Node content = scrollPane.getContent();
-        double offsetY = 0;
-        Node cur = this;
-        while (cur != null && cur != content) {
-            offsetY += cur.getLayoutY();
-            cur = cur.getParent();
-        }
-        double contentH = 0;
-        if (content instanceof Region r) {
-            contentH = r.getHeight();
-        } else if (content != null) {
-            contentH = content.getLayoutBounds().getHeight();
-        }
-        double estSelfH = estimateTotalHeight();
-        double effectiveContentH = Math.max(contentH, estSelfH + offsetY);
-        double maxScroll = Math.max(0.0, effectiveContentH - vpH);
+        double offsetY = offsetInScrollContent();
+        double maxScroll = maxScroll(offsetY, vpH);
         if (maxScroll <= 0.0) return;
 
         Insets ins = getInsets();
@@ -407,6 +392,31 @@ public final class ViewportVBox extends VBox {
         }
     }
 
+    /** This column's top within the scroll pane's content. */
+    private double offsetInScrollContent() {
+        Node content = scrollPane.getContent();
+        double offsetY = 0;
+        for (Node cur = this; cur != null && cur != content; cur = cur.getParent()) {
+            offsetY += cur.getLayoutY();
+        }
+        return offsetY;
+    }
+
+    /**
+     * How far the scroll pane can scroll, in pixels. The content may not be laid out to its
+     * estimated height yet, so the estimate below this column counts too.
+     */
+    private double maxScroll(double offsetY, double viewportHeight) {
+        Node content = scrollPane.getContent();
+        double contentH = 0;
+        if (content instanceof Region r) {
+            contentH = r.getHeight();
+        } else if (content != null) {
+            contentH = content.getLayoutBounds().getHeight();
+        }
+        return Math.max(0.0, Math.max(contentH, estimateTotalHeight() + offsetY) - viewportHeight);
+    }
+
     private static boolean fixedHeight(Node child) {
         return child instanceof Region region && region.getPrefHeight() >= 0;
     }
@@ -414,6 +424,11 @@ public final class ViewportVBox extends VBox {
     private double estimatedHeightOf(Node child) {
         Double cached = cachedHeights.get(child);
         return cached != null && (fixedHeight(child) || isHeightFresh(child)) ? cached : estimatedHeight;
+    }
+
+    private void cacheHeight(Node child, double height) {
+        cachedHeights.put(child, height);
+        heightGenerations.put(child, widthGeneration);
     }
 
     private boolean isHeightFresh(Node child) {
@@ -460,50 +475,40 @@ public final class ViewportVBox extends VBox {
         return false;
     }
 
+    /**
+     * Keeps the first and last focusable rows, and those either side of the focused one, attached,
+     * so Tab and Shift+Tab can reach the next row even when it is out of view.
+     */
     private void updateFocusKeepAlive(Node focused) {
         focusKeepAlive.clear();
         int n = logicalChildren.size();
-        int first = -1;
-        for (int i = 0; i < n && first < 0; i++) {
-            if (isLogicalChildFocusable(logicalChildren.get(i))) first = i;
-        }
+        int first = findFocusable(0, n);
         if (first >= 0) {
-            focusKeepAlive.add(logicalChildren.get(first));
+            keepAlive(first);
             // The last focusable child is at or after the first one.
-            for (int i = n - 1; i > first; i--) {
-                Node c = logicalChildren.get(i);
-                if (isLogicalChildFocusable(c)) {
-                    focusKeepAlive.add(c);
-                    break;
-                }
-            }
+            keepAlive(findFocusable(n - 1, first));
         }
         if (focused != null) {
             focusKeepAlive.add(focused);
-            int focusedIdx = -1;
-            for (int i = 0; i < n; i++) {
-                if (logicalChildren.get(i) == focused) {
-                    focusedIdx = i;
-                    break;
-                }
-            }
+            int focusedIdx = logicalChildren.indexOf(focused);
             if (focusedIdx >= 0) {
-                for (int i = focusedIdx - 1; i >= 0; i--) {
-                    Node c = logicalChildren.get(i);
-                    if (isLogicalChildFocusable(c)) {
-                        focusKeepAlive.add(c);
-                        break;
-                    }
-                }
-                for (int i = focusedIdx + 1; i < n; i++) {
-                    Node c = logicalChildren.get(i);
-                    if (isLogicalChildFocusable(c)) {
-                        focusKeepAlive.add(c);
-                        break;
-                    }
-                }
+                keepAlive(findFocusable(focusedIdx - 1, -1));
+                keepAlive(findFocusable(focusedIdx + 1, n));
             }
         }
+    }
+
+    /** The index of the first focusable child from {@code from} towards {@code to}, exclusive, or -1. */
+    private int findFocusable(int from, int to) {
+        int step = from <= to ? 1 : -1;
+        for (int i = from; i != to; i += step) {
+            if (isLogicalChildFocusable(logicalChildren.get(i))) return i;
+        }
+        return -1;
+    }
+
+    private void keepAlive(int index) {
+        if (index >= 0) focusKeepAlive.add(logicalChildren.get(index));
     }
 
     private double[] computeCullWindow() {
@@ -515,29 +520,13 @@ public final class ViewportVBox extends VBox {
             }
             return new double[]{Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY};
         }
-        Bounds vp = scrollPane.getViewportBounds();
-        double vpH = vp.getHeight();
-        Node content = scrollPane.getContent();
-        double offsetY = 0;
-        Node cur = this;
-        while (cur != null && cur != content) {
-            offsetY += cur.getLayoutY();
-            cur = cur.getParent();
-        }
-        double contentH = 0;
-        if (content instanceof Region r) {
-            contentH = r.getHeight();
-        } else if (content != null) {
-            contentH = content.getLayoutBounds().getHeight();
-        }
-        double estSelfH = estimateTotalHeight();
-        double effectiveContentH = Math.max(contentH, estSelfH + offsetY);
+        double vpH = scrollPane.getViewportBounds().getHeight();
+        double offsetY = offsetInScrollContent();
+        double maxScroll = maxScroll(offsetY, vpH);
 
         double vMin = scrollPane.getVmin();
-        double vMax = scrollPane.getVmax();
-        double vRange = vMax - vMin;
+        double vRange = scrollPane.getVmax() - vMin;
         double vFrac = vRange > 0 ? Math.max(0.0, Math.min(1.0, (scrollPane.getVvalue() - vMin) / vRange)) : 0.0;
-        double maxScroll = Math.max(0.0, effectiveContentH - vpH);
         double scrollY = vFrac * maxScroll;
 
         double viewTop = scrollY - offsetY;
@@ -593,8 +582,7 @@ public final class ViewportVBox extends VBox {
                             if (h > 0) {
                                 Insets m = VBox.getMargin(c);
                                 double mv = m != null ? m.getTop() + m.getBottom() : 0;
-                                cachedHeights.put(c, snapSizeY(h) + mv);
-                                heightGenerations.put(c, widthGeneration);
+                                cacheHeight(c, snapSizeY(h) + mv);
                             }
                         }
                     }
@@ -783,20 +771,18 @@ public final class ViewportVBox extends VBox {
         Insets margin = VBox.getMargin(child);
         double marginH = margin != null ? margin.getLeft() + margin.getRight() : 0;
         double marginV = margin != null ? margin.getTop() + margin.getBottom() : 0;
-        double childW;
-        if (isFillWidth() && child.isResizable()) {
-            childW = Math.max(0, availW - marginH);
-        } else {
-            double minW = child.minWidth(-1);
-            double prefW = child.prefWidth(-1);
-            double maxW = child.maxWidth(-1);
-            childW = Math.min(Math.max(0, availW - marginH), snapSizeX(boundedSize(minW, prefW, maxW)));
-        }
-        double minH = child.minHeight(childW);
-        double prefH = child.prefHeight(childW);
-        double maxH = child.maxHeight(childW);
-        double h = snapSizeY(boundedSize(minH, prefH, maxH)) + marginV;
-        return Math.max(0, h);
+        double childW = childWidth(child, Math.max(0, availW - marginH));
+        return Math.max(0, childHeight(child, childW) + marginV);
+    }
+
+    /** The width VBox gives a child: all of {@code innerW} when it fills, else its own, capped. */
+    private double childWidth(Node child, double innerW) {
+        if (isFillWidth() && child.isResizable()) return innerW;
+        return Math.min(innerW, snapSizeX(boundedSize(child.minWidth(-1), child.prefWidth(-1), child.maxWidth(-1))));
+    }
+
+    private double childHeight(Node child, double width) {
+        return snapSizeY(boundedSize(child.minHeight(width), child.prefHeight(width), child.maxHeight(width)));
     }
 
     private static double boundedSize(double min, double pref, double max) {
@@ -837,10 +823,7 @@ public final class ViewportVBox extends VBox {
                     h = cached;
                 } else {
                     h = probeChildHeight(c, availW);
-                    if (matchesMeasured) {
-                        cachedHeights.put(c, h);
-                        heightGenerations.put(c, widthGeneration);
-                    }
+                    if (matchesMeasured) cacheHeight(c, h);
                 }
                 if (!fixedHeight(c)) {
                     sumMeasured += h;
@@ -884,8 +867,7 @@ public final class ViewportVBox extends VBox {
                 for (Node child : attachedSet) {
                     if (child.isManaged() && !fixedHeight(child)) {
                         double height = measureChildHeight(child, availW);
-                        cachedHeights.put(child, height);
-                        heightGenerations.put(child, widthGeneration);
+                        cacheHeight(child, height);
                         sum += height;
                         count++;
                     }
@@ -921,23 +903,12 @@ public final class ViewportVBox extends VBox {
                     double mBottom = margin != null ? margin.getBottom() : 0;
 
                     double innerAvailW = Math.max(0, availW - mLeft - mRight);
-                    double childW;
-                    if (isFillWidth() && c.isResizable()) {
-                        childW = innerAvailW;
-                    } else {
-                        childW = Math.min(innerAvailW,
-                                snapSizeX(boundedSize(c.minWidth(-1), c.prefWidth(-1), c.maxWidth(-1))));
-                    }
-                    double childH;
+                    double childW = childWidth(c, innerAvailW);
                     Double cached = isHeightFresh(c) ? cachedHeights.get(c) : null;
-                    if (cached != null && !(c instanceof Parent p && p.isNeedsLayout()) && mTop == 0 && mBottom == 0) {
-                        childH = cached;
-                    } else {
-                        childH = snapSizeY(boundedSize(c.minHeight(childW), c.prefHeight(childW), c.maxHeight(childW)));
-                    }
+                    double childH = cached != null && !(c instanceof Parent p && p.isNeedsLayout()) && mTop == 0 && mBottom == 0
+                            ? cached : childHeight(c, childW);
                     double totalH = childH + mTop + mBottom;
-                    cachedHeights.put(c, totalH);
-                    heightGenerations.put(c, widthGeneration);
+                    cacheHeight(c, totalH);
 
                     double x = left + mLeft;
                     if (hpos == HPos.CENTER) {
