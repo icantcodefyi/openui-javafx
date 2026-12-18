@@ -1,0 +1,19 @@
+root = Stack([overview, next])
+overview = Card([
+  CardHeader("Spend this month",
+    spend.total + " across " + @Count(spend.rows) + " categories"),
+  chart,
+  breakdown
+])
+chart = BarChart(spend.rows.category,
+  [Series("USD", spend.rows.amount)], "grouped", "", "USD", 200)
+breakdown = Table([
+  Col("Category", spend.rows.category),
+  Col("Spent", spend.rows.price)
+])
+next = Buttons([
+  Button("Review pending claims",
+    @ToAssistant("Review pending claims"), "secondary")
+])
+spend = Query("spend_by_category", {revision: $revision},
+  {rows: [], total: "$0.00"})

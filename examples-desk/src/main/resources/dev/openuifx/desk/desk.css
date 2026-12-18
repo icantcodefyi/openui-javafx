@@ -1,0 +1,23 @@
+.desk {
+    -fx-background-color: #f6f6f4;
+}
+.desk-ledger {
+    -fx-padding: 20 16 20 20;
+}
+.desk-assistant {
+    -fx-padding: 20 20 20 16;
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent transparent #dddcd8;
+}
+.desk-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.desk-muted {
+    -fx-text-fill: #6b6a66;
+}
+.desk-answer, .desk-answer > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}

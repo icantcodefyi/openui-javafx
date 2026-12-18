@@ -5,6 +5,7 @@ plugins {
 rootProject.name = "openui-javafx"
 include("openui-fx", "openui-fx-components", "openui-fx-monid", "examples")
 include("examples-hello")
+include("examples-desk")
 include("benchmarks")
 // examples-hello/build.gradle.kts is the standalone getting-started project.
 project(":examples-hello").buildFileName = "checkout.gradle.kts"

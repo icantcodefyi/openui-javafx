@@ -1,0 +1,39 @@
+root = Stack([queue, followUp])
+queue = Card([header, claims, approveForm])
+header = CardHeader("Claims waiting for review",
+  pending.count + " pending · " + pending.total)
+followUp = Card([
+  InlineHeader("Ask about a claim",
+    "The question goes to the person who filed it."),
+  askForm
+])
+askForm = Form("ask", askButtons, [claimField, questionField])
+questionField = FormControl("Question",
+  Input("question", "What was this for?", "text",
+    {required: true, minLength: 5}, $question))
+claimField = FormControl("Claim", Select("claim",
+  @Each(pending.rows, "e", SelectItem(e.id, e.merchant + " · " + e.price)),
+  "Choose a claim", {required: true}, $claim))
+askButtons = Buttons([
+  Button("Send question",
+    Action([@Run(ask), @Run(pending), @Reset($question)]), "secondary")
+])
+claims = Table([
+  Col("Claim", @Each(pending.rows, "e", ExpenseChip(e.id))),
+  Col("Filed by", pending.rows.person),
+  Col("Amount", pending.rows.price)
+])
+approveForm = Form("approve", approveButtons, [limitField])
+limitField = FormControl("Approve every claim up to", Select("limit", [
+  SelectItem("50", "$50"),
+  SelectItem("100", "$100"),
+  SelectItem("250", "$250")
+], null, null, $limit))
+approveButtons = Buttons([
+  Button("Approve", Action([@Run(approve), @Run(pending)]), "primary")
+])
+$limit = "100"
+pending = Query("pending_expenses", {revision: $revision},
+  {rows: [], count: 0, total: "$0.00"})
+approve = Mutation("approve_up_to", {limit: $limit})
+ask = Mutation("ask_submitter", {id: $claim, question: $question})

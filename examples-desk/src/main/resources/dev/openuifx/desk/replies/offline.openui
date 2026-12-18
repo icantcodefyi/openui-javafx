@@ -1,0 +1,11 @@
+root = Card([
+  CardHeader("Offline mode",
+    "Without a model, the assistant knows two answers."),
+  TextContent("Run with `--live` and an `OPENAI_API_KEY` to ask anything."),
+  Buttons([
+    Button("Review pending claims",
+      @ToAssistant("Review pending claims"), "primary"),
+    Button("Spend by category",
+      @ToAssistant("Spend by category"), "secondary")
+  ])
+])
