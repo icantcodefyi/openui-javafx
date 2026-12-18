@@ -90,13 +90,14 @@ public final class Session {
 
     /**
      * A retry section replaces the answer streamed so far. Drop what the abandoned program
-     * declared or fetched, as if the message had held only the retry. Host-restored forms
-     * apply again on the next render.
+     * declared or fetched, and what the user typed into it, as if the message had held only
+     * the retry. Host-restored forms apply again on the next render.
      */
     private void retry() {
         tools.clear();
         endPrograms();
         store = new Store();
+        edits.abandon();
         declarations = null;
     }
 
