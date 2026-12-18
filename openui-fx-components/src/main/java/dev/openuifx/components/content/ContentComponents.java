@@ -87,6 +87,15 @@ public final class ContentComponents {
             frame.getChildren().addAll(inner, overlay);
             frame.getProperties().put("openui.card.inner", inner);
             frame.getProperties().put("openui.card.overlay", overlay);
+            // A card of text, such as a header and a paragraph, has no focus stops, so a long column of
+            // them may detach the cards outside the scene as it does for labels. Its rows can change
+            // through bound state without the card updating, so the test reads them each time.
+            ViewportVBox.setTextOnly(frame, () -> {
+                Pane current = (Pane) frame.getProperties().get("openui.card.inner");
+                List<Node> rows = current instanceof ViewportVBox column ? column.getLogicalChildren() : current.getChildren();
+                for (Node row : rows) if (!ViewportVBox.isTextOnly(row)) return false;
+                return true;
+            });
             update(frame, node, ctx);
             overlay.playEntrance(inner, ctx);
             return frame;
@@ -142,6 +151,7 @@ public final class ContentComponents {
             subtitle.getStyleClass().add("openui-card-header-subtitle");
             subtitle.setWrapText(true);
             box.getChildren().addAll(title, subtitle);
+            ViewportVBox.setTextOnly(box, true);
             update(box, node, ctx);
             return box;
         }

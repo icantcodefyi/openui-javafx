@@ -39,7 +39,8 @@ class UnfinishedStackTest {
             assertEquals(5001, stack.getLogicalChildren().size());
             assertTrue(stack.getChildren().size() < 200);
             assertEquals("a".repeat(times.length), stack.getLogicalChildren().get(5000).getAccessibleText());
-            stack.setTranslateY(-stack.getLogicalChildren().get(3000).getLayoutY());
+            // Rows not yet measured have no layout position, and every row here has the same height.
+            stack.setTranslateY(-stack.getHeight() * 3000 / 5001);
             assertTrue(stack.getChildren().contains(stack.getLogicalChildren().get(3000)));
         });
     }

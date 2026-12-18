@@ -65,6 +65,10 @@ public final class FrameBenchmark {
                 unfinished();
                 return;
             }
+            if (args.length > 0 && args[0].equals("--long-list")) {
+                longList(args.length > 1 ? Integer.parseInt(args[1]) : 2000);
+                return;
+            }
             if (Arrays.equals(args, new String[]{"--heap"})) {
                 measureHeap();
                 return;
@@ -111,6 +115,83 @@ public final class FrameBenchmark {
         System.out.printf("Large unfinished expression, 100 single-character updates including CSS/layout, "
                 + "p50 %.2f ms, p95 %.2f ms, max %.2f ms%n",
                 samples[49] / 1e6, samples[94] / 1e6, samples[99] / 1e6);
+    }
+
+    /** A Stack that repeats a card over {@code items} objects with {@code @Each}. */
+    static String eachCardProgram(int items) {
+        var sb = new StringBuilder("root = Stack(@Each(items, \"it\", Card([CardHeader(it.t), TextContent(it.b)])))\nitems = [");
+        for (int i = 0; i < items; i++) {
+            sb.append(i == 0 ? "" : ", ").append("{t: \"Item ").append(i).append("\", b: \"Body text for item ")
+                    .append(i).append(", with a sentence of detail.\"}");
+        }
+        return sb.append("]\n").toString();
+    }
+
+    /**
+     * Sets a long {@code @Each} card list in one call, in a scroll pane and directly in the scene, and
+     * reports each phase of the first frame. Then streams it in 512-character pushes and reports per push.
+     */
+    private void longList(int items) {
+        String source = eachCardProgram(items);
+        System.out.printf(Locale.ROOT, "@Each over %d objects into Card([CardHeader, TextContent]), %d characters%n",
+                items, source.length());
+        System.out.println("| Host | Run | setText + flush | CSS | Layout | Ready | Snapshot |");
+        System.out.println("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+        for (boolean scroll : new boolean[]{true, false}) {
+            if (scroll) {
+                scene.setRoot(root);
+                root.setContent(view);
+            } else {
+                root.setContent(null);
+                scene.setRoot(view);
+            }
+            javafx.scene.Parent host = scene.getRoot();
+            for (int run = -2; run < RUNS; run++) {
+                view.reset();
+                view.flush();
+                if (scroll) root.setVvalue(0);
+                host.applyCss();
+                host.layout();
+                long start = System.nanoTime();
+                view.setText(source);
+                view.flush();
+                long flushed = System.nanoTime();
+                host.applyCss();
+                long styled = System.nanoTime();
+                host.layout();
+                long laidOut = System.nanoTime();
+                scene.snapshot(image);
+                long end = System.nanoTime();
+                if (!view.getErrors().isEmpty()) throw new AssertionError(view.getErrors());
+                if (run < 0) continue;
+                System.out.printf(Locale.ROOT, "| %s | %d | %.1f | %.1f | %.1f | %.1f | %.1f |%n",
+                        scroll ? "ScrollPane" : "Scene", run + 1, (flushed - start) / 1e6, (styled - flushed) / 1e6,
+                        (laidOut - styled) / 1e6, (laidOut - start) / 1e6, (end - laidOut) / 1e6);
+            }
+        }
+        scene.setRoot(root);
+        root.setContent(view);
+        int chunk = 512;
+        int pushes = (source.length() + chunk - 1) / chunk;
+        long[] ready = new long[pushes * RUNS];
+        for (int run = -1; run < RUNS; run++) {
+            view.reset();
+            view.flush();
+            root.setVvalue(0);
+            for (int i = 0; i < pushes; i++) {
+                long start = System.nanoTime();
+                view.push(source.substring(i * chunk, Math.min(source.length(), (i + 1) * chunk)));
+                view.flush();
+                root.applyCss();
+                root.layout();
+                if (run >= 0) ready[run * pushes + i] = System.nanoTime() - start;
+            }
+            view.finish();
+            view.flush();
+            if (!view.getErrors().isEmpty() || !source.equals(view.getText())) throw new AssertionError(view.getErrors());
+        }
+        System.out.printf(Locale.ROOT, "Streamed in a scroll pane, %d pushes of %d characters, ready ms p50 / p95 / max: %s%n",
+                pushes, chunk, stats(ready));
     }
 
     /** A stack of {@code cards} card statements, about 97 characters each. */
