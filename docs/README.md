@@ -12,5 +12,5 @@
 - [Benchmarks](benchmarks.md) and the [streaming report](streaming-report.md) describe performance measurements and streaming tests.
 - [Monid integration](monid.md) explains the Playground data provider.
 - [Core API and verification](../openui-fx/README.md) describes the renderer and its adapter.
-- [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.16) is the Javadoc on javadoc.io.
+- [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17) is the Javadoc on javadoc.io.
 - [Playground](playground.md) includes download and source-build instructions.

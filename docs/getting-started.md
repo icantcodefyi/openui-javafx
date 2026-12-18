@@ -18,7 +18,7 @@ A card appears with the heading **First stream**. Every 300 ms the app adds a ch
 
 ## 2. The build
 
-The renderer is published on [Maven Central](https://central.sonatype.com/namespace/io.github.icantcodefyi) under `io.github.icantcodefyi`. This guide uses `0.4.16`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
+The renderer is published on [Maven Central](https://central.sonatype.com/namespace/io.github.icantcodefyi) under `io.github.icantcodefyi`. This guide uses `0.4.17`. The `openui-fx-components` artifact brings in the core renderer and the parser. Your build adds JavaFX Controls.
 
 ### Gradle
 
@@ -40,7 +40,7 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
 dependencies {
-    implementation("io.github.icantcodefyi:openui-fx-components:0.4.16")
+    implementation("io.github.icantcodefyi:openui-fx-components:0.4.17")
 
     // Tests render without a window through Monocle, a headless JavaFX platform.
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -76,7 +76,7 @@ The folder includes the Gradle wrapper, so `./gradlew` works without installing 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <openui.version>0.4.16</openui.version>
+    <openui.version>0.4.17</openui.version>
   </properties>
 
   <dependencies>
@@ -279,4 +279,4 @@ Four habits keep JavaFX tests simple:
 - [Embedding the view](embedding.md) connects a real model, renders chat replies, restores state, adds tools and themes the view.
 - [Architecture](architecture.md) explains how text becomes controls and where to change what.
 - [Custom components](custom-components.md) builds a rating widget with streaming updates, state, an action, theming and a test.
-- The [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.16) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `0.4.16` with another version, for other modules and versions.
+- The [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.17) lists every public type. Replace `openui-fx` with `openui-fx-components` or `openui-fx-monid`, and `0.4.17` with another version, for other modules and versions.

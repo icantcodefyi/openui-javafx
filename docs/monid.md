@@ -6,12 +6,12 @@ Queries run once streaming finishes. The provider fetches Reddit or YouTube data
 
 ## Quick start
 
-Use the same version for both modules. The example uses `0.4.16`.
+Use the same version for both modules. The example uses `0.4.17`.
 
 ```kotlin
 dependencies {
-    implementation("io.github.icantcodefyi:openui-fx-components:0.4.16")
-    implementation("io.github.icantcodefyi:openui-fx-monid:0.4.16")
+    implementation("io.github.icantcodefyi:openui-fx-components:0.4.17")
+    implementation("io.github.icantcodefyi:openui-fx-monid:0.4.17")
 }
 ```
 
