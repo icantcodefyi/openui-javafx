@@ -13,6 +13,7 @@ import javafx.scene.layout.VBox;
 import java.util.ArrayList;
 import java.util.List;
 
+import static dev.openuifx.components.cards.CardComponents.addRendered;
 import static dev.openuifx.components.cards.CardComponents.extractSummary;
 import static dev.openuifx.components.cards.CardComponents.formatStatText;
 
@@ -20,9 +21,7 @@ import static dev.openuifx.components.cards.CardComponents.formatStatText;
 public final class OverviewCardItemComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        VBox tile = new VBox(10);
-        tile.getStyleClass().add("openui-card-tile");
-        tile.setMaxWidth(Double.MAX_VALUE);
+        VBox tile = CardComponents.cardTile(new VBox(10));
         update(tile, node, ctx);
         PlotterMotion.animateEntrance(tile, ctx);
         return tile;
@@ -33,15 +32,9 @@ public final class OverviewCardItemComponent implements FxComponent {
         if (!(existing instanceof VBox tile)) return false;
         List<Node> kids = new ArrayList<>();
         UINode top = ComponentSupport.uiChild(node.props(), "top");
-        if (top != null) {
-            Node t = ctx.render(top);
-            if (t != null) kids.add(t);
-        }
+        addRendered(kids, top, ctx);
         UINode bottom = ComponentSupport.uiChild(node.props(), "bottom");
-        if (bottom != null) {
-            Node b = ctx.render(bottom);
-            if (b != null) kids.add(b);
-        }
+        addRendered(kids, bottom, ctx);
         ComponentSupport.reconcileNodes(tile.getChildren(), kids);
         tile.setAccessibleRole(AccessibleRole.TEXT);
         AccessibilitySupport.setAccessibleText(tile, formatStatText(extractSummary(top), extractSummary(bottom)));

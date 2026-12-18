@@ -25,9 +25,7 @@ public final class VisualCardItemComponent implements FxComponent {
 
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        VBox tile = new VBox(8);
-        tile.getStyleClass().add("openui-card-tile");
-        tile.setMaxWidth(Double.MAX_VALUE);
+        VBox tile = CardComponents.cardTile(new VBox(8));
         update(tile, node, ctx);
         PlotterMotion.animateEntrance(tile, ctx);
         return tile;
@@ -67,10 +65,7 @@ public final class VisualCardItemComponent implements FxComponent {
         }
         kids.add(media);
 
-        if (body != null) {
-            Node b = ctx.render(body);
-            if (b != null) kids.add(b);
-        }
+        CardComponents.addRendered(kids, body, ctx);
         ComponentSupport.reconcileNodes(tile.getChildren(), kids);
         return true;
     }

@@ -22,9 +22,7 @@ import java.util.Map;
 public final class CompositeCardItemComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        VBox tile = new VBox(10);
-        tile.getStyleClass().add("openui-card-tile");
-        tile.setMaxWidth(Double.MAX_VALUE);
+        VBox tile = CardComponents.cardTile(new VBox(10));
         update(tile, node, ctx);
         PlotterMotion.animateEntrance(tile, ctx);
         return tile;
@@ -35,15 +33,9 @@ public final class CompositeCardItemComponent implements FxComponent {
         if (!(existing instanceof VBox tile)) return false;
         List<Node> kids = new ArrayList<>();
 
-        UINode header = ComponentSupport.uiChild(node.props(), "header");
-        if (header != null) {
-            Node h = ctx.render(header);
-            if (h != null) kids.add(h);
-        }
-
+        CardComponents.addRendered(kids, ComponentSupport.uiChild(node.props(), "header"), ctx);
         for (UINode bItem : ComponentSupport.uiChildren(node.props(), "body")) {
-            Node bn = ctx.render(bItem);
-            if (bn != null) kids.add(bn);
+            CardComponents.addRendered(kids, bItem, ctx);
         }
 
         Map<String, Object> footerMap = ComponentSupport.asMap(node.props().raw("footer"));

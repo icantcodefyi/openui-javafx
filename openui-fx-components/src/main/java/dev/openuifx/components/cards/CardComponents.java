@@ -12,6 +12,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -56,6 +57,22 @@ public final class CardComponents {
         registry.register("CompositeCardItem", new CompositeCardItemComponent());
         registry.register("VisualCardBlock", new CardBlockComponent("visual", 240));
         registry.register("VisualCardItem", new VisualCardItemComponent());
+    }
+
+    // ── Card items ───────────────────────────────────────────────────────────
+
+    /** Styles {@code box} as the tile a *CardItem draws its card in. */
+    static <T extends Pane> T cardTile(T box) {
+        box.getStyleClass().add("openui-card-tile");
+        box.setMaxWidth(Double.MAX_VALUE);
+        return box;
+    }
+
+    /** Renders {@code child}, if any, and adds it to {@code kids}. Returns the node, or null. */
+    static Node addRendered(List<Node> kids, UINode child, RenderContext ctx) {
+        Node rendered = child == null ? null : ctx.render(child);
+        if (rendered != null) kids.add(rendered);
+        return rendered;
     }
 
     // ── Shared Stat/KPI accessible summary helpers ───────────────────────────
@@ -125,6 +142,23 @@ public final class CardComponents {
         return String.join(", ", parts);
     }
 
+    /** The row or column an IconText or ImageText lays out in, from its {@code layout} argument. */
+    static Pane layoutPane(UINode node) {
+        if (isVertical(node)) return new VBox(8);
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    /** Whether {@code pane} still suits the node's layout; a change of layout rebuilds it. */
+    static boolean fitsLayout(Pane pane, UINode node) {
+        return (pane instanceof VBox) == isVertical(node);
+    }
+
+    private static boolean isVertical(UINode node) {
+        return "vertical".equalsIgnoreCase(ComponentSupport.str(node.props(), "layout", "horizontal"));
+    }
+
     /** Title and optional subtitle column, kept on {@code owner} and patched each frame. */
     static VBox inlineTextColumn(Node owner, String title, String subtitle, boolean bold, String titleClass, RenderContext ctx) {
         VBox textCol = ComponentSupport.part(owner, "openui.inline.textcol", () -> {
@@ -132,6 +166,17 @@ public final class CardComponents {
             HBox.setHgrow(col, Priority.ALWAYS);
             return col;
         });
+        List<Node> kids = new ArrayList<>(2);
+        kids.add(inlineTitle(owner, title, bold, titleClass, ctx));
+        if (!subtitle.isEmpty()) {
+            Label sLbl = inlineSubtitle(owner, subtitle, ctx);
+            kids.add(sLbl);
+        }
+        ComponentSupport.reconcileNodes(textCol.getChildren(), kids);
+        return textCol;
+    }
+
+    static Label inlineTitle(Node owner, String title, boolean bold, String titleClass, RenderContext ctx) {
         MarkdownLabel tLbl = ComponentSupport.part(owner, "openui.inline.title", () -> {
             MarkdownLabel l = new MarkdownLabel();
             l.getStyleClass().add(titleClass);
@@ -140,14 +185,7 @@ public final class CardComponents {
         });
         tLbl.setMarkdown(title, ctx);
         ComponentSupport.setStyleFlag(tLbl, "openui-inline-bold", bold);
-        List<Node> kids = new ArrayList<>(2);
-        kids.add(tLbl);
-        if (!subtitle.isEmpty()) {
-            Label sLbl = inlineSubtitle(owner, subtitle, ctx);
-            kids.add(sLbl);
-        }
-        ComponentSupport.reconcileNodes(textCol.getChildren(), kids);
-        return textCol;
+        return tLbl;
     }
 
     static Label inlineSubtitle(Node owner, String subtitle, RenderContext ctx) {

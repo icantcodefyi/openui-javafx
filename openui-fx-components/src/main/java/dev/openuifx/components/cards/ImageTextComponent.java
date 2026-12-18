@@ -6,9 +6,7 @@ import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -22,18 +20,14 @@ import static dev.openuifx.components.cards.CardComponents.inlineTextColumn;
 public final class ImageTextComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        String layout = ComponentSupport.str(node.props(), "layout", "horizontal");
-        Pane pane = "vertical".equalsIgnoreCase(layout) ? new VBox(8) : new HBox(10);
-        if (pane instanceof HBox hb) hb.setAlignment(Pos.CENTER_LEFT);
+        Pane pane = CardComponents.layoutPane(node);
         update(pane, node, ctx);
         return pane;
     }
 
     @Override
     public boolean update(Node existing, UINode node, RenderContext ctx) {
-        if (!(existing instanceof Pane pane)) return false;
-        String layout = ComponentSupport.str(node.props(), "layout", "horizontal");
-        if ((pane instanceof VBox) != "vertical".equalsIgnoreCase(layout)) return false;
+        if (!(existing instanceof Pane pane) || !CardComponents.fitsLayout(pane, node)) return false;
 
         String src = ComponentSupport.str(node.props(), "src", "");
         String alt = ComponentSupport.str(node.props(), "alt", "");

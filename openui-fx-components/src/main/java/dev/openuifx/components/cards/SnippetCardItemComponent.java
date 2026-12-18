@@ -15,6 +15,7 @@ import javafx.scene.layout.Priority;
 import java.util.ArrayList;
 import java.util.List;
 
+import static dev.openuifx.components.cards.CardComponents.addRendered;
 import static dev.openuifx.components.cards.CardComponents.extractSummary;
 import static dev.openuifx.components.cards.CardComponents.formatStatText;
 
@@ -22,10 +23,8 @@ import static dev.openuifx.components.cards.CardComponents.formatStatText;
 public final class SnippetCardItemComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        HBox tile = new HBox(12);
-        tile.getStyleClass().add("openui-card-tile");
+        HBox tile = CardComponents.cardTile(new HBox(12));
         tile.setAlignment(Pos.CENTER_LEFT);
-        tile.setMaxWidth(Double.MAX_VALUE);
         update(tile, node, ctx);
         PlotterMotion.animateEntrance(tile, ctx);
         return tile;
@@ -36,18 +35,10 @@ public final class SnippetCardItemComponent implements FxComponent {
         if (!(existing instanceof HBox tile)) return false;
         List<Node> kids = new ArrayList<>();
         UINode lhs = ComponentSupport.uiChild(node.props(), "lhs");
-        if (lhs != null) {
-            Node l = ctx.render(lhs);
-            if (l != null) {
-                HBox.setHgrow(l, Priority.ALWAYS);
-                kids.add(l);
-            }
-        }
+        Node l = addRendered(kids, lhs, ctx);
+        if (l != null) HBox.setHgrow(l, Priority.ALWAYS);
         UINode rhs = ComponentSupport.uiChild(node.props(), "rhs");
-        if (rhs != null) {
-            Node r = ctx.render(rhs);
-            if (r != null) kids.add(r);
-        }
+        addRendered(kids, rhs, ctx);
         ComponentSupport.reconcileNodes(tile.getChildren(), kids);
         tile.setAccessibleRole(AccessibleRole.TEXT);
         AccessibilitySupport.setAccessibleText(tile, formatStatText(extractSummary(lhs), extractSummary(rhs)));
