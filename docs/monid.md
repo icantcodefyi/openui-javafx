@@ -211,9 +211,10 @@ OPENAI_MODEL="gpt-4o-mini" \
 
 ## Running tests
 
-Unit tests use recorded replies and no network. The panel tests run JavaFX under Monocle, so no window opens. One live test runs only when `MONID_API_KEY` is set:
+Unit tests use recorded replies and no network. The panel tests run JavaFX under Monocle, so no window opens. The live tests run only when `MONID_API_KEY` is set. They search, inspect and read the wallet, which are free. One paid run, about $0.00014, also needs `MONID_LIVE_PAID=1`:
 
 ```sh
 ./gradlew :openui-fx-monid:test
 MONID_API_KEY="your-monid-key" ./gradlew :openui-fx-monid:test --rerun-tasks
+MONID_API_KEY="your-monid-key" MONID_LIVE_PAID=1 ./gradlew :openui-fx-monid:test --rerun-tasks
 ```
