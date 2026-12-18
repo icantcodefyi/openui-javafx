@@ -6,6 +6,8 @@ Runs cost real money, so the provider checks every price before it calls. It ref
 
 The model that writes the program can come through Monid too. `MonidModel` asks Gemini through `litescrape /google/gemini`, so one Monid key writes the view and runs the endpoints it binds. See [One key for the model and the data](#one-key-for-the-model-and-the-data).
 
+The [answer desk](../examples-monid/README.md) is an app built on this: a question goes to Gemini through Monid, which picks paid endpoints and writes the answer, and each answer shows a receipt for every call and its total. `./gradlew :examples-monid:run` starts it; without a key it replays four answers recorded live.
+
 To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playground](playground.md). It replays calls recorded from the real API: nine endpoints across maps, search, news, Hacker News, weather, crypto prices, a page reader and Gemini.
 
 <picture>
@@ -306,7 +308,7 @@ The sheet opens with the search done and the reviews endpoint filled in. Press R
 
 ## Playground modes
 
-Sheet 07, **Live data via Monid**, replays the presets: switch the subreddit to watch `Query("reddit_top")` run again and update the chart and table.
+Sheet 07, **Live data via Monid**, binds `Query("monid_run")` to two paid read-only endpoints, `crawl4ai /google/maps-places` ($0.00013 a run) and `litescrape /hackernews/stories` ($0.00015), and replays their recorded runs through the provider. Switch the city to watch the places query run again and update the chart and table.
 
 For live calls, export `MONID_API_KEY` with your model settings before you start the Playground:
 

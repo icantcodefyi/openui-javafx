@@ -7,7 +7,7 @@ This page lists what the build checks and how to run it. The [spec compatibility
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,337 tests passed" src="svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,345 tests passed" src="svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -36,7 +36,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**3,337 tests passed locally** across `openui-fx` (1,002), `openui-fx-components` (2,197), `openui-fx-monid` (53), `examples` (77), `examples-hello` (1), `examples-desk` (4) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**3,345 tests passed locally** across `openui-fx` (1,002), `openui-fx-components` (2,197), `openui-fx-monid` (53), `examples` (77), `examples-hello` (1), `examples-desk` (4), `examples-monid` (8) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -54,9 +54,9 @@ The [conformance fixtures](../openui-fx/src/test/resources/conformance/README.md
 
 ## Streaming verification
 
-The [differential test](differential-report.md) compared **291,322 frames across 317 programs** covering all 82 components. Of these, 289,271 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
+The [differential test](differential-report.md) compared **291,490 frames across 317 programs** covering all 82 components. Of these, 289,439 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
-The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos, plus 794 from ten string and data-order cases. It checked node identity 90,531 times. All 75 finished views matched fresh renders with the same sections open. The [typing test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
+The widget test uses a subset of those frames, the 17,416 prefixes from the 58 fixtures and seven demos, plus 794 from ten string and data-order cases. It checked node identity 90,766 times. All 75 finished views matched fresh renders with the same sections open. The [typing test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
 A [fuzzer](streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 5,500 cases and over a million user events. It found 27 bugs, and reviewing one fix found a 28th. Each is now fixed and pinned by a regression test. Two five-minute runs on the current code, 2,927 and 2,963 cases from different seeds, had no failures, and no known seed is open.
 

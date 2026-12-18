@@ -5,7 +5,7 @@
 Read these in order. Each takes a few minutes, and together they cover what you need to ship.
 
 1. [Getting started](getting-started.md). Run a small app that streams OpenUI Lang into a window, then test it without one.
-2. [Embedding the view](embedding.md). Put the view in your app: connect a model, show chat replies, keep state and call your own tools. The [expense desk](../examples-desk/README.md) is a small app that does all of this, and the [Swing tickets](../examples-swing/README.md) example does it inside a Swing window.
+2. [Embedding the view](embedding.md). Put the view in your app: connect a model, show chat replies, keep state and call your own tools. The [expense desk](../examples-desk/README.md) is a small app that does all of this, and the [Swing tickets](../examples-swing/README.md) example does it inside a Swing window. The [answer desk](../examples-monid/README.md) answers questions with paid Monid data on one Monid key.
 3. [Custom components](custom-components.md). Add a rating widget the model can write, with a test.
 4. [Architecture](architecture.md). How text becomes controls, and which file to open when you want to change something. [How streaming works](streaming.md) looks closer at unfinished text.
 

@@ -54,11 +54,11 @@ Observations:
 
 ## Streaming comparisons
 
-The [differential replay](differential-report.md) checks 291,322 frames from 317 programs across all 82 standard components. Of these, 289,271 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
+The [differential replay](differential-report.md) checks 291,490 frames from 317 programs across all 82 standard components. Of these, 289,439 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
 
 The [compatibility matrix](spec-compatibility.md) breaks down the differences between streaming controls and fresh renders. The widget test checks which tab or accordion section should be open before comparing the two views.
 
-The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. Each frame is compared with a one-shot render of the prefix the view showed, which leaves out a tail it holds back (see [held tails](spec-compatibility.md#tails-held-back-while-streaming-4)); 6,127 frames showed a shorter prefix than the text received. It matched **18,071 of 18,080** one-shot trees, with nine pending redefinitions (rule 7). An unknown component's notice now takes the call's place while streaming, so the 30 notices that used to wait for the end signal match. All 75 final trees matched a one-shot render of the whole program.
+The widget test uses the production registry with each program’s own schema. The fixture library has different prop names for some controls and a fixture-only `Metric` that renders as a placeholder. The [generic renderer test](../openui-fx/src/test/java/dev/openuifx/adapter/PrefixStreamingEquivalenceTest.java) checks the underlying props too. Each frame is compared with a one-shot render of the prefix the view showed, which leaves out a tail it holds back (see [held tails](spec-compatibility.md#tails-held-back-while-streaming-4)); 6,243 frames showed a shorter prefix than the text received. It matched **18,201 of 18,210** one-shot trees, with nine pending redefinitions (rule 7). An unknown component's notice now takes the call's place while streaming, so the 30 notices that used to wait for the end signal match. All 75 final trees matched a one-shot render of the whole program.
 
 No frame shows a placeholder. A child whose statement has not arrived is left out with no hole or skeleton (§4 rule 5), and empty tables, charts and images show no text the model did not write. [StreamingFidelityTest](../openui-fx-components/src/test/java/dev/openuifx/components/StreamingFidelityTest.java) streams the seven demos, 58 conformance programs and a dashboard written root first and data last in random chunks, with one seed of 1-4 characters and three of 1-48. After `finish()`, the visible and accessible text of every streamed view equals a batch render of the same text. Holding space for pending children is an opt-in (`setHoldPendingSlots(true)`); in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement) it changed no demo's vertical movement, so the defaults measured 46, 202, 0, 9, 48, 69 and 5 px for demos 01-07.
 
@@ -89,7 +89,7 @@ Before, every input whose call had closed still ran on every streaming frame, be
 
 `openui-fx/src/test/java/dev/openuifx/adapter/StreamingTortureTest.java` runs 32 headless Monocle tests exercising `OpenUIView` directly against `StandardLibrary.load()`:
 
-1. **Exhaustive byte-boundary splits (7 dynamic tests)**: reads all 7 bundled `examples/src/main/resources/dev/openuifx/examples/demos/*.openui` files (11,231 bytes total), splits each at every UTF-8 byte boundary (`0..length`, 11,238 splits total) using a streaming `UTF-8 CharsetDecoder`, flushes both chunks and `finish()`, and asserts exact equivalence of the final JavaFX scene tree, diagnostics, state, and source text against batch `setText()`.
+1. **Exhaustive byte-boundary splits (7 dynamic tests)**: reads all 7 bundled `examples/src/main/resources/dev/openuifx/examples/demos/*.openui` files (11,360 bytes total), splits each at every UTF-8 byte boundary (`0..length`, 11,367 splits total) using a streaming `UTF-8 CharsetDecoder`, flushes both chunks and `finish()`, and asserts exact equivalence of the final JavaFX scene tree, diagnostics, state, and source text against batch `setText()`.
 2. **Seeded random chunking (7 dynamic tests)**: streams each demo across 5 seeded random chunk schedules (`maxChunk` = 1, 3, 7, 16, 64), verifying zero exceptions on every intermediate frame, final tree equivalence, and reconciler node reuse.
 3. **Markdown fences and surrounding prose**: tests ```` ```openui ````, plain ```` ``` ````, multiple fenced blocks with commentary between them, unclosed final fences, prose-only output, and mixed unfenced prose across every 2-chunk char split and random small chunks.
 4. **CRLF line endings**: converts all 7 demos to `\r\n`, explicitly splits between every `\r` and `\n` as well as at random small chunks, and verifies exact equivalence with LF batch output.
@@ -245,7 +245,7 @@ Replay any seed with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build ran 3,337 tests across `openui-fx` (1,002), `openui-fx-components` (2,197), `examples` (77), `openui-fx-monid` (53), `examples-hello` (1), `examples-desk` (4) and `examples-swing` (3), with no failures. Three live Monid tests were skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build ran 3,345 tests across `openui-fx` (1,002), `openui-fx-components` (2,197), `examples` (77), `openui-fx-monid` (53), `examples-hello` (1), `examples-desk` (4), `examples-monid` (8) and `examples-swing` (3), with no failures. Three live Monid tests were skipped without `MONID_API_KEY`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

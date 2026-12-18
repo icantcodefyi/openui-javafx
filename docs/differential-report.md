@@ -1,22 +1,22 @@
 # Differential replay against lang-core 1.3.0
 
-The default Gradle build compares **291,322 frames across 317 programs**. Of those frames, **289,271 match** the TypeScript streaming API exactly. The other 2,051 frames have two checked outcomes each.
+The default Gradle build compares **291,490 frames across 317 programs**. Of those frames, **289,439 match** the TypeScript streaming API exactly. The other 2,051 frames have two checked outcomes each.
 
 | Schedule | Compared | Exact streaming matches | Differences |
 | --- | ---: | ---: | ---: |
-| One UTF-16 unit per push | 203,470 | 202,158 | 1,312 |
-| Four randomized streams | 26,952 | 26,707 | 245 |
-| Finish at each token end | 60,900 | 60,406 | 494 |
-| Total | 291,322 | 289,271 | 2,051 |
+| One UTF-16 unit per push | 203,600 | 202,288 | 1,312 |
+| Four randomized streams | 26,966 | 26,721 | 245 |
+| Finish at each token end | 60,924 | 60,430 | 494 |
+| Total | 291,490 | 289,439 | 2,051 |
 
 | Source | Programs | Single unit | Random | Finish |
 | --- | ---: | ---: | ---: | ---: |
 | Conformance fixtures | 58 | 6,094 | 861 | 2,298 |
-| Bundled demos | 7 | 11,192 | 1,436 | 2,766 |
+| Bundled demos | 7 | 11,322 | 1,450 | 2,790 |
 | Generated | 246 | 185,858 | 24,606 | 55,760 |
 | Strings and data order | 6 | 326 | 49 | 76 |
 
-These counts include repeated offsets reached through different chunk histories. The original 58 fixtures and seven demos supply 17,286 of the single-unit prefixes. The separate production-renderer tests use those original programs and the string and data-order programs.
+These counts include repeated offsets reached through different chunk histories. The original 58 fixtures and seven demos supply 17,416 of the single-unit prefixes. The separate production-renderer tests use those original programs and the string and data-order programs.
 
 ## Inputs and comparison
 

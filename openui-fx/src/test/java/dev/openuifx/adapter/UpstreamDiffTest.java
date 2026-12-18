@@ -98,7 +98,7 @@ class UpstreamDiffTest {
                     if (!kind.equals("finish")) assertEquals(source.length(), previous);
                 }
             }
-            assertEquals(Map.of("prefix", 203470, "random", 26952, "finish", 60900), counts);
+            assertEquals(Map.of("prefix", 203600, "random", 26966, "finish", 60924), counts);
             if (EVERY > 1) {
                 assertNull(input.readLine());
                 System.out.printf("Every %dth program: %d states compared with upstream lang-core, %d equal%n", EVERY, compared, equal);
