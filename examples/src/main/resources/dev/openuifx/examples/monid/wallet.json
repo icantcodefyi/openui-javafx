@@ -1,0 +1,10 @@
+{
+  "balance": {
+    "value": 0.99973,
+    "currency": "USD"
+  },
+  "held": {
+    "value": 0,
+    "currency": "USD"
+  }
+}

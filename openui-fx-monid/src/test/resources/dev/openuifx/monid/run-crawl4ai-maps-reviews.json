@@ -1,0 +1,122 @@
+{
+  "runId": "01MA5ATDQW1AB2VDKY0A1FKPHD",
+  "provider": "crawl4ai",
+  "endpoint": "/google/maps-reviews",
+  "status": "COMPLETED",
+  "outputSizeBytes": 5321,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00014,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "cost": {
+    "value": 0.00014,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 140,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T19:42:17.758Z",
+  "completedAt": "2026-12-18T19:42:21.060Z",
+  "output": {
+    "rows": [
+      {
+        "author": {
+          "name": "Reviewer 1",
+          "reviews": 660
+        },
+        "date": "2026-12-04T09:15:26Z",
+        "likes": 0,
+        "owner_reply": null,
+        "place_id": "ChIJ3S-JXmauEmsRUcIaWtf4MzE",
+        "rating": 5,
+        "review_id": "Ci9DQUlRQUNvZENodHljRjlvT21aWWFFZHlXbk4wV2tsck5WVTVXRk5QVlRoaVIzYxAB",
+        "text": "Visiting the Sydney Opera House grounds is an absolute must. Designed by Jørn Utzon, this World Heritage site is a masterpiece of modern architecture, famous for its spherical roof shells that resemble peeling an orange. Arriving via the Monumental Steps elevates you above the bustling crowds, leading to a stunning precinct that blends parklands, harborside dining, and cultural significance. Its prime location at Circular Quay makes it incredibly accessible by public transit, putting you within walking distance of the city center and other major attractions. Beyond the performances, the area is perfect for a scenic stroll, taking in iconic views of the Sydney Harbour Bridge, or shopping for local souvenirs. Whether you explore the grounds or relax at the bustling Opera Bar, it is an essential, unforgettable part of any Sydney visit.",
+        "url": "https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sCi9DQUlRQUNvZENodHljRjlvT21aWWFFZHlXbk4wV2tsck5WVTVXRk5QVlRoaVIzYxAB!2m1!1s0x0:0x3133f8d75a1ac251!3m1!1s2@1:CAIQACodChtycF9oOmZYaEdyWnN0WklrNVU5WFNPVThiR3c%7C%7C?hl=en-US"
+      },
+      {
+        "author": {
+          "name": "Reviewer 2",
+          "reviews": 281
+        },
+        "date": "2026-12-05T00:38:26Z",
+        "likes": 0,
+        "owner_reply": null,
+        "place_id": "ChIJ3S-JXmauEmsRUcIaWtf4MzE",
+        "rating": 5,
+        "review_id": "Ci9DQUlRQUNvZENodHljRjlvT2xZNFFsRlZTVkUyTnpoNVJGYzBSSFpRVm1WbU0wRRAB",
+        "text": "Absolutely beautiful. A destination to add to your bucket list. Excellent harbor side cafés and shops, beautiful skyline, an excellent atmosphere! So much to see and do.\nEarly morning cappuccino or evening cocktail at one of the Harbor side cafés with the Sydney Opera House in the background. Awesome.",
+        "url": "https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sCi9DQUlRQUNvZENodHljRjlvT2xZNFFsRlZTVkUyTnpoNVJGYzBSSFpRVm1WbU0wRRAB!2m1!1s0x0:0x3133f8d75a1ac251!3m1!1s2@1:CAIQACodChtycF9oOlY4QlFVSVE2Nzh5RFc0RHZQVmVmM0E%7C%7C?hl=en-US"
+      },
+      {
+        "author": {
+          "name": "Reviewer 3",
+          "reviews": 291
+        },
+        "date": "2026-12-11T11:57:59Z",
+        "likes": 0,
+        "owner_reply": null,
+        "place_id": "ChIJ3S-JXmauEmsRUcIaWtf4MzE",
+        "rating": 5,
+        "review_id": "Ci9DQUlRQUNvZENodHljRjlvT2tKRVNFeEJWM0JqWDFwNGNqbFdSRGxhWmtadWJGRRAB",
+        "text": "One of the World’s most recognisable buildings with its unmistakable roof of interlocking vaulted ‘shells’.  Up close though, I was surprised to see that the roof tiles are actually an off-white yellowish cream rather than pure white as I had always thought.\nAt the head of a peninsula overlooking Sydney Harbour and paired with the equally iconic harbour bridge, it’s a must see while visiting Sydney.",
+        "url": "https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sCi9DQUlRQUNvZENodHljRjlvT2tKRVNFeEJWM0JqWDFwNGNqbFdSRGxhWmtadWJGRRAB!2m1!1s0x0:0x3133f8d75a1ac251!3m1!1s2@1:CAIQACodChtycF9oOkJESExBV3BjX1p4cjlWRDlaZkZubFE%7C%7C?hl=en-US"
+      },
+      {
+        "author": {
+          "name": "Reviewer 4",
+          "reviews": 934
+        },
+        "date": "2026-11-27T18:54:58Z",
+        "likes": 0,
+        "owner_reply": null,
+        "place_id": "ChIJ3S-JXmauEmsRUcIaWtf4MzE",
+        "rating": 5,
+        "review_id": "Ci9DQUlRQUNvZENodHljRjlvT2tsT09HaGxNRXN0ZUhsQ2NVd3llbUptUTBZdGFVRRAB",
+        "text": "Visiting the Sydney Opera House with our family and friends was an unforgettable highlight of our trip. Seeing the iconic sails up close along the harbour is breathtaking, and there are plenty of great spots around the forecourt for group photos. It was lively and busy, yet easy to walk around and take in the views of the bridge and water. Definitely a must-visit landmark in Sydney for all ages",
+        "url": "https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sCi9DQUlRQUNvZENodHljRjlvT2tsT09HaGxNRXN0ZUhsQ2NVd3llbUptUTBZdGFVRRAB!2m1!1s0x0:0x3133f8d75a1ac251!3m1!1s2@1:CAIQACodChtycF9oOklOOGhlMEsteHlCcUwyemJmQ0YtaUE%7C%7C?hl=en-US"
+      },
+      {
+        "author": {
+          "name": "Reviewer 5",
+          "reviews": 81
+        },
+        "date": "2026-12-06T20:41:57Z",
+        "likes": 0,
+        "owner_reply": null,
+        "place_id": "ChIJ3S-JXmauEmsRUcIaWtf4MzE",
+        "rating": 5,
+        "review_id": "Ci9DQUlRQUNvZENodHljRjlvT21NMVdraHVYMHhoVFRWNU5ESmZkMFpFWlZaaWFuYxAB",
+        "text": "This building is amazing. It is even more beautiful in person than the photos show. The tour was provided by a knowledgeable and passionate guide. We purchased the tour and lunch package. We even saw the symphony practice to the movie Harry Potter and the Sorcerer's Stone. We also watched the Sydney ballet do their stretching on the stage that they perform the nutcracker.",
+        "url": "https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sCi9DQUlRQUNvZENodHljRjlvT21NMVdraHVYMHhoVFRWNU5ESmZkMFpFWlZaaWFuYxAB!2m1!1s0x0:0x3133f8d75a1ac251!3m1!1s2@1:CAIQACodChtycF9oOmM1WkhuX0xhTTV5NDJfd0ZEZVZianc%7C%7C?hl=en-US"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 2112,
+        "llm_calls": 0,
+        "pages_fetched": 3,
+        "partial": false,
+        "warnings": []
+      },
+      "recipe": "google-maps-reviews",
+      "version": 5
+    }
+  }
+}

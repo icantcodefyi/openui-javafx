@@ -30,11 +30,12 @@ Open **Replay** and choose the [flight booking form](media/02-flight-booking.png
 
 ## Modes
 
-Three modes work without an API key.
+Four modes work without an API key.
 
 - **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. The speed menu has **Show unsettled values**, which shows each value as soon as the parser can close it instead of waiting until it can no longer change. See [two policies for unsettled values](streaming.md#two-policies-for-unsettled-values). Try the [flight booking form](media/02-flight-booking.png), [Kyoto itinerary](media/03-trip-itinerary.png) or [recorded Monid data](monid.md).
 - **Gallery** shows each component beside its source. Search for `BarChart` and switch between Paper and Graphite.
 - **Paste & stream** (⌘4 on macOS, Ctrl+4 elsewhere) accepts your own program. Choose **Render** to see it all at once or **Stream** to send as little as one character at a time. Diagnostics appear below the source.
+- **Monid tools** (⌘5 on macOS, Ctrl+5 elsewhere) searches Monid's endpoints, builds a form from the one you pick, shows its price beside Run, and lists a receipt for each run. Without `MONID_API_KEY` it replays calls recorded from the real API. See [Monid](monid.md).
 
 [Live mode](#live-mode) connects to a streaming model endpoint.
 

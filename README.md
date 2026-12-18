@@ -15,7 +15,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
 - Where lang-core 1.3.0 departs from the [spec](https://github.com/thesysdev/openui/blob/main/spec/language.md), this follows the spec: an unfinished redefinition at the end of the stream wins (§4 rule 7), `@Count([a, b])` counts only the defined `a` (§2.3), a nested `@Each` shadows the outer loop variable (§3.5), and a query shows its default while the answer streams (§6.1). [Spec compatibility](docs/spec-compatibility.md) lists each case.
 - 18,080 streamed prefixes ran through the real view, with node identity checked 90,531 times. All 75 finished views match fresh renders.
-- 3,269 tests pass.
+- 3,283 tests pass.
 
 These need JDK 17 or later and open no window. For a quick pass, `./gradlew quickCheck` runs the conformance fixtures, a sample of the upstream comparison, the streaming and identity tests and the smoke run in about half a minute on a warm build.
 
@@ -26,6 +26,8 @@ These need JDK 17 or later and open no window. For a quick pass, `./gradlew quic
 ```
 
 The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed`, `291322 states compared with upstream lang-core, 289271 equal` and a `Production prefixes` line with `compared=18080` and `identities=90531`. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass. [Verification](docs/verification.md) explains each check.
+
+A model can also fetch live data. With [Monid](docs/monid.md), a program finds any of Monid's data endpoints, reads its fields and price, runs it, and binds the rows and the receipt to native tables and charts. The provider checks every price before a run and stops at a session budget. `MonidToolPanel` does the same steps by hand with a form built from the endpoint's schema. The Playground's Monid tools sheet replays recorded calls, so it needs no key.
 
 To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.4.19` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
 

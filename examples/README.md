@@ -8,6 +8,10 @@ Interactive native JavaFX playground for streaming, inspecting, and testing Open
 ./gradlew :examples:run
 ```
 
+## Monid tools
+
+Press **`⌘5`** (`Ctrl+5`) to search Monid's data endpoints, fill in a form built from the one you pick, and run it. The price shows beside Run, and each run adds a receipt to the sidebar. Without `MONID_API_KEY` the sheet replays calls recorded from the real API. See [docs/monid.md](../docs/monid.md).
+
 ## Paste & stream
 
 Try your own OpenUI Lang. Click **Paste & stream** in the sidebar or press **`⌘4`** (`Ctrl+4`), then type or paste into the source pane. It starts with a small example.
@@ -41,7 +45,7 @@ You can also toggle presentation mode at any time inside the app with **`⌘P`**
 | `⌘R` / `Ctrl+R` | Restart active sheet or pasted stream |
 | `⌘[` / `⌘]` | Previous / next sheet or component |
 | `⌘P` / `Ctrl+P` | Toggle presentation mode (all seven demos) |
-| `⌘1` / `⌘2` / `⌘3` / `⌘4` | Switch Replay / Gallery / Live / Paste & stream |
+| `⌘1` / `⌘2` / `⌘3` / `⌘4` / `⌘5` | Switch Replay / Gallery / Live / Paste & stream / Monid tools |
 | `⌘Enter` / `Ctrl+Enter` | Render pasted source |
 | `⇧⌘Enter` / `Ctrl+Shift+Enter` | Stream or stop pasted source |
 | `⌘K` / `Ctrl+K` | Search 82 components |

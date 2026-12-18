@@ -1,0 +1,354 @@
+{
+  "runId": "01MA5AVBN4JZWQGDEDBH0P50F8",
+  "provider": "crawl4ai",
+  "endpoint": "/google/maps-places",
+  "status": "COMPLETED",
+  "outputSizeBytes": 6678,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "TIERED",
+    "amount": {
+      "value": 0.00013,
+      "currency": "USD"
+    },
+    "default": {
+      "type": "PER_CALL",
+      "amount": {
+        "value": 0.00013,
+        "currency": "USD"
+      }
+    },
+    "tiers": [
+      {
+        "label": "price=true",
+        "when": {
+          "price": true
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00073,
+            "currency": "USD"
+          }
+        }
+      }
+    ],
+    "notes": [
+      "A failed call is free."
+    ]
+  },
+  "cost": {
+    "value": 0.00013,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 130,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T19:42:48.295Z",
+  "completedAt": "2026-12-18T19:42:50.873Z",
+  "output": {
+    "rows": [
+      {
+        "address": "3/2 Bridge St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Coffee roastery",
+          "Cafe",
+          "Coffee store"
+        ],
+        "category": "Coffee shop",
+        "cid": "15169107936329888435",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "7 AM–3 PM",
+          "Monday": "7 AM–3 PM",
+          "Saturday": "8:30 AM–2:30 PM",
+          "Sunday": "8:30 AM–2:30 PM",
+          "Thursday": "7 AM–3 PM",
+          "Tuesday": "7 AM–3 PM",
+          "Wednesday": "7 AM–3 PM"
+        },
+        "latitude": -33.8634153,
+        "longitude": 151.2077198,
+        "name": "Diggy Doo's Coffee",
+        "phone": "+61 449 617 147",
+        "place_id": "ChIJN52xUOyvEmsRs3KAeEx_g9I",
+        "position": 1,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "New South Wales",
+        "review_count": 701,
+        "street": "3/2 Bridge St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJN52xUOyvEmsRs3KAeEx_g9I",
+        "website": "https://diggydooscoffee.square.site/"
+      },
+      {
+        "address": "200 George St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Coffee roastery",
+          "Cafe",
+          "Coffee wholesaler",
+          "Sandwich shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "3998442503478066703",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "6 AM–4 PM",
+          "Monday": "6 AM–4 PM",
+          "Saturday": "8 AM–3 PM",
+          "Sunday": "8 AM–3 PM",
+          "Thursday": "6 AM–4 PM",
+          "Tuesday": "6 AM–4 PM",
+          "Wednesday": "6 AM–4 PM"
+        },
+        "latitude": -33.8623232,
+        "longitude": 151.20807449999998,
+        "name": "Dutch Smuggler Coffee Brewers",
+        "phone": null,
+        "place_id": "ChIJ0yIrOEKuEmsRDz6iskVSfTc",
+        "position": 2,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.5,
+        "region": "New South Wales",
+        "review_count": 585,
+        "street": "200 George St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ0yIrOEKuEmsRDz6iskVSfTc",
+        "website": "http://www.dutchsmuggler.com.au/"
+      },
+      {
+        "address": "284 Pitt St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Cafe"
+        ],
+        "category": "Coffee shop",
+        "cid": "6266106810138919769",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "5 AM–2:30 PM",
+          "Monday": "5 AM–2:30 PM",
+          "Saturday": "6–11:30 AM",
+          "Sunday": "Closed",
+          "Thursday": "5 AM–2:30 PM",
+          "Tuesday": "5 AM–2:30 PM",
+          "Wednesday": "5 AM–2:30 PM"
+        },
+        "latitude": -33.874220199999996,
+        "longitude": 151.2081982,
+        "name": "La Famiglia Cafe",
+        "phone": "+61 2 8065 9449",
+        "place_id": "ChIJ4RQIt2OvEmsRWYP8zvGu9VY",
+        "position": 3,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "New South Wales",
+        "review_count": 791,
+        "street": "284 Pitt St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ4RQIt2OvEmsRWYP8zvGu9VY",
+        "website": "https://www.lafamigliacafe.com.au/"
+      },
+      {
+        "address": "Shop 11, The Strand Arcade, 412-414 George St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "2956560390891419146",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "8 AM–4:30 PM",
+          "Monday": "8 AM–4:30 PM",
+          "Saturday": "9 AM–3:45 PM",
+          "Sunday": "9 AM–2:45 PM",
+          "Thursday": "8 AM–4:30 PM",
+          "Tuesday": "8 AM–4:30 PM",
+          "Wednesday": "8 AM–4:30 PM"
+        },
+        "latitude": -33.869369,
+        "longitude": 151.2075243,
+        "name": "Gumption by Coffee Alchemy",
+        "phone": "+61 2 9516 1997",
+        "place_id": "ChIJDycznj-uEmsRCrYS0ALQByk",
+        "position": 4,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.3,
+        "region": "NSW",
+        "review_count": 1404,
+        "street": "Shop 11, The Strand Arcade, 412-414 George St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJDycznj-uEmsRCrYS0ALQByk",
+        "website": "https://coffeealchemy.com.au/pages/gumption"
+      },
+      {
+        "address": "Shop 2/40 York St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Cafe"
+        ],
+        "category": "Cafe",
+        "cid": "2048591700624720919",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "7 AM–3:30 PM",
+          "Saturday": "8 AM–3:30 PM",
+          "Sunday": "8 AM–3:30 PM",
+          "Thursday": "7 AM–3:30 PM",
+          "Tuesday": "7 AM–3:30 PM",
+          "Wednesday": "7 AM–3:30 PM"
+        },
+        "latitude": -33.869327399999996,
+        "longitude": 151.2062418,
+        "name": "Industry Beans York St",
+        "phone": "+61 2 9188 8501",
+        "place_id": "ChIJeWDDDNOvEmsRF8SMPUwPbhw",
+        "position": 5,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "New South Wales",
+        "review_count": 2733,
+        "street": "Shop 2/40 York St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJeWDDDNOvEmsRF8SMPUwPbhw",
+        "website": "https://industrybeans.com/pages/york-st-cafe"
+      },
+      {
+        "address": "40 King St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "5732093581954137858",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "7 AM–4 PM",
+          "Monday": "7 AM–4 PM",
+          "Saturday": "Closed",
+          "Sunday": "Closed",
+          "Thursday": "7 AM–4 PM",
+          "Tuesday": "7 AM–4 PM",
+          "Wednesday": "7 AM–4 PM"
+        },
+        "latitude": -33.8686,
+        "longitude": 151.2048,
+        "name": "Skittle Lane",
+        "phone": null,
+        "place_id": "ChIJ7StpST-uEmsRAj-sK758jE8",
+        "position": 6,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "New South Wales",
+        "review_count": 879,
+        "street": "40 King St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ7StpST-uEmsRAj-sK758jE8",
+        "website": "http://skittlelane.com/"
+      },
+      {
+        "address": "5 Underwood St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "377848335202501907",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "Closed",
+          "Saturday": "Closed",
+          "Sunday": "Closed",
+          "Thursday": "Closed",
+          "Tuesday": "Closed",
+          "Wednesday": "Closed"
+        },
+        "latitude": -33.8624485,
+        "longitude": 151.2086956,
+        "name": "Kingswood Coffee - Circular Quay",
+        "phone": "+61 447 777 567",
+        "place_id": "ChIJ-ZLwLkWvEmsRE8W3Fg9jPgU",
+        "position": 7,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "New South Wales",
+        "review_count": 102,
+        "street": "5 Underwood St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ-ZLwLkWvEmsRE8W3Fg9jPgU",
+        "website": "http://kingswoodcoffee.online/"
+      },
+      {
+        "address": "395 Pitt St, Sydney NSW 2000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Coffee store"
+        ],
+        "category": "Coffee shop",
+        "cid": "13572215716179696344",
+        "city": "Sydney",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "7 AM–4 PM",
+          "Saturday": "8 AM–4 PM",
+          "Sunday": "8 AM–4 PM",
+          "Thursday": "7 AM–4 PM",
+          "Tuesday": "7 AM–4 PM",
+          "Wednesday": "7 AM–4 PM"
+        },
+        "latitude": -33.8771975,
+        "longitude": 151.20740759999998,
+        "name": "Kingswood Coffee - World Square",
+        "phone": "+61 447 777 567",
+        "place_id": "ChIJmwPYyTyuEmsR2FrdAUkyWrw",
+        "position": 8,
+        "postal_code": "2000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "New South Wales",
+        "review_count": 760,
+        "street": "395 Pitt St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJmwPYyTyuEmsR2FrdAUkyWrw",
+        "website": "https://www.kingswoodcoffee.online/"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 1371,
+        "llm_calls": 0,
+        "pages_fetched": 2,
+        "partial": false,
+        "warnings": []
+      },
+      "recipe": "google-maps-places",
+      "version": 7
+    }
+  }
+}

@@ -23,7 +23,7 @@ import static dev.openuifx.examples.SheetUI.*;
 /** Native Playground. The same scene is used by the desktop launcher and Screenshots. */
 public final class Playground extends Application {
     enum Mode {
-        REPLAY("Replay"), GALLERY("Gallery"), LIVE("Live"), PASTE("Paste & stream");
+        REPLAY("Replay"), GALLERY("Gallery"), LIVE("Live"), PASTE("Paste & stream"), MONID("Monid tools");
         final String title;
         Mode(String title) { this.title = title; }
     }
@@ -78,6 +78,8 @@ public final class Playground extends Application {
     private final Random chunks = new Random(42);
     private final TapePosition position = new TapePosition(this::seek);
     private final LiveLog live;
+    private final MonidToolProvider liveMonid;
+    private MonidSheet monidSheet;
     private final PasteBench bench = new PasteBench(this, this::toggleTape);
     private final VBox pasteGuide = style(new VBox(5,
             label("CONTROLS", "micro", "muted"),
@@ -106,6 +108,7 @@ public final class Playground extends Application {
 
     Playground(ToolProvider liveMonidProvider) {
         this.live = new LiveLog(this, liveMonidProvider);
+        this.liveMonid = liveMonidProvider instanceof MonidToolProvider m ? m : null;
         transportBar = style(row(12, label("TAPE", "micro"), expand(position), progress), "transport");
         setShown(noticeBar, false);
         sheetNum.setMinWidth(Region.USE_PREF_SIZE);
@@ -309,6 +312,7 @@ public final class Playground extends Application {
                 case DIGIT2 -> { if (presenting) exitPresentation(); switchMode(Mode.GALLERY); }
                 case DIGIT3 -> { if (presenting) exitPresentation(); switchMode(Mode.LIVE); }
                 case DIGIT4 -> { if (presenting) exitPresentation(); switchMode(Mode.PASTE); }
+                case DIGIT5 -> { if (presenting) exitPresentation(); switchMode(Mode.MONID); }
                 case ENTER -> {
                     if (mode != Mode.PASTE) return;
                     if (!e.isShiftDown()) bench.render();
@@ -408,6 +412,7 @@ public final class Playground extends Application {
         names.refresh();
         if (view != null && mode != Mode.LIVE) view.setDark(dark);
         live.theme(dark);
+        if (monidSheet != null) monidSheet.theme(dark);
     }
 
     private void toggleTape() {
@@ -443,7 +448,7 @@ public final class Playground extends Application {
         plot.closeSettings();
         plot.clearHighlight();
         dismissNotice();
-        if (mode == next && (mode == Mode.LIVE || mode == Mode.PASTE)) return;
+        if (mode == next && (mode == Mode.LIVE || mode == Mode.PASTE || mode == Mode.MONID)) return;
         if (mode == Mode.PASTE && next != mode) bench.leave();
         mode = next;
         if (root.getRight() != null) root.setRight(sourcePane());
@@ -483,7 +488,19 @@ public final class Playground extends Application {
                                 + "as a model would."), "inset"), gap(), pasteGuide);
                 bench.show();
             }
+            case MONID -> {
+                var sheet = monidSheet();
+                index.getChildren().addAll(label("WALLET", "micro", "section"), expand(sheet.sidebar()));
+                toolbar(label("Monid tools", "heading"), sheet.badge(), gap(), sheet.refreshButton());
+                sheet.show(dark);
+            }
         }
+    }
+
+    /** The Monid sheet, made on first use so the Playground starts without touching the network. */
+    MonidSheet monidSheet() {
+        if (monidSheet == null) monidSheet = new MonidSheet(this, liveMonid);
+        return monidSheet;
     }
 
     private static Label wrapped(String text) {

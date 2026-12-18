@@ -1,0 +1,40 @@
+root = Stack([header, placesCard, reviewsCard], "column", "m")
+
+places = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/google/maps-places",
+   input: {query: "coffee", location: "Sydney NSW", limit: 8}},
+  {count: 0, rows: [], cost: "", receipt: {runId: "", ms: 0}})
+reviews = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/google/maps-reviews",
+   input: {place: "ChIJ3S-JXmauEmsRUcIaWtf4MzE", limit: 5}},
+  {count: 0, rows: [], cost: "", receipt: {runId: "", ms: 0}})
+
+header = CardHeader(
+  "Any Monid endpoint from OpenUI Lang",
+  "Query(\"monid_run\")  /  rows and receipt bound in place")
+
+placesCard = Card([
+  InlineHeader("Coffee near Sydney Harbour",
+    "crawl4ai /google/maps-places  /  billed " + places.cost),
+  HorizontalBarChart(places.rows.name,
+    [Series("Reviews", places.rows.review_count)],
+    "grouped", "Reviews"),
+  Table([
+    Col("Name", places.rows.name),
+    Col("Rating", places.rows.rating, "number"),
+    Col("Reviews", places.rows.review_count, "number"),
+    Col("Street", places.rows.street),
+    Col("Category", places.rows.category)
+  ]),
+  TextContent("Run " + places.receipt.runId + " in " + places.receipt.ms + " ms", "small")
+])
+
+reviewsCard = Card([
+  InlineHeader("Sydney Opera House reviews",
+    "crawl4ai /google/maps-reviews  /  billed " + reviews.cost),
+  Table([
+    Col("Rating", reviews.rows.rating, "number"),
+    Col("Review", reviews.rows.text)
+  ]),
+  TextContent("Run " + reviews.receipt.runId + " in " + reviews.receipt.ms + " ms", "small")
+])

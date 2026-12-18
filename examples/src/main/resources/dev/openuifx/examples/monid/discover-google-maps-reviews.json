@@ -1,0 +1,303 @@
+{
+  "results": [
+    {
+      "provider": "everyinfra",
+      "providerName": "EveryInfra",
+      "endpoint": "/google_maps_reviews/reviews",
+      "description": "Read reviews of one Google Maps place.",
+      "price": {
+        "type": "PER_RESULT",
+        "amount": {
+          "value": 0.001389,
+          "currency": "USD"
+        }
+      },
+      "score": 0.9735,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "everyinfra",
+      "providerName": "EveryInfra",
+      "endpoint": "/google_maps_reviews/contributor_reviews",
+      "description": "Read the reviews one Google Maps user has written.",
+      "price": {
+        "type": "PER_RESULT",
+        "amount": {
+          "value": 0.001389,
+          "currency": "USD"
+        }
+      },
+      "score": 0.9516,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "unknown"
+      }
+    },
+    {
+      "provider": "crawl4ai",
+      "providerName": "Crawl4AI",
+      "endpoint": "/google/maps-reviews",
+      "description": "Get the reviews of a place on Google Maps.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.00014,
+          "currency": "USD"
+        }
+      },
+      "score": 0.9238,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "apify",
+      "providerName": "Apify",
+      "endpoint": "/compass/google-maps-reviews-scraper",
+      "description": "Extract reviews and place metadata from Google Maps place URLs.",
+      "price": {
+        "type": "PER_RESULT",
+        "amount": {
+          "value": 0.0002,
+          "currency": "USD"
+        },
+        "flatFee": {
+          "value": 5e-05,
+          "currency": "USD"
+        }
+      },
+      "score": 0.9065,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "anyapi",
+      "providerName": "AnyAPI",
+      "endpoint": "/maps.reviews",
+      "description": "Get Google reviews for a business or place: up to 100 Google Maps reviews with rating, text, author, and date, by place ID.",
+      "price": {
+        "type": "PER_UNIT_MATRIX",
+        "amount": {
+          "value": 1e-05,
+          "currency": "USD"
+        },
+        "selectors": [
+          {
+            "label": "Route",
+            "key": "route",
+            "in": "body"
+          }
+        ],
+        "variants": [
+          {
+            "when": {
+              "route": "ibex"
+            },
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 1e-05,
+                "currency": "USD"
+              },
+              "flatFee": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "label": "ibex · 95% uptime · 3.6 s median"
+          },
+          {
+            "when": {
+              "route": "albatross"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00115,
+                "currency": "USD"
+              }
+            },
+            "label": "albatross · 100% uptime · 4.3 s median"
+          },
+          {
+            "when": {
+              "route": "lynx"
+            },
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 3e-05,
+                "currency": "USD"
+              },
+              "flatFee": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "label": "lynx · 98.5% uptime · 5 s median"
+          },
+          {
+            "when": {
+              "route": "crawl4ai"
+            },
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 3e-05,
+                "currency": "USD"
+              },
+              "flatFee": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "label": "crawl4ai · 83.8% uptime · 1.6 s median"
+          },
+          {
+            "when": {
+              "route": "prismcrawl"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.0035,
+                "currency": "USD"
+              }
+            },
+            "label": "prismcrawl · 99.5% uptime · 9.2 s median"
+          },
+          {
+            "when": {
+              "route": "context.dev"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00375,
+                "currency": "USD"
+              }
+            },
+            "label": "context.dev · 97.8% uptime · 3.3 s median"
+          },
+          {
+            "when": {
+              "route": "apify"
+            },
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 0.00036,
+                "currency": "USD"
+              },
+              "flatFee": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "label": "apify · 75% uptime · 7.3 s median"
+          },
+          {
+            "when": {
+              "route": false
+            },
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 3e-05,
+                "currency": "USD"
+              },
+              "flatFee": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "label": "default · AnyAPI picks the source · listed at lynx's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+          }
+        ]
+      },
+      "score": 0.8924,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "litescrape",
+      "providerName": "Litescrape",
+      "endpoint": "/google/reviews",
+      "description": "Get Google Maps reviews for one place with sorting, filtering, and paging.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.00015,
+          "currency": "USD"
+        }
+      },
+      "score": 0.8823,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "serpapi",
+      "providerName": "SerpApi",
+      "endpoint": "/google/maps-reviews",
+      "description": "Get the Google Maps reviews of one place, newest or most relevant.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.015,
+          "currency": "USD"
+        }
+      },
+      "score": 0.8709,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "everyinfra",
+      "providerName": "EveryInfra",
+      "endpoint": "/google_maps_reviews/search",
+      "description": "Find places on Google Maps for a name or business type in `keyword`.",
+      "price": {
+        "type": "PER_RESULT",
+        "amount": {
+          "value": 0.001389,
+          "currency": "USD"
+        }
+      },
+      "score": 0.8527,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    }
+  ],
+  "query": "google maps reviews",
+  "count": 8
+}
