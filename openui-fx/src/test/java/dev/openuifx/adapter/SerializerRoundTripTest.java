@@ -167,14 +167,40 @@ class SerializerRoundTripTest {
         roundTrip(STANDARD, source);
     }
 
+    @Test void writesDataWithAKKeyAsAnObject() {
+        String source = "root = Card([Button(\"Send\", @ToAssistant(\"go\", {k: \"Obj\", name: \"x\"}))])";
+        assertEquals("root = Card([Button(\"Send\", Action([@ToAssistant(\"go\", {k: \"Obj\", name: \"x\"})]))])",
+                serialize(STANDARD, source));
+        roundTrip(STANDARD, source);
+    }
+
+    @Test void writesDataShapedLikeAnExpressionNodeAsAnObject() {
+        String source = "root = Stack([TextContent(\"a\"), Button(\"b\", @ToAssistant(\"go\", "
+                + "{k: \"Str\", v: \"oops\"})), Button(\"c\", @ToAssistant(\"go\", "
+                + "{k: \"BinOp\", op: \"+\", left: 1, right: 2}))])";
+        String written = serialize(STANDARD, source);
+        assertTrue(written.contains("{k: \"Str\", v: \"oops\"}"), written);
+        assertTrue(written.contains("{k: \"BinOp\", op: \"+\", left: 1, right: 2}"), written);
+        roundTrip(STANDARD, source);
+    }
+
+    @Test void writesAnIncompleteNodeInAJsonTreeAsAnObject() {
+        var tree = OpenUIValue.Companion.fromJson("{\"type\":\"element\",\"typeName\":\"TextContent\","
+                + "\"statementId\":\"root\",\"props\":{\"text\":{\"k\":\"Obj\",\"name\":\"x\"}}}");
+        assertEquals("root = TextContent({k: \"Obj\", name: \"x\"})", OpenUISerializer.serialize(STANDARD, tree));
+    }
+
     @Test void writesCustomActions() {
         roundTrip(Fixtures.LIBRARY, Fixtures.text(Fixtures.ROOT.resolve("actions/009-custom-action"), "input.oui"));
     }
 
-    /** The expression the serializer writes for an expression node, read back from a prop. */
+    /**
+     * The expression the serializer writes for an expression node, read back from a prop of a
+     * lang-core JSON element tree (an evaluated element holds values, not expression nodes).
+     */
     private static String expression(OpenUIValue ast) {
-        var element = new OpenUIElement("TextContent", (OpenUIObject) OpenUIValue.Companion.fromJson(
-                "{\"text\":" + ast.toJson() + "}"), "root", "root", false, false);
+        var element = OpenUIValue.Companion.fromJson("{\"type\":\"element\",\"typeName\":\"TextContent\","
+                + "\"statementId\":\"root\",\"props\":{\"text\":" + ast.toJson() + "}}");
         String written = OpenUISerializer.serialize(STANDARD, element);
         String head = "root = TextContent(";
         assertTrue(written.startsWith(head) && written.endsWith(")"), written);

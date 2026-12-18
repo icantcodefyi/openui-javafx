@@ -73,6 +73,41 @@ class ParseFailureTest {
         });
     }
 
+    /**
+     * §7: {@code root = null} deletes the entry, and pruning removes the rest, so the merged program
+     * is empty. As when a react-lang host renders the text mergeStatements returns, an empty program
+     * renders nothing and reports nothing.
+     */
+    @Test void patchThatDeletesEveryStatementDoesNotReportParseFailed() throws Exception {
+        fx(() -> {
+            var view = view();
+            view.setText("root = Card([TextContent(\"hi\")])\n");
+            view.flush();
+            assertTrue(view.hasContent());
+            view.applyPatch("root = null\n");
+            view.flush();
+            assertEquals("", view.getText());
+            assertEquals(List.of(), view.getErrors());
+            assertFalse(view.hasContent());
+
+            // The same patch queued during a stream is merged at its end.
+            var streamed = view();
+            streamed.push("root = Card([TextContent(\"hi\")])\n");
+            streamed.applyPatch("root = null\n");
+            streamed.finish();
+            streamed.flush();
+            assertEquals("", streamed.getText());
+            assertEquals(List.of(), streamed.getErrors());
+            assertFalse(streamed.hasContent());
+
+            // A later patch that adds a program back renders it.
+            view.applyPatch("root = Card([TextContent(\"back\")])\n");
+            view.flush();
+            assertEquals(List.of(), view.getErrors());
+            assertTrue(view.hasContent());
+        });
+    }
+
     @Test void parserExceptionIsReportedInsteadOfEscaping() throws Exception {
         fx(() -> {
             var session = new Session(StandardLibrary.load(), StandardComponents.createRegistry(), () -> {}, e -> {});

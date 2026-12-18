@@ -126,7 +126,7 @@ There is no dispose step. A node that leaves the tree is no longer referenced by
 
 `$variables` live in the session's state store. Declarations such as `$stars = 0` set defaults. `ctx.write(binding, value)` stores a user edit, which survives later reparses of the same message. `getState()` returns a snapshot, `setState` restores one, and `addStateListener` reports edits.
 
-Each `Form(...)` gets a `Fields` scope, the `FormScope` that `ctx.form()` returns. Fields register their rules there, and `@ToAssistant` and mutations validate the form before they run. Form values are kept in the same store under the form's name.
+Each `Form(...)` gets a `Fields` scope, the `FormScope` that `ctx.form()` returns. Fields register their rules there, and the form is validated right before the first step that submits it (`@ToAssistant`, a custom action or a mutation run), after any `@Set` and `@Reset` steps before that one. Form values are kept in the same store under the form's name.
 
 While streaming, a user can type into a field whose name or `$binding` is still incomplete, such as `Input("pass` that may become `passenger`. `StreamingEdits` holds such edits as drafts, keyed by form, field and path, and applies them once the name is complete. Drafts hold plain values, never controls, so they survive when a tab or accordion remounts its panel. At `finish`, remaining drafts are committed or dropped.
 
