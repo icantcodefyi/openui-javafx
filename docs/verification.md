@@ -42,7 +42,7 @@ Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Co
 
 ## Conformance fixtures
 
-The [OpenUI 1.0 fixtures](../openui-fx/src/test/resources/conformance/README.md) come from [revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 checks interactions, state, host events and tools on a JavaFX stage. See the [compatibility matrix](spec-compatibility.md) and [parser notes](../openui-fx/README.md#compatibility-with-openui-lang-130).
+The [conformance fixtures](../openui-fx/src/test/resources/conformance/README.md) come from `spec/fixtures/1.0` at [revision d347e54](https://github.com/thesysdev/openui/tree/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/fixtures/1.0). That revision holds the OpenUI Lang 1.1 spec. Level 1 covers 58 programs and one validation case with 19 inputs. Level 2 checks interactions, state, host events and tools on a JavaFX stage. See the [compatibility matrix](spec-compatibility.md) and [parser notes](../openui-fx/README.md#compatibility-with-openui-lang-130).
 
 ## Streaming verification
 
@@ -66,7 +66,7 @@ Across 82 samples, [AccessibilityTest](../openui-fx-components/src/test/java/dev
 
 [StandardComponentsCoverageTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`. The [components page](components.md) lists every prop and the test that checks it.
 
-`ChatComponents.createRegistry()` registers 84 components. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [getting started](getting-started.md#render-a-chat-reply).
+`ChatComponents.createRegistry()` registers 84 components. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [embedding the view](embedding.md#render-a-chat-reply).
 
 To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:playgroundScreenshots` to regenerate the two flight booking screenshots in `docs/media/`. The separate `:examples:screenshots` task renders all demos in `docs/`.
 

@@ -1,4 +1,6 @@
-# OpenUI Lang 1.0 compatibility
+# OpenUI Lang 1.1 compatibility
+
+OPENUI/FX targets OpenUI Lang 1.1, the [language spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md) at upstream commit `d347e54`. That revision keeps its conformance fixtures in `spec/fixtures/1.0`.
 
 ## Fixture parity
 

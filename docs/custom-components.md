@@ -365,7 +365,7 @@ class RatingComponentTest {
 
 The test runs on the JavaFX thread without showing a window. `flush()` applies queued chunks and renders at once, so each step can be checked. The first test streams the program seven characters at a time and checks that the row node is never replaced. The others check the provisional name, the state and action round trip, and the theme.
 
-To run the tests in your own project without a display, add Monocle as shown in [getting started](getting-started.md#3-test-without-a-window).
+To run the tests in your own project without a display, add Monocle as shown in [getting started](getting-started.md#4-test-without-a-window).
 
 ## The FxComponent contract
 
@@ -382,11 +382,11 @@ To run the tests in your own project without a display, add Monocle as shown in 
 
 ## Replace a built-in renderer
 
-Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so no prompt change is needed. See [Override a component](getting-started.md#override-a-component).
+Register a renderer under an existing name, such as `TextContent`, before creating the view. The schema stays the same, so no prompt change is needed. See [Override a component](embedding.md#override-a-component).
 
 ## A minimal new component
 
-For a new name, use `spec.extend().add("StatusReadout", definition, "Stack.children", "Card.children").build()` with an OpenUI component definition. The targets after the definition name the slots that may hold the component. Without targets, no slot accepts it. Use the extended spec for both `prompt()` and `library()`. The [getting started guide](getting-started.md#generate-a-prompt-for-a-custom-library) shows a complete definition. This registry adds the matching renderer.
+For a new name, use `spec.extend().add("StatusReadout", definition, "Stack.children", "Card.children").build()` with an OpenUI component definition. The targets after the definition name the slots that may hold the component. Without targets, no slot accepts it. Use the extended spec for both `prompt()` and `library()`. The [embedding guide](embedding.md#generate-a-prompt-for-a-custom-library) shows a complete definition. This registry adds the matching renderer.
 
 ```java
 import dev.openuifx.api.ComponentRegistry;

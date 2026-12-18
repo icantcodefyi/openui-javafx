@@ -16,6 +16,20 @@ text → parser → language rules → session and evaluation → reconciler →
 6. **Component registry.** `ComponentRegistry` maps each component name to an `FxComponent`. `StandardComponents` fills it.
 7. **JavaFX nodes.** The renderers build and patch controls, which `OpenUIView` shows.
 
+### Reading the code
+
+Read the core in the order a chunk travels through it. Paths under `adapter/` are in `openui-fx/src/main/java/dev/openuifx/adapter/`.
+
+1. [`OpenUIView`](../openui-fx/src/main/java/dev/openuifx/OpenUIView.java) queues calls from any thread and runs one frame per pulse in `flush()`.
+2. [`Session`](../openui-fx/src/main/java/dev/openuifx/adapter/Session.java) owns one message. `render()` ties the steps below together.
+3. [`Program`](../openui-fx/src/main/java/dev/openuifx/adapter/Program.java) feeds text to the parser, holds patches until `finish` and re-parses the whole text at the end.
+4. [`TailScanner`](../openui-fx/src/main/java/dev/openuifx/adapter/TailScanner.java) tells `Program` how much of an unfinished tail is safe to show.
+5. [`LanguageRules`](../openui-fx/src/main/java/dev/openuifx/adapter/LanguageRules.java) corrects the parser result where it differs from the spec. `InlineTail` is a speed path beside it.
+6. [`Values`](../openui-fx/src/main/java/dev/openuifx/adapter/Values.java) turns evaluated values into keyed `UINode`s and `Props`.
+7. [`Reconciler`](../openui-fx/src/main/java/dev/openuifx/adapter/Reconciler.java) skips, updates or creates each node by key.
+8. [`ComponentRegistry`](../openui-fx/src/main/java/dev/openuifx/api/ComponentRegistry.java), [`FxComponent`](../openui-fx/src/main/java/dev/openuifx/api/FxComponent.java) and [`StandardComponents`](../openui-fx-components/src/main/java/dev/openuifx/components/StandardComponents.java) are the renderer contract and the standard set.
+9. Then, as needed: `Tools` for queries and mutations, `Fields` for forms, `StreamingEdits` for typing into a field that is still streaming.
+
 ### Why the official parser
 
 OPENUI/FX uses the official JVM parser, `com.openui:openui-lang`, instead of writing its own. OpenUI's Solid and official Compose renderers make the same choice: build on the reference implementation for parity with it. A bug fixed upstream is fixed here by a version bump, and the upstream fixtures and differential tests compare like with like. Where the reference differs from the written spec, the adapter corrects it in one place, `LanguageRules`, and [spec compatibility](spec-compatibility.md) lists each difference. Where 1.3.0 has no public accessor for data the renderer needs, `LangInternals` reads the internal member, also in one place.

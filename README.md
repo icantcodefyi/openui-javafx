@@ -45,10 +45,10 @@ With a real model, send `StandardLibrary.prompt()` as the system message, call `
 
 | Area | Status | Details |
 | --- | --- | --- |
-| Language | Yes. OpenUI Lang 1.0 through the official Kotlin parser, with corrections where it differs from the written spec. | [Spec compatibility](docs/spec-compatibility.md) |
+| Language | Yes. OpenUI Lang 1.1, as in the [spec at d347e54](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md), through the official Kotlin parser, with corrections where it differs from the written spec. | [Spec compatibility](docs/spec-compatibility.md) |
 | Components | Yes. All 82 standard components, and the 84 in the chat library. | [Components](docs/components.md) |
 | Streaming | Yes. Text renders on the next JavaFX pulse after it arrives. Focus, caret and selection survive, and unchanged controls are reused. | [How streaming works](docs/streaming.md) |
-| Queries and mutations | Yes. `Query`, `Mutation` and `@Run` call your `ToolProvider`, including dependent queries. A Monid provider is included. | [Tools](docs/getting-started.md#connect-tools-and-assistant-messages), [Monid](docs/monid.md) |
+| Queries and mutations | Yes. `Query`, `Mutation` and `@Run` call your `ToolProvider`, including dependent queries. A Monid provider is included. | [Tools](docs/embedding.md#connect-tools-and-assistant-messages), [Monid](docs/monid.md) |
 | Host APIs | Yes. Push, patch, state restore, listeners, themes, prompts from a `LibrarySpec`, serialization and a repair message for bad replies. | [Host APIs](openui-fx/README.md#host-apis) |
 | Custom components | Yes. Register an `FxComponent` and extend the spec. | [Custom components](docs/custom-components.md) |
 
@@ -72,7 +72,7 @@ The reconciler keeps each control by key and only patches what changed. Every co
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md)
+- [Getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md)
 - [Custom components](docs/custom-components.md)
 - [Architecture](docs/architecture.md)
 - [How streaming works](docs/streaming.md) and the [streaming report](docs/streaming-report.md)

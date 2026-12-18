@@ -96,7 +96,7 @@ jobs:
         shell: bash
         run: |
           project="$(mktemp -d)"
-          cp -R examples-hello/{settings.gradle.kts,build.gradle.kts,pom.xml,src} "$project/"
+          cp -R examples-hello/{settings.gradle.kts,build.gradle.kts,pom.xml,gradlew,gradle,src} "$project/"
           gradle_args=()
           maven_args=()
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
@@ -107,5 +107,5 @@ jobs:
             gradle_args+=("--init-script" "$PWD/.github/local-release.init.gradle.kts")
             maven_args+=("-Dopenui.version=consumer-test")
           fi
-          xvfb-run -a ./gradlew -p "$project" "${gradle_args[@]}" build
+          (cd "$project" && xvfb-run -a ./gradlew "${gradle_args[@]}" build)
           (cd "$project" && mvn -B "${maven_args[@]}" test)
