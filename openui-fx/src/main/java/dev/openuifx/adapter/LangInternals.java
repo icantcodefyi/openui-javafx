@@ -3,6 +3,7 @@ package dev.openuifx.adapter;
 import com.openui.lang.*;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The only use of openui-lang's module-internal members, and of its internal value and program
@@ -36,6 +37,9 @@ import java.util.Map;
  *       {@code @Set} value back as source, and {@code OpenUIValues} names a value's JSON type.</li>
  *   <li>{@code AstNode.Comp.mappedKeys} and {@code mappedValues}: {@link PendingSlots} finds the
  *       argument behind a prop to see whether a slot is still waiting on a later statement.</li>
+ *   <li>{@code Library.paramMap} and {@code Library.enrich}: {@link LanguageRules} checks a component
+ *       call in a computed array as the parser checks it in a value position, through
+ *       {@link #loweringContext}.</li>
  * </ul>
  *
  * <p>When it can go: openui-lang would need public, documented accessors for the same data: a
@@ -113,6 +117,16 @@ public final class LangInternals {
      * @return {@code "object"}, {@code "string"}, {@code "number"} or another {@code typeof} name
      */
     public static String typeOf(OpenUIValue value) { return JsCoercion.INSTANCE.typeOf(value); }
+
+    /**
+     * A lowering context like the one the parser builds for a parse of {@code symbols}: the library's
+     * props and error hints, and {@code unreached} to remove each statement from as it is reached.
+     */
+    static MaterializeCtx loweringContext(Library library, Map<String, AstNode> symbols, boolean partial,
+                                          Set<String> unreached) {
+        return new MaterializeCtx(symbols, library.getParamMap$com_openui_openui_lang(), partial, unreached,
+                library.getEnrich$com_openui_openui_lang());
+    }
 
     /** Prop names a materialized call mapped its arguments to, or null before mapping. */
     static String[] mappedKeys(AstNode.Comp call) { return call.getMappedKeys$com_openui_openui_lang(); }

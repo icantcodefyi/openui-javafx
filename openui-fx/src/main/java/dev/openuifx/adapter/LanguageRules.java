@@ -16,6 +16,13 @@ import java.util.*;
  *   <li>§2.1: {@code Query} or {@code Mutation} as a direct element of an array literal is in a value
  *       position wherever the array is, so it reports {@code inline-reserved} and is left out. As an
  *       object value it is in a computed expression and is null with no error.</li>
+ *   <li>§3.1: member access or indexing on a component instance gives null. Where the object is
+ *       a library component call, a reference to one or a ternary between two, the access becomes
+ *       {@code obj ? null : null}, so the object is still lowered and evaluated as before.</li>
+ *   <li>§8.4: inside arrays, invalid components are left out in computed expressions too. A library
+ *       component call that is a direct element of an array in a computed position (an argument of a
+ *       built-in or library function, an operand, a ternary, the object of a member access) is checked
+ *       as in a value position. If that check drops it, it is left out with the diagnostics.</li>
  *   <li>§2.3: an array leaves out a direct reference to a name that is not defined, and a direct
  *       reference that closes a cycle. Rendering starts at the entry (§2.2), so in a value
  *       statement the entry reaches, any reference to the entry closes one. The names stay in the
@@ -39,23 +46,54 @@ final class LanguageRules {
             .filter(n -> !n.equals("Action")).toArray(String[]::new);
     /** {@link #BARE} plus each library's own functions and actions, per library. */
     private static final Map<Library, String[]> NAMES = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Each library's component, function and action names. */
+    private static final Map<Library, Calls> CALLS = Collections.synchronizedMap(new WeakHashMap<>());
     // Streaming applies the rules to every growing prefix. Content checks decide every reuse,
     // so a thread that alternates between unrelated programs only loses the speedup.
     private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
     private final Map<String, Statement> definitions;
+    private final Library library;
+    private final Calls calls;
+    /** Whether the program is still streaming, as the parser lowers it (§8.2). */
+    private final boolean partial;
     private final List<String> lookups = new ArrayList<>();
+    /** Definitions whose expression the rewrite read, not only whether they exist. */
+    private final List<String> contents = new ArrayList<>();
+    /** The statement being rewritten. */
+    private String statementId;
+    /** Whether the rewrite of the statement depends only on {@link #lookups} and {@link #contents}. */
+    private boolean stable;
+    /** The definitions as the parser lowers them, built on first use. */
+    private Map<String, AstNode> symbols;
     private boolean changed;
     /** The entry when rendering reaches the statement being rewritten from it, else null. */
     private String cycleTarget;
     /** Whether a reference to the entry was left out of an array. */
     private boolean closedEntry;
-    /** The reserved calls left out of arrays in the statement being rewritten, in source order. */
-    private List<String> reserved = new ArrayList<>();
-    /** The reserved calls left out of arrays, by statement. */
-    private final Map<String, List<String>> reservedBy = new LinkedHashMap<>();
+    /** The errors of calls left out of arrays in the statement being rewritten, in source order. */
+    private List<OpenUIError> reported = new ArrayList<>();
+    /** The errors of calls left out of arrays, by statement. */
+    private final Map<String, List<OpenUIError>> reportedBy = new LinkedHashMap<>();
+    /** Statements that a component left out of an array reached while it was checked, by statement. */
+    private final Map<String, Set<String>> keptBy = new HashMap<>();
     private int variable;
 
-    private LanguageRules(Map<String, Statement> definitions) { this.definitions = definitions; }
+    private LanguageRules(Map<String, Statement> definitions, Library library, boolean partial) {
+        this.definitions = definitions;
+        this.library = library;
+        this.calls = CALLS.computeIfAbsent(library, Calls::of);
+        this.partial = partial;
+    }
+
+    /** A library's component names, and the names of its functions and actions. */
+    private record Calls(Set<String> components, Set<String> functions, Set<String> actions) {
+        static Calls of(Library library) {
+            return new Calls(Set.copyOf(library.getComponentNames()), keys(LangInternals.functionSchemas(library)),
+                    keys(LangInternals.actionSchemas(library)));
+        }
+
+        private static Set<String> keys(OpenUIObject schemas) { return schemas == null ? Set.of() : Set.copyOf(schemas.getKeys()); }
+    }
 
     static ParseResult apply(Library library, String source, ParseResult original, boolean streaming) {
         var memo = MEMO.get();
@@ -71,6 +109,7 @@ final class LanguageRules {
         var names = bareNames(library);
         boolean bare = hasBareCall(source, names);
         if (!bare && !source.contains("steps") && !source.contains("@Each") && !hasReservedName(source)
+                && !mayUseComponentValues(source)
                 && (!source.contains("[") || original.getMeta().getUnresolved().isEmpty())) return original;
         var closed = Statements.INSTANCE.autoClose(ParserPreprocess.INSTANCE.preprocess(source));
         var rows = memo.rows(closed.text);
@@ -86,7 +125,7 @@ final class LanguageRules {
             entries.put(row.id, entry);
             statements.put(row.id, entry.statement);
         }
-        var rules = new LanguageRules(statements);
+        var rules = new LanguageRules(statements, library, original.getMeta().getIncomplete());
         String entryId = entry(statements, library.getRootName());
         var reached = reached(entries, entryId);
         var rewritten = new LinkedHashMap<String, Statement>();
@@ -108,8 +147,9 @@ final class LanguageRules {
             unresolved = new ArrayList<>(unresolved);
             unresolved.add(entryId);
         }
-        var corrected = new Meta(meta.getIncomplete(), unresolved, after.meta.getOrphaned(),
-                meta.getStatementCount(), withInlineReserved(after.meta.getErrors(), rules.reservedBy, after.meta.getOrphaned()));
+        var orphaned = rules.orphaned(after.meta.getOrphaned());
+        var corrected = new Meta(meta.getIncomplete(), unresolved, orphaned,
+                meta.getStatementCount(), withReported(after.meta.getErrors(), rules.reportedBy, orphaned));
         boolean cycle = closesCycle(after.meta, rewritten);
         return new ParseResult(library, () -> new com.openui.lang.Program(library,
                 cycle ? lowered(after.root) : after.root, cycle ? expression(after.rootExpression) : after.rootExpression,
@@ -121,16 +161,68 @@ final class LanguageRules {
     }
 
     /**
-     * The parser's errors with an {@code inline-reserved} error for each reserved call left out of an
-     * array, as the parser reports one in a value position. Orphans are never lowered, so they report
-     * nothing, like the parser. Each statement's errors follow those the parser reported for it; the
-     * errors of a statement the parser reported nothing for come before a trailing {@code no-root}.
+     * Whether the source may read a member of a component value or hold an array in a computed
+     * position: a {@code .} or {@code [} after a name, {@code )} or {@code ]}, or an array together
+     * with a call or operator. Programs without either skip the walk.
      */
-    private static List<OpenUIError> withInlineReserved(List<OpenUIError> errors, Map<String, List<String>> reservedBy,
-                                                        List<String> orphaned) {
-        if (reservedBy.isEmpty()) return errors;
+    static boolean mayUseComponentValues(String source) {
+        boolean array = false, computed = false;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (c == '.' || c == '[') {
+                if (c == '[') array = true;
+                int before = i;
+                while (before > 0 && isSpace(source.charAt(before - 1))) before--;
+                if (before > 0) {
+                    char p = source.charAt(before - 1);
+                    if (p == ')' || p == ']') return true;
+                    if (isWord(p)) {
+                        int start = before - 1;
+                        while (start > 0 && isWord(source.charAt(start - 1))) start--;
+                        char first = source.charAt(start);
+                        // A number such as 1.5 is not a name.
+                        if (first < '0' || first > '9' || c == '[') return true;
+                    }
+                }
+            } else if ("@+-*/%<>!?&|".indexOf(c) >= 0 || c == '=' && i + 1 < source.length() && source.charAt(i + 1) == '=') {
+                computed = true;
+            }
+            if (array && computed) return true;
+        }
+        return false;
+    }
+
+    /**
+     * {@code orphaned} without the statements that a component left out of an array reached while it
+     * was checked, when the statement holding it is rendered. The parser lowers an invalid
+     * component's arguments in a value position too, so they are not orphans there either.
+     */
+    private List<String> orphaned(List<String> orphaned) {
+        if (keptBy.isEmpty()) return orphaned;
+        var out = new LinkedHashSet<>(orphaned);
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (var e : keptBy.entrySet()) {
+                if (out.contains(e.getKey())) continue;
+                grew |= out.removeAll(e.getValue());
+            }
+        }
+        return out.size() == orphaned.size() ? orphaned : new ArrayList<>(out);
+    }
+
+    /**
+     * The parser's errors with the errors of each call left out of an array: {@code inline-reserved}
+     * for a reserved call, and for an invalid component what the parser reports in a value position.
+     * Orphans are never lowered, so they report nothing, like the parser. Each statement's errors
+     * follow those the parser reported for it; the errors of a statement the parser reported nothing
+     * for come before a trailing {@code no-root}.
+     */
+    private static List<OpenUIError> withReported(List<OpenUIError> errors, Map<String, List<OpenUIError>> reportedBy,
+                                                  List<String> orphaned) {
+        if (reportedBy.isEmpty()) return errors;
         var out = new ArrayList<>(errors);
-        reservedBy.forEach((id, names) -> {
+        reportedBy.forEach((id, found) -> {
             if (orphaned.contains(id)) return;
             int at = -1;
             for (int i = 0; i < out.size(); i++) if (id.equals(out.get(i).getStatementId())) at = i + 1;
@@ -138,7 +230,7 @@ final class LanguageRules {
                 at = out.size();
                 while (at > 0 && out.get(at - 1).getCode() == OpenUIErrorCode.NoRoot) at--;
             }
-            for (String name : names) out.add(at++, inlineReserved(id, name));
+            for (var error : found) out.add(at++, error);
         });
         return out;
     }
@@ -342,22 +434,26 @@ final class LanguageRules {
         if (entry.rewritten != null && Objects.equals(entry.cycleTarget, target) && entry.lookups(definitions)) {
             changed |= entry.changed;
             closedEntry |= entry.closedEntry;
-            if (!entry.reserved.isEmpty()) reservedBy.put(id, entry.reserved);
+            if (!entry.reported.isEmpty()) reportedBy.put(id, entry.reported);
             return entry.rewritten;
         }
         boolean changedBefore = changed, closedBefore = closedEntry;
         int renamed = variable;
         changed = false;
         closedEntry = false;
-        reserved = new ArrayList<>();
+        reported = new ArrayList<>();
         lookups.clear();
+        contents.clear();
+        statementId = id;
+        stable = true;
         var s = entry.statement;
         cycleTarget = target;
-        var statement = new Statement(s.kind, id, visit(s.expr, Map.of()), s.tooDeep);
-        var left = reserved.isEmpty() ? List.<String>of() : List.copyOf(reserved);
-        if (!left.isEmpty()) reservedBy.put(id, left);
+        var statement = new Statement(s.kind, id, visit(s.expr, Map.of(), false), s.tooDeep);
+        var left = reported.isEmpty() ? List.<OpenUIError>of() : List.copyOf(reported);
+        if (!left.isEmpty()) reportedBy.put(id, left);
         // Renamed Each bindings are numbered across statements, so only rename-free rewrites are kept.
-        entry.remember(variable == renamed ? statement : null, target, changed, closedEntry, left, lookups, definitions);
+        entry.remember(variable == renamed && stable ? statement : null, target, changed, closedEntry, left, lookups,
+                contents, definitions);
         changed |= changedBefore;
         closedEntry |= closedBefore;
         return statement;
@@ -464,7 +560,12 @@ final class LanguageRules {
         return new RawStmt(row.id, row.idKind, out, row.start, row.end);
     }
 
-    private AstNode visit(AstNode node, Map<String, String> scope) {
+    /**
+     * The node with the rules applied. {@code computed} is true where the parser lowers the node as
+     * part of an expression rather than as a value: below a function argument, an operator, a ternary
+     * or a member access, until a component call starts a new value position for its own arguments.
+     */
+    private AstNode visit(AstNode node, Map<String, String> scope, boolean computed) {
         if (node instanceof AstNode.Ref ref && scope.containsKey(ref.getName()))
             return new AstNode.Ref(scope.get(ref.getName()));
         if (node instanceof AstNode.Comp call) {
@@ -473,18 +574,22 @@ final class LanguageRules {
                 String name = args[1] instanceof AstNode.Str s ? s.getValue()
                         : args[1] instanceof AstNode.Ref r ? r.getName() : "";
                 if (!name.isEmpty()) {
-                    args[0] = visit(args[0], scope);
+                    args[0] = visit(args[0], scope, true);
                     var inner = new HashMap<>(scope);
                     // A NUL cannot occur in a source identifier. Only the template sees this binding.
                     String local = scope.containsKey(name) || defined(name) ? "\0each" + variable++ : name;
                     inner.put(name, local);
                     args[1] = new AstNode.Str(local);
-                    args[2] = visit(args[2], inner);
+                    args[2] = visit(args[2], inner, false);
                     changed |= !local.equals(name);
                     return call(call, args);
                 }
             }
-            return call(call, children(call.getArgs(), scope));
+            // An unknown function is null and its arguments are never lowered. An action's are lowered
+            // where the action is.
+            boolean inner = call.isFunctionCall() ? isFunction(call.getName()) || computed && isAction(call.getName())
+                    : !isComponent(call) && computed;
+            return call(call, children(call.getArgs(), scope, inner));
         }
         if (node instanceof AstNode.Arr array) {
             var items = new ArrayList<AstNode>();
@@ -501,9 +606,13 @@ final class LanguageRules {
                     // so the call reports inline-reserved and evaluates to nothing. Kotlin 1.3.0 reports
                     // it only when it lowers the array as a value, and otherwise keeps a null.
                     changed = true;
-                    reserved.add(((AstNode.Comp) item).getName());
+                    reported.add(inlineReserved(statementId, ((AstNode.Comp) item).getName()));
+                } else if (computed && item instanceof AstNode.Comp call && isComponent(call) && dropped(call, scope)) {
+                    // §8.4: invalid components are left out of arrays in computed expressions too. Kotlin
+                    // 1.3.0 checks a component's props only where it lowers the call as a value.
+                    changed = true;
                 }
-                else items.add(visit(item, scope));
+                else items.add(visit(item, scope, computed));
             }
             return new AstNode.Arr(items.toArray(AstNode[]::new), false);
         }
@@ -518,7 +627,7 @@ final class LanguageRules {
                     return new AstNode.Value(data);
                 }
             }
-            var values = children(obj.getValues(), scope);
+            var values = children(obj.getValues(), scope, computed);
             for (int i = 0; i < values.length; i++) {
                 // §2.1: an object value is a computed expression, where a reserved call is null with no
                 // error. Kotlin 1.3.0 reports inline-reserved when it lowers the object as a value.
@@ -529,22 +638,103 @@ final class LanguageRules {
             }
             return new AstNode.Obj(obj.getKeys().toArray(String[]::new), values, false);
         }
-        if (node instanceof AstNode.Member m) return new AstNode.Member(visit(m.getObj(), scope), m.getField(), false);
-        if (node instanceof AstNode.Index i) return new AstNode.Index(visit(i.getObj(), scope), visit(i.getIndex(), scope), false);
-        if (node instanceof AstNode.Assign a) return new AstNode.Assign(a.getTarget(), visit(a.getValue(), scope), false);
-        if (node instanceof AstNode.UnaryOp u) return new AstNode.UnaryOp(u.getOp(), visit(u.getOperand(), scope), false);
-        if (node instanceof AstNode.BinOp b) return new AstNode.BinOp(b.getOp(), visit(b.getLeft(), scope), visit(b.getRight(), scope), false);
-        if (node instanceof AstNode.Ternary t) return new AstNode.Ternary(visit(t.getCond(), scope), visit(t.getThen(), scope), visit(t.getOtherwise(), scope), false);
+        if (node instanceof AstNode.Member m) {
+            var obj = visit(m.getObj(), scope, true);
+            // §3.1: member access on a component instance gives null. Kotlin 1.3.0 reads the fields of
+            // the element object, {type: "element", typeName, props}. The object is still evaluated.
+            if (isComponentValue(m.getObj(), scope, new HashSet<>())) {
+                changed = true;
+                return nullAfter(obj);
+            }
+            return new AstNode.Member(obj, m.getField(), false);
+        }
+        if (node instanceof AstNode.Index i) {
+            var obj = visit(i.getObj(), scope, true);
+            var index = visit(i.getIndex(), scope, true);
+            if (isComponentValue(i.getObj(), scope, new HashSet<>())) {
+                changed = true;
+                return nullAfter(obj, index);
+            }
+            return new AstNode.Index(obj, index, false);
+        }
+        if (node instanceof AstNode.Assign a) return new AstNode.Assign(a.getTarget(), visit(a.getValue(), scope, computed), false);
+        if (node instanceof AstNode.UnaryOp u) return new AstNode.UnaryOp(u.getOp(), visit(u.getOperand(), scope, true), false);
+        if (node instanceof AstNode.BinOp b) return new AstNode.BinOp(b.getOp(), visit(b.getLeft(), scope, true), visit(b.getRight(), scope, true), false);
+        if (node instanceof AstNode.Ternary t) return new AstNode.Ternary(visit(t.getCond(), scope, true), visit(t.getThen(), scope, true), visit(t.getOtherwise(), scope, true), false);
         return node;
+    }
+
+    /** Null, after evaluating {@code nodes} in order: {@code a ? (b ? null : null) : null}. */
+    private static AstNode nullAfter(AstNode... nodes) {
+        AstNode out = new AstNode.Null();
+        for (int i = nodes.length - 1; i >= 0; i--) out = new AstNode.Ternary(nodes[i], out, new AstNode.Null(), false);
+        return out;
+    }
+
+    /** A call to one of the library's components, which no {@code @} makes a function call. */
+    private boolean isComponent(AstNode.Comp call) {
+        return !call.isFunctionCall() && calls.components().contains(call.getName());
+    }
+
+    /** A built-in or library function, whose arguments the parser lowers as expressions. */
+    private boolean isFunction(String name) {
+        return Builtins.INSTANCE.isBuiltinFunction(name) || calls.functions().contains(name);
+    }
+
+    private boolean isAction(String name) {
+        return Builtins.INSTANCE.isStep(name) || calls.actions().contains(name);
+    }
+
+    /**
+     * Whether {@code node} always evaluates to a component instance: a library component call, a
+     * reference to a statement that is one, or a ternary between two.
+     */
+    private boolean isComponentValue(AstNode node, Map<String, String> scope, Set<String> seen) {
+        if (node instanceof AstNode.Comp call) return isComponent(call);
+        if (node instanceof AstNode.Ternary t)
+            return isComponentValue(t.getThen(), scope, seen) && isComponentValue(t.getOtherwise(), scope, seen);
+        if (node instanceof AstNode.Ref ref && !scope.containsKey(ref.getName()) && seen.add(ref.getName())) {
+            contents.add(ref.getName());
+            var target = definitions.get(ref.getName());
+            return target != null && target.kind == Statement.Kind.Value && isComponentValue(target.expr, Map.of(), seen);
+        }
+        return false;
+    }
+
+    /**
+     * Whether the parser drops {@code call} where it lowers it as a value, such as an array that is a
+     * component's children. If so, the errors it reports there for the statement are kept for this
+     * one. A call that reads a loop variable is known only when the loop runs, and is kept.
+     */
+    private boolean dropped(AstNode.Comp call, Map<String, String> scope) {
+        var names = new HashSet<String>();
+        references(call, Set.of(), names);
+        for (String name : names) if (scope.containsKey(name)) return false;
+        // The outcome depends on the definitions the call reads and on whether the stream is still open.
+        stable = false;
+        if (symbols == null) {
+            symbols = new HashMap<>();
+            definitions.forEach((id, s) -> symbols.put(id, s.expr));
+        }
+        var unreached = new HashSet<>(definitions.keySet());
+        var ctx = LangInternals.loweringContext(library, symbols, partial, unreached);
+        ctx.currentStatementId = statementId;
+        var lowered = Materialize.INSTANCE.materializeValue(call, ctx, 0, null);
+        if (lowered instanceof LElement || lowered instanceof Lowered.Value v && v.pv instanceof OpenUIElement) return false;
+        for (var error : ctx.errors) if (statementId.equals(error.getStatementId())) reported.add(error);
+        var reached = new HashSet<>(definitions.keySet());
+        reached.removeAll(unreached);
+        if (!reached.isEmpty()) keptBy.computeIfAbsent(statementId, k -> new HashSet<>()).addAll(reached);
+        return true;
     }
 
     private static boolean isReserved(AstNode node) {
         return node instanceof AstNode.Comp call && Builtins.INSTANCE.isReservedCall(call.getName());
     }
 
-    private AstNode[] children(List<AstNode> nodes, Map<String, String> scope) {
+    private AstNode[] children(List<AstNode> nodes, Map<String, String> scope, boolean computed) {
         var out = new AstNode[nodes.size()];
-        for (int i = 0; i < out.length; i++) out[i] = visit(nodes.get(i), scope);
+        for (int i = 0; i < out.length; i++) out[i] = visit(nodes.get(i), scope, computed);
         return out;
     }
 
@@ -649,9 +839,11 @@ final class LanguageRules {
             private String cycleTarget;
             private boolean changed;
             private boolean closedEntry;
-            private List<String> reserved = List.of();
+            private List<OpenUIError> reported = List.of();
             private String[] looked;
             private boolean[] defined;
+            private String[] read;
+            private Statement[] readAs;
 
             private Entry(Statement statement, String[] names, boolean removed) {
                 this.statement = statement;
@@ -674,19 +866,27 @@ final class LanguageRules {
                 for (int i = 0; i < looked.length; i++) {
                     if (definitions.containsKey(looked[i]) != defined[i]) return false;
                 }
+                // A row that did not change keeps its parsed statement, so identity shows an unchanged definition.
+                for (int i = 0; i < read.length; i++) {
+                    if (definitions.get(read[i]) != readAs[i]) return false;
+                }
                 return true;
             }
 
             void remember(Statement rewritten, String cycleTarget, boolean changed, boolean closedEntry,
-                          List<String> reserved, List<String> lookups, Map<String, Statement> definitions) {
+                          List<OpenUIError> reported, List<String> lookups, List<String> contents,
+                          Map<String, Statement> definitions) {
                 this.rewritten = rewritten;
                 this.cycleTarget = cycleTarget;
                 this.changed = changed;
                 this.closedEntry = closedEntry;
-                this.reserved = reserved;
+                this.reported = reported;
                 looked = lookups.toArray(String[]::new);
                 defined = new boolean[looked.length];
                 for (int i = 0; i < looked.length; i++) defined[i] = definitions.containsKey(looked[i]);
+                read = contents.toArray(String[]::new);
+                readAs = new Statement[read.length];
+                for (int i = 0; i < read.length; i++) readAs[i] = definitions.get(read[i]);
             }
         }
     }

@@ -8,7 +8,7 @@
     <text x="243" y="118" font-size="18">Level 2 fixtures</text>
     <text x="448" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">82<tspan fill="#E0482C">/</tspan>82</text>
     <text x="451" y="118" font-size="18">Standard components</text>
-    <text x="715" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">2,817</text>
+    <text x="715" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">2,963</text>
     <text x="718" y="118" font-size="18">Tests passed</text>
   </g>
 </svg>

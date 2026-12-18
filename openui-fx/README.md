@@ -88,7 +88,7 @@ See the [spec compatibility matrix](../docs/spec-compatibility.md) for section c
 
 ### Language rules enforced by the adapter
 
-[LanguageRulesTest](src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) checks bare builtins, omission of unresolved array entries, `Query` and `Mutation` inside arrays and objects, and nested `@Each` scope. In each case OPENUI/FX matches the written spec and the TypeScript 1.3.0 reference differs. The [comparison table](../docs/spec-compatibility.md) records both outcomes. Recheck the Kotlin token, AST and lowered-value accessors when upgrading the parser.
+[LanguageRulesTest](src/test/java/dev/openuifx/adapter/LanguageRulesTest.java) checks bare builtins, omission of unresolved array entries, `Query` and `Mutation` inside arrays and objects, invalid components in computed arrays, member access on components, and nested `@Each` scope. In each case OPENUI/FX matches the written spec and the TypeScript 1.3.0 reference differs. The [comparison table](../docs/spec-compatibility.md) records both outcomes. Recheck the Kotlin token, AST and lowered-value accessors when upgrading the parser.
 
 ## Verification
 
