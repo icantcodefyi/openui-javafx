@@ -37,7 +37,7 @@ To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an e
 
 *The field keeps focus, the caret and the selection as each chunk arrives. The cabin choice stays put as the fares load.*
 
-[Watch the demo](https://youtu.be/w_vUTEvfkpc), or download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key.
+[Watch the demo](https://youtu.be/kqVMOjtfrvI), or download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key.
 
 ## Quick start
 
