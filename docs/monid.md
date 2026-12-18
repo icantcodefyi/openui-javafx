@@ -195,7 +195,16 @@ var monid = MonidToolProvider.builder(apiKey)
 monid.addReceiptListener(receipt -> log.append(receipt + "\n"));
 ```
 
-When Monid answers a run with `202`, the provider polls `GET /v1/runs/:runId` until the run completes or fails. Cancelling the future stops the run at Monid with `POST /v1/runs/:runId/stop` and records what Monid billed for it on a receipt marked stopped. Reaching `runTimeout` stops polling but keeps the run id, and calling the same run again resumes polling that run id instead of starting a second paid run. Two identical calls made at once share one run. If the request to start a run fails in transit, Monid may still have started it, so the next identical call looks for that run in `GET /v1/runs` and resumes it before sending again.
+When Monid answers a run with `202`, the provider polls `GET /v1/runs/:runId` until the run completes or fails. Reaching `runTimeout` stops polling but keeps the run id, and calling the same run again resumes polling that run id instead of starting a second paid run.
+
+Two identical calls made at once share one paid run, but each caller gets its own future. Cancelling one leaves the others waiting. When the last caller cancels:
+
+- before the run was sent, nothing is sent and its reservation in the budget is freed;
+- after it was sent, the provider stops it with `POST /v1/runs/:runId/stop` and watches it until Monid says how it ended. The reservation stays until then. The receipt says what Monid billed, marked stopped. A run that finished before the stop arrived is kept in the cache, since it was paid for.
+
+An identical call made while a cancelled run is still being stopped waits for the stop to settle, then starts again with the real cost counted, so it can never take the session past its budget. If the stop cannot be confirmed, the run id is kept, and that call resumes the run instead of starting another.
+
+If the request to start a run fails in transit, Monid may still have started it. Monid's run request takes no idempotency key, so the next identical call reads `GET /v1/runs` for runs of the same endpoint created within a minute, and reads each one's stored input with `GET /v1/runs/:runId`. It resumes a run only when that input equals its own. When there is no such run, it sends the request again. When a candidate's input cannot be read, it never guesses: the call fails with `RUN_UNVERIFIED`, naming the candidate runs, and nothing is sent again.
 
 Each finished run produces a `MonidReceipt`: provider, endpoint, status, the billed cost, the estimate from the price check, time, run id, and whether it came from the cache. The billed cost comes from Monid's record, `billing.actualCost`, then `billing.reportedCost`, then `cost`. A cached result has its own receipt with a cost of zero. Listeners run on the JavaFX application thread when the toolkit is running. The result carries the receipt as `receipt`, so a program can bind `places.cost` or `places.receipt.runId`. `spentUsd()` and `receipts()` give the session totals.
 
@@ -221,7 +230,7 @@ panel.search("google maps reviews");
 
 It has a search field and a table of discover results sorted by price, with columns for status and typical time when Monid gives one. Choosing a row reads the endpoint and builds a `MonidSchemaForm`. The form has a spinner for integers and numbers, a combo box for a fixed set of values, a check box for a flag, and a text field for text and for lists written comma-separated. Required fields are marked, and Run checks every field first. An optional field left empty is not sent.
 
-Beside Run, the panel shows the price for the current input, marked exact or estimated, and says when the run would be refused. Ticking a flag that moves the endpoint into a dearer tier updates it at once. Below, it shows the request it will send. After a run, the rows fill a table and the receipt shows the billed cost next to the estimate.
+Beside Run, the panel shows the price for the current input, marked exact or estimated, and says when the run would be refused. Run stays disabled while the chosen endpoint is read, and a slow reply for an endpoint chosen earlier never replaces the current one. Ticking a flag that moves the endpoint into a dearer tier updates it at once. Below, it shows the request it will send. After a run, the rows fill a table and the receipt shows the billed cost next to the estimate.
 
 `MonidSchemaForm` also works alone. Build it from `MonidSchemaForm.fields(inspection)`, call `validate()`, then pass `input()` to `run`.
 
@@ -252,7 +261,7 @@ Unknown tool names return `null` per the `ToolProvider` contract, so you can com
 
 The key comes from `MONID_API_KEY` through `fromEnv()`, or from the builder. It is sent only in the `Authorization` header. It never appears in `toString()`, logs or error messages.
 
-Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `SIDE_EFFECTS` (an endpoint that may change something), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
+Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `SIDE_EFFECTS` (an endpoint that may change something), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `RUN_PENDING` (a status check failed; calling again resumes the run), `RUN_UNVERIFIED` (a lost request could not be matched to a run), `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
 
 ## Replay without a key
 
@@ -334,7 +343,9 @@ TOOL  /  inspect crawl4ai /google/maps-places · $0.00013 exact
 TOOL  /  run crawl4ai /google/maps-places · 5 rows · billed $0.00013
 ```
 
-Several calls in one reply run at once. After four rounds of calls the model is asked to answer. Only the answer's text reaches the view. Without a Monid key, Live mode sends no tools. When an endpoint answers `400` and names tools, the request is sent once more without them.
+Several calls in one reply run at once. After four rounds of calls the model is asked to answer. Only the answer's text reaches the view: text in a reply is held until a line starts an OpenUI statement, so a preamble before tool calls, such as `Checking limit=5`, never reaches it. Stop cancels the calls still running, and a call nobody waits for is not sent or is stopped at Monid; a call still running after four minutes is cancelled the same way.
+
+The view runs a reply's `Query` statements only when the reply has streamed to the end. Pressing Stop keeps what has streamed so far on screen, but its queries never run, so Stop never starts a paid call. Without a Monid key, Live mode sends no tools. When an endpoint answers `400` and names tools, the request is sent once more without them.
 
 The tools work in any app. `MonidChatTools.toolsJson()` is the `tools` array, and `new MonidChatTools(monid).call(name, argumentsJson)` runs one call and gives its result for the `tool` message and its log line. The Playground's loop is `OpenAICompatibleSseClient.streamCompletion` with a `Tools` argument.
 

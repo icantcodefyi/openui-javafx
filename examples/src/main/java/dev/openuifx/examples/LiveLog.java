@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import static dev.openuifx.examples.SheetUI.*;
 
@@ -76,13 +78,7 @@ final class LiveLog {
         }
         if (monidProvider instanceof MonidToolProvider monid) {
             monid.addReceiptListener(this::receipt);
-            var tools = new MonidChatTools(monid);
-            this.chatTools = new OpenAICompatibleSseClient.Tools() {
-                @Override public String json() { return MonidChatTools.toolsJson(); }
-                @Override public CompletableFuture<OpenAICompatibleSseClient.ToolOutcome> call(String name, String arguments) {
-                    return tools.call(name, arguments).thenApply(r -> new OpenAICompatibleSseClient.ToolOutcome(r.content(), r.line(), r.ok()));
-                }
-            };
+            this.chatTools = chatTools(new MonidChatTools(monid));
         } else {
             this.chatTools = null;
         }
@@ -145,6 +141,32 @@ final class LiveLog {
         describe();
         status(statusText, statusDot, "IDLE", "idle");
         updateButtons();
+    }
+
+    /** The Monid function tools for the client. Cancelling a call cancels it at Monid too. */
+    static OpenAICompatibleSseClient.Tools chatTools(MonidChatTools tools) {
+        return new OpenAICompatibleSseClient.Tools() {
+            @Override public String json() { return MonidChatTools.toolsJson(); }
+            @Override public CompletableFuture<OpenAICompatibleSseClient.ToolOutcome> call(String name, String arguments) {
+                var call = tools.call(name, arguments);
+                var outcome = call.thenApply(r -> new OpenAICompatibleSseClient.ToolOutcome(r.content(), r.line(), r.ok()));
+                outcome.whenComplete((r, e) -> { if (outcome.isCancelled()) call.cancel(true); });
+                return outcome;
+            }
+        };
+    }
+
+    /**
+     * Serves a view's queries only once its reply has streamed to the end. A reply that was
+     * stopped or cut off keeps its preview, but its queries never run, so Stop never starts a paid call.
+     */
+    static ToolProvider afterAnswer(ToolProvider tools, BooleanSupplier answered) {
+        return new ToolProvider() {
+            @Override public CompletableFuture<?> call(String tool, Map<String, Object> args) {
+                return answered.getAsBoolean() ? tools.call(tool, args) : new CompletableFuture<>();
+            }
+            @Override public java.util.Set<String> toolNames() { return tools.toolNames(); }
+        };
     }
 
     private String hostOf(String url) {
@@ -320,7 +342,8 @@ final class LiveLog {
         source = "";
         app.liveTitle("LIVE", modelTitle(), source);
         var view = app.liveView();
-        if (monidProvider != null) view.setToolProvider(monidProvider);
+        var answered = new AtomicBoolean();
+        if (monidProvider != null) view.setToolProvider(afterAnswer(monidProvider, answered::get));
         views.add(view);
         view.setAssistantListener(this::followUp);
         var text = label(prompt, "log-prompt");
@@ -336,7 +359,7 @@ final class LiveLog {
         raw.setLength(0);
         dirty = false;
         if (viaMonid) {
-            ask(prompt, messages, view, output, token);
+            ask(prompt, messages, view, output, token, answered);
             return;
         }
         try {
@@ -355,14 +378,18 @@ final class LiveLog {
                         dirty = true;
                     }, () -> {
                         if (generation != token) return;
-                        completed(view, messages);
+                        completed(view, messages, answered);
                     }, error -> { if (generation == token) finish(error); });
+            // The button reads Stop now that there is a request to stop.
+            if (request != null) updateButtons();
         } catch (IllegalArgumentException ex) {
             finish("Check the endpoint and API key format in Settings.");
         }
     }
 
-    private void completed(OpenUIView view, List<OpenAICompatibleSseClient.Message> messages) {
+    private void completed(OpenUIView view, List<OpenAICompatibleSseClient.Message> messages, AtomicBoolean answered) {
+        // Only a reply that ran to the end may run its queries; a stopped one keeps its preview.
+        answered.set(true);
         finish(null);
         if (!view.getErrors().isEmpty() || view.getChildren().isEmpty()) {
             status(statusText, statusDot, "ERROR", "error");
@@ -380,7 +407,8 @@ final class LiveLog {
      * call. The endpoint answers with the whole reply, so it is pushed into the view in one piece
      * through the same path a stream takes.
      */
-    private void ask(String prompt, List<OpenAICompatibleSseClient.Message> messages, OpenUIView view, Label output, int token) {
+    private void ask(String prompt, List<OpenAICompatibleSseClient.Message> messages, OpenUIView view, Label output, int token,
+                     AtomicBoolean answered) {
         String previous = null;
         for (int i = history.size() - 1; i >= 0 && previous == null; i--) {
             if ("assistant".equals(history.get(i).role())) previous = history.get(i).content();
@@ -426,7 +454,7 @@ final class LiveLog {
                     + (answer.prompt().withPrevious() ? ", with the previous view" : ""), true));
             raw.append(answer.text());
             dirty = true;
-            completed(view, messages);
+            completed(view, messages, answered);
         }));
     }
 

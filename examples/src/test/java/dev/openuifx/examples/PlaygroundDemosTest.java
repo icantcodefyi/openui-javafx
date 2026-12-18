@@ -481,6 +481,72 @@ class PlaygroundDemosTest {
     }
 
     @Test
+    void stoppingALiveReplyKeepsItsPreviewButNeverRunsItsQueries() throws Exception {
+        var calls = new CopyOnWriteArrayList<String>();
+        var release = new CountDownLatch(1);
+        var requested = new CountDownLatch(1);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+                exchange.sendResponseHeaders(200, 0);
+                // A whole Query statement streams, then the model keeps going: it is still generating at Stop.
+                exchange.getResponseBody().write("""
+                        data: {"choices":[{"delta":{"content":"posts = Query(\\"monid_run\\", {provider: \\"crawl4ai\\", endpoint: \\"/google/maps-places\\", input: {query: \\"coffee\\"}}, {rows: []})\\nroot = Stack([tbl])\\ntbl = Table([Col(\\"Name\\", posts.rows.name)])\\n"}}]}
+
+                        """.getBytes(StandardCharsets.UTF_8));
+                exchange.getResponseBody().flush();
+                requested.countDown();
+                release.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        server.start();
+        var scene = new AtomicReference<Scene>();
+        var send = new AtomicReference<Button>();
+        try {
+            onFx(() -> {
+                Playground app = new Playground((tool, args) -> {
+                    calls.add(tool);
+                    return java.util.concurrent.CompletableFuture.completedFuture(Map.of("rows", java.util.List.of()));
+                });
+                Scene s = app.scene();
+                scene.set(s);
+                app.switchMode(Playground.Mode.LIVE);
+                click(s, "Settings");
+                s.getRoot().lookupAll(".fields .entry").stream().map(TextField.class::cast)
+                        .filter(f -> "Base URL".equals(f.getAccessibleText())).findFirst().orElseThrow()
+                        .setText("http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+                click(s, "Done");
+                ((TextField) s.lookup(".prompt")).setText("Coffee in Sydney");
+                send.set(button(s, "Send"));
+                send.get().fire();
+            });
+            assertTrue(requested.await(30, TimeUnit.SECONDS));
+            Thread.sleep(300);
+            onFx(() -> {
+                assertEquals("Stop", send.get().getText());
+                assertFalse(send.get().isDisabled(), "Stop can be pressed while the reply streams");
+                send.get().fire();
+            });
+            for (int i = 0; i < 5; i++) onFx(() -> { });
+            Thread.sleep(100);
+            onFx(() -> {
+                var views = scene.get().getRoot().lookupAll(".openui-fx").stream().map(OpenUIView.class::cast).toList();
+                OpenUIView view = views.stream().filter(v -> v.getText().contains("posts = Query")).findFirst()
+                        .orElseThrow(() -> new AssertionError(views.stream().map(v -> v.getText() + "|" + v.isStreaming()).toList()));
+                assertFalse(view.getChildren().isEmpty(), "the stopped reply's preview stays");
+            });
+            assertEquals(java.util.List.of(), calls, "a stopped reply's queries never run");
+        } finally {
+            release.countDown();
+            server.stop(0);
+        }
+    }
+
+    @Test
     void sseDeltaExtractorParsesEscapedChunks() {
         String sse = "{\"choices\":[{\"delta\":{\"content\":\"root = Stack([\\\"hi\\\"])\\n\"}}]}";
         assertEquals("root = Stack([\"hi\"])\n", OpenAICompatibleSseClient.extractDeltaContent(sse));

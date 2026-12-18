@@ -15,7 +15,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
 - Where lang-core 1.3.0 departs from the [spec](https://github.com/thesysdev/openui/blob/main/spec/language.md), this follows the spec: an unfinished redefinition at the end of the stream wins (§4 rule 7), `@Count([a, b])` counts only the defined `a` (§2.3), a nested `@Each` shadows the outer loop variable (§3.5), and a query shows its default while the answer streams (§6.1). [Spec compatibility](docs/spec-compatibility.md) lists each case.
 - 18,080 streamed prefixes ran through the real view, with node identity checked 90,531 times. All 75 finished views match fresh renders.
-- 3,325 tests pass.
+- 3,336 tests pass.
 
 These need JDK 17 or later and open no window. For a quick pass, `./gradlew quickCheck` runs the conformance fixtures, a sample of the upstream comparison, the streaming and identity tests and the smoke run in about half a minute on a warm build.
 
