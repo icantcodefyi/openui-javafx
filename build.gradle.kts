@@ -28,7 +28,7 @@ abstract class BinaryStylesheets @Inject constructor(private val exec: ExecOpera
 }
 allprojects {
     group = "com.github.icantcodefyi.openui-javafx"
-    version = providers.gradleProperty("releaseVersion").getOrElse("0.4.13-SNAPSHOT")
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.4.14-SNAPSHOT")
     repositories { mavenCentral() }
 }
 

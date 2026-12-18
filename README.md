@@ -38,7 +38,7 @@ Add JitPack (`maven("https://jitpack.io")`) and JavaFX Controls 21 to your build
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.13")
+implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.14")
 ```
 
 Create a view and push the model's text into it as it arrives:
@@ -72,7 +72,7 @@ Send `StandardLibrary.prompt()` to the model as its system message. [Getting sta
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.13/javadoc/).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.14/javadoc/).
 
 ## Credits and license
 
