@@ -95,6 +95,104 @@ class StreamingTailTest {
         });
     }
 
+    /**
+     * Pushes each chunk and checks the labels after it, then streams the same text one character at
+     * a time: no frame may show a text that is not a prefix of a finished label.
+     */
+    private static void streams(List<String> chunks, List<List<String>> expected) {
+        FxTestSupport.runOnFxAndWait(() -> {
+            assertEquals(chunks.size(), expected.size());
+            var view = view();
+            var shown = new ArrayList<List<String>>();
+            for (String chunk : chunks) {
+                view.push(chunk);
+                view.flush();
+                shown.add(labels(view));
+            }
+            assertEquals(expected, shown, String.join("", chunks));
+            view.finish();
+            view.flush();
+            var last = labels(view);
+            assertEquals(expected.get(expected.size() - 1), last, "finished");
+            String source = String.join("", chunks);
+            assertEquals(batch(source), last, "batch");
+            for (var frame : frames(source)) {
+                for (String text : frame) {
+                    assertTrue(last.stream().anyMatch(t -> t.startsWith(text)), text + " in " + frame);
+                }
+            }
+        });
+    }
+
+    @Test
+    void stringsJoinedByPlusStream() {
+        streams(List.of("root = TextContent(\"Hel", "lo \"", " +", " \"wor", "ld\"", ")"),
+                List.of(List.of("Hel"), List.of("Hello"), List.of("Hello"), List.of("Hello wor"),
+                        List.of("Hello world"), List.of("Hello world")));
+    }
+
+    @Test
+    void aReferenceJoinsTheStringOnceItsNameEnds() {
+        // na may still become name: the joined text waits at the '+'.
+        streams(List.of("name = \"Ann\"\n", "root = TextContent(\"Hello \" + na", "me", " + \"!", "\")"),
+                List.of(List.of(), List.of("Hello"), List.of("Hello"), List.of("Hello Ann!"), List.of("Hello Ann!")));
+        streams(List.of("$name = \"Ann\"\n", "root = TextContent(\"Hi \" + $na", "me", ")"),
+                List.of(List.of(), List.of("Hi"), List.of("Hi"), List.of("Hi Ann")));
+    }
+
+    @Test
+    void aComputedArrayWaitsForItsCall() {
+        // @Count over a list still arriving would show 1 and 2 on its way to 3.
+        streams(List.of("root = TextContent(\"Items: \"", " + @Count([\"a\"", ", \"b\"", ", \"c\"]", ")", ")"),
+                List.of(List.of("Items:"), List.of("Items:"), List.of("Items:"), List.of("Items:"), List.of("Items:"),
+                        List.of("Items: 3")));
+    }
+
+    @Test
+    void arithmeticWaitsForItsLastOperand() {
+        streams(List.of("root = Stack([10", " + ", "20", "])"),
+                List.of(List.of(), List.of(), List.of(), List.of("30")));
+        streams(List.of("root = TextContent(\"M \" + (3", "-1", ")", ")"),
+                List.of(List.of(), List.of(), List.of(), List.of("M 2")));
+    }
+
+    @Test
+    void aFunctionWaitsForItsClosingParenthesis() {
+        streams(List.of("xs = [3, 1, 2]\n", "root = TextContent(\"Top: \" + @First(@Sort(xs, \"\"", ", \"desc\"", ")", ")", ")"),
+                List.of(List.of(), List.of(), List.of(), List.of(), List.of(), List.of("Top: 3")));
+        streams(List.of("total = 1000\n", "root = TextContent(\"Net: \" + @Round(total", " * 0.85", ", 2", ")", ")"),
+                List.of(List.of(), List.of(), List.of(), List.of(), List.of(), List.of("Net: 850")));
+    }
+
+    @Test
+    void anIndexWaitsForItsChainToEnd() {
+        streams(List.of("rows = [{a: 5}, {a: 7}]\n", "root = TextContent(\"Second: \" + rows", "[1", "]", ".a", ")"),
+                List.of(List.of(), List.of("Second:"), List.of("Second:"), List.of("Second:"), List.of("Second:"),
+                        List.of("Second: 7")));
+    }
+
+    @Test
+    void itemsWithoutCommasStream() {
+        // §1.5: whitespace separates items.
+        streams(List.of("root = Stack([\"First\" \"Hel", "lo world\"", "])"),
+                List.of(List.of("First", "Hel"), List.of("First", "Hello world"), List.of("First", "Hello world")));
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view();
+            view.push("root = Stack([Input(\"email\" \"Em");
+            view.flush();
+            view.push("ail\" \"text\" null $em");
+            view.flush();
+            assertNotNull(view.lookup(".text-field"), "the input shows before its call closes");
+            assertTrue(StreamingFidelityTest.visibleText(view).contains("a11y:Email"));
+        });
+    }
+
+    @Test
+    void aParenthesizedRootSettlesWhenItCloses() {
+        streams(List.of("root = (Card([TextContent(\"Hel", "lo world\")]))"),
+                List.of(List.of("Hel"), List.of("Hello world")));
+    }
+
     @Test
     void unknownComponentNoticeKeepsItsPlaceWhileStreaming() {
         FxTestSupport.runOnFxAndWait(() -> {

@@ -42,6 +42,17 @@ The [streaming example test](../openui-fx-components/src/test/java/dev/openuifx/
 
 The [architecture guide](architecture.md) follows one frame through each layer.
 
+## What a frame shows of an unfinished value
+
+A string shows as it arrives, and so do strings that `+` joins: `TextContent("Hello " + "wor` shows `Hello wor`, and a finished reference such as `"Hello " + name` joins in once its name ends. Some unfinished values would show something the answer never has, so the view waits for them:
+
+- a number, until its argument ends, so `1 + 2` never shows `1`;
+- arithmetic, comparisons and ternaries, until the argument ends;
+- a function call such as `@Count([...])` or `@Sort(xs, "", "desc")`, until its `)`, so a count never passes through 1 and 2 on its way to 3;
+- an index or member chain, such as `rows[1].a`, until it ends.
+
+While it waits, the view keeps its last frame. A component inside a ternary still streams. [Held tails](spec-compatibility.md#tails-held-back-while-streaming-4) lists every rule.
+
 ## Layout while streaming
 
 Reserving space for tabs and pending fields reduced cumulative vertical movement in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement). Flight booking went from 2,294 to 202 px and the ops dashboard from 1,169 to 46 px. Their first controls received a key after 1.41 s and 4.34 s respectively, including stream pacing. As spec §4 rule 5 requires, a child whose statement has not arrived leaves no hole or skeleton. Empty tables and charts show no "awaiting" text. `setHoldPendingSlots(true)` reserves space for pending children as an opt-in, but it changed no demo's measured movement.

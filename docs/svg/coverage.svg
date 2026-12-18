@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="151" viewBox="0 0 880 151" role="img" aria-label="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,813 tests passed">
-  <title>59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,813 tests passed</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="151" viewBox="0 0 880 151" role="img" aria-label="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,873 tests passed">
+  <title>59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 2,873 tests passed</title>
   <rect width="880" height="151" fill="#F8F8F6"/>
   <g font-family="Arial, Helvetica, Liberation Sans, sans-serif" fill="#1A1A18">
     <text x="29" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">59<tspan fill="#E0482C">/</tspan>59</text>
@@ -8,7 +8,7 @@
     <text x="243" y="118" font-size="18">Level 2 fixtures</text>
     <text x="448" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">82<tspan fill="#E0482C">/</tspan>82</text>
     <text x="451" y="118" font-size="18">Standard components</text>
-    <text x="715" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">2,794</text>
+    <text x="715" y="82" font-size="60" font-weight="bold" letter-spacing="-0.045em">2,873</text>
     <text x="718" y="118" font-size="18">Tests passed</text>
   </g>
 </svg>

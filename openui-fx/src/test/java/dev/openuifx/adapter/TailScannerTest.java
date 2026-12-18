@@ -48,21 +48,77 @@ class TailScannerTest {
             "root = Stack([TextContent(\"a\"),| Te",
             "root = Stack([a,| b",
             "root = TextContent(|-",
-            "root = TextContent(-4",
             "root = TextContent(|x.y",
-            // A number's trailing dot or bare exponent is hidden.
-            "root = TextContent(12345|.",
-            "root = TextContent(12345.6",
-            "root = TextContent(1|e",
-            "root = TextContent(1|e-",
-            "root = TextContent(1e-5",
+            // A number waits for its argument to end: it may be the first operand of 1 + 2.
+            "root = TextContent(|-4",
+            "root = TextContent(|12345.",
+            "root = TextContent(|12345.6",
+            "root = TextContent(|1e",
+            "root = TextContent(|1e-5",
+            "root = TextContent(|1 + 2",
+            "root = TextContent(-4)",
+            "root = TextContent(12345.6)",
+            "root = Stack([1, 2,| 3",
+            // Strings that + joins show as far as their last whole operand.
+            "root = TextContent(\"Hello \" + \"world\"",
+            "root = TextContent(\"Hello \" + \"wor",
+            "root = TextContent(\"Hello \" |+",
+            "root = TextContent(\"Hello \" |+ ",
+            "root = TextContent(\"Hello \" |+ $na",
+            "root = TextContent(\"Hello \" |+ name ",
+            "root = TextContent(\"Hello \" + $name |+",
+            "root = TextContent(\"Hello \" + name + \"!",
+            "root = TextContent(\"Hello \" + null + \"!\"",
+            "root = TextContent(\"Hello \" + \"caf|\\u00",
+            "title = \"Hello \" + \"wor",
+            "root = TextContent(|\"a\" + 1",
+            "root = TextContent(|\"a\" + x.y",
+            "root = TextContent(|\"a\" + \"b\" > \"c",
+            "root = TextContent(|$n + \"a\"",
+            "root = TextContent(|\"a\" + -\"b\"",
+            // What an unsettled argument encloses waits with it.
+            "root = TextContent(|\"M \" + (3",
+            "root = TextContent(|\"M \" + (3-1",
+            "root = TextContent(|\"Second: \" + rows[1",
+            "root = TextContent(|\"Second: \" + rows[1].a",
+            "root = TextContent(|\"Top: \" + @First(@Sort(xs, \"\", \"desc\"",
+            "root = TextContent(|\"Net: \" + @Round(total * 0.85, 2",
+            "root = TextContent(\"Net: \" + @Round(total * 0.85, 2))",
+            // A function waits for its ')' with all it holds, components too.
+            "root = TextContent(|@Count([1, 2",
+            "root = Stack([TextContent(\"a\"),| @Count([TextContent(\"b\")",
+            "root = Stack([TextContent(\"a\"), TextContent(\"\" + @Count([1, 2]))",
+            // A component, an action or @Each streams inside an unsettled argument.
+            "root = Stack($x ? [TextContent(\"a",
+            "root = Stack([@Each(items, \"x\", TextContent(\"a",
+            "root = Stack([@Each(items, \"x\", TextContent(|x.name",
+            "root = Button(\"Go\", @ToAssistant(\"Sen",
+            // Items need no commas (§1.5): an operand after a finished one starts the next.
+            "root = Stack([\"First\" \"Hello wor",
+            "root = Stack([TextContent(\"a\") TextContent(\"b",
+            "root = Stack([1 |2",
+            "root = TextContent(|\"a\" + \"b\" [0]",
+            // A group alone settles once it closes.
+            "root = (Card([TextContent(\"Hello world\")]))",
+            "root = (Card([TextContent(\"Hel",
+            "root = (|1 + 2",
+            "root = (1 + 2)",
             // Settled values and closed calls show in full.
             "root = TextContent(true)",
             // A word may still grow: true into trueValue.
             "root = TextContent(|true",
             "root = TextContent(\"x\")",
             "root = Stack([TextContent(\"a\")",
-            "root = Stack([{a: 1, b:| c",
+            "root = Stack([{a: 1,| b: c",
+            "root = Stack([{|a: 1",
+            "root = Stack([{a: 1,| b: 2",
+            "root = Stack([{a: 1, b: 2}",
+            // An object entry shows once its value starts.
+            "root = Stack([{a: 1,| \"quoted k",
+            "root = Stack([{a: 1,| b:",
+            "root = Stack([{a: 1, b: \"x",
+            "root = Stack([{a: 1, b: [\"x",
+            "root = Stack([{a: 1,| b: $x ? 1 : 2",
             // Comments, prose and names before '=' open no string.
             "# \"quote",
             "root = TextContent(\"x\") // \"y",
@@ -77,6 +133,10 @@ class TailScannerTest {
         check("root = Input(\"city\", \"City\", \"text\", null, $ci");
         check("root = Input(\"city\", \"City\",| $ci");
         check("root = Input(\"city\", \"City\", \"text\", null,| $ci == 1");
+        // Without commas, the reference is still the fifth argument.
+        check("root = Input(\"city\" \"City\" \"text\" null $ci");
+        // Inside a function call it waits with the call.
+        check("root = Stack([TextContent(\"a\"),| @Count([Input(\"city\", \"City\", \"text\", null, $ci");
     }
 
     @Test
@@ -163,6 +223,7 @@ class TailScannerTest {
             "root = Stack([Input(\"a\")~Stack",
             "root = Stack([Input(\"a\"), {b: [2~Stack",
             "root = TextContent((1~",
+            "root = TextContent(\"a\" + @Count([Input(\"b\"~Input",
             "root = TextContent(\"(\"~TextContent",
     })
     void openCallNamesTheInnermostCall(String text, String name) {

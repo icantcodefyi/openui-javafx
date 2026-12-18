@@ -6,11 +6,18 @@ import java.util.*;
 /** Test-only access to the package-private parser lifecycle and fixture projection. */
 public class CoreProbe {
     private Program program;
+    private Library library;
     protected ParseResult result;
 
     protected CoreProbe(String spec) { library(Program.library(spec)); }
 
-    protected void library(Library library) { program = new Program(Catalog.forRenderer(library)); }
+    protected void library(Library library) {
+        this.library = Catalog.forRenderer(library);
+        program = new Program(this.library);
+    }
+
+    /** From here on, a stream parses every prefix as lang-core does, without the tail the view holds back. */
+    protected void parseEveryPrefix() { program = new Program(library, false); }
     protected void parse(String source) { program.set(source); result = program.result(); }
     protected void push(String delta) { program.push(delta); result = program.result(); }
     protected void finish() { program.finish(); result = program.result(); }

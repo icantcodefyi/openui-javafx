@@ -18,7 +18,7 @@ public final class Program {
     private InlineTail inline;
     private int renderedLength;
     // While streaming, the parser has read text[0, shown): the text without a tail not worth showing.
-    private final TailScanner scanner = new TailScanner();
+    private final TailScanner scanner;
     private int shown;
     private boolean started;
     private String textCache, shownCache;
@@ -52,6 +52,7 @@ public final class Program {
     Program(Library library, boolean settled) {
         this.library = library;
         this.settled = settled;
+        scanner = new TailScanner(library);
     }
 
     public static Library library(String spec) {
@@ -211,8 +212,8 @@ public final class Program {
         guard(() -> pending = parser.push(appended, false));
         shown = next;
         shownCache = null;
-        // The shown text ends at or after the innermost open bracket, so it leaves the same call open.
-        openAt = next == text.length() || next == end ? scanner.openCall() : -1;
+        // The shown text leaves open the calls whose brackets it holds.
+        openAt = next == text.length() || next == end ? scanner.openCall(next) : -1;
         if (openAt >= next) openAt = -1;
         openType = openAt < 0 || !Character.isUpperCase(text.charAt(openAt)) ? "" : word(text, openAt);
     }
