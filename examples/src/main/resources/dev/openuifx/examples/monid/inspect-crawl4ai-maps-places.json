@@ -1,0 +1,103 @@
+{
+  "provider": "crawl4ai",
+  "providerName": "Crawl4AI",
+  "endpoint": "/google/maps-places",
+  "description": "Search Google Maps and list places with address, rating, phone.",
+  "summary": "Runs one Google Maps search. Returns rows with position, place_id, cid, name, category, categories, address, street, city, region, postal_code, country, latitude and longitude. Supports 'location', 'limit', 'price'. Suited for local lead generation, store locators and competitor mapping.",
+  "method": "POST",
+  "input": {
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "properties": {
+        "price": {
+          "default": false,
+          "description": "`price`: true adds the price level ($ to $$$$) of food places, +2 s",
+          "type": "boolean"
+        },
+        "min_rating": {
+          "default": 0,
+          "description": "`min_rating`: 1 to 5 stars, only places rated that or more, unrated left out.",
+          "type": "integer"
+        },
+        "query": {
+          "minLength": 1,
+          "description": "`query`: what you type in Maps (\"coffee\")",
+          "type": "string",
+          "maxLength": 512
+        },
+        "limit": {
+          "default": 20,
+          "description": "`limit`: places (default 20, max 100)",
+          "maximum": 100,
+          "type": "integer",
+          "minimum": 1
+        },
+        "location": {
+          "default": "",
+          "description": "`location`: city or area (\"Austin, TX\"), or empty, the place in the query",
+          "type": "string",
+          "maxLength": 256
+        },
+        "timeout": {
+          "maximum": 120,
+          "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies. Longer work: run it as a job with POST /tools/batch.",
+          "type": "number",
+          "minimum": 5
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "bodyType": "json"
+  },
+  "price": {
+    "type": "TIERED",
+    "amount": {
+      "value": 0.00013,
+      "currency": "USD"
+    },
+    "default": {
+      "type": "PER_CALL",
+      "amount": {
+        "value": 0.00013,
+        "currency": "USD"
+      }
+    },
+    "tiers": [
+      {
+        "label": "price=true",
+        "when": {
+          "price": true
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00073,
+            "currency": "USD"
+          }
+        }
+      }
+    ],
+    "notes": [
+      "A failed call is free."
+    ]
+  },
+  "docUrl": "https://api.crawl4ai.com/tools/google-maps-places",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "crawl4ai",
+    "maps"
+  ],
+  "metrics": {
+    "status": "healthy",
+    "runTimeMs": {
+      "p50": 3534,
+      "p95": 5488
+    }
+  }
+}

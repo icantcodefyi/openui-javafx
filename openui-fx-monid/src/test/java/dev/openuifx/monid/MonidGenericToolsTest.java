@@ -1,0 +1,281 @@
+package dev.openuifx.monid;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The generic tools against replies recorded from the real Monid API. */
+class MonidGenericToolsTest {
+    private static final String REVIEWS = "/google/maps-reviews";
+    private static final String PLACE = "ChIJ3S-JXmauEmsRUcIaWtf4MzE";
+
+    /** Requests seen by a replay, as {@code METHOD path body}. */
+    private final List<String> seen = Collections.synchronizedList(new ArrayList<>());
+
+    private MonidReplay recorded(MonidReplay.Resolver run) {
+        return new MonidReplay((method, path, body) -> {
+            seen.add(method + " " + path + " " + MonidJson.encode(body));
+            return switch (path) {
+                case "/v1/discover" -> fixture("discover-google-maps-reviews.json");
+                case "/v1/inspect" -> REVIEWS.equals(body.get("endpoint")) ? fixture("inspect-crawl4ai-maps-reviews.json")
+                        : "/google/maps-places".equals(body.get("endpoint")) ? fixture("inspect-crawl4ai-maps-places.json") : null;
+                case "/v1/wallet/balance" -> "{\"balance\":{\"value\":0.99973,\"currency\":\"USD\"},\"held\":{\"value\":0.0001,\"currency\":\"USD\"}}";
+                default -> run.answer(method, path, body);
+            };
+        });
+    }
+
+    private MonidToolProvider.Builder provider(MonidReplay.Resolver run) {
+        return MonidToolProvider.builder("test-key").httpClient(recorded(run))
+                .receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(1));
+    }
+
+    private long posts(String path) {
+        return seen.stream().filter(s -> s.startsWith("POST " + path + " ")).count();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void discoverListsEndpointsWithPricesAndHidesOnesOverTheCap() {
+        var monid = provider((m, p, b) -> null).build();
+        var result = (Map<String, Object>) monid.call("monid_discover", Map.of("query", "google maps reviews", "limit", 8.0)).join();
+        assertTrue(seen.get(0).contains("\"limit\":8"), seen.get(0));
+        var rows = (List<Map<String, Object>>) result.get("rows");
+        // serpapi charges $0.015 a call, above the default cap of $0.002.
+        assertEquals(1, result.get("hidden"));
+        assertEquals(7, rows.size());
+        assertTrue(rows.stream().noneMatch(r -> "serpapi".equals(r.get("provider"))));
+        var crawl = rows.stream().filter(r -> REVIEWS.equals(r.get("endpoint")) && "crawl4ai".equals(r.get("provider"))).findFirst().orElseThrow();
+        assertEquals("$0.00014 per call", crawl.get("price"));
+        assertEquals(0.00014, (Double) crawl.get("priceUsd"), 1e-12);
+        assertEquals("stable", crawl.get("status"));
+        var apify = rows.stream().filter(r -> "apify".equals(r.get("provider"))).findFirst().orElseThrow();
+        assertEquals("$0.0002 per result + $0.00005 per call", apify.get("price"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void inspectReadsFieldsFromTheInputSchema() {
+        var monid = provider((m, p, b) -> null).build();
+        var result = (Map<String, Object>) monid.call("monid_inspect", Map.of("provider", "crawl4ai", "endpoint", REVIEWS)).join();
+        assertEquals("$0.00014 per call", result.get("price"));
+        assertEquals(7866L, result.get("p50Ms"));
+        var fields = (List<Map<String, Object>>) result.get("fields");
+        var place = fields.stream().filter(f -> "place".equals(f.get("name"))).findFirst().orElseThrow();
+        assertEquals(true, place.get("required"));
+        assertEquals("string", place.get("type"));
+        assertEquals("body", place.get("in"));
+        var limit = fields.stream().filter(f -> "limit".equals(f.get("name"))).findFirst().orElseThrow();
+        assertEquals("integer", limit.get("type"));
+        assertEquals(100.0, limit.get("maximum"));
+        var sort = fields.stream().filter(f -> "sort".equals(f.get("name"))).findFirst().orElseThrow();
+        assertEquals(List.of("relevant", "newest"), sort.get("options"));
+        // Inspections are free and kept: a second call does not reach Monid.
+        monid.inspect("crawl4ai", REVIEWS).join();
+        assertEquals(1, posts("/v1/inspect"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void runFlattensRowsAndReportsTheBilledCostOnAReceipt() {
+        var monid = provider((m, p, b) -> "/v1/run".equals(p) ? fixture("run-crawl4ai-maps-reviews.json") : null).build();
+        var receipts = new ArrayList<MonidReceipt>();
+        monid.addReceiptListener(receipts::add);
+        var args = Map.<String, Object>of("provider", "crawl4ai", "endpoint", REVIEWS, "input", Map.of("place", PLACE, "limit", 5.0));
+        var result = (Map<String, Object>) monid.call("monid_run", args).join();
+
+        String sent = seen.stream().filter(s -> s.startsWith("POST /v1/run ")).findFirst().orElseThrow();
+        assertTrue(sent.contains("\"place\":\"" + PLACE + "\""), sent);
+        assertTrue(sent.contains("\"limit\":5,") || sent.contains("\"limit\":5}"), "limit must encode as a JSON integer: " + sent);
+        assertTrue(sent.contains("\"maxCost\":0.002"), sent);
+
+        var rows = (List<Map<String, Object>>) result.get("rows");
+        assertEquals(5, rows.size());
+        assertEquals(5, result.get("count"));
+        assertEquals("Reviewer 1", rows.get(0).get("author_name"));
+        assertEquals(5L, ((Number) rows.get(0).get("rating")).longValue());
+        assertEquals("$0.00014", result.get("cost"));
+
+        // The cost comes from billing.reportedCost (140 micro-dollars), and the estimate from the price check.
+        assertEquals(1, receipts.size());
+        MonidReceipt receipt = receipts.get(0);
+        assertEquals(0.00014, receipt.costUsd(), 1e-12);
+        assertEquals(0.00014, receipt.estimateUsd(), 1e-12);
+        assertEquals("01MA5ATDQW1AB2VDKY0A1FKPHD", receipt.runId());
+        assertEquals("COMPLETED", receipt.status());
+        assertFalse(receipt.cached());
+        var bound = (Map<String, Object>) result.get("receipt");
+        assertEquals("$0.00014", bound.get("cost"));
+        assertEquals("01MA5ATDQW1AB2VDKY0A1FKPHD", bound.get("runId"));
+        assertEquals(0.00014, monid.spentUsd(), 1e-12);
+
+        // The same call again is served from the cache, at no cost, with its own receipt.
+        var again = (Map<String, Object>) monid.call("monid_run", args).join();
+        assertEquals(1, posts("/v1/run"));
+        assertEquals(2, receipts.size());
+        assertTrue(receipts.get(1).cached());
+        assertEquals(0, receipts.get(1).costUsd());
+        assertEquals(true, ((Map<String, Object>) again.get("receipt")).get("cached"));
+        assertEquals(0.00014, monid.spentUsd(), 1e-12);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void pollsAnAcceptedRunUntilItCompletes() {
+        var polls = new AtomicInteger();
+        var monid = provider((method, path, body) -> {
+            if (path.equals("/v1/run")) return "{\"runId\":\"RUN1\",\"status\":\"RUNNING\"}";
+            if (path.equals("/v1/runs/RUN1")) {
+                return polls.incrementAndGet() < 3 ? "{\"runId\":\"RUN1\",\"status\":\"RUNNING\"}"
+                        : fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN1");
+            }
+            return null;
+        }).build();
+        var result = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        assertEquals(3, polls.get());
+        assertEquals("RUN1", result.get("runId"));
+        assertEquals(5, ((List<?>) result.get("rows")).size());
+    }
+
+    @Test
+    void aRunStillRunningAfterTheTimeoutIsResumedNotPaidForTwice() {
+        var done = new AtomicInteger();
+        var monid = provider((method, path, body) -> {
+            if (path.equals("/v1/run")) return "{\"runId\":\"RUN2\",\"status\":\"RUNNING\"}";
+            if (path.equals("/v1/runs/RUN2")) {
+                return done.get() == 0 ? "{\"runId\":\"RUN2\",\"status\":\"RUNNING\"}"
+                        : fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN2");
+            }
+            return null;
+        }).runTimeout(Duration.ofMillis(3)).build();
+        MonidException timeout = failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
+        assertEquals("TIMEOUT", timeout.errorCode());
+        assertTrue(timeout.getMessage().contains("RUN2"));
+        done.set(1);
+        var result = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        assertEquals("RUN2", result.get("runId"));
+        assertEquals(1, posts("/v1/run"));
+        assertEquals(0.00014, monid.spentUsd(), 1e-12);
+    }
+
+    @Test
+    void cancellingStopsPolling() throws Exception {
+        var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(20))
+                .httpClient(recorded((method, path, body) -> path.startsWith("/v1/run")
+                        ? "{\"runId\":\"RUN3\",\"status\":\"RUNNING\"}" : null)).build();
+        var pending = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE));
+        Thread.sleep(70);
+        pending.cancel(true);
+        long before = seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count();
+        Thread.sleep(80);
+        assertEquals(before, seen.stream().filter(s -> s.startsWith("GET /v1/runs/RUN3")).count());
+        assertTrue(before >= 1);
+    }
+
+    @Test
+    void refusesRunsOverTheCapOpenEndedOrPastTheBudget() {
+        var runs = new AtomicInteger();
+        MonidReplay.Resolver ok = (method, path, body) -> {
+            runs.incrementAndGet();
+            return fixture("run-crawl4ai-maps-reviews.json");
+        };
+        // Over the per-call cap.
+        var capped = provider(ok).maxCost(0.0001).build();
+        MonidException overCap = failure(capped.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
+        assertEquals("COST_LIMIT", overCap.errorCode());
+        assertTrue(overCap.getMessage().contains("$0.00014"), overCap.getMessage());
+        assertTrue(overCap.getMessage().contains("$0.0001"), overCap.getMessage());
+        assertEquals(0, runs.get());
+
+        // Past the session budget: the first run fits, the second does not.
+        var budgeted = provider(ok).sessionBudget(0.0002).build();
+        budgeted.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        MonidException overBudget = failure(budgeted.run("crawl4ai", REVIEWS, Map.of("place", PLACE, "limit", 3.0)));
+        assertEquals("COST_LIMIT", overBudget.errorCode());
+        assertTrue(overBudget.getMessage().contains("budget"), overBudget.getMessage());
+        assertEquals(1, runs.get());
+
+        // An open-ended per-result price with no count anywhere.
+        var openEnded = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).httpClient(new MonidReplay((m, p, b) ->
+                p.equals("/v1/inspect") ? "{\"provider\":\"x\",\"endpoint\":\"/y\",\"input\":{\"body\":{\"properties\":{\"q\":{\"type\":\"string\"}}}},"
+                        + "\"price\":{\"type\":\"PER_RESULT\",\"amount\":{\"value\":0.0001,\"currency\":\"USD\"}}}" : ok.answer(m, p, b))).build();
+        MonidException open = failure(openEnded.run("x", "/y", Map.of("q", "coffee")));
+        assertEquals("COST_LIMIT", open.errorCode());
+        assertTrue(open.getMessage().contains("open-ended"), open.getMessage());
+        assertEquals(1, runs.get());
+    }
+
+    @Test
+    void pricesEveryTypeAndSaysWhetherTheFigureIsExact() {
+        var perCall = MonidJson.parseObject("{\"type\":\"PER_CALL\",\"amount\":{\"value\":0.00014,\"currency\":\"USD\"}}");
+        assertEquals(new MonidPricing.Quote(0.00014, true), MonidPricing.quote(perCall, Map.of(), Map.of()));
+        assertEquals("$0.00014 exact", MonidPricing.quote(perCall, Map.of(), Map.of()).label());
+
+        var perResult = MonidJson.parseObject("{\"type\":\"PER_RESULT\",\"amount\":{\"value\":0.0002,\"currency\":\"USD\"},\"flatFee\":{\"value\":5e-05,\"currency\":\"USD\"}}");
+        var tenResults = MonidPricing.quote(perResult, Map.of("maxItems", 10), Map.of());
+        assertEquals(0.00205, tenResults.usd(), 1e-12);
+        assertFalse(tenResults.exact());
+        assertEquals(0.00105, MonidPricing.quote(perResult, Map.of(), Map.of("limit", 5)).usd(), 1e-12);
+        assertNull(MonidPricing.quote(perResult, Map.of(), Map.of()).usd());
+
+        var tiered = MonidJson.parseObject(fixture("inspect-crawl4ai-maps-places.json")).get("price");
+        assertEquals(new MonidPricing.Quote(0.00013, true), MonidPricing.quote(tiered, Map.of("query", "coffee"), Map.of()));
+        assertEquals(new MonidPricing.Quote(0.00073, true), MonidPricing.quote(tiered, Map.of("price", true), Map.of()));
+        assertEquals("From $0.00013 per call", MonidPricing.label(tiered));
+
+        var matrix = MonidJson.parseObject("{\"type\":\"PER_UNIT_MATRIX\",\"amount\":{\"value\":0.00085},\"variants\":["
+                + "{\"when\":{\"route\":\"a\"},\"price\":{\"type\":\"PER_CALL\",\"amount\":{\"value\":0.00085}}},"
+                + "{\"when\":{\"route\":\"b\"},\"price\":{\"type\":\"PER_CALL\",\"amount\":{\"value\":0.00089}}}]}");
+        assertEquals(new MonidPricing.Quote(0.00089, false), MonidPricing.quote(matrix, Map.of(), Map.of()));
+        assertEquals(new MonidPricing.Quote(0.00085, true), MonidPricing.quote(matrix, Map.of("route", "a"), Map.of()));
+        assertEquals("$0.00085 to $0.00089 per call", MonidPricing.label(matrix));
+        assertEquals("Free", MonidPricing.label(MonidJson.parseObject("{\"type\":\"PER_CALL\",\"amount\":{\"value\":0}}")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void quoteWalletAndErrors() {
+        var monid = provider((m, p, b) -> null).build();
+        var quote = monid.quote("crawl4ai", "/google/maps-places", Map.of("query", "coffee", "price", true)).join();
+        assertEquals(0.00073, (Double) quote.get("usd"), 1e-12);
+        assertEquals(true, quote.get("exact"));
+        assertEquals(true, quote.get("allowed"));
+
+        var wallet = (Map<String, Object>) monid.call("monid_wallet", Map.of()).join();
+        assertEquals(0.99973, (Double) wallet.get("balance"), 1e-12);
+        assertEquals(0.99963, (Double) wallet.get("available"), 1e-12);
+        assertEquals("$0.99973", wallet.get("text"));
+        assertTrue(seen.contains("GET /v1/wallet/balance {}"));
+
+        assertEquals("NOT_FOUND", failure(monid.inspect("nobody", "/nothing")).errorCode());
+        assertEquals("INVALID_ARGS", failure(monid.call("monid_run", Map.of("provider", "a", "endpoint", "/b", "input", "text"))).errorCode());
+        assertEquals("INVALID_ARGS", failure(monid.call("monid_discover", Map.of())).errorCode());
+        assertTrue(MonidToolProvider.supportedTools().containsAll(List.of("monid_discover", "monid_inspect", "monid_run", "monid_wallet")));
+    }
+
+    private static MonidException failure(CompletableFuture<?> future) {
+        CompletionException ex = assertThrows(CompletionException.class, future::join);
+        return assertInstanceOf(MonidException.class, ex.getCause());
+    }
+
+    static String fixture(String name) {
+        try (InputStream in = MonidGenericToolsTest.class.getResourceAsStream(name)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

@@ -1,0 +1,76 @@
+{
+  "provider": "crawl4ai",
+  "providerName": "Crawl4AI",
+  "endpoint": "/google/maps-reviews",
+  "description": "Get the reviews of a place on Google Maps.",
+  "summary": "Reads the reviews of one Google Maps place. Returns rows with review_id, place_id, rating, text, date, author, likes, owner_reply and url. Supports 'sort', 'limit'. Suited for reputation monitoring, local market research and sentiment analysis.",
+  "method": "POST",
+  "input": {
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "properties": {
+        "limit": {
+          "default": 5,
+          "description": "`limit` how many reviews (default 5, at most 100).",
+          "maximum": 100,
+          "type": "integer",
+          "minimum": 1
+        },
+        "place": {
+          "minLength": 1,
+          "description": "`place` is the place's Google Maps link, its place id (either form Google gives) or its cid (the number in a maps?cid= link)",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "sort": {
+          "default": "relevant",
+          "description": "`sort` is relevant (Google's order) or newest",
+          "type": "string",
+          "maxLength": 4096,
+          "enum": [
+            "relevant",
+            "newest"
+          ]
+        },
+        "timeout": {
+          "maximum": 120,
+          "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies. Longer work: run it as a job with POST /tools/batch.",
+          "type": "number",
+          "minimum": 5
+        }
+      },
+      "required": [
+        "place"
+      ]
+    },
+    "bodyType": "json"
+  },
+  "price": {
+    "type": "PER_CALL",
+    "amount": {
+      "value": 0.00014,
+      "currency": "USD"
+    },
+    "notes": [
+      "A failed call is free.",
+      "One price per call, whatever the inputs."
+    ]
+  },
+  "docUrl": "https://api.crawl4ai.com/tools/google-maps-reviews",
+  "notes": [],
+  "tags": [
+    "no-markup"
+  ],
+  "categories": [
+    "crawl4ai",
+    "maps"
+  ],
+  "metrics": {
+    "status": "stable",
+    "runTimeMs": {
+      "p50": 7866,
+      "p95": 9417
+    }
+  }
+}

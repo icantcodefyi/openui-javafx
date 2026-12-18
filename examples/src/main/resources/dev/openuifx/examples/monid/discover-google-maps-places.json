@@ -1,0 +1,414 @@
+{
+  "results": [
+    {
+      "provider": "crawl4ai",
+      "providerName": "Crawl4AI",
+      "endpoint": "/google/maps-places",
+      "description": "Search Google Maps and list places with address, rating, phone.",
+      "price": {
+        "type": "TIERED",
+        "amount": {
+          "value": 0.00013,
+          "currency": "USD"
+        },
+        "default": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00013,
+            "currency": "USD"
+          }
+        },
+        "tiers": [
+          {
+            "label": "price=true",
+            "when": {
+              "price": true
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00073,
+                "currency": "USD"
+              }
+            }
+          }
+        ]
+      },
+      "score": 0.9804,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "healthy"
+      }
+    },
+    {
+      "provider": "litescrape",
+      "providerName": "Litescrape",
+      "endpoint": "/google/maps",
+      "description": "Search Google Maps places in a viewport, or resolve one exact place by id.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.00015,
+          "currency": "USD"
+        }
+      },
+      "score": 0.8018,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "serpapi",
+      "providerName": "SerpApi",
+      "endpoint": "/google/maps",
+      "description": "Search Google Maps for places or fetch one place's full details.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.015,
+          "currency": "USD"
+        }
+      },
+      "score": 0.7938,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "everyinfra",
+      "providerName": "EveryInfra",
+      "endpoint": "/google_maps_reviews/search",
+      "description": "Find places on Google Maps for a name or business type in `keyword`.",
+      "price": {
+        "type": "PER_RESULT",
+        "amount": {
+          "value": 0.001389,
+          "currency": "USD"
+        }
+      },
+      "score": 0.724,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "dataforseo",
+      "providerName": "DataForSEO",
+      "endpoint": "/serp/google-maps",
+      "description": "Search Google Maps and get ranked business listings with ratings and contacts.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.002,
+          "currency": "USD"
+        }
+      },
+      "score": 0.6896,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "healthy"
+      }
+    },
+    {
+      "provider": "anyapi",
+      "providerName": "AnyAPI",
+      "endpoint": "/maps.search",
+      "description": "Search Google Maps places and local businesses by query and location: name, rating, address, and contact details, up to 20 places per call.",
+      "price": {
+        "type": "PER_UNIT_MATRIX",
+        "amount": {
+          "value": 0.00085,
+          "currency": "USD"
+        },
+        "selectors": [
+          {
+            "label": "Route",
+            "key": "route",
+            "in": "body"
+          }
+        ],
+        "variants": [
+          {
+            "when": {
+              "route": "albatross"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00085,
+                "currency": "USD"
+              }
+            },
+            "label": "albatross · 99.9% uptime · 1.4 s median"
+          },
+          {
+            "when": {
+              "route": "caracal"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00086,
+                "currency": "USD"
+              }
+            },
+            "label": "caracal · 98.8% uptime · 2.8 s median"
+          },
+          {
+            "when": {
+              "route": "armadillo"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00087,
+                "currency": "USD"
+              }
+            },
+            "label": "armadillo · 99.9% uptime · 1.3 s median"
+          },
+          {
+            "when": {
+              "route": "lynx"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00088,
+                "currency": "USD"
+              }
+            },
+            "label": "lynx · 99.4% uptime · 2.4 s median"
+          },
+          {
+            "when": {
+              "route": "context.dev"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00088,
+                "currency": "USD"
+              }
+            },
+            "label": "context.dev · 99.1% uptime · 3.4 s median"
+          },
+          {
+            "when": {
+              "route": "crawl4ai"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00088,
+                "currency": "USD"
+              }
+            },
+            "label": "crawl4ai · 90.4% uptime · 0.9 s median"
+          },
+          {
+            "when": {
+              "route": "theitoons"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00088,
+                "currency": "USD"
+              }
+            },
+            "label": "theitoons · 100% uptime · 2.9 s median"
+          },
+          {
+            "when": {
+              "route": "baboon"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00089,
+                "currency": "USD"
+              }
+            },
+            "label": "baboon · 99.9% uptime · 3 s median"
+          },
+          {
+            "when": {
+              "route": "antelope"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00119,
+                "currency": "USD"
+              }
+            },
+            "label": "antelope · 99.9% uptime · 2.1 s median"
+          },
+          {
+            "when": {
+              "route": "reefapi"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00297,
+                "currency": "USD"
+              }
+            },
+            "label": "reefapi · 99.4% uptime · 2.2 s median"
+          },
+          {
+            "when": {
+              "route": "serper"
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00325,
+                "currency": "USD"
+              }
+            },
+            "label": "serper · 100% uptime · 1.6 s median"
+          },
+          {
+            "when": {
+              "route": "apify"
+            },
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 0.00384,
+                "currency": "USD"
+              },
+              "flatFee": {
+                "value": 6e-05,
+                "currency": "USD"
+              }
+            },
+            "label": "apify · 98.9% uptime · 11 s median"
+          },
+          {
+            "when": {
+              "route": false
+            },
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00085,
+                "currency": "USD"
+              }
+            },
+            "label": "default · AnyAPI picks the source · listed at albatross's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+          }
+        ]
+      },
+      "score": 0.6685,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "healthy"
+      }
+    },
+    {
+      "provider": "dataforseo",
+      "providerName": "DataForSEO",
+      "endpoint": "/business/listings",
+      "description": "Search a database of Google Maps businesses by category, name, or area.",
+      "price": {
+        "type": "PER_RESULT",
+        "amount": {
+          "value": 0.00036,
+          "currency": "USD"
+        },
+        "flatFee": {
+          "value": 0.012,
+          "currency": "USD"
+        }
+      },
+      "score": 0.6656,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "dataforseo",
+      "providerName": "DataForSEO",
+      "endpoint": "/serp/google-locations",
+      "description": "Look up Google search location codes and names by country and text.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0,
+          "currency": "USD"
+        }
+      },
+      "score": 0.6463,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "serpapi",
+      "providerName": "SerpApi",
+      "endpoint": "/apple-maps/search",
+      "description": "Search Apple Maps for businesses and places near a location.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0.015,
+          "currency": "USD"
+        }
+      },
+      "score": 0.6454,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    },
+    {
+      "provider": "dataforseo",
+      "providerName": "DataForSEO",
+      "endpoint": "/business/categories",
+      "description": "Look up Google Maps business category names for the listings search.",
+      "price": {
+        "type": "PER_CALL",
+        "amount": {
+          "value": 0,
+          "currency": "USD"
+        }
+      },
+      "score": 0.6333,
+      "tags": [
+        "no-markup"
+      ],
+      "metrics": {
+        "status": "stable"
+      }
+    }
+  ],
+  "query": "find places on google maps",
+  "count": 10
+}
