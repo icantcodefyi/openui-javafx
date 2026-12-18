@@ -101,6 +101,7 @@ public final class Playground extends Application {
     private String source = "", component = "BarChart";
     private int sheet, cursor;
     private double speed = 1;
+    private final CheckMenuItem unsettled = new CheckMenuItem("Show unsettled values");
     private long nextTick, demoHoldUntil;
     private boolean pendingMountHighlight;
 
@@ -128,6 +129,10 @@ public final class Playground extends Application {
             });
             speeds.getItems().add(item);
         }
+        // The view holds back values that could still change, such as a total over numbers still
+        // arriving. This shows every value as soon as the parser can close it, as the reference does.
+        unsettled.setOnAction(e -> { if (view != null) view.setShowUnsettledValues(unsettled.isSelected()); });
+        speeds.getItems().addAll(new SeparatorMenuItem(), unsettled);
         speeds.setTooltip(new Tooltip("Playback speed"));
         controlsGuide = buildControlsGuide();
     }
@@ -597,6 +602,7 @@ public final class Playground extends Application {
         view.setUnknownComponentRenderer(OpenUIView::unknownComponentNotice);
         if (mode == Mode.REPLAY || mode == Mode.PASTE) view.setToolProvider(tools);
         view.setDark(dark);
+        view.setShowUnsettledValues(unsettled.isSelected());
         view.setAssistantListener((message, context, fields) -> {
             String text = message + (fields == null || fields.isEmpty() ? "" : "   " + fields);
             showNotice(text);

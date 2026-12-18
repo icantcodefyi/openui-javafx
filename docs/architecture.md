@@ -42,6 +42,20 @@ The adapter reads internals because a streaming renderer needs more than a parse
 
 Internal declarations can change in any `openui-lang` release without notice. An upgrade can break these three classes even when the public API is unchanged. On its first use, `LangInternals` checks that the `openui-lang` on the class path has every member it reads. If one is missing, as when a host resolves another version, each call throws one `IllegalStateException` that names the required version, the version found and the missing members, instead of a `NoSuchMethodError` deep in a frame. [LangInternalsGuardTest](../openui-fx/src/test/java/dev/openuifx/adapter/LangInternalsGuardTest.java) runs it against a doctored jar. To upgrade, update the list in the boundary test from the new sources jar and the member list in `LangInternals`, compile, and run the full suite with the upstream differential tests.
 
+#### What it reads, and what would replace it
+
+`LangInternals` reads 27 members, listed in `MEMBERS`. They fall into six groups. Each would become an ordinary call if `openui-lang` made it public.
+
+| Members | Used by | Why the renderer needs it |
+| --- | --- | --- |
+| `Library` schema, functions and parameter maps | `Catalog`, `Diagnostics`, `UnknownSlots`, `Session` | Rebuild a library with a host's custom components and functions, and report an unknown component by name. |
+| `ParserPreprocess.preprocess` | `LangSyntax`, `Definitions`, `ActionSource` | Read a streaming tail exactly as the parser will, so the view and the parser agree on what has arrived. |
+| `ParseResult` and `Program` fields and constructors | `InlineTail`, `LanguageRules` | Swap the root of a parse result without parsing the whole message again, which keeps long tables fast. |
+| `AstNode.Comp` mapped keys and values | `PendingSlots`, `UnknownSlots`, `LanguageRules` | Find the prop a streaming argument fills, so a field keeps its caret while its call is still open. |
+| `MaterializeCtx`, `Lowered.Value`, `OpenUIElement` constructors | `LanguageRules` | Evaluate a corrected expression the same way the reference does, where 1.3.0 differs from the spec. |
+| `AstData.toData`, `JsCoercion.typeOf` | `OpenUISerializer`, `OpenUIValues` | Write an `@Set` value back as source and match the reference's type names. |
+
+
 ## Layers
 
 | Layer | Where | Role | Public |

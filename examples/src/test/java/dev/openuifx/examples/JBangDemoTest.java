@@ -30,7 +30,7 @@ class JBangDemoTest {
 
     @Test
     void usesTheReleaseTheReadmeNames() throws IOException {
-        Pattern artifact = Pattern.compile("openui-fx-components:(v[0-9.]+)");
+        Pattern artifact = Pattern.compile("io.github.icantcodefyi:openui-fx-components:([0-9.]+)");
         assertEquals(first(artifact, read("README.md")), first(artifact, read("jbang/OpenUIDemo.java")));
     }
 

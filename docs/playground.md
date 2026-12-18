@@ -9,7 +9,7 @@ The Playground is a desktop app for trying OpenUI/FX. There are two ways to run 
   jbang openui@icantcodefyi/openui-javafx
   ```
 
-  JBang fetches the v0.4.16 renderer from JitPack and the JavaFX build for your platform. Then it streams the flight booking form at about 35 tokens a second, and you can type into the form while it streams. Add `--dark` for the Graphite theme. To check it without a window, run `jbang openui-smoke@icantcodefyi/openui-javafx`. That command streams the same program through Monocle and prints `OK`. The [script](../jbang/OpenUIDemo.java) needs Java 17 or later, and JBang downloads one if none is installed.
+  JBang fetches the 0.4.16 renderer from Maven Central and the JavaFX build for your platform. Then it streams the flight booking form at about 35 tokens a second, and you can type into the form while it streams. Add `--dark` for the Graphite theme. To check it without a window, run `jbang openui-smoke@icantcodefyi/openui-javafx`. That command streams the same program through Monocle and prints `OK`. The [script](../jbang/OpenUIDemo.java) needs Java 17 or later, and JBang downloads one if none is installed.
 
 ## Run from source
 
@@ -32,7 +32,7 @@ Open **Replay** and choose the [flight booking form](media/02-flight-booking.png
 
 Three modes work without an API key.
 
-- **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. Try the [flight booking form](media/02-flight-booking.png), [Kyoto itinerary](media/03-trip-itinerary.png) or [recorded Monid data](monid.md).
+- **Replay** lets you step through seven programs. Pause *Cloud operations* and press **Step** to watch the chart fill in. The speed menu has **Show unsettled values**, which shows each value as soon as the parser can close it instead of waiting until it can no longer change. See [two policies for unsettled values](streaming.md#two-policies-for-unsettled-values). Try the [flight booking form](media/02-flight-booking.png), [Kyoto itinerary](media/03-trip-itinerary.png) or [recorded Monid data](monid.md).
 - **Gallery** shows each component beside its source. Search for `BarChart` and switch between Paper and Graphite.
 - **Paste & stream** (⌘4 on macOS, Ctrl+4 elsewhere) accepts your own program. Choose **Render** to see it all at once or **Stream** to send as little as one character at a time. Diagnostics appear below the source.
 
