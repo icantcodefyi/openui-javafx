@@ -665,4 +665,36 @@ class StreamingFuzzRegressionTest {
                 click(1, false));
     }
 
+    /**
+     * The draft check kept the slider value [9.3] on $r1 after the user slid a second slider whose
+     * binding was still streaming as $r. That newer value reached $r1 once the name completed, as a
+     * newer typed draft does (seed 9000672).
+     */
+    @Test void laterSlideThroughStreamingBindingWins() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("bs60 = Buttons([b61, b62])\ns23 = Tabs([t, \"s2\", [f33, Form(\"s1\", bs48, [fc44, FormControl(\"s0\", Input(\"s7\", \"s6\", inLength: 2}), \"s5\"), FormControl(\"s4\", in47, \"s3\")])]), TabItem(\"t52\", \"s2\", [Form(\"s1\", bs60, [FormControl(\"s8\", Slider(\"s7\", \"s0\", 0, 10, 1, null, \"s5\", null, $r1)), fc56, fc59])])])\nroot = Card([s1, Form(\"s4\", bs12, [fc11]), s17, s23])\ns17 = Form(\"s3\", Buttons([b22]"),
+                flush(),
+                slide(4, 0.93),
+                push("), [fc20, FormControl(\"s2\", Slider(\"s1\", \"s0\", 0, 10, null, [5], null, null, $r"),
+                flush(),
+                slide(2, 0.16),
+                push("1)"),
+                flush());
+    }
+
+    /**
+     * The same for a radio toggled while its $s1 binding streamed: it is newer than the text typed
+     * into an input bound to $s1, and wins (seed 9000724).
+     */
+    @Test void laterToggleThroughStreamingBindingWins() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"s7\", Butt]), [fc3, fc5])\"s6\", Input(\"s5\", \""),
+                flush(),
+                type(4, 0, 0, "a"),
+                push("s4\", \"s3\", {required: true}, $s1), \")\")\nfc3 = FormControl(\"s2\", RadioGroup(\"s1\", [RadioItem(\"s0\", \" \", \"v0\")], null, null, $s1"),
+                flush(),
+                toggle(6),
+                push("))"),
+                flush());
+    }
 }

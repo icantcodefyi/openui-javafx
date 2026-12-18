@@ -4,6 +4,7 @@ import com.openui.lang.OpenUIError;
 import com.openui.lang.OpenUIErrorCode;
 import dev.openuifx.OpenUIView;
 import dev.openuifx.api.ActionEvent;
+import dev.openuifx.api.Binding;
 import dev.openuifx.api.UINode;
 import javafx.application.Platform;
 import javafx.scene.AccessibleAction;
@@ -93,6 +94,8 @@ final class FuzzRunner {
         final List<Anchored> anchored = new ArrayList<>();
         /** Every draft typed into a provisional field. A host write forgets anchored drafts, not that they were typed. */
         final List<Anchored> drafts = new ArrayList<>();
+        /** Per step, the component of a value edit that getState() did not show yet, as its binding still streamed. */
+        final Map<Integer, String> hiddenOwners = new HashMap<>();
         final List<int[]> hostWrites = new ArrayList<>();
         final List<Set<String>> hostKeys = new ArrayList<>();
         /** The last value the host set for each top-level key. */
@@ -446,7 +449,10 @@ final class FuzzRunner {
             // A value edit on a provisional control is announced once its statement completes.
             if (target != null && streaming) userEditPending = true;
             // An edit of a control whose name or binding still streams shows up in getState() later.
-            if (target != null && streaming && changed.isEmpty()) hiddenEdits = true;
+            if (target != null && streaming && changed.isEmpty()) {
+                hiddenEdits = true;
+                if ((Object) componentKey(target) instanceof String owner) hiddenOwners.put(step, owner);
+            }
             if (target != null) {
                 String owner = componentKey(target);
                 if (owner != null) anchored.removeIf(a -> a.key.equals(owner) || a.key.startsWith(owner + "/"));
@@ -808,8 +814,22 @@ final class FuzzRunner {
             if (actual == null) return false;
             // A draft typed later reached the shared binding, even one a host write since made the checks stop holding.
             if (drafts.stream().anyMatch(a -> a.step > e.step && meaningful(a.typed) && deepContains(actual, a.typed))) return true;
+            // A toggle or slide made later in a control whose $binding still streamed reaches that binding once the
+            // name completes, as a later typed draft does (bug 22).
+            if (e.path.size() == 1 && e.path.get(0).startsWith("$") && hiddenOwners.entrySet().stream()
+                    .anyMatch(h -> h.getKey() > e.step && binds(h.getValue(), e.path.get(0)))) return true;
             return expects.values().stream().anyMatch(o -> o != e && o.step > e.step && meaningful(o.value)
                     && (covers(actual, o.value) || o.value instanceof Map<?, ?> m && meaningful(m.get("value")) && covers(actual, m.get("value"))));
+        }
+
+        /** Whether the rendered component with this key binds the $variable in one of its properties. */
+        boolean binds(String owner, String name) {
+            for (var ui : rendered.values()) {
+                if (!ui.key().equals(owner)) continue;
+                for (String prop : ui.props().names())
+                    if ((Object) ui.props().binding(prop) instanceof Binding b && name.equals(b.stateName())) return true;
+            }
+            return false;
         }
 
         /**
