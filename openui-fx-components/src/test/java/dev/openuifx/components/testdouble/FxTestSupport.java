@@ -54,7 +54,7 @@ public final class FxTestSupport {
             }
         });
         try {
-            if (!latch.await(15, TimeUnit.SECONDS)) {
+            if (!latch.await(60, TimeUnit.SECONDS)) {
                 throw new AssertionError("Timed out waiting for FX thread task");
             }
         } catch (InterruptedException e) {

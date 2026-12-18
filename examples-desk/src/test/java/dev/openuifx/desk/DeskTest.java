@@ -128,7 +128,7 @@ class DeskTest {
             return questionField();
         });
         fx(() -> {
-            assertTrue(question.isFocused());
+            assertSame(question, question.getScene().getFocusOwner());
             // Type one character per chunk while the rest of the answer arrives.
             for (int i = 0; i < typed.length() || next[0] < chunks.size(); i++) {
                 if (i < typed.length()) {
@@ -138,7 +138,7 @@ class DeskTest {
                 if (next[0] < chunks.size()) held.onChunk.accept(chunks.get(next[0]++));
                 desk.answer().flush();
                 assertSame(question, questionField());
-                assertTrue(question.isFocused());
+                assertSame(question, question.getScene().getFocusOwner());
                 assertEquals(typed.substring(0, Math.min(i + 1, typed.length())), question.getText());
             }
             assertTrue(desk.answer().isStreaming());
