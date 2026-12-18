@@ -85,10 +85,28 @@ final class Prompts {
         return rules.isEmpty() ? result : result + "\n\n- " + String.join("\n- ", rules);
     }
 
+    /**
+     * lang-core's pickCloudPromptOptions: the keys Cloud reads, in a fixed order, each only if
+     * JavaScript counts its value as true, so an empty preamble is left out.
+     */
+    private static Map<String, Object> pickCloud(OpenUIObject options) {
+        var picked = new LinkedHashMap<String, Object>();
+        for (String key : List.of("examples", "preamble", "additionalRules"))
+            if (truthy(options.get(key))) picked.put(key, options.get(key));
+        return picked;
+    }
+
+    private static boolean truthy(OpenUIValue value) {
+        if (value == null || value.isNull()) return false;
+        if (value instanceof OpenUIValue.Str s) return !s.getValue().isEmpty();
+        if (value instanceof OpenUIValue.Num n) return n.getValue() != 0 && !Double.isNaN(n.getValue());
+        Boolean bool = value.boolOrNull();
+        return bool == null || bool;
+    }
+
     static String cloud(OpenUIObject spec, OpenUIObject options, String instructions) {
         var config = new LinkedHashMap<String, Object>();
-        var picked = copy(options);
-        picked.keySet().retainAll(Set.of("examples", "preamble", "additionalRules"));
+        var picked = pickCloud(options);
         if (spec == null) {
             if (!picked.isEmpty()) throw new IllegalArgumentException("promptOptions requires a library");
             config.put("libraryVersion", "0.1.0");
@@ -125,7 +143,15 @@ final class Prompts {
                     if (name == null || defs.get(name) == null) errors.add("Unknown component " + name);
             }
             if (!errors.isEmpty()) throw new IllegalArgumentException("Invalid library: " + String.join(". ", errors));
-            config.put("chatLibrary", with(spec, "components", null));
+            // lang-core 1.3.1 (#1974): `openui generate --spec` writes the library's prompt options
+            // into the spec. Cloud rejects them inside chatLibrary, so they go to systemPromptOptions.
+            var fromSpec = pickCloud(obj(spec, "promptOptions"));
+            if (!fromSpec.isEmpty() && !picked.isEmpty()
+                    && !object(fromSpec).toJson().equals(object(picked).toJson()))
+                throw new IllegalArgumentException("Different promptOptions cannot be set both inside the spec "
+                        + "(its \"promptOptions\") and in the options argument. Drop one.");
+            config.put("chatLibrary", with(with(spec, "components", null), "promptOptions", null));
+            if (picked.isEmpty()) picked = fromSpec;
             if (!picked.isEmpty()) config.put("systemPromptOptions", picked);
         }
         return "]]>openui:config\n" + object(config).toJson()

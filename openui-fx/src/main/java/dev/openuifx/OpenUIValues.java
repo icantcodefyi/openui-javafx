@@ -21,13 +21,18 @@ import java.util.Map;
  *
  * <p>The language has one number type, as JavaScript does, so every number reaches Java as a
  * {@link Double}: in {@link OpenUIView#getState()}, state listeners, tool arguments and action
- * parameters. {@code 7} arrives as {@code 7.0}. Print a value with {@link #text(Object)}, which
- * gives {@code "7"} as JavaScript's {@code String(7)} does, or read a count or an id with
- * {@link #wholeNumber(Object)}.
+ * parameters. {@code 7} arrives as {@code 7.0}, so {@code "user" + args.get("id")} gives
+ * {@code "user7.0"}. Read a count or an id with {@link #asLong(Object)} or
+ * {@link #asInt(Object)}, which reject a fraction, and text with {@link #asString(Object)} or
+ * {@link #text(Object)}, which print {@code 7} as {@code "7"} as JavaScript's
+ * {@code String(7)} does. {@link #wholeNumber(Object)} is the lenient form that returns
+ * {@code null} instead of throwing.
  *
  * <pre>{@code
+ * view.setToolProvider(ToolProvider.of(Map.of("getUser", args -> CompletableFuture.supplyAsync(
+ *         () -> users.find(OpenUIValues.asLong(args.get("id")))))));        // 7L, not 7.0
  * view.setToolProvider(ToolProvider.of(Map.of("ticket", args -> CompletableFuture.supplyAsync(
- *         () -> fetchJson("/tickets/" + OpenUIValues.text(args.get("id")))))));   // "/tickets/7"
+ *         () -> fetchJson("/tickets/" + OpenUIValues.asString(args.get("id")))))));   // "/tickets/7"
  *
  * OpenUIObject badge = OpenUIValues.object("""
  *     {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
@@ -155,6 +160,65 @@ public final class OpenUIValues {
         double d = n.doubleValue();
         if (d != Math.rint(d) || Math.abs(d) > EXACT) return null;
         return (long) d;
+    }
+
+    /**
+     * Reads a whole number, such as an id or a count, as a {@code long}. Unlike
+     * {@link #wholeNumber(Object)}, it throws for a value that is not one, so a fraction never
+     * turns into a wrong id.
+     *
+     * <pre>{@code
+     * long id = OpenUIValues.asLong(args.get("id"));   // 1.0 gives 1
+     * }</pre>
+     *
+     * @param value a value from state, tool arguments or action parameters
+     * @return the number, or {@code null} if the value is {@code null} or missing
+     * @throws IllegalArgumentException if the value is not a number with no fractional part
+     *         within &plusmn;2<sup>53</sup>, as {@link #wholeNumber(Object)} decides
+     */
+    public static Long asLong(Object value) {
+        if (value == null) return null;
+        Long whole = wholeNumber(value);
+        if (whole == null) throw new IllegalArgumentException("Expected a whole number, got " + describe(value));
+        return whole;
+    }
+
+    /**
+     * Reads a whole number, such as an index or a count, as an {@code int}.
+     *
+     * @param value a value from state, tool arguments or action parameters
+     * @return the number, or {@code null} if the value is {@code null} or missing
+     * @throws IllegalArgumentException if the value is not a whole number, as
+     *         {@link #asLong(Object)} decides, or does not fit in an {@code int}
+     */
+    public static Integer asInt(Object value) {
+        Long whole = asLong(value);
+        if (whole == null) return null;
+        if (whole < Integer.MIN_VALUE || whole > Integer.MAX_VALUE)
+            throw new IllegalArgumentException("Expected a whole number that fits in an int, got " + text(value));
+        return whole.intValue();
+    }
+
+    /**
+     * Reads a value as text, the way a host builds a path or a key from it. Numbers print as
+     * JavaScript prints them, so {@code 7.0} gives {@code "7"}; see {@link #text(Object)}.
+     *
+     * @param value a value from state, tool arguments or action parameters
+     * @return the text, or {@code null} if the value is {@code null} or missing, where
+     *         {@link #text(Object)} gives {@code "null"}
+     */
+    public static String asString(Object value) {
+        return value == null ? null : text(value);
+    }
+
+    /** A value and its kind, for an error message: {@code 1.5}, {@code "7" (a string)}. */
+    private static String describe(Object value) {
+        if (value instanceof Number) return text(value);
+        if (value instanceof String s) return of(s).toJson() + " (a string)";
+        if (value instanceof Boolean b) return b + " (a boolean)";
+        if (value instanceof Map<?, ?>) return "an object";
+        if (value instanceof List<?>) return "an array";
+        return value.getClass().getSimpleName();
     }
 
     /**

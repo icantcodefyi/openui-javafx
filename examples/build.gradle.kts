@@ -24,7 +24,7 @@ tasks.test {
 application { mainClass.set("dev.openuifx.examples.Playground") }
 
 tasks.register<JavaExec>("screenshots") {
-    description = "Render every bundled demo off-screen into docs/*.png"
+    description = "Render every bundled demo off-screen into docs/media/*.png"
     group = "documentation"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("dev.openuifx.examples.Screenshots")
@@ -37,7 +37,7 @@ tasks.register<JavaExec>("screenshots") {
         System.getProperty("sheet.width")?.let { add("-Dsheet.width=$it") }
         System.getProperty("sheet.height")?.let { add("-Dsheet.height=$it") }
     }
-    args(rootProject.file("docs").absolutePath)
+    args(rootProject.file("docs/media").absolutePath)
 }
 
 tasks.register<JavaExec>("video") {

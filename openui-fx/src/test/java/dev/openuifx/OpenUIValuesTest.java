@@ -78,6 +78,36 @@ class OpenUIValuesTest {
     }
 
     @Test
+    void typedGettersReadIdsAndRejectFractions() {
+        assertEquals(1L, OpenUIValues.asLong(1.0));
+        assertEquals(-3L, OpenUIValues.asLong(-3.0));
+        assertEquals(42L, OpenUIValues.asLong(42));
+        assertEquals(9007199254740992L, OpenUIValues.asLong(9007199254740992.0));
+        assertNull(OpenUIValues.asLong(null));
+        assertEquals("Expected a whole number, got 1.5",
+                assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asLong(1.5)).getMessage());
+        assertEquals("Expected a whole number, got \"7\" (a string)",
+                assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asLong("7")).getMessage());
+        assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asLong(true));
+        assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asLong(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asLong(1e300));
+        assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asLong(9007199254740993L));
+
+        assertEquals(7, OpenUIValues.asInt(7.0));
+        assertEquals(Integer.MIN_VALUE, OpenUIValues.asInt((double) Integer.MIN_VALUE));
+        assertNull(OpenUIValues.asInt(null));
+        assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asInt(0.5));
+        assertEquals("Expected a whole number that fits in an int, got 3000000000",
+                assertThrows(IllegalArgumentException.class, () -> OpenUIValues.asInt(3e9)).getMessage());
+
+        assertEquals("7", OpenUIValues.asString(7.0));
+        assertEquals("1.5", OpenUIValues.asString(1.5));
+        assertEquals("Bob", OpenUIValues.asString("Bob"));
+        assertEquals("true", OpenUIValues.asString(true));
+        assertNull(OpenUIValues.asString(null));
+    }
+
+    @Test
     void printsTheShortestDigitsThatReadBack() {
         // Values from Node's String(d). Where two decimals of the same length read back, JavaScript takes
         // the closer one; lang-core 1.3.0's numToStr takes the nearest at each length and prints the first
@@ -124,6 +154,23 @@ class OpenUIValuesTest {
         assertEquals(7.0, calls.get(0).get("id"));
         assertEquals("/tickets/7", "/tickets/" + OpenUIValues.text(calls.get(0).get("id")));
         assertEquals(7L, OpenUIValues.wholeNumber(calls.get(0).get("id")));
+    }
+
+    @Test
+    void aQueryArgumentFromStateBuildsAnIdWithoutTheFraction() throws Exception {
+        var ids = new ArrayList<String>();
+        fx(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            view.setToolProvider(ToolProvider.of(Map.of("getUser", args -> {
+                ids.add("user" + OpenUIValues.asLong(args.get("id")));
+                ids.add("user" + OpenUIValues.asString(args.get("id")));
+                return CompletableFuture.completedFuture(Map.of());
+            })));
+            view.setText("$id = 1\nu = Query(\"getUser\", {id: $id}, {})\nroot = TextContent(\"x\")");
+            view.flush();
+            return null;
+        });
+        assertEquals(List.of("user1", "user1"), ids);
     }
 
     @Test
