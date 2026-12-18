@@ -16,15 +16,33 @@ package dev.openuifx.adapter;
  * whole text.
  *
  * <p>This is a light lexer, not the parser. It follows strings, comments, brackets and the kind of
- * the argument each open bracket is collecting. Text before {@code =} on a line at bracket depth
- * zero is skipped, as prose and fence lines are, so a quote there opens no string. A literal, a
- * component call, a builtin call or a bracketed value settles an argument; a reference, an
- * operator or anything after the first operand does not. Each character is read once, so a stream
- * costs time proportional to its length.
+ * the argument each open bracket is collecting. It splits lines as lang-core does:
+ * <ul>
+ * <li>A statement starts on a line that begins with a name or {@code $name} and then {@code =}
+ * (not {@code ==}). Any other line at depth zero is prose or a fence, and is skipped to its end,
+ * so a quote in it opens no string.</li>
+ * <li>A statement goes on past a line break inside brackets, after a {@code ?} whose {@code :} has
+ * not come yet, and onto a next line whose first token is {@code ?}. Blank and comment lines
+ * between do not end it.</li>
+ * <li>A line that starts with three backticks, outside a double-quoted string, is a fence line and
+ * ends whatever was open. Code may follow the tag of an opening fence. An {@code openui-js} block is
+ * a script and is skipped up to the fence that closes it.</li>
+ * </ul>
+ * A literal, a component call, a builtin call or a bracketed value settles an argument; a
+ * reference, an operator or anything after the first operand does not. Each character is read
+ * once, so a stream costs time proportional to its length: what waits on characters that have not
+ * arrived (a {@code /} that may start a comment, backticks that may become a fence, a {@code =}
+ * that may become {@code ==}, a line that may continue a ternary) is kept as state.
  */
 final class TailScanner {
-    /** Argument kinds. NAME: a line at depth zero before its {@code =}. NEG: a leading minus sign. */
+    /** Argument kinds. NAME: a line at depth zero that no statement has started on. NEG: a leading minus sign. */
     private static final int NAME = 0, EMPTY = 1, LIT = 2, ITEM = 3, EXPR = 4, NEG = 5;
+    /**
+     * Where a NAME line is. START: before its first token. IDENT: in the statement's name. GAP:
+     * after the name. SLASH: after a first {@code /}. SKIP: on a line that starts no statement.
+     * TAG: in an opening fence's tag. TAG_GAP: after that tag.
+     */
+    private static final int START = 0, IDENT = 1, GAP = 2, SLASH = 3, SKIP = 4, TAG = 5, TAG_GAP = 6;
 
     private char[] opens = new char[16];
     private int[] kinds = new int[16];
@@ -53,11 +71,45 @@ final class TailScanner {
     private boolean number;
     private int dot = -1, exponent = -1;
 
+    /** Where a NAME line is, and the statement name (or fence tag) read on it. */
+    private int head;
+    private int nameAt, nameEnd;
+    /** The {@code =} that started the statement: a {@code =} right after it makes {@code ==}, no statement. */
+    private int assign = -2;
+    /** Ternary {@code ?} at the statement level that no {@code :} matched yet. */
+    private int ternary;
+    /**
+     * Whether a statement ended at the last line break and the next token may continue it, and
+     * its frame 0 to restore when that token is {@code ?}.
+     */
+    private boolean continuable;
+    private int heldKind, heldStart;
+
+    /** Whether no character but spaces and tabs came since the last line break. */
+    private boolean lineStart;
+    /** Backticks at the start of a line, fewer than three, and the offset of the first. */
+    private int ticks, tickAt;
+    /** Inside a fenced block; that block is a script; the line read opens a fence. */
+    private boolean fenced, script, opener;
+    /** Backticks in a row on an opening fence line after its own three. */
+    private int innerTicks;
+
     TailScanner() { reset(); }
 
     void reset() {
-        depth = 0;
         read = 0;
+        clear();
+        lineStart = true;
+        ticks = 0;
+        fenced = false;
+        script = false;
+        opener = false;
+        starts[0] = 0;
+    }
+
+    /** Forgets everything open: a fence line ends it. Leaves a NAME line at statement level. */
+    private void clear() {
+        depth = 0;
         quote = 0;
         escape = -1;
         comment = false;
@@ -67,8 +119,11 @@ final class TailScanner {
         dot = -1;
         exponent = -1;
         kinds[0] = NAME;
-        starts[0] = 0;
         callees[0] = -1;
+        head = START;
+        assign = -2;
+        ternary = 0;
+        continuable = false;
     }
 
     /** Reads the characters of {@code text} after those already read. */
@@ -79,6 +134,12 @@ final class TailScanner {
 
     /** How much of the text read so far is safe to show while it streams. */
     int end() {
+        int end = settled();
+        // Backticks that may become a fence line.
+        return ticks > 0 ? Math.min(end, tickAt) : end;
+    }
+
+    private int settled() {
         int top = kinds[depth];
         if (quote != 0) return top == EXPR ? starts[depth] : escape >= 0 ? escape : read;
         if (top == NAME) return read;
@@ -111,10 +172,67 @@ final class TailScanner {
     }
 
     private void step(CharSequence text, int i, char c) {
+        if (ticks > 0) {
+            if (c == '`') {
+                if (++ticks == 3) fence(i);
+                return;
+            }
+            // One or two backticks: no fence. Read them as the line's first characters.
+            int from = ticks;
+            ticks = 0;
+            for (int k = 0; k < from; k++) read(text, tickAt + k, '`');
+        } else if (lineStart) {
+            // lang-core looks for fences outside double-quoted strings only.
+            if (c == '`' && quote != '"') {
+                lineStart = false;
+                ticks = 1;
+                tickAt = i;
+                return;
+            }
+            if (c != ' ' && c != '\t') lineStart = false;
+        }
+        if (opener) {
+            // A second ``` on the line makes it inline code in prose, not a fence.
+            if (c == '\n') opener = false;
+            else if (c != '`') innerTicks = 0;
+            else if (++innerTicks == 3) {
+                opener = false;
+                fenced = false;
+                script = false;
+                clear();
+                head = SKIP;
+                return;
+            }
+        }
+        read(text, i, c);
+        if (c == '\n') lineStart = true;
+    }
+
+    /** The third backtick at the start of a line: a fence line, which ends whatever was open. */
+    private void fence(int i) {
+        ticks = 0;
+        clear();
+        starts[0] = tickAt;
+        if (fenced) {
+            // Any fence line closes an open block; the rest of the line is ignored.
+            fenced = false;
+            script = false;
+            head = SKIP;
+        } else {
+            fenced = true;
+            opener = true;
+            innerTicks = 0;
+            head = TAG;
+            nameAt = i + 1;
+        }
+    }
+
+    private void read(CharSequence text, int i, char c) {
+        if (script) return;
         if (comment) {
             if (c == '\n') {
                 comment = false;
-                if (depth == 0) newline(i);
+                lineEnd(i);
             }
             return;
         }
@@ -123,14 +241,16 @@ final class TailScanner {
             return;
         }
         if (kinds[0] == NAME && depth == 0) {
-            // Prose, fences and statement names: only the line's first '=' matters.
-            if (c == '\n') newline(i);
-            else if (c == '#' || c == '/' && i + 1 < text.length() && text.charAt(i + 1) == '/') comment = true;
-            else if (c == '=' && (i + 1 >= text.length() || text.charAt(i + 1) != '=')) open(0, i + 1);
+            line(text, i, c);
+            return;
+        }
+        if (i == assign + 1 && c == '=') {
+            // name == ...: a comparison, not a statement.
+            kinds[0] = NAME;
+            head = SKIP;
             return;
         }
         if (slash >= 0) {
-            int at = slash;
             slash = -1;
             if (c == '/') {
                 comment = true;
@@ -187,7 +307,7 @@ final class TailScanner {
         }
         switch (c) {
             case ' ', '\t', '\r' -> {}
-            case '\n' -> { if (depth == 0) newline(i); }
+            case '\n' -> lineEnd(i);
             case '"', '\'' -> {
                 literal();
                 quote = c;
@@ -198,10 +318,17 @@ final class TailScanner {
                 open(depth, i + 1);
                 args[depth]++;
             }
+            case '?' -> {
+                if (depth == 0) ternary++;
+                operator();
+            }
             case ':' -> {
                 // In an object, the value after a key. Elsewhere, the second branch of a ternary.
                 if (depth > 0 && opens[depth] == '{') open(depth, i + 1);
-                else operator();
+                else {
+                    if (depth == 0 && ternary > 0) ternary--;
+                    operator();
+                }
             }
             case '(' -> {
                 kinds[depth] = EXPR;
@@ -229,6 +356,113 @@ final class TailScanner {
                 else operator();
             }
         }
+    }
+
+    /** A character of a line at statement level that no statement has started on. */
+    private void line(CharSequence text, int i, char c) {
+        if (head == TAG) {
+            // ```[ \t]*tag: the tag may name the statement that follows it (```root = ...).
+            if (i == nameAt && (c == ' ' || c == '\t')) {
+                nameAt++;
+                return;
+            }
+            if (isWord(c) || c == '.' || c == '+' || c == '-') return;
+            nameEnd = i;
+            if (isTag(text, nameAt, i, "openui-js")) {
+                // A script block: nothing in it is read until a fence line closes it.
+                script = true;
+                head = SKIP;
+            } else head = TAG_GAP;
+        }
+        if (c == '\n') {
+            lineEnd(i);
+            return;
+        }
+        switch (head) {
+            case START -> {
+                if (c == ' ' || c == '\t' || c == '\r') return;
+                if (c == '?' && continuable) {
+                    // The statement before goes on: ?, after blank and comment lines.
+                    continuable = false;
+                    kinds[0] = heldKind;
+                    starts[0] = heldStart;
+                    read(text, i, c);
+                    return;
+                }
+                if (c == '#') comment = true;
+                else if (c == '/') head = SLASH;
+                else {
+                    continuable = false;
+                    nameAt = c == '$' ? i + 1 : i;
+                    head = c == '$' || isLetter(c) ? IDENT : SKIP;
+                }
+            }
+            case IDENT -> {
+                if (isWord(c) && (i > nameAt || isLetter(c))) return;
+                nameEnd = i;
+                if (i == nameAt) head = SKIP;
+                else if (c == ' ' || c == '\t') head = GAP;
+                else if (c == '=') statement(text, i);
+                else head = SKIP;
+            }
+            case GAP -> {
+                if (c == '=') statement(text, i);
+                else if (c != ' ' && c != '\t') head = SKIP;
+            }
+            case SLASH -> {
+                head = START;
+                if (c == '/') comment = true;
+                else {
+                    continuable = false;
+                    head = SKIP;
+                }
+            }
+            case TAG_GAP -> {
+                if (c == ' ' || c == '\t') return;
+                if (c == '=' && nameEnd > nameAt) statement(text, i);
+                else {
+                    head = START;
+                    line(text, i, c);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    /** A {@code =} after the name at {@code nameAt}: a statement starts if the name is one. */
+    private void statement(CharSequence text, int i) {
+        boolean name = isLetter(text.charAt(nameAt));
+        for (int k = nameAt + 1; k < nameEnd && name; k++) name = isWord(text.charAt(k));
+        if (!name) {
+            head = SKIP;
+            return;
+        }
+        open(0, i + 1);
+        assign = i;
+        ternary = 0;
+        continuable = false;
+    }
+
+    /** A line break outside strings. At statement level it may end the statement. */
+    private void lineEnd(int at) {
+        if (depth > 0) return;
+        if (kinds[0] != NAME) {
+            // A ternary waiting on its ':' goes on to the next line.
+            if (ternary > 0) return;
+            continuable = true;
+            heldKind = kinds[0];
+            heldStart = starts[0];
+            kinds[0] = NAME;
+        }
+        head = START;
+        starts[0] = at + 1;
+    }
+
+    private static boolean isTag(CharSequence text, int from, int to, String tag) {
+        if (to - from != tag.length()) return false;
+        for (int k = 0; k < tag.length(); k++)
+            if (Character.toLowerCase(text.charAt(from + k)) != tag.charAt(k)) return false;
+        return true;
     }
 
     private void string(int i, char c) {
@@ -297,12 +531,6 @@ final class TailScanner {
         starts[frame] = start;
     }
 
-    private void newline(int at) {
-        depth = 0;
-        kinds[0] = NAME;
-        starts[0] = at + 1;
-    }
-
     private void push(char open, int at, int callee) {
         if (++depth == opens.length) {
             int size = opens.length * 2;
@@ -326,6 +554,8 @@ final class TailScanner {
     private static boolean isDigit(char c) { return c >= '0' && c <= '9'; }
 
     private static boolean isHex(char c) { return isDigit(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'; }
+
+    private static boolean isLetter(char c) { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_'; }
 
     private static boolean isWord(char c) {
         return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || isDigit(c) || c == '_';
