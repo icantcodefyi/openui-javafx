@@ -23,7 +23,13 @@ import java.util.function.Predicate;
  * case one step earlier: {@code @Sum} of a list not written yet is 0.
  *
  * <p>A statement is unsettled while it is the one being streamed, or while it is not written yet.
- * A statement that refers to an unsettled one, anywhere in its value, is unsettled too. A
+ * A statement that refers to an unsettled one is unsettled too, where evaluation reaches the
+ * reference: in {@code ok ? "Ready" : later} only the branch a settled {@code ok} picks counts, and
+ * the right side of {@code &&} or {@code ||} counts only when the left side does not decide. Which
+ * branch that is, only the evaluator knows, so a held slot becomes {@code (guard ? (slot) : held)},
+ * where the guard is an expression that is true once every value the slot reaches has settled
+ * ({@link Settledness}). A literal condition is decided here, and a slot that reaches no unsettled
+ * value is left as it is. A
  * reference is computed when its value goes through a function call, an operator, a comparison or
  * a ternary before it reaches a component. The slot that holds such a
  * reference, out to the outermost such slot short of a component call, shows only what is known
@@ -59,14 +65,33 @@ final class HeldValues {
         final int from, to;
         final List<Ref> refs;
         final Set<String> names;
+        /** The loop variables its {@code @Each} calls bind. */
+        final Set<String> loops;
         final boolean tool;
+        /** The value read as an expression, once a guard needs it, and each held slot's, by its start. */
+        private Expr tree;
+        private boolean read;
+        private final Map<Integer, Expr> slots = new HashMap<>();
 
-        Analysis(int from, int to, List<Ref> refs, Set<String> names, boolean tool) {
+        Analysis(int from, int to, List<Ref> refs, Set<String> names, Set<String> loops, boolean tool) {
             this.from = from;
             this.to = to;
             this.refs = refs;
             this.names = names;
+            this.loops = loops;
             this.tool = tool;
+        }
+
+        Expr tree(CharSequence source) {
+            if (!read) {
+                tree = Expr.read(source, from, to);
+                read = true;
+            }
+            return tree;
+        }
+
+        Expr slot(CharSequence source, int start, int end) {
+            return slots.computeIfAbsent(start, at -> Expr.read(source, start, end));
         }
     }
 
@@ -153,9 +178,10 @@ final class HeldValues {
                 if (unsettled.add(names[k])) queue.add(names[k]);
             }
         }
-        // Each held slot, outermost first, in source order.
-        var edits = new TreeMap<Integer, int[]>();
-        var replacements = new HashMap<Integer, String>();
+        // Each slot that computes with an unsettled name, outermost first, in source order, with the
+        // first such reference in it.
+        var slots = new TreeMap<Integer, Ref>();
+        var owners = new HashMap<Integer, Integer>();
         for (int k = 0; k < count; k++) {
             if (analyses[k] == null || analyses[k].tool) continue;
             int base = analyses[k].from;
@@ -163,17 +189,38 @@ final class HeldValues {
                 if (ref.unitStart() < 0 || !unsettled.contains(ref.name())) continue;
                 int start = base + ref.unitStart();
                 int end = ref.unitEnd() < 0 ? shown : base + ref.unitEnd();
-                var inside = edits.floorEntry(start);
-                if (inside != null && inside.getValue()[0] >= end) continue;
-                // A slot inside this one gives way to it.
-                edits.subMap(start, true, end, false).clear();
-                edits.put(start, new int[] {end});
-                String value = held(source, start, end, base + ref.at());
-                if (value.equals("null") && ref.component() != null && requiredText.test(ref.component(), ref.arg()))
-                    value = "\"\"";
-                if (marker != null && !value.equals("null")) value = value + " + \"" + marker + "\"";
-                replacements.put(start, value);
+                var other = slots.get(start);
+                if (other != null && slotEnd(other, analyses[owners.get(start)], shown) >= end) continue;
+                slots.put(start, ref);
+                owners.put(start, k);
             }
+        }
+        var settledness = new Settledness(source, analyses, live, unsettled, pending);
+        var edits = new TreeMap<Integer, int[]>();
+        var replacements = new HashMap<Integer, String>();
+        int covered = -1;
+        for (var slot : slots.entrySet()) {
+            int start = slot.getKey(), k = owners.get(start);
+            var ref = slot.getValue();
+            int end = slotEnd(ref, analyses[k], shown);
+            // A slot inside an outer one goes with it.
+            if (start < covered) continue;
+            covered = end;
+            // Settledness follows evaluation: a branch that cannot be taken does not hold the slot.
+            String guard = ref.unitEnd() < 0 ? UNSETTLED : settledness.of(analyses[k], start, end);
+            if (guard.equals(SETTLED)) continue;
+            String value = held(source, start, end, analyses[k].from + ref.at());
+            if (value.equals("null") && ref.component() != null && requiredText.test(ref.component(), ref.arg()))
+                value = "\"\"";
+            if (marker != null && !value.equals("null")) value = value + " + \"" + marker + "\"";
+            if (!guard.equals(UNSETTLED)) {
+                // The comment check keeps a line comment in the slot from swallowing the rest.
+                String slotText = source.subSequence(start, end).toString();
+                boolean comment = slotText.indexOf('#') >= 0 || slotText.contains("//");
+                value = "(" + guard + " ? (" + slotText + (comment ? "\n" : "") + ") : " + value + ")";
+            }
+            edits.put(start, new int[] {end});
+            replacements.put(start, value);
         }
         if (edits.isEmpty()) return null;
         var text = new StringBuilder(shown + 16);
@@ -233,6 +280,421 @@ final class HeldValues {
         return check.depth() == 0 && check.quote() == 0 && check.end() == line.length() ? settled : "null";
     }
 
+    private static int slotEnd(Ref ref, Analysis analysis, int shown) {
+        return ref.unitEnd() < 0 ? shown : analysis.from + ref.unitEnd();
+    }
+
+    /**
+     * A guard is source text that evaluates to whether a value has settled, or one of these two.
+     * Dynamic guards are always parenthesized, so they nest as operands.
+     */
+    static final String SETTLED = "true", UNSETTLED = "false";
+    /** A longer guard is treated as unsettled, which only holds a value a little longer. */
+    private static final int GUARD_LIMIT = 2000;
+
+    private static String and(String a, String b) {
+        if (a.equals(UNSETTLED) || b.equals(UNSETTLED)) return UNSETTLED;
+        if (a.equals(SETTLED)) return b;
+        if (b.equals(SETTLED) || a.equals(b)) return a;
+        return a.length() + b.length() > GUARD_LIMIT ? UNSETTLED : "(" + a + " && " + b + ")";
+    }
+
+    private static boolean constant(String guard) { return guard.equals(SETTLED) || guard.equals(UNSETTLED); }
+
+    /**
+     * Whether a value has settled, read the way the evaluator reads it. A name is unsettled while
+     * its statement streams or is not written yet, and a value through what it evaluates: in
+     * {@code c ? a : b} only the branch {@code c} picks counts, once {@code c} has settled, and
+     * likewise the right side of {@code &&} and {@code ||} only when the left side does not decide.
+     * Which branch that is depends on values only the evaluator has, so the answer is a guard: an
+     * expression that the parsed text evaluates along with the slot it holds. A literal condition
+     * is decided here.
+     */
+    private static final class Settledness {
+        private final CharSequence source;
+        private final Analysis[] analyses;
+        private final Map<String, Integer> live;
+        private final Set<String> unsettled;
+        private final int pending;
+        private final Map<String, String> statements = new HashMap<>();
+
+        Settledness(CharSequence source, Analysis[] analyses, Map<String, Integer> live, Set<String> unsettled,
+                    int pending) {
+            this.source = source;
+            this.analyses = analyses;
+            this.live = live;
+            this.unsettled = unsettled;
+            this.pending = pending;
+        }
+
+        /** The guard of the slot from {@code start} to {@code end} of a statement. */
+        String of(Analysis analysis, int start, int end) {
+            var tree = analysis.slot(source, start, end);
+            return tree == null ? UNSETTLED : guard(tree, Set.of(), analysis.loops);
+        }
+
+        /** The guard of the statement named {@code name}, the one a reader sees. */
+        private String statement(String name) {
+            if (!unsettled.contains(name)) return SETTLED;
+            Integer k = live.get(name);
+            if (k == null || k == pending) return UNSETTLED;
+            var known = statements.get(name);
+            if (known != null) return known;
+            // Until it is known, and on a cycle, the statement waits.
+            statements.put(name, UNSETTLED);
+            var tree = analyses[k].tree(source);
+            String guard = tree == null ? UNSETTLED : guard(tree, Set.of(), Set.of());
+            statements.put(name, guard);
+            return guard;
+        }
+
+        /**
+         * The guard of {@code node}. {@code bound} holds the loop variables bound inside the value
+         * read, which a guard outside it cannot name; {@code shadow} the loop variables of the
+         * statement the guard goes into, which would hide a statement another guard names.
+         */
+        private String guard(Expr node, Set<String> bound, Set<String> shadow) {
+            switch (node.kind) {
+                case Expr.REF -> {
+                    if (bound.contains(node.name)) return SETTLED;
+                    String guard = statement(node.name);
+                    return !constant(guard) && mentions(guard, shadow) ? UNSETTLED : guard;
+                }
+                case Expr.EACH -> {
+                    String guard = guard(node.parts.get(0), bound, shadow);
+                    if (node.parts.size() < 2 || guard.equals(UNSETTLED)) return guard;
+                    var inner = new HashSet<>(bound);
+                    if (node.name != null) inner.add(node.name);
+                    return and(guard, guard(node.parts.get(1), inner, shadow));
+                }
+                case Expr.COND, Expr.AND, Expr.OR -> {
+                    var test = node.parts.get(0);
+                    String first = guard(test, bound, shadow);
+                    if (first.equals(UNSETTLED)) return UNSETTLED;
+                    Boolean truth = test.truth();
+                    String then, otherwise;
+                    if (node.kind == Expr.COND) {
+                        if (truth != null) return and(first, guard(node.parts.get(truth ? 1 : 2), bound, shadow));
+                        then = guard(node.parts.get(1), bound, shadow);
+                        otherwise = guard(node.parts.get(2), bound, shadow);
+                    } else {
+                        // && is decided by a falsy left side, || by a truthy one.
+                        boolean and = node.kind == Expr.AND;
+                        if (truth != null && truth != and) return first;
+                        String right = guard(node.parts.get(1), bound, shadow);
+                        if (truth != null) return and(first, right);
+                        then = and ? right : SETTLED;
+                        otherwise = and ? SETTLED : right;
+                    }
+                    if (then.equals(otherwise)) return and(first, then);
+                    if (test.mentions(bound) || !plain(test.source(source))) return and(first, and(then, otherwise));
+                    return and(first, "(" + test.source(source) + " ? " + then + " : " + otherwise + ")");
+                }
+                case Expr.OTHER -> {
+                    String guard = SETTLED;
+                    for (var part : node.parts) {
+                        guard = and(guard, guard(part, bound, shadow));
+                        if (guard.equals(UNSETTLED)) break;
+                    }
+                    return guard;
+                }
+                default -> {
+                    return SETTLED;
+                }
+            }
+        }
+
+        /** Whether a condition's text can go into a guard on one line. */
+        private static boolean plain(String text) {
+            return text.indexOf('#') < 0 && !text.contains("//") && text.indexOf('\n') < 0 && text.indexOf('\r') < 0;
+        }
+
+        private static boolean mentions(String guard, Set<String> words) {
+            for (String word : words) {
+                for (int at = guard.indexOf(word); at >= 0; at = guard.indexOf(word, at + 1)) {
+                    int after = at + word.length();
+                    if ((at == 0 || !Classifier.isWord(guard.charAt(at - 1)))
+                            && (after == guard.length() || !Classifier.isWord(guard.charAt(after)))) return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /**
+     * A value read as an expression: enough of it to tell what evaluation reaches. The operators
+     * bind as in JavaScript: {@code ?:} loosest, then {@code ||}, then {@code &&}, then the rest,
+     * whose order does not matter here. Items need no commas between them (§1.5).
+     */
+    static final class Expr {
+        static final int VALUE = 0, TRUE = 1, FALSE = 2, REF = 3, COND = 4, AND = 5, OR = 6, EACH = 7, OTHER = 8, GROUP = 9;
+
+        final int kind, start, end;
+        final String name;
+        final List<Expr> parts;
+
+        private Expr(int kind, int start, int end, String name, List<Expr> parts) {
+            this.kind = kind;
+            this.start = start;
+            this.end = end;
+            this.name = name;
+            this.parts = parts;
+        }
+
+        /** The value from {@code from} to {@code to}, or null when it does not read whole. */
+        static Expr read(CharSequence source, int from, int to) {
+            var reader = new Reader(source, from, to);
+            try {
+                var expr = reader.ternary();
+                reader.space();
+                return reader.at == to ? expr : null;
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+
+        String source(CharSequence text) { return text.subSequence(start, end).toString(); }
+
+        /** Whether a literal is truthy, or null when only evaluation can tell. */
+        Boolean truth() {
+            return switch (kind) {
+                case TRUE -> true;
+                case FALSE -> false;
+                case GROUP -> parts.get(0).truth();
+                default -> null;
+            };
+        }
+
+        boolean mentions(Set<String> names) {
+            if (names.isEmpty()) return false;
+            if (kind == REF) return names.contains(name);
+            for (var part : parts) if (part.mentions(names)) return true;
+            return false;
+        }
+
+        private static final class Reader {
+            private final CharSequence text;
+            private final int to;
+            private int at;
+
+            Reader(CharSequence text, int from, int to) {
+                this.text = text;
+                this.to = to;
+                this.at = from;
+            }
+
+            private IllegalArgumentException fail() { return new IllegalArgumentException(); }
+
+            void space() {
+                while (at < to) {
+                    char c = text.charAt(at);
+                    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') at++;
+                    else if (c == '#' || c == '/' && at + 1 < to && text.charAt(at + 1) == '/') {
+                        while (at < to && text.charAt(at) != '\n') at++;
+                    } else break;
+                }
+            }
+
+            private boolean next(String token) {
+                space();
+                if (at + token.length() > to) return false;
+                for (int k = 0; k < token.length(); k++) if (text.charAt(at + k) != token.charAt(k)) return false;
+                at += token.length();
+                return true;
+            }
+
+            private char peek() {
+                space();
+                if (at >= to) throw fail();
+                return text.charAt(at);
+            }
+
+            Expr ternary() {
+                var test = or();
+                if (!next("?")) return test;
+                var then = ternary();
+                if (!next(":")) throw fail();
+                var otherwise = ternary();
+                return new Expr(COND, test.start, otherwise.end, null, List.of(test, then, otherwise));
+            }
+
+            private Expr or() {
+                var left = and();
+                while (next("||")) {
+                    var right = and();
+                    left = new Expr(OR, left.start, right.end, null, List.of(left, right));
+                }
+                return left;
+            }
+
+            private Expr and() {
+                var left = binary();
+                while (next("&&")) {
+                    var right = binary();
+                    left = new Expr(AND, left.start, right.end, null, List.of(left, right));
+                }
+                return left;
+            }
+
+            private static final String[] OPERATORS = {"===", "!==", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%"};
+
+            /** Operands joined by any other operator, as one node, since only the operands matter. */
+            private Expr binary() {
+                var first = unary();
+                List<Expr> parts = null;
+                while (true) {
+                    String found = null;
+                    for (String op : OPERATORS) {
+                        int mark = at;
+                        if (next(op)) {
+                            found = op;
+                            break;
+                        }
+                        at = mark;
+                    }
+                    if (found == null) {
+                        return parts == null ? first
+                                : new Expr(OTHER, first.start, parts.get(parts.size() - 1).end, null, parts);
+                    }
+                    if (parts == null) {
+                        parts = new ArrayList<>();
+                        parts.add(first);
+                    }
+                    parts.add(unary());
+                }
+            }
+
+            private Expr unary() {
+                char c = peek();
+                if (c == '!' || c == '-' || c == '+') {
+                    int start = at++;
+                    var operand = unary();
+                    return new Expr(OTHER, start, operand.end, null, List.of(operand));
+                }
+                return postfix();
+            }
+
+            private Expr postfix() {
+                var value = primary();
+                while (true) {
+                    int mark = at;
+                    if (next(".")) {
+                        space();
+                        int start = at;
+                        while (at < to && Classifier.isWord(text.charAt(at))) at++;
+                        if (at == start) throw fail();
+                        value = new Expr(OTHER, value.start, at, null, List.of(value));
+                    } else if (next("[")) {
+                        var index = ternary();
+                        if (!next("]")) throw fail();
+                        value = new Expr(OTHER, value.start, at, null, List.of(value, index));
+                    } else {
+                        at = mark;
+                        return value;
+                    }
+                }
+            }
+
+            private Expr primary() {
+                char c = peek();
+                int start = at;
+                if (c == '"' || c == '\'') {
+                    at++;
+                    while (true) {
+                        if (at >= to) throw fail();
+                        char d = text.charAt(at++);
+                        if (d == '\\') at++;
+                        else if (d == c) break;
+                    }
+                    return new Expr(VALUE, start, at, null, List.of());
+                }
+                if (c >= '0' && c <= '9') {
+                    // As the Classifier reads it: only digits follow an exponent's sign, so the x of 1e-x is a name.
+                    while (at < to) {
+                        char d = text.charAt(at);
+                        if ((d == '+' || d == '-') && (text.charAt(at - 1) == 'e' || text.charAt(at - 1) == 'E')) {
+                            at++;
+                            while (at < to && text.charAt(at) >= '0' && text.charAt(at) <= '9') at++;
+                            break;
+                        }
+                        if (!Classifier.isWord(d) && d != '.') break;
+                        at++;
+                    }
+                    return new Expr(VALUE, start, at, null, List.of());
+                }
+                if (c == '$' || c == '@' || Classifier.isLetter(c)) {
+                    at++;
+                    while (at < to && Classifier.isWord(text.charAt(at))) at++;
+                    String word = text.subSequence(start, at).toString();
+                    int mark = at;
+                    while (at < to && (text.charAt(at) == ' ' || text.charAt(at) == '\t')) at++;
+                    if (at < to && text.charAt(at) == '(') {
+                        at++;
+                        if (word.equals("@Each")) return each(start);
+                        var args = items(')');
+                        return new Expr(OTHER, start, at, null, args);
+                    }
+                    at = mark;
+                    if (c == '$' || c == '@') return new Expr(VALUE, start, at, null, List.of());
+                    return switch (word) {
+                        case "true" -> new Expr(TRUE, start, at, null, List.of());
+                        case "false", "null" -> new Expr(FALSE, start, at, null, List.of());
+                        default -> new Expr(REF, start, at, word, List.of());
+                    };
+                }
+                at++;
+                if (c == '(') {
+                    var inner = ternary();
+                    if (!next(")")) throw fail();
+                    return new Expr(GROUP, start, at, null, List.of(inner));
+                }
+                if (c == '[') {
+                    var items = items(']');
+                    return new Expr(OTHER, start, at, null, items);
+                }
+                if (c == '{') {
+                    var values = new ArrayList<Expr>();
+                    while (!next("}")) {
+                        if (next(",")) continue;
+                        // A key: a word, a string or a number, which is not a reference.
+                        var key = primary();
+                        if (key.kind == OTHER || key.kind == GROUP || !next(":")) throw fail();
+                        values.add(ternary());
+                    }
+                    return new Expr(OTHER, start, at, null, values);
+                }
+                throw fail();
+            }
+
+            /** Items up to {@code close}, with or without commas between them. */
+            private List<Expr> items(char close) {
+                var items = new ArrayList<Expr>();
+                while (!next(String.valueOf(close))) {
+                    if (next(",")) continue;
+                    items.add(ternary());
+                }
+                return items;
+            }
+
+            /** {@code @Each(list, "r", template)}: the template sees {@code r} as its loop variable. */
+            private Expr each(int start) {
+                var args = items(')');
+                String loop = null;
+                if (args.size() > 1) {
+                    var name = args.get(1);
+                    String raw = name.source(text);
+                    if (name.kind == REF) loop = name.name;
+                    else if (name.kind == VALUE && raw.length() >= 2 && (raw.charAt(0) == '"' || raw.charAt(0) == '\''))
+                        loop = raw.substring(1, raw.length() - 1);
+                }
+                var parts = new ArrayList<Expr>();
+                parts.add(args.isEmpty() ? new Expr(VALUE, start, start, null, List.of()) : args.get(0));
+                if (args.size() > 2) parts.add(args.get(2));
+                return new Expr(EACH, start, at, loop, parts);
+            }
+        }
+    }
+
     private Analysis analysis(CharSequence source, int k, int from, int to, boolean open) {
         if (!open && k < finished.size() && finished.get(k) != null
                 && finished.get(k).from == from && finished.get(k).to == to) return finished.get(k);
@@ -258,6 +720,7 @@ final class HeldValues {
         private final Predicate<String> functions;
         private final List<Ref> refs = new ArrayList<>();
         private final Set<String> names = new LinkedHashSet<>();
+        private final Set<String> loops = new HashSet<>();
         private final ArrayDeque<Frame> frames = new ArrayDeque<>();
         private boolean operand, member;
 
@@ -309,8 +772,10 @@ final class HeldValues {
                     int start = i;
                     nextSlot(i);
                     i = string(i, c);
-                    if (top().each && top().arg == 1 && top().loop == null)
+                    if (top().each && top().arg == 1 && top().loop == null) {
                         top().loop = text.subSequence(start + 1, Math.max(start + 1, i - 1)).toString();
+                        loops.add(top().loop);
+                    }
                     value();
                     continue;
                 }
@@ -387,7 +852,7 @@ final class HeldValues {
                     tool |= after < to && text.charAt(after) == '(';
                 }
             }
-            return new Analysis(from, to, refs, names, tool);
+            return new Analysis(from, to, refs, names, loops, tool);
         }
 
         private Frame top() { return frames.peek(); }
@@ -452,7 +917,10 @@ final class HeldValues {
             }
             if (top.each && top.arg == 1) {
                 // The loop variable's name, written bare.
-                if (top.loop == null) top.loop = name;
+                if (top.loop == null) {
+                    top.loop = name;
+                    loops.add(name);
+                }
                 value();
                 return;
             }

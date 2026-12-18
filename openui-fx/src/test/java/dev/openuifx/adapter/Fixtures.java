@@ -31,7 +31,9 @@ final class Fixtures {
      * What a view streaming {@code source} one character at a time shows after each character, as
      * the text a one-shot render must be given to show the same: the longest prefix of source whose
      * parser text the view parses, without a tail TailScanner holds back, or, when slots wait on a
-     * statement still arriving (HeldValues), the parser's text with those slots held.
+     * statement still arriving (HeldValues), the parser's text with those slots held. The held text
+     * comes from HeldValues itself, so the prefix tests check that the view shows what that text
+     * renders to, not the rule. SettledBranchesTest checks the rule against written frames.
      */
     static String[] shownTexts(String source, Library library) {
         var scanner = new TailScanner(library);

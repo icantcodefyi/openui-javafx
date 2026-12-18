@@ -80,6 +80,8 @@ There are two policies, and the finished view is the same under both.
 | Settled values, the default | `Total`, then `Total 6` once `)` arrives | A reader may act on a frame: totals, counts, prices, a ternary that picks a control. |
 | `view.setShowUnsettledValues(true)` | `Total 0`, `Total 1`, `Total 3`, `Total 6` as each number arrives | The earliest frame matters more than a passing wrong value, or you compare frames with another renderer built on the reference parser. |
 
+Under the default, a value waits only on what evaluation reaches. `TextContent(true ? "Ready" : later)` shows `Ready` before `later` arrives, and so does `name || later` once `name` is a finished, non-empty string. A condition still arriving holds the value, and so does a taken branch that names one.
+
 The second policy shows exactly what the parser's implicit closing (spec §4) gives for each prefix, including totals over data still arriving. The exceptions are an escape still arriving, such as `caf\u00`, which waits for its last character, since the spec leaves its value implementation-defined, and half a surrogate pair. A change takes effect at once: the next `flush()` shows the text read so far under the new policy, with no new chunk.
 
 ## Layout while streaming

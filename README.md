@@ -13,8 +13,8 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - All 59 Level 1 and 12 Level 2 conformance fixtures from the upstream spec pass.
 - 82 standard components and 84 chat components render and update in place.
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
-- 17,735 streamed prefixes ran through the real view, with node identity checked 89,816 times. All 73 finished views match fresh renders.
-- 3,253 tests pass.
+- 18,080 streamed prefixes ran through the real view, with node identity checked 90,531 times. All 75 finished views match fresh renders.
+- 3,261 tests pass.
 
 These need JDK 17 or later and open no window.
 
@@ -24,7 +24,7 @@ These need JDK 17 or later and open no window.
 ./gradlew build -Pmonocle -q
 ```
 
-The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed`, `291322 states compared with upstream lang-core, 289271 equal` and a `Production prefixes` line with `compared=17735` and `identities=89816`. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass. [Verification](docs/verification.md) explains each check.
+The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 12 passed`, `291322 states compared with upstream lang-core, 289271 equal` and a `Production prefixes` line with `compared=18080` and `identities=90531`. The second replays a demo and prints `SMOKE OK`. The third runs every test and prints nothing when they pass. [Verification](docs/verification.md) explains each check.
 
 To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.4.17` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
 

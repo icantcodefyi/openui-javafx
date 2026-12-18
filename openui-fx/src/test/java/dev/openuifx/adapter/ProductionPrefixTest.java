@@ -38,7 +38,10 @@ class ProductionPrefixTest {
         assertTrue(identities > 0 && followed > 0 && accordion > 0);
     }
 
-    /** Strings that keep their raw text, split surrogate pairs and a total over data written after it. */
+    /**
+     * Strings that keep their raw text, split surrogate pairs, a total over data written after it,
+     * and branches that evaluation does or does not reach while a name is still to come.
+     */
     static List<StreamingCases> strings() {
         var standard = dev.openuifx.StandardLibrary.load();
         return List.of(
@@ -50,7 +53,13 @@ class ProductionPrefixTest {
                 new StreamingCases("total-data-last", "root = Card([header, body])\nbody = TextContent(\"Body \" + total)\n"
                         + "total = @Sum(prices)\nprices = [1, 2, 3.5, 40]\n", standard),
                 new StreamingCases("ternary-comment", "$f = false\nroot = $f ? TextContent(\"yes\") :\n// comment\nTextContent(\"no\")\n", standard),
-                new StreamingCases("exponent-operator", "x = 5\nroot = TextContent(\"v \" + (1e-x) + (1e+ 2))\n", standard));
+                new StreamingCases("exponent-operator", "x = 5\nroot = TextContent(\"v \" + (1e-x) + (1e+ 2))\n", standard),
+                new StreamingCases("skipped-branch", "root = Stack([TextContent(true ? \"Ready\" : later)])\nother = 1\n"
+                        + "later = \"Never\"\n", standard),
+                new StreamingCases("settled-branches", "ok = 2 > 1\nmode = \"b\"\nlabel = ok ? \"Ready\" : later\n"
+                        + "root = Stack([TextContent(\"Status: \" + label), TextContent(ok && later ? \"A\" : \"B\"),\n"
+                        + "  TextContent(mode == \"a\" ? later : mode == \"b\" ? \"Second\" : later), TextContent(flag ? \"On\" : \"Off\")])\n"
+                        + "flag = true\nlater = \"Late\"\n", standard));
     }
 
     // Record the key on each real component root. Leave all rendering and update decisions to the catalog.
