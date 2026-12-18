@@ -5,6 +5,7 @@ import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.Props;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.ResponsiveGridPane;
@@ -252,8 +253,8 @@ public final class ChoiceComponents {
 
         private static final class CardSlot {
             final AccessibilitySupport.AccessibleVBox card = new AccessibilitySupport.AccessibleVBox(6);
-            final Label title = new Label();
-            final Label subtitle = new Label();
+            final MarkdownLabel title = new MarkdownLabel();
+            final MarkdownLabel subtitle = new MarkdownLabel();
             String value = "";
             boolean disabled;
         }
@@ -278,9 +279,9 @@ public final class ChoiceComponents {
                 slot.disabled = ComponentSupport.bool(item.props(), "disabled", false);
 
                 card.setAccessibleRole("single".equals(state.mode) ? AccessibleRole.RADIO_BUTTON : AccessibleRole.CHECK_BOX);
-                AccessibilitySupport.setAccessibleText(card,
-                        AccessibilitySupport.firstNonBlank(title, AccessibilitySupport.humanizeName(slot.value), "Option"));
-                AccessibilitySupport.setAccessibleHelp(card, subtitle);
+                AccessibilitySupport.setAccessibleText(card, AccessibilitySupport.firstNonBlank(
+                        MarkdownLabel.plainText(title), AccessibilitySupport.humanizeName(slot.value), "Option"));
+                AccessibilitySupport.setAccessibleHelp(card, MarkdownLabel.plainText(subtitle));
 
                 List<Node> kids = new ArrayList<>(3);
                 UINode top = ComponentSupport.uiChild(item.props(), "topContent");
@@ -291,10 +292,10 @@ public final class ChoiceComponents {
                         kids.add(topNode);
                     }
                 }
-                if (!title.equals(slot.title.getText())) slot.title.setText(title);
+                slot.title.setMarkdown(title, ctx);
                 kids.add(slot.title);
                 if (!subtitle.isEmpty()) {
-                    if (!subtitle.equals(slot.subtitle.getText())) slot.subtitle.setText(subtitle);
+                    slot.subtitle.setMarkdown(subtitle, ctx);
                     kids.add(slot.subtitle);
                 }
                 ComponentSupport.reconcileNodes(card.getChildren(), kids);
@@ -364,28 +365,28 @@ public final class ChoiceComponents {
                     kids.add(topNode);
                 }
             }
-            Label t = (Label) card.getProperties().computeIfAbsent("openui.optcard.title", k -> {
-                Label l = new Label();
+            MarkdownLabel t = (MarkdownLabel) card.getProperties().computeIfAbsent("openui.optcard.title", k -> {
+                MarkdownLabel l = new MarkdownLabel();
                 l.getStyleClass().add("openui-option-card-title");
                 l.setWrapText(true);
                 return l;
             });
-            if (!title.equals(t.getText())) t.setText(title);
+            t.setMarkdown(title, ctx);
             kids.add(t);
             if (!sub.isEmpty()) {
-                Label s = (Label) card.getProperties().computeIfAbsent("openui.optcard.subtitle", k -> {
-                    Label l = new Label();
+                MarkdownLabel s = (MarkdownLabel) card.getProperties().computeIfAbsent("openui.optcard.subtitle", k -> {
+                    MarkdownLabel l = new MarkdownLabel();
                     l.getStyleClass().add("openui-option-card-subtitle");
                     l.setWrapText(true);
                     return l;
                 });
-                if (!sub.equals(s.getText())) s.setText(sub);
+                s.setMarkdown(sub, ctx);
                 kids.add(s);
             }
             ComponentSupport.reconcileNodes(card.getChildren(), kids);
             card.setDisable(disabled);
-            AccessibilitySupport.setAccessibleText(card, title);
-            AccessibilitySupport.setAccessibleHelp(card, sub);
+            AccessibilitySupport.setAccessibleText(card, MarkdownLabel.plainText(title));
+            AccessibilitySupport.setAccessibleHelp(card, MarkdownLabel.plainText(sub));
             return true;
         }
     }

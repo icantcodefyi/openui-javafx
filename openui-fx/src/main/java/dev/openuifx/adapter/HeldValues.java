@@ -105,6 +105,14 @@ final class HeldValues {
      * {@code scanner} has read, or null when nothing in it waits.
      */
     Shown apply(CharSequence source, int shown, TailScanner scanner) {
+        return apply(source, shown, scanner, null);
+    }
+
+    /**
+     * {@link #apply(CharSequence, int, TailScanner)}, with {@code + "marker"} after each held
+     * string when {@code marker} is not null, so a probe can tell the strings that still wait.
+     */
+    Shown apply(CharSequence source, int shown, TailScanner scanner, String marker) {
         int count = 0;
         while (count < scanner.statements() && scanner.statementValue(count) <= shown) count++;
         if (count == 0) return null;
@@ -163,6 +171,7 @@ final class HeldValues {
                 String value = held(source, start, end, base + ref.at());
                 if (value.equals("null") && ref.component() != null && requiredText.test(ref.component(), ref.arg()))
                     value = "\"\"";
+                if (marker != null && !value.equals("null")) value = value + " + \"" + marker + "\"";
                 replacements.put(start, value);
             }
         }

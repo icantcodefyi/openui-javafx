@@ -454,7 +454,7 @@ class ModalImageAndViewportTraversalTest {
     }
 
     @Test
-    void streamingImageInTwoCharChunksLoadsOnceAfterCompletionAndNeverCachesFailedUrls() {
+    void streamingImageInTwoCharChunksLoadsOnceWithItsWholeUrlAndNeverCachesFailedUrls() {
         FxTestSupport.runOnFxAndWait(() -> {
             List<String> attempted = new ArrayList<>();
             ComponentSupport.clearImageCache();
@@ -466,20 +466,21 @@ class ModalImageAndViewportTraversalTest {
                 OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
                 String program = "root = Image(\"Mountain\", \"https://images.example.com/gallery/photo-42.png\")\n";
 
-                // Stream in 2-character chunks
+                // Stream in 2-character chunks. The URL loads once its call closes, before the end signal.
+                int closed = program.indexOf(')') + 1;
                 for (int i = 0; i < program.length(); i += 2) {
                     view.push(program.substring(i, Math.min(program.length(), i + 2)));
                     view.flush();
+                    assertEquals(i + 2 < closed ? List.of() : List.of("https://images.example.com/gallery/photo-42.png"),
+                            attempted, "Partial URLs must not start loads while streaming");
                 }
-                assertTrue(attempted.isEmpty(),
-                        "Partial URLs must not start loads while streaming, got " + attempted.size() + ": " + attempted);
-                assertEquals(0, ComponentSupport.imageCacheSize(), "Partial URLs must not pollute image cache");
+                assertEquals(1, ComponentSupport.imageCacheSize(), "Only the whole URL is cached");
 
-                // Finish streaming: complete URL loads exactly once
+                // Finish streaming: the complete URL is not requested again
                 view.finish();
                 view.flush();
                 assertEquals(List.of("https://images.example.com/gallery/photo-42.png"), attempted,
-                        "Complete URL must load exactly once after streaming finishes");
+                        "Complete URL must load exactly once");
                 assertEquals(1, ComponentSupport.imageCacheSize());
 
                 // Failed loads must never pollute the cache

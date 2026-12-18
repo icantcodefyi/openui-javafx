@@ -156,8 +156,11 @@ class StreamingDialogImageAndWidthTest {
             loads.clear();
             if (stream) {
                 pushCharacters(fixture.view, source);
-                assertTrue(loads.isEmpty(), source);
+                List<String> early = List.copyOf(loads);
                 fixture.view.finish();
+                fixture.view.flush();
+                // What loaded while streaming is what the finished view loads, each URL once.
+                assertTrue(loads.equals(early) || early.isEmpty(), source + " " + early + " " + loads);
             } else fixture.view.setText(source);
             fixture.view.flush();
             List<String> windows = new ArrayList<>();

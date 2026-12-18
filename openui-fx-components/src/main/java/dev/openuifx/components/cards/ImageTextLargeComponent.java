@@ -3,6 +3,7 @@ package dev.openuifx.components.cards;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
+import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.scene.Node;
@@ -36,21 +37,21 @@ public final class ImageTextLargeComponent implements FxComponent {
 
         StackPane img = imageFrame(ctx, box, src,
                 AccessibilitySupport.firstNonBlank(alt, title, "Image"), 260, 150);
-        Label tLbl = ComponentSupport.part(box, "openui.inline.title", () -> {
-            Label l = new Label();
+        MarkdownLabel tLbl = ComponentSupport.part(box, "openui.inline.title", () -> {
+            MarkdownLabel l = new MarkdownLabel();
             l.getStyleClass().add("openui-inline-text-md");
             l.setWrapText(true);
             return l;
         });
-        ComponentSupport.setText(tLbl, title);
+        tLbl.setMarkdown(title, ctx);
         ComponentSupport.setStyleFlag(tLbl, "openui-inline-bold", bold);
 
         List<Node> kids = new ArrayList<>();
         kids.add(img);
         kids.add(tLbl);
-        if (!subtitle.isEmpty()) kids.add(inlineSubtitle(box, subtitle));
+        if (!subtitle.isEmpty()) kids.add(inlineSubtitle(box, subtitle, ctx));
         ComponentSupport.reconcileNodes(box.getChildren(), kids);
-        AccessibilitySupport.setAccessibleText(box, subtitle.isEmpty() ? title : title + ", " + subtitle);
+        AccessibilitySupport.setAccessibleText(box, MarkdownLabel.joinPlain(title, subtitle));
         return true;
     }
 }

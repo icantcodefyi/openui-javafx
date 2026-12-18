@@ -46,6 +46,8 @@ public final class Program {
     private final String marker = "tail" + UUID.randomUUID().toString().replace("-", "");
     private ParseResult actionProbe;
     private ParseResult tailActionProbe;
+    // Counts changes to the text and to what is shown, so a frame's lazy probe never reads a later state.
+    private int generation;
     // Whether the response held any text, and why the parser could not read it, if it threw.
     private boolean responded;
     private RuntimeException failure;
@@ -265,6 +267,7 @@ public final class Program {
 
     /** Shows what the policy lets the stream show of the text read so far. */
     private void advance(boolean grew) {
+        generation++;
         CharSequence source = parsed.source();
         int end = end(scanner, source, library);
         int escape = escapes ? scanner.partialEscape() : -1;
@@ -315,6 +318,7 @@ public final class Program {
     }
 
     private void restart() {
+        generation++;
         inline = null;
         failure = null;
         parser = library.stream();
@@ -357,6 +361,7 @@ public final class Program {
     }
 
     private void load(String written) {
+        generation++;
         parsed.reset();
         parsed.append(written, 0);
         parsed.finish();
@@ -457,6 +462,8 @@ public final class Program {
             // OpenUIElement.partial applies to the whole evaluation. The probe marks just the open
             // Input, so references and identical sibling fields resolve independently.
             if (inputProbe != null) probe(root, context, inputProbe, safety);
+            int frame = generation;
+            safety.settling(() -> settledStrings(root, context, frame));
             return safety;
         }
         if (actionProbe != null) probe(root, context, actionProbe, safety);
@@ -479,6 +486,96 @@ public final class Program {
         int last = tokens.size() - 1;
         while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
         return last >= 0 && tokens.kind(last) == LangSyntax.Token.Str && tokens.string(last).endsWith(marker) ? parse(source) : null;
+    }
+
+    /**
+     * While streaming, the strings of {@code root} that no later text can change, or null when every
+     * string is settled. The shown text is probed with a marker where it could still grow: inside the
+     * string it leaves open, or after its last operand as {@code + "marker"}, since a closed string can
+     * still be joined to more until its argument ends. Slots {@link HeldValues} holds get the marker too,
+     * since they wait on a statement still arriving. A string whose probe value is unchanged is settled.
+     * A string the probe cannot pair with its own, because the marker changed the shape around it, is
+     * not, so the answer errs towards waiting. Runs only when a component asks, at most once a frame.
+     */
+    private Set<String> settledStrings(OpenUIElement root, EvaluationContext context, int frame) {
+        Set<String> settled = Collections.newSetFromMap(new IdentityHashMap<>());
+        if (frame != generation || failure != null || !streaming || result == null) return settled;
+        var marks = held.apply(parsed.source(), shown, scanner, marker);
+        String base = marks != null ? marks.text() : shown();
+        String grown = grow(base);
+        if (grown == null && marks == null) return null;
+        String text = grown != null ? grown : base;
+        RuntimeException e = attempt(() -> {
+            var probe = LanguageRules.apply(library, text, library.stream().set(text, false), true);
+            var marked = probe.evaluateRoot(probeContext(context, probe));
+            settle(root, marked, Collections.newSetFromMap(new IdentityHashMap<>()), settled);
+        });
+        if (e != null) settled.clear();
+        return settled;
+    }
+
+    /** {@code base} with the marker where the stream could still extend a string, or null when nothing can grow. */
+    private String grow(String base) {
+        var check = new TailScanner(library);
+        check.append(base);
+        if (check.inScript()) return null;
+        if (check.quote() != 0) return base + marker;
+        var tokens = LangSyntax.tokenize(base);
+        int last = tokens.size() - 1;
+        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
+        if (last < 0 || closesLiteral(tokens, last)) return null;
+        boolean operand = switch (tokens.kind(last)) {
+            case Str, Num, Ident, Type, StateVar, RParen, RBrack, RBrace, True, False, Null -> true;
+            default -> false;
+        };
+        // A line comment would swallow the marker. A line break keeps a bracketed value open, and
+        // ends a statement at the top level, as the parser reads it.
+        return base + (check.inComment() ? "\n" : " ") + (operand ? "+ " : "") + "\"" + marker + "\"";
+    }
+
+    /**
+     * Whether token {@code last} closes a component call, a list or an object. Joined to more, such
+     * a value never becomes a string that already reached a component, so the strings in it have
+     * settled. A group, a function call or an index can still be part of a string being joined.
+     */
+    private static boolean closesLiteral(LangSyntax.Tokens tokens, int last) {
+        var close = tokens.kind(last);
+        if (close != LangSyntax.Token.RParen && close != LangSyntax.Token.RBrack && close != LangSyntax.Token.RBrace) return false;
+        int depth = 0;
+        for (int i = last; i >= 0; i--) {
+            switch (tokens.kind(i)) {
+                case RParen, RBrack, RBrace -> depth++;
+                case LParen, LBrack, LBrace -> {
+                    if (--depth > 0) continue;
+                    var before = i > 0 ? tokens.kind(i - 1) : LangSyntax.Token.Newline;
+                    return switch (tokens.kind(i)) {
+                        case LParen -> before == LangSyntax.Token.Type;
+                        case LBrace -> true;
+                        default -> switch (before) {
+                            case Str, Num, Ident, Type, StateVar, RParen, RBrack, RBrace, True, False, Null -> false;
+                            default -> true;
+                        };
+                    };
+                }
+                default -> { }
+            }
+        }
+        return false;
+    }
+
+    private void settle(OpenUIValue original, OpenUIValue marked, Set<OpenUIValue> seen, Set<String> settled) {
+        if (original == null || marked == null || !seen.add(marked)) return;
+        if (original instanceof OpenUIValue.Str a && marked instanceof OpenUIValue.Str b) {
+            if (a.getValue().equals(b.getValue())) settled.add(a.getValue());
+        } else if (original instanceof OpenUIElement a && marked instanceof OpenUIElement b) {
+            if (a.getTypeName().equals(b.getTypeName())) settle(a.getProps(), b.getProps(), seen, settled);
+        } else if (original instanceof OpenUIObject a && marked instanceof OpenUIObject b) {
+            for (String name : a.getKeys()) settle(a.get(name), b.get(name), seen, settled);
+        } else if (original instanceof OpenUIArray a && marked instanceof OpenUIArray b) {
+            for (int i = 0; i < Math.min(a.getItems().size(), b.getItems().size()); i++) {
+                settle(a.getItems().get(i), b.getItems().get(i), seen, settled);
+            }
+        }
     }
 
     /**

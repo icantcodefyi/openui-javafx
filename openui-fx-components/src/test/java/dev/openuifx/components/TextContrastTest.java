@@ -69,6 +69,9 @@ class TextContrastTest {
         }
         PROGRAMS.put("Card variants", "root = Stack([Card([TextContent(\"On card\", \"small\")], \"card\"), Card([TextContent(\"On sunk\", \"small\")], \"sunk\")])");
         PROGRAMS.put("Metric subtext", "root = Stack([BoldText(\"number\", \"$1,200\", \"+4.2%\", \"metric\"), Text(\"number\", \"88\", \"-3%\", \"metric\")])");
+        PROGRAMS.put("Inline Markdown slots", "root = Stack([InlineHeader(\"**Cabins** left\", \"Book *soon* at [rates](https://example.com)\"), "
+                + "EntityList([{left: \"**Fuel**\", right: \"`$40`\"}]), Text(\"text\", \"Plain **strong**\", \"with _care_\"), "
+                + "BoldText(\"text\", \"Total `x`\", \"+4% ~~was~~\", \"metric\"), OptionCards(\"plan\", \"single\", [OptionCard(\"a\", \"**Pro** plan\", \"`$9` a month\")])])");
         PROGRAMS.put("Steps", "root = Steps([StepsItem(\"Install\", \"Run `gradle` then see [docs](https://example.com)\")])");
         PROGRAMS.put("ContextCard gray", "root = ContextCardBlock([ContextCardItem(\"1\", \"Summary\", \"Body **bold**\", \"gray\")])");
         PROGRAMS.put("Charts with titles", "root = Stack([BarChart([\"A\", \"B\"], [Series(\"Sales\", [3, 7])], \"grouped\", \"Region\", \"Units\"), "

@@ -46,7 +46,7 @@ class ImagePolicyAndWidthTest {
     }
 
     @Test
-    void everyImageRespectsPolicyAndDefersUntilFinish() {
+    void everyImageRespectsPolicyAndLoadsOnceItsUrlSettles() {
         withLoader(loads -> {
             for (String component : List.of(
                     "Image('alt', '%s')",
@@ -80,9 +80,8 @@ class ImagePolicyAndWidthTest {
 
                 stream.push(program.substring(split));
                 stream.flush();
-                // A Markdown image's URL is whole once its ")" arrives. Any other src argument may still
-                // grow while the reply streams, as the left side of a "+", so it waits for the end.
-                assertEquals(component.startsWith("MarkDownRenderer") ? List.of(URL) : List.of(), loads, component);
+                // The whole program has arrived, so every URL has settled and loads before the end signal.
+                assertEquals(List.of(URL), loads, component);
                 stream.finish();
                 stream.flush();
                 assertEquals(List.of(URL), loads, component);

@@ -657,17 +657,17 @@ public final class ComponentSupport {
     }
 
     /**
-     * Loads {@code src} once the reply has finished. While it streams, the argument may still grow, and
-     * the stream does not say when a string argument has settled, so nothing is requested yet.
+     * Loads {@code src} once its string has settled ({@link RenderContext#isSettled}), which can be
+     * before the reply finishes. A string the stream may still extend is never requested.
      */
     public static Image loadImageAsync(String src, RenderContext ctx) {
-        if (ctx != null && ctx.isStreaming()) return null;
+        if (ctx != null && !ctx.isSettled(src)) return null;
         return loadWholeImageAsync(src, ctx);
     }
 
     /**
      * Loads {@code src} now, even while the reply streams. Use it only for a URL that can no longer
-     * grow, such as a Markdown image whose closing parenthesis has arrived.
+     * grow, such as a Markdown image whose closing parenthesis has arrived, or a settled string.
      */
     public static Image loadWholeImageAsync(String src, RenderContext ctx) {
         if (src == null || src.isBlank()) return null;
