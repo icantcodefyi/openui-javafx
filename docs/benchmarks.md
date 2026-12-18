@@ -22,6 +22,8 @@ Run `./gradlew -q :benchmarks:tokenToFrame --args=2000` to measure time through 
 
 After the language rules pass in `50f5a21`, a [profile-guided pass](#profile-guided-pass-on-3678700) cut 2,000-statement core p95 from 6.111 to 3.373 ms and ready p95 from 7.523 to 4.761 ms, measured in the same session. `./gradlew -q :benchmarks:coldStart` times fresh JVMs to the first frame, and `./gradlew -q :benchmarks:memoryPerView` reports retained heap per view.
 
+Run `./gradlew -q -Pmonocle :benchmarks:tokenToFrame --args="--table-chart 400 8"` to stream a 400-row literal into a Table and a BarChart, the case in [table and bar chart over one long literal](#table-and-bar-chart-over-one-long-literal), where ready p95 fell from 7.296 to 1.986 ms.
+
 `./gradlew :benchmarks:run` measures parsing, evaluation and reconciliation per chunk. The earlier [streaming report](streaming-report.md) recorded p95 below 0.4 ms per flush on the six demos and 99.6% node reuse on a 200-statement program at 16 characters per push.
 
 ## Profile-guided pass on `3678700`
@@ -135,6 +137,26 @@ Run `./gradlew -q :benchmarks:tokenToFrame --args="--long-list 2000"`. One `setT
 A profile put 63% of FX-thread samples in `StyleManager$RefList.add`. JavaFX 21 records every Parent it styles under a node with stylesheets, here the view, in a list that it searches linearly before each insert, so styling 2,000 cards at once was quadratic. `ViewportVBox` attached every new offscreen row, hidden, to measure it. It now measures up to 256 new rows together as before and, past that, 48 per pass, with the rest using the running height estimate until a later pulse measures them. A card that holds only text, such as a header and a paragraph, now counts as a text row, so a column of 512 or more of them without a scroll pane culls outside the scene and decides this before its rows join the scene. Cards with controls or links stay in the scene for focus traversal.
 
 Streaming the same program in 512-character pushes did not get slower. Ready p95 was 9.83 and 10.36 ms before and 8.27 and 8.74 ms after. On the [large unfinished expression](#large-unfinished-expression-1), first render fell from 710 and 806 ms to 231 and 228 ms, and the largest update from 160 and 180 ms to 24 ms. p50 rose from 3.0 and 3.6 ms to 4.4 and 4.6 ms, because that loop never yields to a pulse, so each push also measures the next 48 rows. p95 overlapped, at 9.0 and 10.3 ms before and 10.6 and 9.8 ms after. `LongCardListTest` checks the attached row count, not time.
+
+## Table and bar chart over one long literal
+
+Run `./gradlew -q -Pmonocle :benchmarks:tokenToFrame --args="--table-chart 400 8"`. The program states `root` first, then a Table with four columns and a BarChart, which both pluck their data from `rows`, a literal of 400 objects that streams last as one growing statement. That is 24,800 characters in 3,100 pushes of 8 characters. Each push runs flush, then `applyCss()` and `layout()` on the 960 × 720 scroll pane. Each JVM warms up once and pools three streams. The table gives the median of three fresh JVMs per version, alternating with the baseline first, on the M4 Pro described [above](#profile-guided-pass-on-3678700). Times are milliseconds per push, p50 / p95 / max.
+
+| Renderer | Flush | CSS + layout | Ready | Ready, FX-thread CPU | Nodes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before (`19bf04b`) | 0.358 / 3.659 / 7.738 | 0.539 / 3.686 / 6.620 | 0.885 / 7.296 / 13.315 | 0.883 / 7.210 / 10.563 | 1,027 |
+| After | 0.265 / 0.948 / 2.674 | 0.367 / 1.117 / 3.775 | 0.641 / 1.986 / 4.738 | 0.640 / 1.953 / 3.933 | 659 |
+
+Ready p95 fell 73% and the slowest push fell from 13.3 to 4.7 ms. The ranges do not overlap: ready p95 was 7.286, 7.410 and 7.296 ms before and 1.986, 1.924 and 2.110 ms after. An earlier pair of runs shared the machine with other builds at load averages near 20. Scheduling then set the slowest wall times, over 100 ms in both versions, but FX-thread CPU p95 still fell from 12.7 to 4.7 ms and the CPU maximum from 23.6 to 8.4 ms.
+
+The table was not the cost. It shows one page of 10 rows, so its grid held 44 children at every size and took 0.2% of FX-thread samples. A profile put the time in the BarChart. `BarChart` could not update its series in place, so every push that changed the data, about one in eight, replaced all series and created up to 400 bars again, each a `StackPane` with a `Text` readout. The new bars then needed styles, and `XYChart.setData` removed the old ones one at a time. CSS processing took 55% of samples.
+
+- Bar charts now update in place when the number and names of series are unchanged and the categories are distinct before and after. A bar is kept while its category stays at the same position, and its value and readout change in place. Bars after the first changed category are removed and added again, as a rebuild would add them, so style classes such as `data7` come out the same. A stacked chart, a palette or theme change, and duplicate categories still rebuild.
+- A bar creates its readout the first time it is at least 8 px wide. A readout shows only where it fits with 4 px to spare on each side, so a narrower bar never shows one. 400 bars in 960 px are about 1 px wide, so the chart keeps one node per bar instead of two.
+
+The harness's `applyCss()` on the root restyles every attached node on every push, so it charges the bars even when they did not change. A normal pulse styles only changed nodes. Two costs remain. JavaFX's `CategoryAxis.setCategories` checks the whole list for duplicates in quadratic time whenever the categories grow. Appending to the list instead skips that check but changes which tick labels the axis creates, so the code still sets a new list. `openui-lang` 1.3.0 also parses the unfinished `rows` statement in full on every push, because [`InlineTail`](#large-unfinished-expression-1) covers only lists of component calls. That parse is part of the flush, whose p95 is now 0.95 ms.
+
+Rendering the stream, a 30-row version, small grouped, stacked and `stackGroups` charts with in-place edits, and all demos gave the same pixels before and after in all 1,223 sampled frames. `StreamingTableChartTest` checks structure: bars kept across pushes, fewer than 1,200 bars created over the stream, no readout on a narrow bar, 44 grid children and fewer than 800 nodes. It also checks that in-place results match a fresh render.
 
 ## Skipping unchanged components
 
