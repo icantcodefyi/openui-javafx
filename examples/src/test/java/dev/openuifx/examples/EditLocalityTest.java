@@ -32,12 +32,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * the reconciler creates and updates, which readers it updates, and which readers' text changes.
  * {@code docs/benchmarks.md} quotes the printed lines.
  *
- * <p>From the second change on, only the reader of the changed variable runs. The first change
- * after the readers are created runs all 20 {@code TextContent} updates, 19 of which change
- * nothing: {@code TextContent}'s {@code create} renders an empty placeholder through
- * {@code MarkdownBuilder} and asks {@code isTruncated("")} about a string its props do not hold,
- * and the reconciler then cannot skip that node on the next frame. The test pins the steady state
- * and only checks that the first change rebuilds nothing and changes one reader's text.
+ * <p>Every change, the first included, runs only the path to the field and the path to the reader
+ * of the changed variable.
  */
 class EditLocalityTest {
     static final int FIELDS = 20;
@@ -186,18 +182,14 @@ class EditLocalityTest {
         return result.get();
     }
 
-    /** Nothing is rebuilt, and only the reader of the changed variable shows new text. */
-    private static void assertOnlyItsReaderChanges(Counts counts, int field) {
-        assertEquals(0, counts.creates, counts.toString());
-        assertEquals(new TreeSet<>(List.of(field)), counts.readersChanged, counts.toString());
-    }
-
     /**
-     * Only the path to the field and the path to its reader run: two {@code Stack}s, the form, the
-     * field's {@code FormControl} and {@code Input}, and one {@code TextContent}.
+     * Nothing is rebuilt, only the reader of the changed variable shows new text, and only the path to
+     * the field and the path to its reader run: two {@code Stack}s, the form, the field's
+     * {@code FormControl} and {@code Input}, and one {@code TextContent}.
      */
     private static void assertLocal(Counts counts, int field) {
-        assertOnlyItsReaderChanges(counts, field);
+        assertEquals(0, counts.creates, counts.toString());
+        assertEquals(new TreeSet<>(List.of(field)), counts.readersChanged, counts.toString());
         assertEquals(new TreeSet<>(List.of(field)), counts.readersUpdated, counts.toString());
         assertEquals(Map.of("Stack", 2, "Form", 1, "FormControl", 1, "Input", 1, "TextContent", 1),
                 counts.updates, counts.toString());
@@ -209,8 +201,7 @@ class EditLocalityTest {
             var h = new Harness();
             h.type(7, "x");
             System.out.println("Edit locality, first keystroke in field 7 of " + FIELDS + ": " + h.counts);
-            // The first frame after the readers were created visits each of them once more (see the class comment).
-            assertOnlyItsReaderChanges(h.counts, 7);
+            assertLocal(h.counts, 7);
             assertEquals("Field 7: value 7x", h.reader(7));
             h.counts.reset();
 
@@ -234,7 +225,7 @@ class EditLocalityTest {
             var h = new Harness();
             h.write(13, "from host");
             System.out.println("Edit locality, host setState of $v13 of " + FIELDS + ": " + h.counts);
-            assertOnlyItsReaderChanges(h.counts, 13);
+            assertLocal(h.counts, 13);
             assertEquals("Field 13: from host", h.reader(13));
             assertEquals("from host", h.inputs.get(12).getText());
             h.counts.reset();

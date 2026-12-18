@@ -154,12 +154,10 @@ class PreciseUpdateTest {
             settle(view);
             var inputs = inputs(view);
             assertEquals(FIELDS, inputs.size());
-            // The first frame after a node is created visits it once more; measure a later edit.
-            inputs.get(6).insertText(0, "x");
-            settle(view);
             counts.reset();
 
-            inputs.get(6).insertText(1, "y");
+            // The first edit after the render is as local as any later one.
+            inputs.get(6).insertText(0, "x");
             settle(view);
             System.out.println("Edit one of " + FIELDS + " fields: " + counts);
             assertEquals(0, counts.creates);

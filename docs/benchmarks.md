@@ -36,15 +36,15 @@ Run `./gradlew -q :benchmarks:latency` for [edit locality](#edit-locality) timin
 
 | Change | Created | Component updates | Readers updated | Readers whose text changed |
 | --- | ---: | --- | ---: | ---: |
-| First keystroke in field 7 | 0 | 25: 2 `Stack`, `Form`, `FormControl`, `Input`, 20 `TextContent` | 20 | 1 |
+| First keystroke in field 7 | 0 | 6: 2 `Stack`, `Form`, `FormControl`, `Input`, 1 `TextContent` | 1 | 1 |
 | Second keystroke in field 7 | 0 | 6: 2 `Stack`, `Form`, `FormControl`, `Input`, 1 `TextContent` | 1 | 1 |
 | Then a keystroke in field 15 | 0 | 6, the same path to field 15 and reader 15 | 1 | 1 |
-| First host `setState` of `$v13` | 0 | 25, as the first keystroke | 20 | 1 |
+| First host `setState` of `$v13` | 0 | 6 | 1 | 1 |
 | Second host `setState` of `$v13` | 0 | 6 | 1 | 1 |
 
-From the second change on, a change reruns the path to the field, the path to its reader and nothing else. The other 19 readers and 19 fields are skipped. The test asserts this exactly.
+Every change, the first included, reruns the path to the field, the path to its reader and nothing else. The other 19 readers and 19 fields are skipped. The test asserts this exactly.
 
-The first change after the readers are created reruns all 20 `TextContent` updates. Nineteen of them change nothing on screen. The cause is in `TextContent`, not in the reconciler's dependency tracking. Its `create` first renders an empty placeholder through `MarkdownBuilder`, which asks the render context `isTruncated("")`. The reconciler skips a node only when every question it asked can be answered again from its props, and `""` is not one of the reader's prop strings. So the node is marked for one more visit, which happens on the next frame. That visit asks only about the reader's real text, and from then on the reader is skipped. The fix belongs in the component: build the box without asking about the placeholder. The same extra visit is why [PreciseUpdateTest](../openui-fx-components/src/test/java/dev/openuifx/components/forms/PreciseUpdateTest.java) measures a later edit.
+The reconciler skips a node only when every question it asked can be answered again from its props. `TextContent` builds its Markdown box from an empty placeholder before its real text, and `MarkdownBuilder` does not ask the render context whether an empty string is cut off, since an empty string shows nothing either way. So a new reader asks only about its own text, and the first change skips it like any later one. [PreciseUpdateTest](../openui-fx-components/src/test/java/dev/openuifx/components/forms/PreciseUpdateTest.java) measures the first edit too.
 
 `./gradlew -q :benchmarks:latency` also times these edits, with 2,000 warmup and 2,000 measured changes that cycle through the fields. This is the median of three runs:
 

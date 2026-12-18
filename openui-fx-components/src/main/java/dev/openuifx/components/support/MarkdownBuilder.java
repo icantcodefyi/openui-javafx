@@ -182,7 +182,10 @@ public final class MarkdownBuilder {
             context = ctx;
             // Extracted URLs no longer share the source string's truncation identity.
             boolean wasBlocked = blocked;
-            boolean truncated = ctx != null && ctx.isTruncated(markdown);
+            // An empty string shows nothing, cut off or not. Not asking about it matters: a component
+            // builds its box from "" before its real text, and the reconciler cannot skip a node on
+            // the next frame when it asked about a string its props do not hold.
+            boolean truncated = ctx != null && markdown != null && !markdown.isEmpty() && ctx.isTruncated(markdown);
             blocked = truncated || (ctx != null && ctx.isStreaming());
             ctxRef.set(truncated ? null : ctx);
             ctxRef.images = ctx;
