@@ -1,13 +1,8 @@
 package dev.openuifx.adapter;
 
 import com.openui.lang.*;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Set;
-import java.util.UUID;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+
+import java.util.*;
 
 /** Single-owner incremental parser. Only the live tail uses pending-statement semantics. */
 public final class Program {
@@ -213,23 +208,14 @@ public final class Program {
 
     void push(String delta) {
         if (!streaming) {
+            restart();
             response = new ResponseContent();
             slice = 0;
-            parser = library.stream();
             actionProbe = null;
             tailActionProbe = null;
-            text.setLength(0);
-            parsed.reset();
-            held.reset();
-            holding = null;
-            reparse = false;
-            sourceCache = null;
-            shown = 0;
             settledShown = 0;
-            started = false;
             streaming = true;
             responded = false;
-            failure = null;
             result = null;
         }
         responded |= !delta.isEmpty();
@@ -398,8 +384,7 @@ public final class Program {
     // A name cut at the end, as in Button("Delete", Act, may be that action: it takes its place.
     private String withTailAction(String source) {
         var tokens = LangSyntax.tokenize(source);
-        int last = tokens.size() - 1;
-        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
+        int last = lastToken(tokens);
         String action = "@ToAssistant(\"" + marker + "\")";
         if (last >= 0 && (tokens.kind(last) == LangSyntax.Token.Ident || tokens.kind(last) == LangSyntax.Token.Type)
                 && source.endsWith(tokens.text(last)))
@@ -483,8 +468,7 @@ public final class Program {
         // A pending escape (including a partial Unicode escape) must not eat the marker.
         String source = tail + "0000" + marker;
         var tokens = LangSyntax.tokenize(source);
-        int last = tokens.size() - 1;
-        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
+        int last = lastToken(tokens);
         return last >= 0 && tokens.kind(last) == LangSyntax.Token.Str && tokens.string(last).endsWith(marker) ? parse(source) : null;
     }
 
@@ -521,13 +505,9 @@ public final class Program {
         if (check.inScript()) return null;
         if (check.quote() != 0) return base + marker;
         var tokens = LangSyntax.tokenize(base);
-        int last = tokens.size() - 1;
-        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
+        int last = lastToken(tokens);
         if (last < 0 || closesLiteral(tokens, last)) return null;
-        boolean operand = switch (tokens.kind(last)) {
-            case Str, Num, Ident, Type, StateVar, RParen, RBrack, RBrace, True, False, Null -> true;
-            default -> false;
-        };
+        boolean operand = endsOperand(tokens.kind(last));
         // A line comment would swallow the marker. A line break keeps a bracketed value open, and
         // ends a statement at the top level, as the parser reads it.
         return base + (check.inComment() ? "\n" : " ") + (operand ? "+ " : "") + "\"" + marker + "\"";
@@ -551,16 +531,28 @@ public final class Program {
                     return switch (tokens.kind(i)) {
                         case LParen -> before == LangSyntax.Token.Type;
                         case LBrace -> true;
-                        default -> switch (before) {
-                            case Str, Num, Ident, Type, StateVar, RParen, RBrack, RBrace, True, False, Null -> false;
-                            default -> true;
-                        };
+                        default -> !endsOperand(before);
                     };
                 }
                 default -> { }
             }
         }
         return false;
+    }
+
+    /** The last token before the end of the text and any line breaks there, or -1. */
+    private static int lastToken(LangSyntax.Tokens tokens) {
+        int last = tokens.size() - 1;
+        while (last >= 0 && (tokens.kind(last) == LangSyntax.Token.EOF || tokens.kind(last) == LangSyntax.Token.Newline)) last--;
+        return last;
+    }
+
+    /** Whether a token can end an operand, so a {@code +} or an index may follow it. */
+    private static boolean endsOperand(LangSyntax.Token kind) {
+        return switch (kind) {
+            case Str, Num, Ident, Type, StateVar, RParen, RBrack, RBrace, True, False, Null -> true;
+            default -> false;
+        };
     }
 
     private void settle(OpenUIValue original, OpenUIValue marked, Set<OpenUIValue> seen, Set<String> settled) {
@@ -611,7 +603,7 @@ public final class Program {
         var state = new Store();
         state.initialize(context.getState(), Values.EMPTY);
         for (String key : probe.getStateDeclarations().getKeys()) {
-            if (java.util.Objects.equals(context.getState().get(key), result.getStateDeclarations().get(key))) {
+            if (Objects.equals(context.getState().get(key), result.getStateDeclarations().get(key))) {
                 state.set(key, probe.getStateDeclarations().get(key), false);
             }
         }
