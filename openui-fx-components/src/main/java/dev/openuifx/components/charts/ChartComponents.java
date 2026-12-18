@@ -6,10 +6,12 @@ import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
 import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
+import dev.openuifx.components.support.ChartHover;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.scene.Node;
-import javafx.scene.paint.Color;
 import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +38,38 @@ public final class ChartComponents {
         registry.register("Slice", new DataMarkerComponent("Slice"));
         registry.register("ScatterSeries", new DataMarkerComponent("ScatterSeries"));
         registry.register("Point", new DataMarkerComponent("Point"));
+    }
+
+    // ── Plumbing shared by every chart ───────────────────────────────────────
+
+    /** A chart's outer box, which holds the chart body and its empty-state placeholder. */
+    static VBox chartBox() {
+        VBox box = new VBox(8);
+        box.getStyleClass().add("openui-chart-container");
+        return box;
+    }
+
+    /** Gives the box and the chart in it the same accessible description. */
+    static void describe(Node box, Node chart, String description) {
+        AccessibilitySupport.setAccessibleText(box, description);
+        AccessibilitySupport.setAccessibleText(chart, description);
+    }
+
+    static boolean streaming(RenderContext ctx) {
+        return ctx != null && ctx.isStreaming();
+    }
+
+    /**
+     * Installs a tooltip on {@code target}, or removes it while the chart is empty. The resolver is
+     * called only while the pointer is over the target.
+     */
+    static void hover(Node target, RenderContext ctx, boolean empty, ChartHover.Resolver resolver) {
+        if (empty) ChartHover.install(target, ctx, null);
+        else ChartHover.install(target, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null : resolver.at(sceneX, sceneY));
+    }
+
+    static double total(List<ChartDataSupport.SliceData> slices) {
+        return slices.stream().mapToDouble(ChartDataSupport.SliceData::value).sum();
     }
 
     // ── Memoization keys ─────────────────────────────────────────────────────

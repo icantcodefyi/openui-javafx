@@ -15,15 +15,12 @@ import static dev.openuifx.components.charts.CurveGeometry.applyRuns;
 import static dev.openuifx.components.charts.CurveGeometry.displayedRuns;
 
 /** A JavaFX area chart that draws its series with a {@link CartesianCharts.CurveVariant}. */
-public final class VariantAreaChart extends AreaChart<String, Number> {
+public final class VariantAreaChart extends AreaChart<String, Number>
+        implements CurveChartComponent.CurveChart {
     private CurveVariant variant = CurveVariant.LINEAR;
     private String hovered;
 
-    /**
-     * Shows the dots of one category, as react-ui does under the pointer.
-     *
-     * @param category the category, or null for none
-     */
+    @Override
     public void setHoveredCategory(String category) {
         if (Objects.equals(hovered, category)) return;
         hovered = category;
@@ -36,6 +33,7 @@ public final class VariantAreaChart extends AreaChart<String, Number> {
 
     public CurveVariant getCurveVariant() { return variant; }
 
+    @Override
     public void setCurveVariant(CurveVariant next) {
         CurveVariant resolved = next == null ? CurveVariant.LINEAR : next;
         if (this.variant != resolved) {

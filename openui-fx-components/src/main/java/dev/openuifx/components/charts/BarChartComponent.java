@@ -3,7 +3,6 @@ package dev.openuifx.components.charts;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
-import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
 import dev.openuifx.components.support.ChartFormat;
 import dev.openuifx.components.support.ComponentSupport;
@@ -28,8 +27,7 @@ import static dev.openuifx.components.charts.CartesianCharts.swapChart;
 public final class BarChartComponent implements FxComponent {
     @Override
     public Node create(UINode node, RenderContext ctx) {
-        VBox box = new VBox(8);
-        box.getStyleClass().add("openui-chart-container");
+        VBox box = ChartComponents.chartBox();
         String variant = ComponentSupport.str(node.props(), "variant", "grouped");
         XYChart<String, Number> chart = buildBarChart(variant);
         StackPane empty = ChartDataSupport.buildEmptyPlaceholder(180);
@@ -85,9 +83,8 @@ public final class BarChartComponent implements FxComponent {
         hoverCategories(chart, (CategoryAxis) chart.getXAxis(), false, data, isEmpty, ctx, null);
         String desc = ChartDataSupport.describe2D(
                 "stacked".equals(variant) ? "Stacked bar chart" : "Bar chart",
-                data, xl, yl, ctx != null && ctx.isStreaming());
-        AccessibilitySupport.setAccessibleText(box, desc);
-        AccessibilitySupport.setAccessibleText(chart, desc);
+                data, xl, yl, ChartComponents.streaming(ctx));
+        ChartComponents.describe(box, chart, desc);
         return true;
     }
 }

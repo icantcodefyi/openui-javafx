@@ -4,7 +4,6 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
-import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ChartDataSupport;
 import dev.openuifx.components.support.ChartFormat;
 import dev.openuifx.components.support.ChartHover;
@@ -21,7 +20,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
-import java.util.Locale;
+import java.util.Objects;
 
 /**
  * ScatterChart component with optional {@code z} bubble sizing for {@code Point(x, y, z)}.
@@ -49,8 +48,7 @@ public final class ScatterCharts {
     public static final class ScatterChartComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            VBox box = new VBox(8);
-            box.getStyleClass().add("openui-chart-container");
+            VBox box = ChartComponents.chartBox();
             NumberAxis x = ChartFormat.numberAxis();
             NumberAxis y = ChartFormat.numberAxis();
             x.setForceZeroInRange(false);
@@ -94,16 +92,11 @@ public final class ScatterCharts {
                     chart.getXAxis().setLabel(xl != null && !xl.isBlank() ? xl : null);
                     chart.getYAxis().setLabel(yl != null && !yl.isBlank() ? yl : null);
 
-                    double minZ = Double.POSITIVE_INFINITY;
-                    double maxZ = Double.NEGATIVE_INFINITY;
-                    for (ChartDataSupport.ScatterSeriesData ds : datasets) {
-                        for (ChartDataSupport.ScatterPoint pt : ds.points()) {
-                            if (pt.z() != null) {
-                                minZ = Math.min(minZ, pt.z());
-                                maxZ = Math.max(maxZ, pt.z());
-                            }
-                        }
-                    }
+                    var points = datasets.stream().flatMap(ds -> ds.points().stream()).toList();
+                    var zs = points.stream().map(ChartDataSupport.ScatterPoint::z).filter(Objects::nonNull)
+                            .mapToDouble(Double::doubleValue).summaryStatistics();
+                    double minZ = zs.getMin();
+                    double maxZ = zs.getMax();
                     boolean hasZ = Double.isFinite(minZ) && Double.isFinite(maxZ);
 
                     ObservableList<XYChart.Series<Number, Number>> fxSeriesList = FXCollections.observableArrayList();
@@ -113,6 +106,7 @@ public final class ScatterCharts {
                         for (ChartDataSupport.ScatterPoint pt : ds.points()) {
                             XYChart.Data<Number, Number> dataPoint = new XYChart.Data<>(pt.x(), pt.y());
                             if (hasZ && pt.z() != null) {
+                                // The chart creates the point's symbol once the point is added.
                                 double scale = computeZScale(pt.z(), minZ, maxZ);
                                 dataPoint.nodeProperty().addListener((obs, oldN, newN) -> {
                                     if (newN != null) {
@@ -126,43 +120,17 @@ public final class ScatterCharts {
                         fxSeriesList.add(s);
                     }
                     chart.setData(fxSeriesList);
-                    double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
-                    double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
-                    for (ChartDataSupport.ScatterSeriesData ds : datasets) {
-                        for (ChartDataSupport.ScatterPoint pt : ds.points()) {
-                            minX = Math.min(minX, pt.x());
-                            maxX = Math.max(maxX, pt.x());
-                            minY = Math.min(minY, pt.y());
-                            maxY = Math.max(maxY, pt.y());
-                        }
-                    }
-                    fitPadded((NumberAxis) chart.getXAxis(), minX, maxX);
-                    fitPadded((NumberAxis) chart.getYAxis(), minY, maxY);
-                    // Apply scale to any nodes created synchronously during setData
-                    if (hasZ) {
-                        for (int si = 0; si < datasets.size() && si < chart.getData().size(); si++) {
-                            var pts = datasets.get(si).points();
-                            var fxPts = chart.getData().get(si).getData();
-                            for (int pi = 0; pi < pts.size() && pi < fxPts.size(); pi++) {
-                                Double z = pts.get(pi).z();
-                                Node ptNode = fxPts.get(pi).getNode();
-                                if (z != null && ptNode != null) {
-                                    double scale = computeZScale(z, minZ, maxZ);
-                                    ptNode.setScaleX(scale);
-                                    ptNode.setScaleY(scale);
-                                }
-                            }
-                        }
-                    }
+                    var xs = points.stream().mapToDouble(ChartDataSupport.ScatterPoint::x).summaryStatistics();
+                    var ys = points.stream().mapToDouble(ChartDataSupport.ScatterPoint::y).summaryStatistics();
+                    fitPadded((NumberAxis) chart.getXAxis(), xs.getMin(), xs.getMax());
+                    fitPadded((NumberAxis) chart.getYAxis(), ys.getMin(), ys.getMax());
                     ChartDataSupport.applySeriesColorsToChart(chart, ctx);
                 }
             }
-            if (isEmpty) ChartHover.install(chart, ctx, null);
-            else ChartHover.install(chart, ctx, (sceneX, sceneY) -> Double.isNaN(sceneX) ? null
-                    : nearestPoint(chart, datasets, xl, yl, sceneX, sceneY, ctx));
-            String desc = ChartDataSupport.describeScatter(datasets, xl, yl, ctx != null && ctx.isStreaming());
-            AccessibilitySupport.setAccessibleText(box, desc);
-            AccessibilitySupport.setAccessibleText(chart, desc);
+            ChartComponents.hover(chart, ctx, isEmpty, (sceneX, sceneY) ->
+                    nearestPoint(chart, datasets, xl, yl, sceneX, sceneY, ctx));
+            String desc = ChartDataSupport.describeScatter(datasets, xl, yl, ChartComponents.streaming(ctx));
+            ChartComponents.describe(box, chart, desc);
             return true;
         }
 
