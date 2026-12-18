@@ -183,11 +183,12 @@ final class Reconciler {
             fields = forms.compute(key, (k, prior) -> prior != null && Objects.equals(name, prior.formName())
                     ? prior : new Fields(name, session));
         }
-        fields.track(ui);
         var renderer = renderer(ui.type());
         var old = mounted.get(key);
         boolean matches = old != null && !old.context.failed && old.type.equals(ui.type()) && renderer == old.renderer;
         Context context = matches ? old.context : new Context();
+        // Replay the registration of a node that was a field last frame. Others become fields by acting as one.
+        if (context.field) fields.track(ui);
         if (matches && next != null && context.unchanged(ui, fields)) {
             retain(old);
             return old.node;
@@ -300,6 +301,12 @@ final class Reconciler {
     /** Kept with the node so handlers installed in create always see the latest props and form. */
     private final class Context implements RenderContext, FormScope {
         boolean failed, dynamic, watchesStream, streaming;
+        /**
+         * Whether the renderer used this node's own field in its last visit: its {@code name} in the form,
+         * or its {@code value} binding. Only such nodes register, as react-lang registers only the
+         * components that call its field hooks. An Icon or IconButton with a name is not a field.
+         */
+        boolean field;
         /** Whether a resolved edit was asked for while none was pending, so a new one needs a visit. */
         boolean watchesDrafts;
         /** The answers {@link #isProvisional} gave this visit, by token. */
@@ -312,7 +319,7 @@ final class Reconciler {
         int descendants;
 
         void begin() {
-            dynamic = watchesStream = watchesDrafts = false;
+            dynamic = watchesStream = watchesDrafts = field = false;
             theme = session.theme;
             descendants = 0;
             if (children != null) children.clear();
@@ -362,7 +369,7 @@ final class Reconciler {
             for (var child : children) {
                 rendered++;
                 var ui = child.context.current;
-                fields.track(ui);
+                if (child.context.field) fields.track(ui);
                 retain(child);
             }
         }
@@ -383,6 +390,10 @@ final class Reconciler {
                 }
             }
             return node;
+        }
+        public void requestRender() {
+            dynamic = true;
+            session.changed();
         }
         public boolean isStreaming() {
             if (active == this) {
@@ -449,8 +460,22 @@ final class Reconciler {
             return answer;
         }
         public FormScope form() { return this; }
+
+        /** Registers the node as a field when {@code name} is its own field name. */
+        private void claim(String name) {
+            if (field || name == null || current.type().equals("Form") || !name.equals(current.props().string("name"))) return;
+            field = true;
+            fields.track(current);
+        }
+
+        private void claim(Binding binding) {
+            var own = current.props().binding("value");
+            if (!field && binding != null && own != null && own.stateName().equals(binding.stateName()))
+                claim(current.props().string("name"));
+        }
         public String formName() { return fields.formName(); }
         private OpenUIValue field(String name) {
+            claim(name);
             if (active != this) return fields.current(name);
             if (values == null) values = new HashMap<>();
             var value = fields.current(name);
@@ -466,7 +491,7 @@ final class Reconciler {
             errors.put(name, error);
             return error;
         }
-        public void setValue(String name, Object value) { interaction(); fields.setValue(name, value); }
+        public void setValue(String name, Object value) { interaction(); claim(name); fields.setValue(name, value); }
         public void previewValue(String name, Object value) { deferEdit(name, false, value); }
         public void validateField(String name) { if (!session.streaming()) fields.validateField(name); }
         public void clearError(String name) { fields.clearError(name); }
@@ -475,6 +500,7 @@ final class Reconciler {
             // Arbitrary registrations still need the component to run each frame.
             if (name == null || current.type().equals("Form") || !name.equals(current.props().string("name"))
                     || rules != current.props().raw("rules")) dynamic = true;
+            claim(name);
             fields.registerField(name, rules);
         }
         public Theme theme() { return session.theme; }
@@ -504,6 +530,7 @@ final class Reconciler {
         public boolean allowsUrl(String url) { dynamic = true; return session.isAllowedUrl(url); }
         public Object read(Binding binding) {
             if (binding == null) return null;
+            claim(binding);
             if (active != this) return Values.unwrap(session.store.get(binding.stateName()));
             if (bindings == null) bindings = new HashMap<>();
             var value = session.store.get(binding.stateName());
@@ -512,6 +539,7 @@ final class Reconciler {
         }
         public void write(Binding binding, Object value) {
             if (binding == null) return;
+            claim(binding);
             interaction();
             fields.clear(current.props().string("name"));
             var assignment = current.props() instanceof Values.Properties p ? p.assignment(binding) : null;

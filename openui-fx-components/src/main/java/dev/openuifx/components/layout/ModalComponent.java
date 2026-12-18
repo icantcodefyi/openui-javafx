@@ -109,20 +109,27 @@ public final class ModalComponent implements FxComponent {
         };
         state.sheet.setPrefWidth(prefWidth);
 
-        ComponentSupport.reconcileChildren(
-                state.contentBox.getChildren(),
-                ComponentSupport.uiContent(node.props(), "children"),
-                ctx
-        );
-
-        syncModalThemeAndStyles(anchor, state, ctx);
-
         Object openVal = state.openBinding != null ? ctx.read(state.openBinding) : node.props().raw("open");
         boolean shouldOpen = ComponentSupport.isTruthy(openVal);
 
         if (!shouldOpen || state.openBinding != null) state.dismissedLiteral = false;
+        boolean open = shouldOpen && !state.dismissedLiteral;
 
-        if (shouldOpen && !state.dismissedLiteral) {
+        // A Radix dialog mounts its content only while open, so a closed modal's fields neither
+        // register in the enclosing form nor block its submit. Their values stay in form state.
+        if (open) {
+            ComponentSupport.reconcileChildren(
+                    state.contentBox.getChildren(),
+                    ComponentSupport.uiContent(node.props(), "children"),
+                    ctx
+            );
+        } else if (!state.contentBox.getChildren().isEmpty()) {
+            state.contentBox.getChildren().clear();
+        }
+
+        syncModalThemeAndStyles(anchor, state, ctx);
+
+        if (open) {
             if (state.dialogStage != null && state.dialogStage.getModality() != modality(ctx)) {
                 replaceStage(anchor, state, ctx);
             }
@@ -311,8 +318,9 @@ public final class ModalComponent implements FxComponent {
     private void closeModal(StackPane anchor, ModalState state) {
         state.dismissedLiteral = state.openBinding == null;
         hideModal(anchor, state);
-        if (state.openBinding != null && state.lastCtx != null) {
-            state.lastCtx.write(state.openBinding, false);
-        }
+        if (state.lastCtx == null) return;
+        // The next frame unmounts the content, as the update for a closed modal does.
+        if (state.openBinding != null) state.lastCtx.write(state.openBinding, false);
+        else state.lastCtx.requestRender();
     }
 }

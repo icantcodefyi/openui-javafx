@@ -28,10 +28,18 @@ import javafx.scene.Node;
  * });
  * }</pre>
  *
+ * <p>{@code update} defaults to {@code false}, so a renderer that only builds nodes can be a lambda.
+ * The node is then created again whenever its inputs change:
+ *
+ * <pre>{@code
+ * registry.register("Badge", (node, ctx) -> new Label(node.props().string("text")));
+ * }</pre>
+ *
  * <p>There is no dispose step. A renderer that starts timers or listens to outside objects
  * stops them when the node's {@code sceneProperty()} becomes {@code null}. See
  * {@code docs/custom-components.md} for a complete example.
  */
+@FunctionalInterface
 public interface FxComponent {
     /**
      * The node property the reconciler sets on every node it creates or updates, to a value that
@@ -71,12 +79,16 @@ public interface FxComponent {
     default void skipped(Node existing, UINode node) {}
 
     /**
-     * Patches a mounted node with new inputs.
+     * Patches a mounted node with new inputs. The default patches nothing and returns
+     * {@code false}, so the reconciler calls {@link #recreate} and swaps in a new node. Override it
+     * to keep focus, caret and scroll position while arguments stream in.
      *
      * @param existing the node this renderer created for the same key
      * @param node     the evaluated component
      * @param ctx      render services for this node
      * @return {@code true} if {@code existing} now shows {@code node}, {@code false} to recreate it
      */
-    boolean update(Node existing, UINode node, RenderContext ctx);
+    default boolean update(Node existing, UINode node, RenderContext ctx) {
+        return false;
+    }
 }

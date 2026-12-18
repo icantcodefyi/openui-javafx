@@ -129,7 +129,7 @@ After every flush the runner checks these invariants:
 4. After `finish()`, the tree equals a fresh render of the final program with the same state. So `finish()` converges to what `setText()` of the whole program shows.
 5. No action or URL fires from content that is truncated or unsafe.
 6. The state listener fires only for user edits, never for defaults or hydration, and every user edit that changes `getState()` notifies it.
-7. An input whose type could still become `password` never shows its text unmasked. A type that has started and may still become `password` (`""`, `"p"`, `"pa"`) masks the field. Before the type argument appears, the field is not masked and takes no typing, so `Input("passenger"` shows no bullets; text it already holds, such as a restored value, stays masked.
+7. An input whose type could still become `password` never shows its text unmasked. A type that has started and may still become `password` (`""`, `"p"`, `"pa"`) masks the field. Before the type argument appears, the field takes typing at once and masks it from the first keystroke, as it masks a restored value. When the type turns out to be something else, or the call closes without one, the same field shows the text and keeps focus. A `password` type swaps in a password field that keeps the text.
 
 When a case fails, the shrinker removes steps and characters while the same kind of failure still happens. It then prints the smallest trace as a JUnit test that replays it. After a fix, that test goes into `StreamingFuzzRegressionTest`, and it must fail when the fix is reverted.
 

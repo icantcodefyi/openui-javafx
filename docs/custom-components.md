@@ -372,7 +372,7 @@ To run the tests in your own project without a display, add Monocle as shown in 
 | Method | Called when | Return |
 | --- | --- | --- |
 | `create(node, ctx)` | A call appears with a new key, or the renderer changed. | A new JavaFX node. |
-| `update(existing, node, ctx)` | The key and type match and an input changed. | `true` after patching `existing` in place, `false` to have it recreated. |
+| `update(existing, node, ctx)` | The key and type match and an input changed. | `true` after patching `existing` in place, `false` to have it recreated. The default returns `false`. |
 | `recreate(previous, node, ctx)` | `update` returned `false`. The old node is still attached. | A replacement node. The default calls `create`. |
 | `skipped(existing, node)` | Nothing the node depends on changed. | Nothing. Use it for counters in tests. |
 
@@ -422,6 +422,14 @@ final class StatusComponents {
     }
 }
 ```
+
+`create` is the only method without a default, so a component that only displays its arguments can be a lambda:
+
+```java
+registry.register("Badge", (node, ctx) -> new Label(node.props().string("text")));
+```
+
+The default `update` returns `false`, so the reconciler builds a new `Label` whenever the arguments change and skips the node when they don't. That is fine for a label. A component that takes input, holds focus or scrolls should implement `update` and patch its node, as `Rating` does.
 
 ## Custom functions and actions
 
