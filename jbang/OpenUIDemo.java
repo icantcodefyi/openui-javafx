@@ -1,9 +1,9 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 17+
-// The release step bumps v0.4.16 here with the README. ${os.detected.jfxname} picks the
+// The release step bumps 0.4.16 here with the README. ${os.detected.jfxname} picks the
 // JavaFX jars for macOS, Windows or Linux.
-//REPOS mavencentral,jitpack
-//DEPS com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.16
+//REPOS mavencentral
+//DEPS io.github.icantcodefyi:openui-fx-components:0.4.16
 //DEPS org.openjfx:javafx-base:21.0.6:${os.detected.jfxname}
 //DEPS org.openjfx:javafx-graphics:21.0.6:${os.detected.jfxname}
 //DEPS org.openjfx:javafx-controls:21.0.6:${os.detected.jfxname}

@@ -3,18 +3,13 @@ plugins {
     id("org.openjfx.javafxplugin") version "0.1.0"
 }
 
-repositories {
-    mavenCentral()
-    maven("https://jitpack.io") {
-        content { includeGroup("com.github.icantcodefyi.openui-javafx") }
-    }
-}
+repositories { mavenCentral() }
 
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 
 dependencies {
-    implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.16")
+    implementation("io.github.icantcodefyi:openui-fx-components:0.4.16")
 
     // Tests render without a window through Monocle, a headless JavaFX platform.
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")

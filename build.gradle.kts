@@ -91,7 +91,8 @@ subprojects {
                 url = uri(rootProject.layout.buildDirectory.dir("central-staging"))
             }
         }
-        if (central) {
+        // Only the release workflow has the key. Local -Pcentral builds stay unsigned.
+        if (central && System.getenv("SIGNING_KEY") != null) {
             apply(plugin = "signing")
             extensions.configure<SigningExtension> {
                 useInMemoryPgpKeys(System.getenv("SIGNING_KEY"), System.getenv("SIGNING_PASSWORD"))

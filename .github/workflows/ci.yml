@@ -78,9 +78,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth libgtk-3-0t64
-      - name: Publish the checkout for non-tag builds
-        if: github.ref_type != 'tag'
-        run: ./gradlew publishToMavenLocal -PreleaseVersion=consumer-test
+      - name: Publish the checkout to mavenLocal
+        run: |
+          ./gradlew publishToMavenLocal -PreleaseVersion=consumer-test
+          ./gradlew publishToMavenLocal -Pcentral -PreleaseVersion=consumer-test
       - name: Render from an isolated Gradle consumer
         shell: bash
         run: |
@@ -94,21 +95,16 @@ jobs:
           grep -Fx 'Consumer check passed' "$project/result.log"
       - name: Follow the getting started guide with Gradle and Maven
         # examples-hello holds the exact files that docs/getting-started.md shows,
-        # and DocSnippetsTest keeps the two in sync. Branch builds resolve this
-        # checkout from mavenLocal; tag builds resolve the pinned release from JitPack.
+        # and DocSnippetsTest keeps the two in sync. It resolves this checkout from
+        # mavenLocal, because Maven Central takes a while to serve a new tag.
         shell: bash
         run: |
           project="$(mktemp -d)"
+          init="$PWD/.github/local-release.init.gradle.kts"
           cp -R examples-hello/{settings.gradle.kts,build.gradle.kts,pom.xml,gradlew,gradle,src} "$project/"
-          gradle_args=()
-          maven_args=()
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            gradle_args+=("-Dorg.gradle.internal.http.socketTimeout=300000")
-            grep -Fq ":$GITHUB_REF_NAME\")" "$project/build.gradle.kts" \
-              || { echo "Pin $GITHUB_REF_NAME in examples-hello and docs/getting-started.md"; exit 1; }
-          else
-            gradle_args+=("--init-script" "$PWD/.github/local-release.init.gradle.kts")
-            maven_args+=("-Dopenui.version=consumer-test")
+            grep -Fq ":${GITHUB_REF_NAME#v}\")" "$project/build.gradle.kts" \
+              || { echo "Pin ${GITHUB_REF_NAME#v} in examples-hello and docs/getting-started.md"; exit 1; }
           fi
-          (cd "$project" && xvfb-run -a ./gradlew "${gradle_args[@]}" build)
-          (cd "$project" && mvn -B "${maven_args[@]}" test)
+          (cd "$project" && xvfb-run -a ./gradlew --init-script "$init" build)
+          (cd "$project" && mvn -B -Dopenui.version=consumer-test test)

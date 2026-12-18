@@ -1,6 +1,6 @@
 // Lets CI run the standalone getting-started project against this checkout.
-// Run ./gradlew publishToMavenLocal -PreleaseVersion=consumer-test first.
-val rendererGroup = "com.github.icantcodefyi.openui-javafx"
+// Run ./gradlew publishToMavenLocal -Pcentral -PreleaseVersion=consumer-test first.
+val rendererGroup = "io.github.icantcodefyi"
 
 allprojects {
     repositories {

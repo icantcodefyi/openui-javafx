@@ -34,11 +34,11 @@ The first prints `Level 1 fixtures: 59 of 59 passed`, `Level 2 fixtures: 12 of 1
 
 ## Quick start
 
-Add JitPack (`maven("https://jitpack.io")`) and JavaFX Controls 21 to your build, then this dependency:
+The renderer is on Maven Central. Add JavaFX Controls 21 to your build, then this dependency:
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.16")
+implementation("io.github.icantcodefyi:openui-fx-components:0.4.16")
 ```
 
 Create a view and push the model's text into it as it arrives:
@@ -82,7 +82,7 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.16/javadoc/).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.4.16).
 
 ## Credits and license
 
