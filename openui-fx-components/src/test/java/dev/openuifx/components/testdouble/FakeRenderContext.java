@@ -57,6 +57,8 @@ public final class FakeRenderContext implements RenderContext {
     public final List<String> openedUrls = new ArrayList<>();
     public Predicate<String> urlPolicy;
     public boolean streaming;
+    /** Which string arguments the stream ended inside, see {@link RenderContext#isTruncated}. */
+    public Predicate<String> truncated = value -> false;
     public FakeFormScope formScope;
     public Theme theme = new FakeTheme(false);
 
@@ -82,6 +84,7 @@ public final class FakeRenderContext implements RenderContext {
     }
 
     @Override public boolean isStreaming() { return streaming; }
+    @Override public boolean isTruncated(String value) { return value != null && truncated.test(value); }
     @Override public void dispatch(ActionRef action) { dispatched.add(action); }
     @Override public void openUrl(String url) {
         if (!streaming && allowsUrl(url)) openedUrls.add(url.trim());

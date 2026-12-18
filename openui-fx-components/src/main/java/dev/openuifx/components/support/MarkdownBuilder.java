@@ -51,7 +51,10 @@ public final class MarkdownBuilder {
     private static final Pattern LIST_LINE_PATTERN = Pattern.compile("^([ \\t]*)([-*+]|(\\d+)\\.)\\s+(.*)$");
     /** A GFM task list marker: {@code [ ]}, {@code [x]} or {@code [X]}, whitespace, then content. */
     private static final Pattern TASK_PATTERN = Pattern.compile("^\\[([ \\txX])][ \\t]+(?=\\S)");
-    private static final Pattern TABLE_SEP_CELL = Pattern.compile("^:?-{3,}:?$");
+    /** A GFM delimiter cell: one dash or more, with an optional colon on either side. */
+    private static final Pattern TABLE_SEP_CELL = Pattern.compile("^:?-+:?$");
+    /** How far back from the end of an unfinished string an unclosed marker is still held. */
+    private static final int HOLD_LIMIT = 256;
     /** A CommonMark autolink inside {@code <>}: an absolute URI or an email address. */
     private static final Pattern ANGLE_AUTOLINK = Pattern.compile(
             "<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^\\s<>\\x00-\\x20]*|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)>");
@@ -111,7 +114,7 @@ public final class MarkdownBuilder {
         if (state.breaks == breaks) return;
         state.breaks = breaks;
         if (state.previous == null) return;
-        String source = state.previous;
+        String source = state.input;
         // Rebuild every paragraph.
         state.previous = null;
         container.getChildren().clear();
@@ -130,7 +133,7 @@ public final class MarkdownBuilder {
         if (state.gfm == gfm) return;
         state.gfm = gfm;
         if (state.previous == null) return;
-        String source = state.previous;
+        String source = state.input;
         state.previous = null;
         container.getChildren().clear();
         state.blocks.clear();
@@ -158,7 +161,9 @@ public final class MarkdownBuilder {
         final AtomicReference<RenderContext> ctxRef = new AtomicReference<>();
         // Each entry describes the child at the same index. Leave retained children attached.
         final List<Block> blocks = new ArrayList<>();
+        // The source last rendered, after any hold-back, and the text it came from.
         String previous;
+        String input;
         RenderContext context;
         boolean blocked;
         boolean breaks;
@@ -171,7 +176,10 @@ public final class MarkdownBuilder {
             boolean truncated = ctx != null && ctx.isTruncated(markdown);
             blocked = truncated || (ctx != null && ctx.isStreaming());
             ctxRef.set(truncated ? null : ctx);
+            input = markdown;
             String source = markdown == null ? "" : markdown.replace("\r\n", "\n");
+            // The text may still grow: a marker it opened at the end may close in the next chunk.
+            if (blocked) source = holdBack(source, gfm);
             boolean refreshImages = wasBlocked != blocked && source.contains("![");
             if (!refreshImages && source.equals(previous)) return;
 
@@ -214,7 +222,11 @@ public final class MarkdownBuilder {
         }
 
         private int restartIndex(String source) {
-            if (previous == null || blocks.isEmpty() || !source.startsWith(previous)) return 0;
+            if (previous == null || blocks.isEmpty()) return 0;
+            // Text that streams in appends. A held-back tail can also change, but only in the last block.
+            if (!source.startsWith(previous) && !sharesPrefix(source, previous, blocks.get(blocks.size() - 1).start)) {
+                return 0;
+            }
             // Appending can change the last line and, via table lookahead, the line
             // before it. Include the preceding block too in case they merge into it.
             // A blank line between blocks stops both lookahead and continuation.
@@ -226,6 +238,257 @@ public final class MarkdownBuilder {
             }
             return index;
         }
+    }
+
+    private static boolean sharesPrefix(String a, String b, int length) {
+        return a.length() >= length && b.length() >= length && a.regionMatches(0, b, 0, length);
+    }
+
+    // ── Streaming hold-back ──────────────────────────────────────────────────
+
+    /**
+     * What to show of a string while the reply streams. An inline marker that the last block opened
+     * and has not closed yet, such as {@code **bold}, {@code `code}, {@code ~~} or {@code [link}, would
+     * show as raw text and then snap into formatting when it closes. So the content renders as if
+     * the marker were closed, and a marker with no content yet, an unclosed {@code [} and a trailing
+     * run of marker characters are hidden. The finished string renders exactly as written.
+     */
+    static String holdBack(String source, boolean gfm) {
+        if (source.isEmpty()) return source;
+        String[] lines = source.split("\n", -1);
+        // The last block starts after the last blank line outside a fenced code block. An empty
+        // last line is the line still being written, not a blank line yet.
+        boolean fenced = false;
+        int from = 0;
+        for (int i = 0; i < lines.length; i++) {
+            String trimmed = lines[i].trim();
+            if (trimmed.startsWith("```")) fenced = !fenced;
+            else if (!fenced && trimmed.isEmpty() && i < lines.length - 1) from = i + 1;
+        }
+        if (fenced) return source;
+        Kind kind = Kind.BLANK;
+        int blockStart = from;
+        for (int i = from; i < lines.length; ) {
+            Kind k = kindAt(lines, i, gfm);
+            int next = blockEnd(lines, i, k, gfm);
+            if (k != Kind.BLANK) {
+                kind = k;
+                blockStart = i;
+            }
+            i = next;
+        }
+        int last = lines.length - 1;
+        int lastOffset = source.length() - lines[last].length();
+        int regionStart;
+        switch (kind) {
+            // The lines of a paragraph or quote form one inline run.
+            case PARAGRAPH, QUOTE -> {
+                regionStart = 0;
+                for (int i = 0; i < blockStart; i++) regionStart += lines[i].length() + 1;
+            }
+            // Each heading and list item is its own run.
+            case HEADING, LIST -> regionStart = lastOffset;
+            // So is each table cell. The header and the delimiter row are settled.
+            case TABLE -> {
+                if (last < blockStart + 2) return source;
+                regionStart = lastOffset + lastCellStart(lines[last]);
+            }
+            default -> {
+                return source;
+            }
+        }
+        return holdBackInline(source, regionStart, gfm);
+    }
+
+    private static int lastCellStart(String row) {
+        int start = 0;
+        for (int i = 0; i < row.length(); i++) {
+            char ch = row.charAt(i);
+            if (ch == '\\') i++;
+            else if (ch == '|') start = i + 1;
+        }
+        return Math.min(start, row.length());
+    }
+
+    private record Opener(char ch, int pos, int len) {}
+
+    private static String holdBackInline(String s, int from, boolean gfm) {
+        int n = s.length();
+        // A run of marker characters at the very end may open or close: hide it until the next chunk.
+        int end = n;
+        while (end > from && isMarkerChar(s.charAt(end - 1), gfm) && !isEscaped(s, end - 1, from)) end--;
+
+        List<Opener> stack = new ArrayList<>();
+        List<int[]> hidden = new ArrayList<>();
+        int codeOpen = -1;
+        int codeRun = 0;
+        int parens = 0;
+        int i = from;
+        scan:
+        while (i < end) {
+            char ch = s.charAt(i);
+            if (ch == '\\') {
+                i += 2;
+                continue;
+            }
+            if (ch == '`') {
+                int run = runLength(s, i, end);
+                int close = codeSpanEnd(s, i, end);
+                if (close >= 0) {
+                    i = close;
+                } else if (i > 0 && Character.isLetterOrDigit(s.charAt(i - 1))) {
+                    i += run; // As for emphasis, a backtick inside a word streams as written.
+                } else {
+                    codeOpen = i;
+                    codeRun = run;
+                    break;
+                }
+                continue;
+            }
+            if (ch == '[' || (ch == '!' && i + 1 < end && s.charAt(i + 1) == '[')) {
+                int len = ch == '!' ? 2 : 1;
+                stack.add(new Opener('[', i, len));
+                i += len;
+                continue;
+            }
+            if (ch == ']') {
+                int bracket = stack.size() - 1;
+                while (bracket >= 0 && stack.get(bracket).ch() != '[') bracket--;
+                i++;
+                if (bracket < 0) continue;
+                Opener open = stack.get(bracket);
+                // Emphasis left open inside a link label stays literal.
+                stack.subList(bracket, stack.size()).clear();
+                if (i == end) {
+                    // "[label]" may still become a link: hide both brackets for now.
+                    hidden.add(new int[]{open.pos(), open.len()});
+                    hidden.add(new int[]{i - 1, 1});
+                    break;
+                }
+                if (s.charAt(i) == '(') {
+                    int depth = 0;
+                    int j = i;
+                    for (; j < end; j++) {
+                        char c = s.charAt(j);
+                        if (c == '\\') j++;
+                        else if (c == '(') depth++;
+                        else if (c == ')' && --depth == 0) break;
+                    }
+                    if (j >= end) {
+                        // The URL is still streaming: show the label as a link already.
+                        parens = depth;
+                        break;
+                    }
+                    i = j + 1;
+                }
+                continue;
+            }
+            if (ch == '*' || ch == '_' || (gfm && ch == '~')) {
+                int run = runLength(s, i, end);
+                int next = i + run;
+                if (ch == '~' && run != 2) {
+                    i = next;
+                    continue;
+                }
+                char before = i > 0 ? s.charAt(i - 1) : ' ';
+                char after = next < end ? s.charAt(next) : ' ';
+                boolean leftFlanking = !Character.isWhitespace(after)
+                        && (!isPunctuation(after) || Character.isWhitespace(before) || isPunctuation(before));
+                boolean rightFlanking = !Character.isWhitespace(before)
+                        && (!isPunctuation(before) || Character.isWhitespace(after) || isPunctuation(after));
+                boolean canOpen = leftFlanking && (ch != '_' || !rightFlanking || isPunctuation(before));
+                boolean canClose = rightFlanking && (ch != '_' || !leftFlanking || isPunctuation(after));
+                int left = run;
+                if (canClose) {
+                    for (int k = stack.size() - 1; k >= 0 && left > 0; k--) {
+                        Opener open = stack.get(k);
+                        if (open.ch() == '[') break;
+                        if (open.ch() != ch) continue;
+                        stack.subList(k, stack.size()).clear();
+                        if (open.len() > left) {
+                            stack.add(new Opener(ch, open.pos(), open.len() - left));
+                            left = 0;
+                        } else {
+                            left -= open.len();
+                        }
+                    }
+                }
+                // Only a marker at the start of a word is held, so "2*3" streams as written.
+                if (left == run && canOpen && !Character.isLetterOrDigit(before)) {
+                    stack.add(new Opener(ch, i, run));
+                }
+                i = next;
+                continue;
+            }
+            i++;
+        }
+
+        StringBuilder suffix = new StringBuilder();
+        int limit = n - HOLD_LIMIT;
+        if (codeOpen >= 0) {
+            if (s.substring(codeOpen + codeRun, end).isBlank()) hidden.add(new int[]{codeOpen, codeRun});
+            else if (codeOpen >= limit) suffix.append("`".repeat(codeRun));
+        }
+        suffix.append(")".repeat(parens));
+        for (int k = stack.size() - 1; k >= 0; k--) {
+            Opener open = stack.get(k);
+            if (open.ch() == '[') {
+                hidden.add(new int[]{open.pos(), open.len()});
+            } else if (open.pos() >= limit) {
+                if (showsAfter(s, open.pos() + open.len(), end, hidden)) {
+                    suffix.append(String.valueOf(open.ch()).repeat(open.len()));
+                } else {
+                    hidden.add(new int[]{open.pos(), open.len()});
+                }
+            }
+        }
+        if (hidden.isEmpty() && end == n && suffix.isEmpty()) return s;
+        // Close before trailing whitespace, where a closing marker can still close.
+        int close = end;
+        while (close > from && Character.isWhitespace(s.charAt(close - 1))) close--;
+        hidden.add(new int[]{close, 0});
+        hidden.sort((a, b) -> Integer.compare(a[0], b[0]));
+        StringBuilder out = new StringBuilder(end + suffix.length());
+        int copied = 0;
+        for (int[] range : hidden) {
+            out.append(s, copied, range[0]);
+            if (range[1] == 0) out.append(suffix);
+            copied = range[0] + range[1];
+        }
+        return out.append(s, copied, end).toString();
+    }
+
+    /** Whether anything visible remains between {@code start} and {@code end}. */
+    private static boolean showsAfter(String s, int start, int end, List<int[]> hidden) {
+        outer:
+        for (int i = start; i < end; i++) {
+            if (Character.isWhitespace(s.charAt(i))) continue;
+            for (int[] range : hidden) {
+                if (i >= range[0] && i < range[0] + range[1]) continue outer;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isMarkerChar(char ch, boolean gfm) {
+        return ch == '*' || ch == '_' || ch == '`' || (gfm && ch == '~');
+    }
+
+    private static boolean isEscaped(String s, int index, int from) {
+        int slashes = 0;
+        for (int i = index - 1; i >= from && s.charAt(i) == '\\'; i--) slashes++;
+        return slashes % 2 == 1;
+    }
+
+    private static boolean isPunctuation(char ch) {
+        return switch (Character.getType(ch)) {
+            case Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION, Character.START_PUNCTUATION,
+                 Character.END_PUNCTUATION, Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION,
+                 Character.OTHER_PUNCTUATION, Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL,
+                 Character.MODIFIER_SYMBOL, Character.OTHER_SYMBOL -> true;
+            default -> false;
+        };
     }
 
     private static Kind kindAt(String[] lines, int i, boolean gfm) {
@@ -255,7 +518,8 @@ public final class MarkdownBuilder {
             }
             case TABLE -> {
                 i++; // Separator
-                while (i < lines.length && lines[i].contains("|")) i++;
+                // As in GFM, any line continues the table until a blank line or another block starts.
+                while (i < lines.length && continuesTable(lines, i, gfm)) i++;
             }
             case QUOTE -> {
                 while (i < lines.length && lines[i].trim().startsWith(">")) i++;
@@ -392,17 +656,28 @@ public final class MarkdownBuilder {
 
     // ── GFM pipe table support ───────────────────────────────────────────────
 
+    /**
+     * Whether {@code headerLine} and {@code sepLine} start a GFM table: every delimiter cell is
+     * {@code -} or more dashes with optional colons, and there are as many as header cells.
+     */
     private static boolean isTableHeader(String headerLine, String sepLine) {
         if (headerLine == null || sepLine == null) return false;
         String h = headerLine.trim();
         String s = sepLine.trim();
-        if (!h.contains("|") || !s.contains("-")) return false;
+        if (h.isEmpty() || !s.contains("-")) return false;
+        // A line of dashes alone underlines a setext heading, and "- " starts a list item.
+        if (!s.contains("|") && !s.contains(":")) return false;
+        if (s.startsWith("- ") || s.startsWith("-\t")) return false;
         List<String> sepCells = splitTableRow(s);
-        if (sepCells.isEmpty()) return false;
         for (String cell : sepCells) {
-            if (!TABLE_SEP_CELL.matcher(cell.trim()).matches()) return false;
+            if (!TABLE_SEP_CELL.matcher(cell).matches()) return false;
         }
-        return !splitTableRow(h).isEmpty();
+        return splitTableRow(h).size() == sepCells.size();
+    }
+
+    private static boolean continuesTable(String[] lines, int i, boolean gfm) {
+        Kind kind = kindAt(lines, i, gfm);
+        return kind == Kind.PARAGRAPH || kind == Kind.TABLE;
     }
 
     private static List<String> splitTableRow(String line) {
@@ -567,12 +842,12 @@ public final class MarkdownBuilder {
                 continue;
             }
             if (ch == '`') {
-                int end = text.indexOf('`', i + 1);
-                if (end > i + 1) {
-                    sb.append(text, i + 1, end);
-                    i = end + 1;
-                    continue;
-                }
+                int run = runLength(text, i, n);
+                int end = codeSpanEnd(text, i, n);
+                if (end > 0) sb.append(codeSpanContent(text, i + run, end - run));
+                else sb.append(text, i, i + run);
+                i = end > 0 ? end : i + run;
+                continue;
             }
             boolean image = ch == '!' && text.startsWith("![", i);
             if (image || ch == '[') {
@@ -661,17 +936,22 @@ public final class MarkdownBuilder {
                 continue;
             }
 
-            // Inline code `...` (verbatim, no nested parsing)
+            // Inline code: a backtick string up to the next one of the same length, verbatim.
+            // A string with no match is literal text, all of it.
             if (ch == '`') {
-                int end = text.indexOf('`', i + 1);
-                if (end > i + 1) {
-                    flushStyledText(buf, styles, out);
-                    Label code = new Label(text.substring(i + 1, end));
-                    code.getStyleClass().add("openui-md-inline-code");
-                    out.add(code);
-                    i = end + 1;
+                int run = runLength(text, i, n);
+                int end = codeSpanEnd(text, i, n);
+                if (end < 0) {
+                    buf.append(text, i, i + run);
+                    i += run;
                     continue;
                 }
+                flushStyledText(buf, styles, out);
+                Label code = new Label(codeSpanContent(text, i + run, end - run));
+                code.getStyleClass().add("openui-md-inline-code");
+                out.add(code);
+                i = end;
+                continue;
             }
 
             // Images ![alt](url), links [label](url) and citations [n]
@@ -969,7 +1249,6 @@ public final class MarkdownBuilder {
 
     private static int findMatchingBracket(String text, int openIdx) {
         int depth = 0;
-        boolean inCode = false;
         for (int i = openIdx; i < text.length(); i++) {
             char ch = text.charAt(i);
             if (ch == '\\' && i + 1 < text.length()) {
@@ -977,10 +1256,9 @@ public final class MarkdownBuilder {
                 continue;
             }
             if (ch == '`') {
-                inCode = !inCode;
+                i = skipBackticks(text, i) - 1;
                 continue;
             }
-            if (inCode) continue;
             if (ch == '[') depth++;
             else if (ch == ']') {
                 depth--;
@@ -1007,6 +1285,46 @@ public final class MarkdownBuilder {
         return -1;
     }
 
+    private static int runLength(String text, int i, int limit) {
+        char ch = text.charAt(i);
+        int end = i;
+        while (end < limit && text.charAt(end) == ch) end++;
+        return end - i;
+    }
+
+    /**
+     * The end of the code span whose backtick string starts at {@code i}, past its closing string,
+     * or -1. As in CommonMark, the closing string is the next one of exactly the same length.
+     */
+    private static int codeSpanEnd(String text, int i, int limit) {
+        int run = runLength(text, i, limit);
+        int j = i + run;
+        while (j < limit) {
+            int k = text.indexOf('`', j);
+            if (k < 0 || k >= limit) return -1;
+            int close = runLength(text, k, limit);
+            if (close == run) return k + close;
+            j = k + close;
+        }
+        return -1;
+    }
+
+    /** Code span content: line endings become spaces, and one space is stripped from each side. */
+    private static String codeSpanContent(String text, int start, int end) {
+        String content = text.substring(start, end).replace('\n', ' ');
+        if (content.length() >= 2 && content.charAt(0) == ' ' && content.charAt(content.length() - 1) == ' '
+                && !content.isBlank()) {
+            content = content.substring(1, content.length() - 1);
+        }
+        return content;
+    }
+
+    /** The index after the code span or the unmatched backtick string that starts at {@code i}. */
+    private static int skipBackticks(String text, int i) {
+        int end = codeSpanEnd(text, i, text.length());
+        return end > 0 ? end : i + runLength(text, i, text.length());
+    }
+
     private static int matchCitation(String text, int openIdx) {
         int i = openIdx + 1;
         if (i >= text.length() || !Character.isDigit(text.charAt(i))) return -1;
@@ -1020,7 +1338,6 @@ public final class MarkdownBuilder {
     }
 
     private static int findClosingDelimiter(String text, int from, String delim) {
-        boolean inCode = false;
         int len = delim.length();
         for (int i = from; i <= text.length() - len; i++) {
             char ch = text.charAt(i);
@@ -1029,10 +1346,9 @@ public final class MarkdownBuilder {
                 continue;
             }
             if (ch == '`') {
-                inCode = !inCode;
+                i = skipBackticks(text, i) - 1;
                 continue;
             }
-            if (inCode) continue;
             if (text.startsWith(delim, i)) {
                 // Handle triple closing *** or ___ when an inner *italic* ends right at the closing **bold**
                 if (len == 2 && delim.charAt(0) == delim.charAt(1)
@@ -1055,7 +1371,6 @@ public final class MarkdownBuilder {
     }
 
     private static int findSingleClosingDelimiter(String text, int from, char delim) {
-        boolean inCode = false;
         int n = text.length();
         for (int i = from; i < n; i++) {
             char ch = text.charAt(i);
@@ -1064,10 +1379,9 @@ public final class MarkdownBuilder {
                 continue;
             }
             if (ch == '`') {
-                inCode = !inCode;
+                i = skipBackticks(text, i) - 1;
                 continue;
             }
-            if (inCode) continue;
             if (ch == delim) {
                 // Skip double delimiter (** or __) when scanning for single italic delimiter
                 if (i + 1 < n && text.charAt(i + 1) == delim) {

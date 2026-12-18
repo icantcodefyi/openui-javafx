@@ -19,6 +19,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -306,6 +307,84 @@ class MarkdownAndLinksTest {
                     findAll(plain, Hyperlink.class).stream().map(Hyperlink::getUserData).toList());
             assertTrue(text(plain).contains("(www.openui.dev/b_c) and mail team@openui.dev."));
         });
+    }
+
+    /** GFM tables, checked against micromark-extension-gfm 3 (remark-gfm 4). */
+    @Test
+    void gfmTableDelimiterRowsFollowRemarkGfm() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            // A delimiter cell needs one dash, and the delimiter row as many cells as the header row.
+            for (String table : List.of(
+                    "| a | b |\n|-|-|\n| 1 | 2 |",
+                    "a|b\n-|-",
+                    "| a |\n| - |",
+                    "a\n:-",
+                    "a\n|-",
+                    "|a|\n|:-:|")) {
+                assertNotNull(findFirst(MarkdownBuilder.create(table), GridPane.class), table);
+            }
+            for (String paragraph : List.of(
+                    "| a | b |\n|---|\n| 1 |",
+                    "| a |\n|-|-|",
+                    "| a | b |\n|:|-|",
+                    "a | b\n- | -",
+                    "| a |\n-")) {
+                VBox box = MarkdownBuilder.create(paragraph);
+                assertNull(findFirst(box, GridPane.class), paragraph);
+                assertTrue(text(box).startsWith(paragraph.substring(0, paragraph.indexOf('\n'))), paragraph);
+            }
+            assertEquals("| a | b |\n|---|\n| 1 |".replace('\n', ' '),
+                    text(MarkdownBuilder.create("| a | b |\n|---|\n| 1 |")));
+
+            // A row needs no pipe. A blank line or another block ends the table.
+            VBox rows = MarkdownBuilder.create("| a | b |\n|-|-|\n| 1 | 2 |\nplain row\n> quote");
+            GridPane grid = findFirst(rows, GridPane.class);
+            assertEquals("Markdown table with 2 columns and 2 rows", grid.getAccessibleText());
+            assertTrue(text(grid).contains("plain row"));
+            assertEquals(2, rows.getChildren().size());
+            VBox list = MarkdownBuilder.create("| a |\n|-|\n| 1 |\n- li");
+            assertEquals(2, list.getChildren().size());
+            assertEquals("Markdown table with 1 columns and 1 rows", findFirst(list, GridPane.class).getAccessibleText());
+        });
+    }
+
+    /** CommonMark code spans: a backtick string closes on the next one of the same length. */
+    @Test
+    void codeSpansMatchBacktickStringsOfEqualLength() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            FakeRenderContext ctx = new FakeRenderContext(registry);
+            Node rendered = ctx.render(new UINode("TextContent", "code", MapProps.of("text", "A ``a`b`` B")));
+            assertEquals(List.of("a`b"), codes(rendered));
+            assertEquals("A  B", text(rendered));
+
+            assertEquals(List.of("`a`"), codes(MarkdownBuilder.create("`` `a` ``")));
+            assertEquals(List.of(" a "), codes(MarkdownBuilder.create("`  a  `")), "one space is stripped from each side");
+            assertEquals(List.of(" "), codes(MarkdownBuilder.create("` `")), "a span of spaces keeps them");
+            assertEquals(List.of("a b"), codes(MarkdownBuilder.create("` a\nb `")), "a line ending is a space");
+            assertEquals(List.of("a\\"), codes(MarkdownBuilder.create("`a\\`")), "a backslash is literal");
+
+            // Runs of other lengths are content. An unmatched backtick string is literal text, all of it.
+            assertEquals(List.of("a` and ```b"), codes(MarkdownBuilder.create("``a` and ```b``")));
+            VBox unmatched = MarkdownBuilder.create("``a` and ```b");
+            assertEquals(List.of(), codes(unmatched));
+            assertEquals("``a` and ```b", text(unmatched));
+
+            // Code spans take precedence over emphasis and link brackets.
+            VBox bold = MarkdownBuilder.create("**x ``a`b`` y**");
+            assertEquals(List.of("a`b"), codes(bold));
+            assertTrue(findAll(bold, Text.class).stream().allMatch(t -> t.getStyleClass().contains("openui-md-bold")));
+            VBox notBold = MarkdownBuilder.create("**x ``a**`` y");
+            assertEquals(List.of("a**"), codes(notBold));
+            assertTrue(text(notBold).startsWith("**x "));
+            Hyperlink link = findFirst(MarkdownBuilder.create("[``a]b``](https://x.org)"), Hyperlink.class);
+            assertEquals("https://x.org", link.getUserData());
+            assertEquals("a]b", link.getAccessibleText());
+        });
+    }
+
+    private static List<String> codes(Node root) {
+        return findAll(root, Label.class).stream()
+                .filter(l -> l.getStyleClass().contains("openui-md-inline-code")).map(Label::getText).toList();
     }
 
     private static String text(Node root) {
