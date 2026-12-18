@@ -126,7 +126,12 @@ final class ContentCases {
                 .is(q(""), (n, r) -> shown(Rig.styledOne(n, "openui-callout-title"), false));
         textCallout.prop("description")
                 .is(q("Mind the gap"), (n, r) -> textShows(n, "Mind the gap"))
-                .is(q("Mind **the** gap"), (n, r) -> assertEquals(List.of("the"), boldRuns(n)))
+                // react-ui shows the description as plain text, with no Markdown.
+                .is(q("Mind **the** [gap](https://example.com)"), (n, r) -> {
+                    assertEquals("Mind **the** [gap](https://example.com)", labelText(n, "openui-text-callout-desc"));
+                    assertTrue(boldRuns(n).isEmpty());
+                    assertTrue(Rig.all(n, javafx.scene.control.Hyperlink.class).isEmpty());
+                })
                 .is(q(""), (n, r) -> textHides(n, "Mind"));
         out.add(textCallout);
 

@@ -268,7 +268,6 @@ class MarkdownAndLinksTest {
             for (var plain : List.of(
                     new UINode("MarkDownRenderer", "m", MapProps.of("textMarkdown", md)),
                     new UINode("Callout", "k", MapProps.of("variant", "info", "title", "T", "description", md)),
-                    new UINode("TextCallout", "x", MapProps.of("variant", "info", "title", "T", "description", md)),
                     new UINode("StepsItem", "s", MapProps.of("title", "T", "details", md)))) {
                 Node rendered = ctx.render(plain);
                 String all = text(rendered);
@@ -379,6 +378,26 @@ class MarkdownAndLinksTest {
             Hyperlink link = findFirst(MarkdownBuilder.create("[``a]b``](https://x.org)"), Hyperlink.class);
             assertEquals("https://x.org", link.getUserData());
             assertEquals("a]b", link.getAccessibleText());
+        });
+    }
+
+    /** react-ui's TextCallout puts its description in a span as plain text: no Markdown, white space folded. */
+    @Test
+    void textCalloutDescriptionIsPlainText() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
+            new Scene(view, 320, 300);
+            view.setText("root = TextCallout(\"info\", \"Title\", \"**bold** [open](https://example.com)\\n\\n- item and a long tail that has to wrap onto the next line\")");
+            view.finish();
+            view.flush();
+            view.applyCss();
+            view.layout();
+            assertTrue(findAll(view, Hyperlink.class).isEmpty());
+            Label desc = (Label) view.lookup(".openui-text-callout-desc");
+            assertEquals("**bold** [open](https://example.com) - item and a long tail that has to wrap onto the next line", desc.getText());
+            assertTrue(desc.isWrapText());
+            assertTrue(desc.getHeight() > desc.getFont().getSize() * 2.5, "the description wraps instead of cutting off");
+            assertTrue(findAll(view, Text.class).stream().noneMatch(t -> t.getStyleClass().contains("openui-md-bold")));
         });
     }
 

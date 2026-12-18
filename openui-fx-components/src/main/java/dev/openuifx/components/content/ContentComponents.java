@@ -31,6 +31,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Content components (11):
@@ -358,6 +360,9 @@ public final class ContentComponents {
     // ── 16. TextCallout ──────────────────────────────────────────────────────
 
     public static final class TextCalloutComponent implements FxComponent {
+        /** The white space HTML folds into one space in ordinary text. */
+        private static final Pattern PLAIN_SPACE = Pattern.compile("[ \\t\\n\\r\\f]+");
+
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(3);
@@ -365,8 +370,12 @@ public final class ContentComponents {
             Label title = new Label();
             title.getStyleClass().add("openui-callout-title");
             title.setWrapText(true);
-            // react-ui shows the description as plain text. CommonMark is the closer of the two parsers.
-            VBox desc = MarkdownBuilder.create("", ctx, false);
+            // react-ui shows the description as plain text in a span: no Markdown, and HTML's white-space
+            // rules fold line breaks and runs of spaces into one space.
+            Label desc = new Label();
+            desc.getStyleClass().add("openui-text-callout-desc");
+            desc.setWrapText(true);
+            desc.setMinHeight(Region.USE_PREF_SIZE);
             box.getChildren().addAll(title, desc);
             update(box, node, ctx);
             PlotterMotion.animateEntrance(box, ctx);
@@ -384,15 +393,16 @@ public final class ContentComponents {
                     ? variant + " alert" : variant + " callout");
             // The variant shows as colour and is read out through the role description; the renderer
             // adds no words the model did not write.
+            if (!(box.getChildren().get(1) instanceof Label desc)) return false;
             Label title = (Label) box.getChildren().get(0);
-            VBox desc = (VBox) box.getChildren().get(1);
             String t = ComponentSupport.str(node.props(), "title", "");
-            String d = ComponentSupport.str(node.props(), "description", "");
+            String d = PLAIN_SPACE.matcher(ComponentSupport.str(node.props(), "description", "")).replaceAll(" ").strip();
             title.setText(t);
             title.setManaged(!t.isEmpty());
             title.setVisible(!t.isEmpty());
             AccessibilitySupport.setAccessibleText(title, t);
-            MarkdownBuilder.update(desc, d, ctx);
+            ComponentSupport.setText(desc, d);
+            AccessibilitySupport.setAccessibleText(desc, d);
             desc.setManaged(!d.isEmpty());
             desc.setVisible(!d.isEmpty());
             return true;
