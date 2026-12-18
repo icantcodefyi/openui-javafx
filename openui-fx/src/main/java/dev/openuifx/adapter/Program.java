@@ -67,7 +67,7 @@ public final class Program {
         escapes = settled;
         scanner = new TailScanner(library);
         parsed = new ParserText(scanner);
-        held = new HeldValues(TailScanner.functions(library));
+        held = new HeldValues(library);
     }
 
     public static Library library(String spec) {
@@ -359,6 +359,7 @@ public final class Program {
     private void load(String written) {
         parsed.reset();
         parsed.append(written, 0);
+        parsed.finish();
         held.reset();
         holding = null;
         String source = parsed.source().toString();

@@ -236,9 +236,17 @@ class TailScannerTest {
     private static String parserText(String raw) {
         var parsed = new ParserText(new TailScanner());
         for (int i = 1; i <= raw.length(); i++) parsed.append(raw.subSequence(0, i), 0);
+        parsed.finish();
         String whole = ParserText.of(raw);
         assertEquals(whole, parsed.source().toString(), raw);
         return whole;
+    }
+
+    /** The parser's text while a stream has written {@code raw} and may write more. */
+    private static String streamedParserText(String raw) {
+        var parsed = new ParserText(new TailScanner());
+        for (int i = 1; i <= raw.length(); i++) parsed.append(raw.subSequence(0, i), 0);
+        return parsed.source().toString();
     }
 
     @Test void theParserTextEscapesRawControlCharactersWhenTheStringsEscapesAreValid() {
@@ -293,14 +301,19 @@ class TailScannerTest {
         assertEquals(regex, again.source().toString());
     }
 
-    @Test void theParserTextDropsADanglingExponent() {
-        assertEquals("x = 1", parserText("x = 1e"));
-        assertEquals("x = 1", parserText("x = 1E-"));
-        assertEquals("x = 1 + 2", parserText("x = 1e + 2"));
+    @Test void theParserTextHoldsADanglingExponentOnlyAtTheEndOfAStream() {
+        // The next character may still make it 1e3: the prefix reads the number before the marker.
+        assertEquals("x = 1", streamedParserText("x = 1e"));
+        assertEquals("x = 1", streamedParserText("x = 1E-"));
+        assertEquals("x = [1", streamedParserText("x = [1e"));
+        // A finished text, and a marker that something other than a digit follows, read as written.
+        assertEquals("x = 1e", parserText("x = 1e"));
+        assertEquals("x = 1E-", parserText("x = 1E-"));
+        assertEquals("x = 1e + 2", parserText("x = 1e + 2"));
         assertEquals("x = 1e5 + 2.5E-3", parserText("x = 1e5 + 2.5E-3"));
-        // A sign after the marker stays an operator.
-        assertEquals("x = (1-y)", parserText("x = (1e-y)"));
-        assertEquals("x = 1+ 2", parserText("x = 1e+ 2"));
+        assertEquals("x = (1e-y)", parserText("x = (1e-y)"));
+        assertEquals("x = 1e+ 2", parserText("x = 1e+ 2"));
+        assertEquals("x = {1e: 1}\ny = x.1e", parserText("x = {1e: 1}\ny = x.1e"));
         // Not a number: a name, a member after a dot, a second exponent and a string.
         assertEquals("x = a1e + b.e + \"1e\"", parserText("x = a1e + b.e + \"1e\""));
         assertEquals("x = 1.e", parserText("x = 1.e"));

@@ -84,18 +84,20 @@ class StreamingPoliciesTest {
         });
     }
 
-    // A dangling exponent reads as JavaScript's parseFloat reads it: 1e is 1, not NaN.
-    @Test void aDanglingExponentIsTheNumberBeforeIt() throws Exception {
+    // A dangling exponent at the end of a stream reads as JavaScript's parseFloat reads it, 1e as 1,
+    // since the next character may make it 1e3. A finished text reads as the parser reads it: NaN.
+    @Test void aDanglingExponentIsTheNumberBeforeItOnlyWhileStreaming() throws Exception {
         fx(() -> {
-            assertEquals(List.of("Total 1"), batch("root = TextContent(\"Total \" + 1e"));
-            assertEquals(List.of("Total 2"), batch("root = TextContent(\"Total \" + 2E-"));
-            assertEquals(List.of("Total 3x"), batch("root = TextContent(\"Total \" + 3e + \"x\")"));
+            assertEquals(List.of("Total NaN"), batch("root = TextContent(\"Total \" + 1e"));
+            assertEquals(List.of("Total NaN"), batch("root = TextContent(\"Total \" + 2E-"));
+            assertEquals(List.of("Total NaNx"), batch("root = TextContent(\"Total \" + 3e + \"x\")"));
             assertEquals(List.of("Total 1000"), batch("root = TextContent(\"Total \" + 1e3)"));
             for (boolean unsettled : new boolean[]{false, true}) {
                 var run = stream("root = TextContent(\"Total \" + 1e", unsettled);
-                assertEquals(List.of("Total 1"), run.done());
+                assertEquals(List.of("Total NaN"), run.done());
                 assertEquals("[]", run.errors());
                 for (var frame : run.frames()) assertFalse(frame.toString().contains("NaN"), frame::toString);
+                if (unsettled) assertTrue(run.frames().contains(List.of("Total 1")), run.frames()::toString);
                 var exponent = stream("root = TextContent(\"Total \" + 1e3)", unsettled);
                 assertEquals(List.of("Total 1000"), exponent.done());
                 for (var frame : exponent.frames()) assertFalse(frame.toString().contains("NaN"), frame::toString);
@@ -344,16 +346,16 @@ class StreamingPoliciesTest {
         });
     }
 
-    // A dangling exponent drops its marker alone: the sign after it stays an operator.
-    @Test void aSignAfterADanglingExponentStaysAnOperator() throws Exception {
+    // A marker that a sign and then no digit follows is not rewritten: 1e-x is what the parser makes
+    // of it, not 1 - x.
+    @Test void aSignAfterADanglingExponentReadsAsTheParserReadsIt() throws Exception {
         fx(() -> {
-            assertEquals(List.of("v -4"), batch("x = 5\nroot = TextContent(\"v \" + (1e-x))"));
-            assertEquals(List.of("v 3"), batch("root = TextContent(\"v \" + (1e+ 2))"));
             for (boolean unsettled : new boolean[]{false, true}) {
                 var run = stream("x = 5\nroot = TextContent(\"v \" + (1e-x))", unsettled);
-                assertEquals(List.of("v -4"), run.done());
+                assertEquals(List.of("v NaN"), run.done());
+                assertFalse(run.frames().contains(List.of("v -4")), run.frames()::toString);
                 var spaced = stream("root = TextContent(\"v \" + (1e+ 2))", unsettled);
-                assertEquals(List.of("v 3"), spaced.done());
+                assertEquals(List.of("v NaN"), spaced.done());
                 if (!unsettled) assertFalse(spaced.frames().contains(List.of("v 1")), spaced.frames()::toString);
             }
         });
