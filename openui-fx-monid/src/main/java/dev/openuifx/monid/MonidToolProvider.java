@@ -426,6 +426,13 @@ public final class MonidToolProvider implements ToolProvider {
                 poll(label, key, runId, pollsLeft, quote, started, result);
                 return;
             }
+            String pending = unfinished.get(key);
+            if (pending != null && !status.equals("COMPLETED") && !status.equals("FAILED")) {
+                // A status check failed, not the run: keep its id and reservation so a retry resumes it.
+                result.completeExceptionally(new MonidException(httpStatus, httpStatus == 429 ? "RATE_LIMITED" : "RUN_PENDING",
+                        "Could not read Monid run " + pending + " for " + label + ". Run the same call again to keep waiting; it will not start a second run."));
+                return;
+            }
             unfinished.remove(key);
             double billed = MonidGeneric.billedUsd(envelope);
             settle(key, billed);

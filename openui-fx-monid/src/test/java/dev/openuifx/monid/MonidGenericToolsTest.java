@@ -172,6 +172,26 @@ class MonidGenericToolsTest {
     }
 
     @Test
+    void aFailedStatusCheckKeepsTheRunSoARetryDoesNotPayTwice() {
+        var reachable = new AtomicInteger();
+        var monid = provider((method, path, body) -> {
+            if (path.equals("/v1/run")) return "{\"runId\":\"RUN4\",\"status\":\"RUNNING\"}";
+            if (path.equals("/v1/runs/RUN4")) {
+                return reachable.get() == 0 ? null
+                        : fixture("run-crawl4ai-maps-reviews.json").replace("01MA5ATDQW1AB2VDKY0A1FKPHD", "RUN4");
+            }
+            return null;
+        }).build();
+        MonidException lost = failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
+        assertEquals("RUN_PENDING", lost.errorCode());
+        assertTrue(lost.getMessage().contains("RUN4"));
+        reachable.set(1);
+        var result = monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        assertEquals("RUN4", result.get("runId"));
+        assertEquals(1, posts("/v1/run"));
+    }
+
+    @Test
     void cancellingStopsPolling() throws Exception {
         var monid = MonidToolProvider.builder("k").receiptExecutor(Runnable::run).pollInterval(Duration.ofMillis(20))
                 .httpClient(recorded((method, path, body) -> path.startsWith("/v1/run")
