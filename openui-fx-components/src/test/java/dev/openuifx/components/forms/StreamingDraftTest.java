@@ -11,6 +11,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -51,6 +52,39 @@ class StreamingDraftTest {
             else if (node instanceof DatePicker picker) assertEquals(expected, picker.getValue().toString());
             else assertEquals(true, node.queryAccessibleAttribute(AccessibleAttribute.SELECTED));
         }
+    }
+
+    /**
+     * A DatePicker that took focus before CSS gave it a skin, as JavaFX gives the first control
+     * focus at a pulse, owns focus while its editor's mirrored focus stays off. A date streamed
+     * while the user types into it still waits for the typed text (seed 11002411).
+     */
+    @Test
+    void streamedDateWaitsForTextTypedIntoPickerFocusedBeforeItsSkin() {
+        runOnFxAndWait(() -> {
+            var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+            var stage = new Stage();
+            stage.setScene(new Scene(view, 400, 300));
+            stage.show();
+            try {
+                view.push("root = Stack([DatePicker(\"d\", \"single\", null, $d)])\n$d = \"2026-05-0");
+                view.flush();
+                var picker = (DatePicker) view.lookup(".openui-datepicker");
+                assertNull(picker.getSkin());
+                picker.requestFocus();
+                view.applyCss();
+                view.layout();
+                assertTrue(picker.isFocused());
+                assertFalse(picker.getEditor().isFocused());
+                picker.getEditor().setText("a");
+                view.push("5\"\n");
+                view.flush();
+                assertEquals("a", picker.getEditor().getText());
+                assertNull(picker.getValue());
+            } finally {
+                stage.close();
+            }
+        });
     }
 
     @ParameterizedTest @ValueSource(booleans = {false, true})

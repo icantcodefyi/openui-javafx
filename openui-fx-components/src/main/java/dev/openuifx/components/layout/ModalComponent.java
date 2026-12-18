@@ -209,15 +209,22 @@ public final class ModalComponent implements FxComponent {
         next.setY(old.getY());
         next.setWidth(old.getWidth());
         next.setHeight(old.getHeight());
-        old.hide();
-        old.setScene(null);
-        state.dialogStage = next;
-        next.setScene(scene);
-        if (showing) {
-            next.show();
-            if (focus != null) focus.requestFocus();
-            if (input != null) input.selectRange(start, end);
-            state.scroller.setVvalue(scroll);
+        // The focus owner loses focus while the scene has no window. The user has not left it, so
+        // controls that commit on blur, such as a DatePicker with a value waiting, must not commit.
+        scene.getProperties().put(ComponentSupport.MOVING_SCENE, Boolean.TRUE);
+        try {
+            old.hide();
+            old.setScene(null);
+            state.dialogStage = next;
+            next.setScene(scene);
+            if (showing) {
+                next.show();
+                if (focus != null) focus.requestFocus();
+                if (input != null) input.selectRange(start, end);
+                state.scroller.setVvalue(scroll);
+            }
+        } finally {
+            scene.getProperties().remove(ComponentSupport.MOVING_SCENE);
         }
     }
 

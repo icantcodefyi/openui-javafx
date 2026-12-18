@@ -107,13 +107,20 @@ public final class Program {
      */
     private void guard(Runnable step) {
         if (failure != null) return;
+        RuntimeException e = attempt(step);
+        if (e != null) fail(e);
+    }
+
+    /** Runs a parse step, including the parse in a patch merge, and returns what it threw, or null. */
+    private RuntimeException attempt(Runnable step) {
         try {
             beforeParse.run();
             step.run();
+            return null;
         } catch (RuntimeException e) {
-            fail(e);
+            return e;
         } catch (StackOverflowError e) {
-            fail(new IllegalStateException("Maximum nesting exceeded", e));
+            return new IllegalStateException("Maximum nesting exceeded", e);
         }
     }
 
@@ -250,16 +257,11 @@ public final class Program {
         // redefinition. The batch parser correctly promotes it on the end signal.
         if (!streaming) return;
         String source = response.finish();
-        String merged;
-        try {
-            merged = source;
-            for (String patch : pendingPatches) merged = merge(merged, patch);
-        } catch (RuntimeException e) {
-            load(source);
-            fail(e);
-            return;
-        }
-        load(merged);
+        String[] merged = {source};
+        RuntimeException e = pendingPatches.isEmpty() ? null
+                : attempt(() -> { for (String patch : pendingPatches) merged[0] = merge(merged[0], patch); });
+        load(e == null ? merged[0] : source);
+        if (e != null) fail(e);
     }
 
     /** Replace the program with the one a complete response holds. */
@@ -283,6 +285,7 @@ public final class Program {
         result = null;
         actionProbe = null;
         tailActionProbe = null;
+        inputProbe = null;
         guard(() -> {
             result = parse(source);
             String marked = ActionSource.probe(source, result.getMeta(), marker);
@@ -316,14 +319,10 @@ public final class Program {
             pendingPatches.add(patch);
             return;
         }
-        String merged;
-        try {
-            merged = merge(text(), patch);
-        } catch (RuntimeException e) {
-            fail(e);
-            return;
-        }
-        load(merged);
+        String[] merged = {null};
+        RuntimeException e = attempt(() -> merged[0] = merge(text(), patch));
+        if (e != null) fail(e);
+        else load(merged[0]);
     }
 
     private String merge(String source, String patch) {

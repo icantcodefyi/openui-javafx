@@ -18,7 +18,7 @@ The renderer is on [JitPack](https://jitpack.io/#icantcodefyi/openui-javafx). Ad
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.7")
+implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.8")
 ```
 
 Then create a view and push text into it. Here a timer stands in for the model.
@@ -79,7 +79,7 @@ The reconciler keeps each control by key and only patches what changed. Every co
 - [Spec compatibility](docs/spec-compatibility.md)
 - [Verification](docs/verification.md): test counts, conformance, fuzzing and how to run the build
 - [Benchmarks](docs/benchmarks.md)
-- [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.7/javadoc/) (Javadoc on JitPack)
+- [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.8/javadoc/) (Javadoc on JitPack)
 - [Playground](docs/playground.md) and [Monid](docs/monid.md)
 
 ## Credits and license

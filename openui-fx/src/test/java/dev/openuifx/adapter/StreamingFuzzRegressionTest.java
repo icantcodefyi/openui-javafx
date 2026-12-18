@@ -709,4 +709,167 @@ class StreamingFuzzRegressionTest {
                 flush(),
                 click(1, false));
     }
+
+    /**
+     * Text typed into a DatePicker in a Modal while its $d2 default streamed was replaced by that
+     * date at finish. The modal moved its scene to a window-modal stage, so the picker lost focus
+     * for a moment, and the date that waited for the user to leave applied (seed 10002779).
+     */
+    @Test void modalStageChangeKeepsDateDraft() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("fc15 = FormControl(\"s7\", DatePicker(\"s6\", \"s5\", null, $d2))\n$open2 = true\nf8 = Form(\"s4\", Buttons([Button(\"s3\", @Run(m18)),\n  b19]), [fc11, FormControl(\" \", in13), fc15, fc17])\ns1 = Stack([Buttons([Button(\"s2\", @Set($open2, true))]), Modal(\"s1\", $open2, [f3, f8])])\n"),
+                flush(),
+                push("$d2 = \"2026-08-17\"\n"),
+                type(3, 2, 0, "a"),
+                finish(),
+                flush());
+    }
+
+    /**
+     * Text typed into a DatePicker that JavaFX focused at a pulse, before CSS gave it a skin, was
+     * replaced when the host value changed: the picker owned focus, but its editor's mirrored focus
+     * stayed off, so the value did not wait for the draft (seed 11002411, shrunk to 89 steps).
+     */
+    @Test void pickerFocusedBeforeItsSkinKeepsDateDraft() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                flush(),
+                push("])"),
+                flush(),
+                push("\n$s1 "),
+                push("="),
+                flush(),
+                focus(2),
+                push(" \"Coder \ud83d\udc69\u200d\ud83d"),
+                push("\udcbb here"),
+                flush(),
+                push("\"\nfc5 ="),
+                push(" FormContro"),
+                focus(1),
+                flush(),
+                push("l("),
+                flush(),
+                push("\""),
+                push("1"),
+                flush(),
+                push("50\""),
+                flush(),
+                push("DatePicker"),
+                type(5, 2, 0, "a"),
+                push("(\"ema"),
+                push("il4\","),
+                flush(),
+                push(" \"sin"),
+                flush(),
+                push("\","),
+                push(" {email: "),
+                flush(),
+                type(6, 3, 0, "a"),
+                push("e},"),
+                flush(),
+                push("$"),
+                push("d1))\n"),
+                flush(),
+                theme(false),
+                flush(),
+                flush(),
+                flush(),
+                type(7, 0, 10, "12.5"),
+                push(" = "),
+                flush(),
+                push("t(\""),
+                flush(),
+                push("\"}))\nf"),
+                flush(),
+                push("2 = F"),
+                flush(),
+                push("orm"),
+                flush(),
+                push("(\""),
+                theme(false),
+                push("et3\""),
+                push(", Button"),
+                push("s([b6, b7"),
+                flush(),
+                push(", b1"),
+                flush(),
+                push("0])"),
+                flush(),
+                push(", [fc"),
+                flush(),
+                push("5])\n"),
+                flush(),
+                flush(),
+                push("\"\\\""),
+                flush(),
+                push("\")\n"),
+                push("s1 "),
+                flush(),
+                push("= C"),
+                push("ard(["),
+                flush(),
+                push("f2"),
+                push(","),
+                flush(),
+                push("\n "),
+                flush(),
+                push(" "),
+                pick(0, 225),
+                flush(),
+                push("\u30c8\")"),
+                push(" "),
+                setState(7797866999062340070L, -8113814517881776969L),
+                type(7, 3, 0, "a"),
+                finish(),
+                flush());
+    }
+
+    /**
+     * Check correction: a root redefinition renamed the form around a field the user typed into.
+     * Form values are kept under the form's name (§5.3), so the field shows the new form's empty
+     * value and the typed text stays under the old name. The check took the control for the same
+     * field because it compared only the field name (seed 12001150).
+     */
+    @Test void redefinitionRenamingFormLeavesItsField() throws Exception {
+        FuzzRunner.replay(FuzzLib.FIXTURES,
+                push("root = Stack([Form(\"t\", [email, send])])\nemail = Input(\"il\")\nroot = Stack(["),
+                flush(),
+                type(2, 3, 0, "a"),
+                push("Form(\" \", [email, send])])"),
+                flush());
+    }
+
+    /** The same for a patch that renames the form, which a stream applies at finish (seed 12000334). */
+    @Test void patchRenamingFormLeavesItsField() throws Exception {
+        FuzzRunner.replay(FuzzLib.FIXTURES,
+                push("root = Stack([Form(\"s1\", [email, send])])\nemail = Input(\"s0\", \""),
+                patch("root = Stack([Form(\"Tab\\tstop\", [email, send])])"),
+                flush(),
+                type(0, 0, 0, "a"),
+                finish(),
+                flush());
+    }
+
+    /**
+     * Check correction: the user typed "a" into a form field and deleted it again, and then the field
+     * took a $s3 binding that streamed. Once the name completed, the user's "" reached $s3 and the
+     * listener fired. That is the user's edit, but the check counted only non-empty values as the
+     * user's and took it for hydration (seed 12000596).
+     */
+    @Test void clearedDraftReachingBindingIsUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.STANDARD,
+                push("root = Stack([Form(\"s3\", Buttons([B))]), [FormCont(\"s2\"), Fo"),
+                setState(map("$fuzz", "Caf\u00e9 cr\u00e8me")),
+                push("\"s1\", Input(\"s0\", \"\", \"password\", {h: 2},"),
+                flush(),
+                type(7, 0, 0, "a"),
+                push(" $"),
+                flush(),
+                type(0, 0, 7, ""),
+                push("s"),
+                flush(),
+                setState(map("$fuzz", "Caf\u00e9 cr\u00e8me")),
+                flush(),
+                push("3)"),
+                flush());
+    }
 }

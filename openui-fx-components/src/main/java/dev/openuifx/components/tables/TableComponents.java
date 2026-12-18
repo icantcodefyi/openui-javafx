@@ -844,9 +844,11 @@ public final class TableComponents {
                         onChange.accept(d != null ? d : n);
                     });
                     // react-ui saves parseFloat of the edit on blur and then shows the number,
-                    // so " 12.5" or "012.5" reads 12.5 once the user leaves the cell.
+                    // so " 12.5" or "012.5" reads 12.5 once the user leaves the cell. A modal moving
+                    // its scene to another window takes focus for a moment, which is no blur.
                     tf.focusedProperty().addListener((obs, was, focused) -> {
-                        Double d = focused ? null : ComponentSupport.toDouble(tf.getText());
+                        if (focused || ComponentSupport.sceneMoving(tf)) return;
+                        Double d = ComponentSupport.toDouble(tf.getText());
                         if (d == null || ComponentSupport.jsText(d).equals(tf.getText())) return;
                         cell.syncing = true;
                         try {

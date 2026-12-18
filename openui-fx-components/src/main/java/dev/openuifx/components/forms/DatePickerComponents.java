@@ -230,8 +230,11 @@ public final class DatePickerComponents {
                 dp.getProperties().remove(DEFERRED);
                 return;
             }
-            // Text typed but not yet committed is a draft. A new value waits for the commit.
-            if (dp.getEditor().isFocused() && !dp.getEditor().getText().equals(dp.getConverter().toString(dp.getValue()))) {
+            // Text typed but not yet committed is a draft. A new value waits for the commit. The picker
+            // owns focus while the user types: its editor only mirrors that, and not when the picker took
+            // focus before its skin existed.
+            if ((dp.isFocused() || dp.getEditor().isFocused())
+                    && !dp.getEditor().getText().equals(dp.getConverter().toString(dp.getValue()))) {
                 dp.getProperties().put(DEFERRED, new Object[]{parsed, dp.getValue()});
                 return;
             }
@@ -241,10 +244,14 @@ public final class DatePickerComponents {
 
         private static final String DEFERRED = "openui.date.deferred";
 
-        /** After a commit that left the value unchanged, apply a value that arrived while typing. */
+        /**
+         * After a commit that left the value unchanged, apply a value that arrived while typing. A
+         * scene the renderer moves to another window loses focus for a moment: the value keeps waiting.
+         */
         private static void applyDeferred(DatePicker dp, DateState state) {
             dp.focusedProperty().addListener((obs, was, focused) -> {
-                if (focused || !(dp.getProperties().remove(DEFERRED) instanceof Object[] deferred)) return;
+                if (focused || ComponentSupport.sceneMoving(dp)) return;
+                if (!(dp.getProperties().remove(DEFERRED) instanceof Object[] deferred)) return;
                 // A commit of valid typed text changed the value and wins.
                 if (!Objects.equals(dp.getValue(), deferred[1])) return;
                 state.syncing = true;
