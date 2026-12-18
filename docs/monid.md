@@ -180,7 +180,7 @@ Before a run, the provider reads the endpoint's price from `/v1/inspect`. Inspec
 - `TIERED` uses the tier whose condition the input meets, such as `price: true`, or the default tier. The figure is exact.
 - `PER_UNIT_MATRIX` uses the variant the input selects, such as a `route`. When the input selects none, it takes the dearest variant and calls the figure an estimate.
 
-The run is refused with `MonidException` code `COST_LIMIT`, and nothing is sent, when the price is open-ended, when the figure is above `maxCost`, or when it would take the session past `sessionBudget`. The message says which and gives the figures. The cap is also sent to Monid as `maxCost`, lowered to what is left of the budget.
+The run is refused with `MonidException` code `COST_LIMIT`, and nothing is sent, when the price is open-ended, when the figure is above `maxCost`, or when it would take the session past `sessionBudget`. The message says which and gives the figures. The cap is also sent to Monid as `maxCost`, lowered to what is left of the budget, and that whole amount is reserved until the run is billed. Calls made at once can never take the session past its budget, even if a price rises after the quote.
 
 ```java
 var monid = MonidToolProvider.builder(apiKey)

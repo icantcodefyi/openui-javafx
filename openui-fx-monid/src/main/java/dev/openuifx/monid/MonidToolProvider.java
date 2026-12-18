@@ -448,7 +448,13 @@ public final class MonidToolProvider implements ToolProvider {
             boolean outstanding = held.containsKey(f.key) && (unfinished.containsKey(f.key) || uncertain.containsKey(f.key));
             if (!outstanding) held.remove(f.key);
             refusal = outstanding ? null : refusal(f.label, quote);
-            if (refusal == null) held.putIfAbsent(f.key, quote.usd());
+            if (refusal == null && !outstanding) {
+                // Reserve the most Monid may bill (the maxCost sent), not the quote, so calls made at
+                // once can never take the session past its budget even if a price rises.
+                double room = Math.max(quote.usd(), sessionBudget - committed(f.key));
+                held.put(f.key, Math.min(maxCost, room));
+            }
+            if (refusal == null) f.cap = held.getOrDefault(f.key, quote.usd());
         }
         if (refusal != null) {
             f.fail(new MonidException(0, "COST_LIMIT", refusal));
@@ -495,7 +501,7 @@ public final class MonidToolProvider implements ToolProvider {
         payload.put("provider", f.provider);
         payload.put("endpoint", f.endpoint);
         payload.put("input", f.runInput);
-        payload.put("maxCost", Math.min(maxCost, Math.max(0, sessionBudget - committed(f.key))));
+        payload.put("maxCost", f.cap);
         Instant sent = clock.instant();
         send(f.label, post("/v1/run", payload)).whenComplete((response, failure) -> {
             if (failure != null) {
@@ -745,6 +751,8 @@ public final class MonidToolProvider implements ToolProvider {
         /** Completes when the flight has left {@link #running}. */
         final CompletableFuture<Void> settled = new CompletableFuture<>();
         volatile MonidPricing.Quote quote;
+        /** The most this run may cost, reserved against the session budget and sent as maxCost. */
+        volatile double cap;
         private int callers;
         private boolean cancelled;
         private boolean stopClaimed;

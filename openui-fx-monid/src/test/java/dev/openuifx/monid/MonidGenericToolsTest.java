@@ -358,6 +358,39 @@ class MonidGenericToolsTest {
     }
 
     @Test
+    void callsAtOnceNeverSendMoreMaxCostThanTheBudgetHolds() throws Exception {
+        var self = new java.util.concurrent.atomic.AtomicReference<MonidToolProvider>();
+        var bothSent = new java.util.concurrent.CountDownLatch(2);
+        var inFlight = new java.util.concurrent.atomic.DoubleAdder();
+        var worst = new java.util.concurrent.atomic.AtomicReference<Double>(0.0);
+        var monid = provider((method, path, body) -> {
+            if (!path.equals("/v1/run")) return null;
+            double cap = ((Number) body.get("maxCost")).doubleValue();
+            inFlight.add(cap);
+            // Monid may bill up to every in-flight run's maxCost on top of what is already spent.
+            worst.accumulateAndGet(self.get().spentUsd() + inFlight.sum(), Math::max);
+            bothSent.countDown();
+            try { bothSent.await(300, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            inFlight.add(-cap);
+            return fixture("run-crawl4ai-maps-reviews.json");
+        }).sessionBudget(0.0003).build();
+        self.set(monid);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
+            var second = pool.submit(() -> monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE + "x")));
+            for (var call : List.of(first, second)) {
+                try { call.get().join(); } catch (CompletionException e) { assertEquals("COST_LIMIT", ((MonidException) e.getCause()).errorCode()); }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertTrue(posts("/v1/run") >= 1);
+        assertTrue(worst.get() <= 0.0003 + 1e-12, "worst case " + worst.get());
+        assertTrue(monid.spentUsd() <= 0.0003 + 1e-12);
+    }
+
+    @Test
     void identicalCallsAtOnceShareOnePaidRun() throws Exception {
         var monid = provider((method, path, body) -> path.equals("/v1/run")
                 ? fixture("run-crawl4ai-maps-reviews.json") : null).build();
