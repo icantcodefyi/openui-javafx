@@ -13,6 +13,26 @@ import java.util.Map;
  * arguments to, and the renderer needs each of them, so they are read here and nowhere else.
  * {@code LangInternalsBoundaryTest} fails if any other source file uses them. Not part of
  * OpenUI/FX's API.
+ *
+ * <p>The internal members it reads, and who needs them:
+ * <ul>
+ *   <li>{@code Library.schema}: {@link Catalog} and {@link Diagnostics} read the JSON schema and its
+ *       {@code $defs}.</li>
+ *   <li>{@code Library.functions}: {@link Catalog} rebuilds a library from an adapted spec and must
+ *       pass the custom function implementations along.</li>
+ *   <li>{@code Library.functionSchemas} and {@code Library.actionSchemas}: {@code OpenUISerializer}
+ *       needs the names of custom functions and actions, and each action's parameter order, to
+ *       write calls back as source.</li>
+ *   <li>{@code ParseResult.program}: {@link LanguageRules}, {@link InlineTail} and
+ *       {@link PendingSlots} read and rebuild the lowered program.</li>
+ *   <li>{@code AstNode.Comp.mappedKeys} and {@code mappedValues}: {@link PendingSlots} finds the
+ *       argument behind a prop to see whether a slot is still waiting on a later statement.</li>
+ * </ul>
+ *
+ * <p>When it can go: openui-lang would need public, documented accessors for the same data: a
+ * library's schema, function implementations, function schemas and action schemas; the lowered
+ * program of a parse result; and the prop each argument of a component call was mapped to. With
+ * those, each method here becomes a direct call and this class can be deleted.
  */
 public final class LangInternals {
     private LangInternals() {}
