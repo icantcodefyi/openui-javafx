@@ -50,11 +50,11 @@ import java.util.function.Predicate;
  * {@code @Count}, waits for its {@code )} with everything inside it, since each argument that
  * arrives changes its value. A component call starts afresh inside an unsettled argument, so a
  * ternary that picks between components still streams the component it picked. As §1.5 allows,
- * items of a call or an array need no commas: an operand that starts right after a finished one
- * starts the next item. Each character is read once, so a stream costs time proportional to its
- * length: what waits on characters that have not arrived (a {@code /} that may start a comment,
- * backticks that may become a fence, a {@code =} that may become {@code ==}, a line that may
- * continue a ternary) is kept as state.
+ * items of a call, an array or an object need no commas: an operand that starts right after a
+ * finished one starts the next item, and in an object the next entry. Each character is read once,
+ * so a stream costs time proportional to its length: what waits on characters that have not
+ * arrived (a {@code /} that may start a comment, backticks that may become a fence, a {@code =}
+ * that may become {@code ==}, a line that may continue a ternary) is kept as state.
  */
 final class TailScanner {
     /**
@@ -559,14 +559,19 @@ final class TailScanner {
     }
 
     /**
-     * An operand starts at {@code i}. Right after a finished one in a call or an array, it starts
-     * the next item, as a comma would (§1.5).
+     * An operand starts at {@code i}. Right after a finished one in a call, an array or an object,
+     * it starts the next item, as a comma would (§1.5). In an object the item is an entry, and the
+     * operand is its key.
      */
     private void nextItem(int i) {
         if (depth == 0 || !ends[depth]) return;
         if (opens[depth] == '[' || opens[depth] == '(' && callees[depth] >= 0) {
             open(depth, i);
             args[depth]++;
+        } else if (opens[depth] == '{') {
+            open(depth, i);
+            entries[depth] = i;
+            keyed[depth] = false;
         }
     }
 

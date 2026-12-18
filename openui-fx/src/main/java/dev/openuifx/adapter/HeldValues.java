@@ -1,6 +1,11 @@
 package dev.openuifx.adapter;
 
+import com.openui.lang.Library;
+import com.openui.lang.OpenUIObject;
+import com.openui.lang.OpenUIValue;
+
 import java.util.*;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 /**
@@ -25,11 +30,14 @@ import java.util.function.Predicate;
  * to stay: the strings a {@code +} joined before the reference's operand, so
  * {@code "Body " + total} and {@code "n=" + @Count(items)} show {@code "Body "} and
  * {@code "n="}, and anything else, such as {@code @Sum(prices)} or {@code 2 * total}, is
- * {@code null}. Values that reach a component directly still stream: a table's rows, a column
- * plucked with {@code rows.id}, an item read with {@code rows[0]}, an {@code @Each} over the list,
- * the children of a stack. Arguments of a function call are all
- * computed, components included, as {@link TailScanner} holds them; {@code @Each} and actions
- * are not function calls. Query and mutation statements are left alone: they run only once the
+ * {@code null}, except that a required text prop of a component, such as the text of
+ * {@code Tag(@Count(open) + " open")}, is an empty string, so that the component stays on screen
+ * while its data streams. As §1.5 allows, slots need no commas between them: an operand that starts
+ * right after a finished one starts the next slot, as {@link TailScanner} reads it. Values that
+ * reach a component directly still stream: a table's rows, a column plucked with {@code rows.id},
+ * an item read with {@code rows[0]}, an {@code @Each} over the list, the children of a stack.
+ * Arguments of a function call are all computed, components included, as {@link TailScanner}
+ * holds them; {@code @Each} and actions are not function calls. Query and mutation statements are left alone: they run only once the
  * stream ends.
  *
  * <p>{@link #apply} gives the text with those slots rewritten, which {@link Program} parses in
@@ -39,8 +47,12 @@ final class HeldValues {
     /** The shown text with held slots rewritten, and where the part it shares with the shown text starts in each. */
     record Shown(String text, int tail, int shift) {}
 
-    /** A reference: its name, its offset in the value, and the slot that computes with it, or -1. */
-    record Ref(String name, int at, int unitStart, int unitEnd) {}
+    /**
+     * A reference: its name, its offset in the value, and the slot that computes with it, or -1.
+     * When that slot is an argument of a component call: the component and the argument's index,
+     * else null and -1.
+     */
+    record Ref(String name, int at, int unitStart, int unitEnd, String component, int arg) {}
 
     /** What a statement's value refers to. */
     static final class Analysis {
@@ -59,10 +71,32 @@ final class HeldValues {
     }
 
     private final Predicate<String> functions;
+    /** Whether a component's argument, by index, is a required prop that takes any text. */
+    private final BiPredicate<String, Integer> requiredText;
     /** Analyses of finished statements, by their index in the scanner. */
     private final List<Analysis> finished = new ArrayList<>();
 
-    HeldValues(Predicate<String> functions) { this.functions = functions; }
+    HeldValues(Library library) {
+        this(TailScanner.functions(library), requiredText(library));
+    }
+
+    HeldValues(Predicate<String> functions, BiPredicate<String, Integer> requiredText) {
+        this.functions = functions;
+        this.requiredText = requiredText;
+    }
+
+    /**
+     * Whether argument {@code arg} of {@code component} is a required prop whose schema is a plain
+     * string, which an empty string satisfies. A null there would leave the component out (§8.2).
+     */
+    static BiPredicate<String, Integer> requiredText(Library library) {
+        return (component, arg) -> {
+            var params = library.componentParams(component);
+            if (params == null || arg < 0 || arg >= params.size() || !params.get(arg).getRequired()) return false;
+            return params.get(arg).getSchema() instanceof OpenUIObject schema && schema.getKeys().size() == 1
+                    && schema.get("type") instanceof OpenUIValue.Str type && type.getValue().equals("string");
+        };
+    }
 
     void reset() { finished.clear(); }
 
@@ -126,7 +160,10 @@ final class HeldValues {
                 // A slot inside this one gives way to it.
                 edits.subMap(start, true, end, false).clear();
                 edits.put(start, new int[] {end});
-                replacements.put(start, held(source, start, end, base + ref.at()));
+                String value = held(source, start, end, base + ref.at());
+                if (value.equals("null") && ref.component() != null && requiredText.test(ref.component(), ref.arg()))
+                    value = "\"\"";
+                replacements.put(start, value);
             }
         }
         if (edits.isEmpty()) return null;
@@ -231,8 +268,10 @@ final class HeldValues {
             int slotStart, arg;
             boolean computed, keyed, each;
             String loop;
-            /** References in the slot: index in {@link #refs}, and the unit's start and end so far, or -1. */
-            List<int[]> pending = new ArrayList<>();
+            /** The component a CALL frame calls. */
+            String name;
+            /** References in the slot, and the unit each computes in so far. */
+            List<Unit> pending = new ArrayList<>();
 
             Frame(int type, boolean strict, Frame owner, int slotStart) {
                 this.type = type;
@@ -259,6 +298,7 @@ final class HeldValues {
                 }
                 if (c == '"' || c == '\'') {
                     int start = i;
+                    nextSlot(i);
                     i = string(i, c);
                     if (top().each && top().arg == 1 && top().loop == null)
                         top().loop = text.subSequence(start + 1, Math.max(start + 1, i - 1)).toString();
@@ -266,12 +306,14 @@ final class HeldValues {
                     continue;
                 }
                 if (c >= '0' && c <= '9') {
+                    nextSlot(i);
                     i = number(i);
                     value();
                     continue;
                 }
                 if (c == '$' || c == '@' || isLetter(c)) {
                     int start = i;
+                    nextSlot(i);
                     i++;
                     while (i < to && isWord(text.charAt(i))) i++;
                     word(start, i);
@@ -287,7 +329,10 @@ final class HeldValues {
                         if (operand) push(INDEX, i);
                         else push(ARRAY, i);
                     }
-                    case '{' -> push(OBJECT, i);
+                    case '{' -> {
+                        nextSlot(i);
+                        push(OBJECT, i);
+                    }
                     case ')', ']', '}' -> close(i);
                     case ',' -> {
                         var top = top();
@@ -338,6 +383,31 @@ final class HeldValues {
 
         private Frame top() { return frames.peek(); }
 
+        /** A reference in {@link #refs} and its unit so far: start and end, or -1, and the call it is an argument of. */
+        private static final class Unit {
+            final int ref;
+            int start = -1, end = -1, arg = -1;
+            String component;
+
+            Unit(int ref) { this.ref = ref; }
+        }
+
+        /**
+         * An operand starts at {@code at}. Right after a finished one in a call, a list or an
+         * object, it starts the next slot, as a comma would (§1.5), as {@link TailScanner} reads
+         * it. A bracket after an operand indexes it, and a parenthesis groups, so neither does.
+         */
+        private void nextSlot(int at) {
+            if (!operand) return;
+            var top = top();
+            if (top.type != CALL && top.type != FUNCTION && top.type != ARRAY && top.type != OBJECT) return;
+            end(top, at);
+            top.slotStart = at;
+            top.arg++;
+            top.keyed = false;
+            operand = false;
+        }
+
         private void word(int start, int end) {
             char first = text.charAt(start);
             int after = end;
@@ -355,6 +425,7 @@ final class HeldValues {
                 operand = false;
                 var frame = new Frame(type, type == FUNCTION || top().owner.strict, null, skip(after + 1));
                 frame.each = first == '@' && name.equals("Each");
+                if (type == CALL && first != '@') frame.name = name;
                 frames.push(frame);
                 // The parenthesis is read here.
                 skipTo(after);
@@ -378,8 +449,8 @@ final class HeldValues {
             }
             if (!inScope(name)) {
                 names.add(name);
-                refs.add(new Ref(name, start - from, -1, -1));
-                top.owner.pending.add(new int[] {refs.size() - 1, -1, -1});
+                refs.add(new Ref(name, start - from, -1, -1, null, -1));
+                top.owner.pending.add(new Unit(refs.size() - 1));
             }
             value();
         }
@@ -423,15 +494,18 @@ final class HeldValues {
         private void end(Frame frame, int end) {
             if (frame.computed || frame.strict || frame.type == FUNCTION) {
                 int unitEnd = end < 0 ? -1 : trimEnd(frame.slotStart, end) - from;
-                for (int[] ref : frame.pending) {
-                    ref[1] = frame.slotStart - from;
-                    ref[2] = unitEnd;
+                for (Unit unit : frame.pending) {
+                    unit.start = frame.slotStart - from;
+                    unit.end = unitEnd;
+                    unit.component = frame.name;
+                    unit.arg = frame.name == null ? -1 : frame.arg;
                 }
             }
             if ((frame.type == CALL || frame.type == STATEMENT) && !frame.strict) {
-                for (int[] ref : frame.pending) {
-                    var r = refs.get(ref[0]);
-                    refs.set(ref[0], new Ref(r.name(), r.at(), ref[1], ref[1] < 0 ? -1 : ref[2]));
+                for (Unit unit : frame.pending) {
+                    var r = refs.get(unit.ref);
+                    refs.set(unit.ref, new Ref(r.name(), r.at(), unit.start, unit.start < 0 ? -1 : unit.end,
+                            unit.start < 0 ? null : unit.component, unit.start < 0 ? -1 : unit.arg));
                 }
             } else {
                 var parent = parentOf(frame);
@@ -476,9 +550,21 @@ final class HeldValues {
             return to;
         }
 
+        /**
+         * The end of the number at {@code i}. A sign right after an exponent marker belongs to the
+         * number, and only digits follow it there, so the {@code x} of {@code 1e-x} is a reference.
+         */
         private int number(int i) {
-            while (i < to && (isWord(text.charAt(i)) || text.charAt(i) == '.'
-                    || (text.charAt(i) == '+' || text.charAt(i) == '-') && (text.charAt(i - 1) == 'e' || text.charAt(i - 1) == 'E'))) i++;
+            while (i < to) {
+                char c = text.charAt(i);
+                if ((c == '+' || c == '-') && (text.charAt(i - 1) == 'e' || text.charAt(i - 1) == 'E')) {
+                    i++;
+                    while (i < to && text.charAt(i) >= '0' && text.charAt(i) <= '9') i++;
+                    return i;
+                }
+                if (!isWord(c) && c != '.') return i;
+                i++;
+            }
             return i;
         }
 

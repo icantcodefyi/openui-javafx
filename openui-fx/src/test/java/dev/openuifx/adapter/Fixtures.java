@@ -36,7 +36,7 @@ final class Fixtures {
     static String[] shownTexts(String source, Library library) {
         var scanner = new TailScanner(library);
         var parsed = new ParserText(scanner);
-        var held = new HeldValues(TailScanner.functions(library));
+        var held = new HeldValues(library);
         var texts = new String[source.length() + 1];
         texts[0] = "";
         int shown = 0;

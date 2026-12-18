@@ -12,13 +12,20 @@ import java.util.*;
  * follows the written rules:
  * <ul>
  *   <li>§1.5: a builtin, library function or library action called without {@code @}, such as
- *       {@code Count([1, 2])}, loses its arguments. {@code Action} is the exception.</li>
+ *       {@code Count([1, 2])}, loses its arguments. {@code Action} is the exception. Each such call
+ *       reports {@code unknown-function} on its statement, with the message
+ *       {@code Count(...) is a function: write @Count(...)}, so that the host and the correction
+ *       message say what to fix.</li>
  *   <li>§2.1: {@code Query} or {@code Mutation} as a direct element of an array literal is in a value
  *       position wherever the array is, so it reports {@code inline-reserved} and is left out. As an
  *       object value it is in a computed expression and is null with no error.</li>
  *   <li>§3.1: member access or indexing on a component instance gives null. Where the object is
  *       a library component call, a reference to one or a ternary between two, the access becomes
- *       {@code obj ? null : null}, so the object is still lowered and evaluated as before.</li>
+ *       {@code obj ? null : null}, so the object is still lowered and evaluated as before. Where the
+ *       object may hold a component only at run time, such as {@code @First([Card([])])}, an item of
+ *       a list of components or a ternary with a component in one branch, the object goes through
+ *       {@code @First(@Filter([obj], "hasDynamicProps", "==", null))} first, which gives null for a
+ *       component instance and the value itself otherwise.</li>
  *   <li>§8.4: inside arrays, invalid components are left out in computed expressions too. A library
  *       component call that is a direct element of an array in a computed position (an argument of a
  *       built-in or library function, an operand, a ternary, the object of a member access) is checked
@@ -77,6 +84,12 @@ final class LanguageRules {
     /** Statements that a component left out of an array reached while it was checked, by statement. */
     private final Map<String, Set<String>> keptBy = new HashMap<>();
     private int variable;
+    /** For each loop variable, by its name in the template: whether the list it walks may hold a component. */
+    private final Map<String, Boolean> loops = new HashMap<>();
+    /** Whether each value statement may hold a component, as {@link #mayHold} found it. */
+    private final Map<String, Boolean> holds = new HashMap<>();
+    /** The definitions each answer in {@link #holds} read. */
+    private final Map<String, List<String>> holdsRead = new HashMap<>();
 
     private LanguageRules(Map<String, Statement> definitions, Library library, boolean partial) {
         this.definitions = definitions;
@@ -130,6 +143,13 @@ final class LanguageRules {
         var reached = reached(entries, entryId);
         var rewritten = new LinkedHashMap<String, Statement>();
         entries.forEach((id, entry) -> rewritten.put(id, rules.rewrite(id, entry, reached.contains(id) ? entryId : null)));
+        entries.forEach((id, entry) -> {
+            if (entry.bare.isEmpty()) return;
+            var errors = new ArrayList<OpenUIError>();
+            for (String name : entry.bare) errors.add(bareCall(id, name, rules.isAction(name)));
+            errors.addAll(rules.reportedBy.getOrDefault(id, List.of()));
+            rules.reportedBy.put(id, errors);
+        });
         if (!removed && !rules.changed)
             return closesCycle(original.getMeta(), statements) ? withoutPlaceholders(library, LangInternals.program(original)) : original;
         var meta = original.getMeta();
@@ -233,6 +253,17 @@ final class LanguageRules {
             for (var error : found) out.add(at++, error);
         });
         return out;
+    }
+
+    /**
+     * §1.5: {@code name} was called without {@code @}, so the call lost its arguments. Kotlin 1.3.0
+     * reports nothing and leaves the name in the unresolved list.
+     */
+    static OpenUIError bareCall(String statementId, String name, boolean action) {
+        String call = name + "(...)";
+        return new OpenUIError(OpenUIErrorSource.Parser, OpenUIErrorCode.UnknownFunction,
+                call + " is " + (action ? "an action" : "a function") + ": write @" + call,
+                statementId, name, null, null, "write @" + call, null);
     }
 
     /** The error Kotlin 1.3.0 reports for a reserved call in a value position. */
@@ -539,6 +570,23 @@ final class LanguageRules {
         return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
     }
 
+    /** The names of the calls {@link #discardArguments} empties in {@code row}, in source order. */
+    private static List<String> bareCalls(RawStmt row, String[] names) {
+        var t = row.tokens;
+        var out = new ArrayList<String>();
+        for (int i = 0; i < t.getSize(); i++) {
+            if (t.kind(i) != TokenKind.Type || t.kind(i + 1) != TokenKind.LParen
+                    || !Arrays.asList(names).contains(t.text(i))) continue;
+            out.add(t.text(i));
+            int depth = 1;
+            for (i += 2; i < t.getSize(); i++) {
+                if (t.kind(i) == TokenKind.LParen) depth++;
+                if (t.kind(i) == TokenKind.RParen && --depth == 0) break;
+            }
+        }
+        return out;
+    }
+
     private static RawStmt discardArguments(RawStmt row, String[] names) {
         var t = row.tokens;
         TokenList out = null;
@@ -579,6 +627,7 @@ final class LanguageRules {
                     // A NUL cannot occur in a source identifier. Only the template sees this binding.
                     String local = scope.containsKey(name) || defined(name) ? "\0each" + variable++ : name;
                     inner.put(name, local);
+                    loops.put(local, mayHold(call.getArgs().get(0), scope));
                     args[1] = new AstNode.Str(local);
                     args[2] = visit(args[2], inner, false);
                     changed |= !local.equals(name);
@@ -651,6 +700,10 @@ final class LanguageRules {
                 changed = true;
                 return nullAfter(obj);
             }
+            if (mayHold(m.getObj(), scope)) {
+                changed = true;
+                obj = withoutComponent(obj);
+            }
             return new AstNode.Member(obj, m.getField(), false);
         }
         if (node instanceof AstNode.Index i) {
@@ -659,6 +712,10 @@ final class LanguageRules {
             if (isComponentValue(i.getObj(), scope, new HashSet<>())) {
                 changed = true;
                 return nullAfter(obj, index);
+            }
+            if (mayHold(i.getObj(), scope)) {
+                changed = true;
+                obj = withoutComponent(obj);
             }
             return new AstNode.Index(obj, index, false);
         }
@@ -674,6 +731,79 @@ final class LanguageRules {
         AstNode out = new AstNode.Null();
         for (int i = nodes.length - 1; i >= 0; i--) out = new AstNode.Ternary(nodes[i], out, new AstNode.Null(), false);
         return out;
+    }
+
+    /**
+     * §3.1 at run time: {@code @First(@Filter([obj], "hasDynamicProps", "==", null))}, which is null
+     * for a component instance and {@code obj} itself for any other value. lang-core reads a
+     * component instance as an object with a boolean {@code hasDynamicProps} field; a value without
+     * that field, a list included, passes the filter. lang-core has no hook in member access, so the
+     * check is written in the language. A data object with its own {@code hasDynamicProps} field
+     * reads as a component here.
+     */
+    private static AstNode withoutComponent(AstNode obj) {
+        var filter = new AstNode.Comp("Filter", new AstNode[] {new AstNode.Arr(new AstNode[] {obj}, false),
+                new AstNode.Str("hasDynamicProps"), new AstNode.Str("=="), new AstNode.Null()}, null, null, true, null, false);
+        return new AstNode.Comp("First", new AstNode[] {filter}, null, null, true, null, false);
+    }
+
+    /** Built-ins that always give a number. */
+    private static final Set<String> NUMBERS = Set.of("Count", "Sum", "Avg", "Round", "Abs", "Floor", "Ceil");
+
+    /**
+     * Whether {@code node} may evaluate to a component instance, or to a list or object that holds
+     * one at any depth. Literals, state, queries, mutations, actions and built-ins that give numbers
+     * hold none. Over-approximate: an access it marks goes through {@link #withoutComponent}, which
+     * changes nothing for a value that is not a component.
+     */
+    private boolean mayHold(AstNode node, Map<String, String> scope) {
+        if (node instanceof AstNode.Ref ref) {
+            if (scope.containsKey(ref.getName())) return loops.getOrDefault(scope.get(ref.getName()), true);
+            return holds(ref.getName());
+        }
+        if (node instanceof AstNode.Comp call) {
+            if (!call.isFunctionCall()) {
+                if (isComponent(call)) return true;
+                if (isReserved(call)) return false;
+            } else if (NUMBERS.contains(call.getName()) || isAction(call.getName())) return false;
+            for (var arg : call.getArgs()) if (mayHold(arg, scope)) return true;
+            return false;
+        }
+        if (node instanceof AstNode.Arr array) {
+            for (var item : array.getElements()) if (mayHold(item, scope)) return true;
+            return false;
+        }
+        if (node instanceof AstNode.Obj obj) {
+            for (var value : obj.getValues()) if (mayHold(value, scope)) return true;
+            return false;
+        }
+        if (node instanceof AstNode.Member m) return mayHold(m.getObj(), scope);
+        if (node instanceof AstNode.Index i) return mayHold(i.getObj(), scope);
+        if (node instanceof AstNode.Ternary t) return mayHold(t.getThen(), scope) || mayHold(t.getOtherwise(), scope);
+        if (node instanceof AstNode.BinOp b && (b.getOp() == BinaryOperator.And || b.getOp() == BinaryOperator.Or))
+            return mayHold(b.getLeft(), scope) || mayHold(b.getRight(), scope);
+        if (node instanceof AstNode.Value v) return v.getValue() instanceof OpenUIElement;
+        return false;
+    }
+
+    /** {@link #mayHold} for the value statement {@code name}. A name it is still reading, in a cycle, holds none. */
+    private boolean holds(String name) {
+        contents.add(name);
+        var known = holds.get(name);
+        if (known != null) {
+            // The rewrite depends on every definition the answer read.
+            var read = holdsRead.get(name);
+            if (read != null) contents.addAll(read);
+            return known;
+        }
+        var target = definitions.get(name);
+        if (target == null || target.kind != Statement.Kind.Value) return false;
+        holds.put(name, false);
+        int mark = contents.size();
+        boolean result = mayHold(target.expr, Map.of());
+        holds.put(name, result);
+        holdsRead.put(name, List.copyOf(contents.subList(mark, contents.size())));
+        return result;
     }
 
     /** A call to one of the library's components, which no {@code @} makes a function call. */
@@ -839,7 +969,8 @@ final class LanguageRules {
             var entry = entries.get(row);
             if (entry == null || !Arrays.equals(entry.names, names)) {
                 var clean = names != null ? discardArguments(row, names) : row;
-                entry = new Entry(Parser.INSTANCE.parseStatement(clean), names, clean != row);
+                entry = new Entry(Parser.INSTANCE.parseStatement(clean), names, clean != row,
+                        clean != row ? bareCalls(row, names) : List.of());
                 entries.put(row, entry);
             }
             return entry;
@@ -850,6 +981,8 @@ final class LanguageRules {
             /** The names whose bare calls lost their arguments, or null. */
             final String[] names;
             final boolean removed;
+            /** The names of the calls that lost their arguments, in source order. */
+            final List<String> bare;
             private Set<String> references;
             private Statement rewritten;
             private String cycleTarget;
@@ -861,10 +994,11 @@ final class LanguageRules {
             private String[] read;
             private Statement[] readAs;
 
-            private Entry(Statement statement, String[] names, boolean removed) {
+            private Entry(Statement statement, String[] names, boolean removed, List<String> bare) {
                 this.statement = statement;
                 this.names = names;
                 this.removed = removed;
+                this.bare = bare;
             }
 
             /** The statement names the statement refers to. */

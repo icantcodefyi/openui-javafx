@@ -147,8 +147,15 @@ class LanguageRulesTest {
                 // Data is still read: an object, and a ternary that may give one.
                 List.of("root = TextContent(\"v=\" + o.props.text)\no = {props: {text: \"foo\"}}", "v=foo"),
                 List.of("$f = false\nroot = TextContent(\"v=\" + ($f ? Card([]) : {type: \"x\"}).type)", "v=x"),
-                // A component that reaches the access only at run time still reads the element's fields.
-                List.of("root = TextContent(\"v=\" + @First([Card([])]).type)", "v=element"))) {
+                // A component that reaches the access only at run time gives null there too.
+                List.of("root = TextContent(\"v=\" + @First([Card([])]).type)", "v="),
+                List.of("items = [TextContent(\"secret\")]\nroot = TextContent(\"v=\" + items[0].props.text)", "v="),
+                List.of("$f = true\nc = $f ? Card([]) : \"x\"\nroot = TextContent(\"v=\" + c.type)", "v="),
+                List.of("$f = false\nc = $f ? Card([]) : \"xyz\"\nroot = TextContent(\"v=\" + c.length)", "v=3"),
+                List.of("t = {c: Card([]), n: \"foo\"}\nroot = TextContent(\"v=\" + t.c.type + t.n)", "v=foo"),
+                List.of("root = TextContent(\"v=\" + @Each([1], \"i\", Card([]))[0].type)", "v="),
+                // A list of components and an object holding one are still read.
+                List.of("items = [TextContent(\"a\"), 1]\nroot = TextContent(\"v=\" + @Count(items) + items[1])", "v=21"))) {
             var result = canonical(c.get(0));
             assertEquals(c.get(1), text(result.root), c.get(0));
             assertEquals(List.of(), result.errors, c.get(0));
