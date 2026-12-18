@@ -157,8 +157,17 @@ public final class MarkdownBuilder {
         }
     }
 
+    /**
+     * The context links act through, which is null while the source string is cut off, and the one
+     * images load through. A Markdown image's URL is whole once its closing parenthesis arrives, so
+     * images use the context even in a cut-off string.
+     */
+    private static final class ContextRef extends AtomicReference<RenderContext> {
+        volatile RenderContext images;
+    }
+
     private static final class MarkdownState {
-        final AtomicReference<RenderContext> ctxRef = new AtomicReference<>();
+        final ContextRef ctxRef = new ContextRef();
         // Each entry describes the child at the same index. Leave retained children attached.
         final List<Block> blocks = new ArrayList<>();
         // The source last rendered, after any hold-back, and the text it came from.
@@ -176,6 +185,7 @@ public final class MarkdownBuilder {
             boolean truncated = ctx != null && ctx.isTruncated(markdown);
             blocked = truncated || (ctx != null && ctx.isStreaming());
             ctxRef.set(truncated ? null : ctx);
+            ctxRef.images = ctx;
             input = markdown;
             String source = markdown == null ? "" : markdown.replace("\r\n", "\n");
             // The text may still grow: a marker it opened at the end may close in the next chunk.
@@ -375,6 +385,11 @@ public final class MarkdownBuilder {
                         else if (c == ')' && --depth == 0) break;
                     }
                     if (j >= end) {
+                        if (open.len() == 2) {
+                            // An image waits for its whole URL, so a cut-off address is never requested.
+                            end = open.pos();
+                            break;
+                        }
                         // The URL is still streaming: show the label as a link already.
                         parens = depth;
                         break;
@@ -958,7 +973,8 @@ public final class MarkdownBuilder {
                         flushStyledText(buf, styles, out);
                         String rawLabel = text.substring(open + 1, labelClose);
                         String linkUrl = text.substring(labelClose + 2, urlClose).trim();
-                        out.add(image ? buildInlineImage(stripInlineSyntax(rawLabel, gfm), linkUrl, ctxRef.get())
+                        out.add(image ? buildInlineImage(stripInlineSyntax(rawLabel, gfm), linkUrl,
+                                ctxRef instanceof ContextRef ref ? ref.images : ctxRef.get())
                                 : buildHyperlink(rawLabel, linkUrl, styles, ctxRef, gfm));
                         i = urlClose + 1;
                         continue;
@@ -1141,7 +1157,8 @@ public final class MarkdownBuilder {
         Label label = new Label(alt);
         label.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         label.setAccessibleText(alt);
-        Image image = ctx == null ? null : ComponentSupport.loadImageAsync(url, ctx);
+        // The closing parenthesis has arrived, so the URL is whole even while the reply streams.
+        Image image = ctx == null ? null : ComponentSupport.loadWholeImageAsync(url, ctx);
         if (image != null) {
             ImageView view = new ImageView(image);
             view.setAccessibleText(alt);

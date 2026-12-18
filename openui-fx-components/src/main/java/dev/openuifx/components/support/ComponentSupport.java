@@ -656,9 +656,22 @@ public final class ComponentSupport {
         return loadImageAsync(src, null);
     }
 
+    /**
+     * Loads {@code src} once the reply has finished. While it streams, the argument may still grow, and
+     * the stream does not say when a string argument has settled, so nothing is requested yet.
+     */
     public static Image loadImageAsync(String src, RenderContext ctx) {
+        if (ctx != null && ctx.isStreaming()) return null;
+        return loadWholeImageAsync(src, ctx);
+    }
+
+    /**
+     * Loads {@code src} now, even while the reply streams. Use it only for a URL that can no longer
+     * grow, such as a Markdown image whose closing parenthesis has arrived.
+     */
+    public static Image loadWholeImageAsync(String src, RenderContext ctx) {
         if (src == null || src.isBlank()) return null;
-        if (ctx != null && (ctx.isStreaming() || ctx.isTruncated(src))) return null;
+        if (ctx != null && ctx.isTruncated(src)) return null;
         String trimmed = src.trim();
         if (!isAllowedImageUrl(trimmed, ctx)) {
             return null;

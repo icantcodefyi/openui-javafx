@@ -80,7 +80,9 @@ class ImagePolicyAndWidthTest {
 
                 stream.push(program.substring(split));
                 stream.flush();
-                assertEquals(List.of(), loads, component);
+                // A Markdown image's URL is whole once its ")" arrives. Any other src argument may still
+                // grow while the reply streams, as the left side of a "+", so it waits for the end.
+                assertEquals(component.startsWith("MarkDownRenderer") ? List.of(URL) : List.of(), loads, component);
                 stream.finish();
                 stream.flush();
                 assertEquals(List.of(URL), loads, component);
@@ -103,12 +105,35 @@ class ImagePolicyAndWidthTest {
             OpenUIView stream = view();
             stream.push(program);
             stream.flush();
-            assertNull(inlineImage(stream).getGraphic());
+            Label loaded = inlineImage(stream);
+            assertNotNull(loaded.getGraphic(), "the URL is whole, so the image loads before the reply ends");
             stream.finish();
             stream.flush();
-            Label loaded = inlineImage(stream);
+            loaded = inlineImage(stream);
             assertEquals(ContentDisplay.GRAPHIC_ONLY, loaded.getContentDisplay());
             assertEquals("Peak", assertInstanceOf(ImageView.class, loaded.getGraphic()).getAccessibleText());
+        });
+    }
+
+    @Test
+    void markdownImageLoadsMidStreamOnceItsUrlCloses() {
+        withLoader(loads -> {
+            String program = "root = Stack([TextContent(\"Look ![Peak](" + URL + ") and more text after it\"), "
+                    + "MarkDownRenderer(\"![Ridge](" + URL + "?b) tail\")])";
+            OpenUIView stream = view();
+            int loadedAt = -1;
+            for (int i = 0; i < program.length(); i += 2) {
+                stream.push(program.substring(i, Math.min(program.length(), i + 2)));
+                stream.flush();
+                assertTrue(stream.isStreaming());
+                for (String url : loads) assertTrue(url.equals(URL) || url.equals(URL + "?b"), "only whole URLs: " + loads);
+                if (loadedAt < 0 && loads.contains(URL)) loadedAt = i;
+            }
+            assertTrue(loadedAt > 0 && loadedAt < program.indexOf("and more"), "loaded while the text streamed on");
+            assertEquals(List.of(URL, URL + "?b"), loads);
+            stream.finish();
+            stream.flush();
+            assertEquals(List.of(URL, URL + "?b"), loads, "finishing loads nothing again");
         });
     }
 
