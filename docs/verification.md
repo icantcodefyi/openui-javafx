@@ -50,7 +50,7 @@ The [differential test](differential-report.md) compared **290,871 frames across
 
 The widget test uses a subset of those frames, the 17,286 prefixes from the 58 fixtures and seven demos. It checked node identity 89,633 times. All 65 finished views matched fresh renders with the same sections open. The [typing test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
-A [fuzzer](streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 5,500 cases and over a million user events. It found 27 bugs, and reviewing one fix found a 28th. Each is now fixed and pinned by a regression test. Two five-minute runs on the current code, 3,433 and 3,198 cases from different seeds, had no failures, and no known seed is open.
+A [fuzzer](streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 5,500 cases and over a million user events. It found 27 bugs, and reviewing one fix found a 28th. Each is now fixed and pinned by a regression test. Two five-minute runs on the current code, 2,927 and 2,963 cases from different seeds, had no failures, and no known seed is open.
 
 The [streaming report](streaming-report.md) describes the checks. Gradle writes `upstream-diff.json`, `prefix-production.json`, `prefix-streaming.json` and `typing-during-streaming.json` to the repository’s `build/reports/` directory.
 

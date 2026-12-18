@@ -229,7 +229,13 @@ The runs from 12000000 found two more checks that were wrong. Each corrected rul
 - Seeds 12000334 and 12001150: a patch applied at `finish()`, or a root redefinition while streaming, renamed the `Form` around a field the user had typed into. Form values are kept under the form's name (§5.3), so the field shows the new form's empty value, and the typed text stays in `getState()` under the old name. The check compared only the field name. It now treats a control in a form with another name as a control for another field.
 - Seed 12000596: the user typed into a form field and deleted the text again, and the field then took a `$s3` binding that streamed. Once the name completed, the user's `""` reached `$s3` and the listener fired. The check counted only non-empty values as the user's, so it took this for hydration. It now accepts a binding's new value when it equals the last value the user gave the control that took that binding.
 
-No seed is open. Every failing seed of the runs from 7000000 to 12000000 passes. A longer run may still find more.
+Seed 26010 failed the listener check on `main` and found one more check that was wrong. Its corrected rule has a comment in `FuzzRunner` and a test in `StreamingFuzzRegressionTest` that fails with the old check:
+
+- Seed 26010: the user typed into a `TextArea` whose name streamed, and a host `setState` followed. Once the name completed, the draft showed under the form's name. Once the `$s1` binding streamed, the draft moved to `$s1` and left the form entry, and the listener fired. That is the user's edit, and `Input` does the same. The host write had made the check forget the draft. Only an expected value could explain the form entry leaving, and a draft hidden while it was typed has none. So the check took the move for hydration. It now also accepts a form entry that leaves when a typed draft it held shows elsewhere in the state.
+
+With that correction, two 5-minute runs started from seeds 2490 and 21398. The run from 2490 ran 2,927 cases: 3,494,317 steps, 1,440,220 flushes and 613,794 user events, with 2,048 generated programs and 694 upstream-diff prefixes. The run from 21398 ran 2,963 cases: 3,563,484 steps, 1,475,625 flushes and 619,467 user events, with 2,072 generated programs and 701 upstream-diff prefixes. Neither run had a failure.
+
+No seed is open. Every failing seed of the runs from 7000000 to 12000000 passes, and so does seed 26010. A longer run may still find more.
 
 Replay any seed with `-Pfuzz.only=<seed>`.
 

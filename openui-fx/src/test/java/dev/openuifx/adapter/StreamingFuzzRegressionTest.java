@@ -872,4 +872,23 @@ class StreamingFuzzRegressionTest {
                 push("3)"),
                 flush());
     }
+
+    /**
+     * Check correction: the user typed "a" into a TextArea whose name streamed, and a host setState
+     * followed. Once the name completed, the draft showed under the form's name, and once the $s1
+     * binding streamed it moved there, which is the user's edit and notifies the listener. The host
+     * write had made the check forget the draft, and only an expected value could explain the form
+     * entry leaving, so the check took the move for hydration. Input behaves the same (seed 26010).
+     */
+    @Test void draftLeavingFormForLateBindingIsUserEdit() throws Exception {
+        FuzzRunner.replay(FuzzLib.CHAT,
+                push("root = Card([s1, s29, Accordion([Item(\"a33\", \"s5\", [f34, Form(\"s4\", bs56, [fc49,\n  FormControl(\"s3\"),\n  fc53,\n  fc55])])]), Form(\"s2\", bs66, [fc61, fc63, fc65])])\nbs66 = Buttons([b67])\nfc61 = FormControl(\"s1\", TextArea(\"dat"),
+                flush(),
+                type(4, 2, 0, "a"),
+                setState(map("$fuzz", "{braces} [brackets] (parens)")),
+                push("e60\", \" \", 3, {maxLengt"),
+                flush(),
+                push("h: 13}, $s1))\n"),
+                flush());
+    }
 }
