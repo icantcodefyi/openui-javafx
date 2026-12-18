@@ -35,7 +35,7 @@ A model can also fetch live data in any app. With Monid, a program finds any of 
 
 <img alt="The Monid tools sheet: a form built from an endpoint schema, its exact price beside Run, Google Maps reviews in a table and the billed receipt" src="docs/media/monid-tools.png" width="880">
 
-To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.5.0` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
+To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.5.1` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
 
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
@@ -49,7 +49,7 @@ The renderer is on Maven Central. Add JavaFX Controls 21 to your build, then thi
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("io.github.icantcodefyi:openui-fx-components:0.5.0")
+implementation("io.github.icantcodefyi:openui-fx-components:0.5.1")
 ```
 
 Create a view and push the model's text into it as it arrives:
@@ -93,7 +93,7 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.5.0).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.5.1).
 
 ## Credits and license
 
