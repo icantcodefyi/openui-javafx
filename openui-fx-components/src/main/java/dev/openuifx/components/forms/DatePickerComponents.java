@@ -40,6 +40,20 @@ public final class DatePickerComponents {
         final Label dash = new Label("to");
     }
 
+    /**
+     * Describes a picker and its text editor alike, as either can hold focus.
+     *
+     * @param name the accessible name, or null to keep the current one
+     */
+    static void describePicker(DatePicker picker, String name, String help) {
+        if (name != null) {
+            AccessibilitySupport.setAccessibleText(picker, name);
+            AccessibilitySupport.setAccessibleText(picker.getEditor(), name);
+        }
+        AccessibilitySupport.setAccessibleHelp(picker, help);
+        AccessibilitySupport.setAccessibleHelp(picker.getEditor(), help);
+    }
+
     public static final class DatePickerComponent implements FxComponent {
         @Override
         public Node create(UINode node, RenderContext ctx) {
@@ -198,14 +212,6 @@ public final class DatePickerComponents {
             }
             ComponentSupport.applyStreamingState(box, ctx);
             return true;
-        }
-
-        /** Names a picker and its text editor alike, as either can hold focus. */
-        private static void describePicker(DatePicker picker, String name, String help) {
-            AccessibilitySupport.setAccessibleText(picker, name);
-            AccessibilitySupport.setAccessibleText(picker.getEditor(), name);
-            AccessibilitySupport.setAccessibleHelp(picker, help);
-            AccessibilitySupport.setAccessibleHelp(picker.getEditor(), help);
         }
 
         private void parseDateInto(DatePicker dp, Object v, boolean streaming) {

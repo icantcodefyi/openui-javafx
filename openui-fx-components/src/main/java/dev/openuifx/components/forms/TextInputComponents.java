@@ -4,7 +4,6 @@ import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
 import dev.openuifx.api.UINode;
-import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;

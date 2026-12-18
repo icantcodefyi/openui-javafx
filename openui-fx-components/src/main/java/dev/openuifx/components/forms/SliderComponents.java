@@ -14,7 +14,6 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -25,7 +24,6 @@ import javafx.scene.shape.Line;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.BiConsumer;
 
 /**
@@ -181,11 +179,9 @@ public final class SliderComponents {
             state.titleLbl.setLabelFor(wantRange ? state.rangeSlider.getLowThumb() : state.slider);
 
             String sliderName = AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(state.fieldName), "Slider");
-            String err = ComponentSupport.fieldError(state.fieldName, ctx);
+            String err = state.flagError(box, ctx);
             String rangeHint = "Range " + ComponentSupport.formatNumber(min) + " to " + ComponentSupport.formatNumber(max);
             String help = AccessibilitySupport.combineHelp(rangeHint, err);
-            boolean hasErr = err != null && !err.isBlank();
-            ComponentSupport.setStyleFlag(box, "openui-input-error", hasErr);
 
             state.syncing = true;
             try {
@@ -272,8 +268,7 @@ public final class SliderComponents {
     }
 
     /**
-     * Native JavaFX dual-thumb range slider styled in the Instrument / Technical Drawing
-     * design system. Both thumbs support pointer drag, track click, keyboard navigation
+     * Native JavaFX dual-thumb range slider. Both thumbs support pointer drag, track click, keyboard navigation
      * (arrows, PageUp/PageDown, Home/End), and screen-reader SLIDER attributes.
      */
     public static final class RangeSliderControl extends Pane {
@@ -524,28 +519,24 @@ public final class SliderComponents {
                 });
                 setOnKeyPressed(e -> {
                     double inc = keyboardIncrement();
-                    KeyCode code = e.getCode();
-                    if (code == KeyCode.RIGHT || code == KeyCode.UP) {
-                        nudge(inc);
-                        e.consume();
-                    } else if (code == KeyCode.LEFT || code == KeyCode.DOWN) {
-                        nudge(-inc);
-                        e.consume();
-                    } else if (code == KeyCode.PAGE_UP) {
-                        nudge(inc * 10.0);
-                        e.consume();
-                    } else if (code == KeyCode.PAGE_DOWN) {
-                        nudge(-inc * 10.0);
-                        e.consume();
-                    } else if (code == KeyCode.HOME) {
-                        if (kind == ActiveThumb.LOW) adjustLowValue(min);
-                        else adjustHighValue(lowValue);
-                        e.consume();
-                    } else if (code == KeyCode.END) {
-                        if (kind == ActiveThumb.LOW) adjustLowValue(highValue);
-                        else adjustHighValue(max);
-                        e.consume();
+                    switch (e.getCode()) {
+                        case RIGHT, UP -> nudge(inc);
+                        case LEFT, DOWN -> nudge(-inc);
+                        case PAGE_UP -> nudge(inc * 10.0);
+                        case PAGE_DOWN -> nudge(-inc * 10.0);
+                        case HOME -> {
+                            if (kind == ActiveThumb.LOW) adjustLowValue(min);
+                            else adjustHighValue(lowValue);
+                        }
+                        case END -> {
+                            if (kind == ActiveThumb.LOW) adjustLowValue(highValue);
+                            else adjustHighValue(max);
+                        }
+                        default -> {
+                            return;
+                        }
                     }
+                    e.consume();
                 });
             }
 
