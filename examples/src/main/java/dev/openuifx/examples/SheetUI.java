@@ -4,11 +4,16 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.text.Text;
 import javafx.util.Duration;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Objects;
 
 final class SheetUI {
     static final String ICON_PLAY = "M3 2 L10 6 L3 10 Z";
@@ -118,6 +123,45 @@ final class SheetUI {
     }
 
     static Region gap() { return expand(new Region()); }
+
+    /** Shows or hides a node, and takes it out of layout while hidden. */
+    static void setShown(Node node, boolean shown) {
+        node.setVisible(shown);
+        node.setManaged(shown);
+    }
+
+    /**
+     * Sets a status line such as {@code [ STREAMING ]} and its dot. The kind is
+     * {@code active} or {@code error} (vermilion), {@code warn} (ochre) or anything else (idle).
+     */
+    static void status(Label label, Circle dot, String word, String kind) {
+        label.setText("[ " + word + " ]");
+        label.getStyleClass().removeAll("signal", "ochre-text", "muted");
+        dot.getStyleClass().removeAll("active-dot", "warn-dot", "idle-dot");
+        switch (kind) {
+            case "active", "error" -> {
+                label.getStyleClass().add("signal");
+                dot.getStyleClass().add("active-dot");
+            }
+            case "warn" -> {
+                label.getStyleClass().add("ochre-text");
+                dot.getStyleClass().add("warn-dot");
+            }
+            default -> {
+                label.getStyleClass().add("muted");
+                dot.getStyleClass().add("idle-dot");
+            }
+        }
+    }
+
+    /** A UTF-8 text resource next to the given class. */
+    static String resource(Class<?> owner, String name) {
+        try (var in = Objects.requireNonNull(owner.getResourceAsStream(name), name)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     static ScrollPane scroll(Node content) {
         var pane = style(new ScrollPane(content), "paper-scroll");
