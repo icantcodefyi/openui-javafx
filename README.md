@@ -14,7 +14,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 82 standard components and 84 chat components render and update in place.
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
 - 17,735 streamed prefixes ran through the real view, with node identity checked 89,816 times. All 73 finished views match fresh renders.
-- 2,991 tests pass.
+- 2,997 tests pass.
 
 These need JDK 17 or later and open no window.
 
