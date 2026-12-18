@@ -271,7 +271,8 @@ class StreamingFidelityTest {
                             && p.getParent().getParent().equals(FIXTURES)).sorted()
                     .forEach(dir -> {
                         String source = fixtureSource(dir);
-                        if (source != null) sources.add(new Case(FIXTURES.relativize(dir).toString(), source, fixtureLibrary));
+                        // Names seed the chunk sizes, so they use / on every platform.
+                        if (source != null) sources.add(new Case(FIXTURES.relativize(dir).toString().replace('\\', '/'), source, fixtureLibrary));
                     });
         }
         assertEquals(7, sources.stream().filter(c -> c.library == null).count());
