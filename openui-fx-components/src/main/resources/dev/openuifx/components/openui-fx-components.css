@@ -709,6 +709,12 @@
     -fx-border-color: -oui-accent;
     -fx-text-fill: -oui-link;
 }
+.openui-codeblock-copied {
+    -fx-text-fill: -oui-code-fg;
+}
+.openui-codeblock-copy:hover .openui-codeblock-copied {
+    -fx-text-fill: -oui-link;
+}
 .openui-codeblock-text {
     -fx-font-family: "IBM Plex Mono", monospace;
     -fx-font-size: 12px;

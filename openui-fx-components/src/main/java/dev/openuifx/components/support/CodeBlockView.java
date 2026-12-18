@@ -4,6 +4,7 @@ import javafx.animation.PauseTransition;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -28,6 +29,8 @@ public final class CodeBlockView {
     private static final String LANG = "openui.code.lang";
     private static final String BODY = "openui.code.body";
     private static final String COPY = "openui.code.copy";
+    private static final String COPIED = "openui.code.copied";
+    private static final String COPY_NAME = "openui.code.copyName";
 
     private CodeBlockView() {}
 
@@ -55,13 +58,10 @@ public final class CodeBlockView {
                 ClipboardContent cc = new ClipboardContent();
                 cc.putString(body.getAccessibleText());
                 Clipboard.getSystemClipboard().setContent(cc);
-                copyBtn.setText("Copied!");
-                PauseTransition pt = new PauseTransition(Duration.seconds(1.5));
-                pt.setOnFinished(ev -> copyBtn.setText("Copy"));
-                pt.play();
             } catch (Exception ignored) {
-                // headless environment without clipboard
+                return; // headless environment without clipboard
             }
+            showCopied(copyBtn);
         });
 
         HBox header = new HBox(8, langLbl, spacer, copyBtn);
@@ -89,9 +89,38 @@ public final class CodeBlockView {
         body.setAccessibleRole(AccessibleRole.TEXT);
         body.setAccessibleRoleDescription(language + " code block");
         if (box.getProperties().get(COPY) instanceof Button copyBtn) {
+            // What was copied is no longer what the block shows, or was copied before it finished.
+            clearCopied(copyBtn);
+            copyBtn.getProperties().put(COPY_NAME, "Copy " + language + " code");
             AccessibilitySupport.setAccessibleText(copyBtn, "Copy " + language + " code");
         }
         return true;
+    }
+
+    /**
+     * Shows "Copied!" for a moment. As react-ui's CodeBlock swaps its icon and label, the
+     * confirmation is a graphic over the button's own text, which stays "Copy": it is feedback on a
+     * click, not part of what the program renders.
+     */
+    private static void showCopied(Button copyBtn) {
+        clearCopied(copyBtn);
+        Label done = new Label("Copied!");
+        done.getStyleClass().add("openui-codeblock-copied");
+        copyBtn.setGraphic(done);
+        copyBtn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        copyBtn.setAccessibleText("Copied to clipboard");
+        PauseTransition pause = new PauseTransition(Duration.seconds(1.5));
+        pause.setOnFinished(e -> clearCopied(copyBtn));
+        copyBtn.getProperties().put(COPIED, pause);
+        pause.play();
+    }
+
+    private static void clearCopied(Button copyBtn) {
+        if (!(copyBtn.getProperties().remove(COPIED) instanceof PauseTransition pause)) return;
+        pause.stop();
+        copyBtn.setGraphic(null);
+        copyBtn.setContentDisplay(ContentDisplay.LEFT);
+        copyBtn.setAccessibleText((String) copyBtn.getProperties().getOrDefault(COPY_NAME, "Copy code"));
     }
 
     private static void highlight(TextFlow body, String language, String code) {
