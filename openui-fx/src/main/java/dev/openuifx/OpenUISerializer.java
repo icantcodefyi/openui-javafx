@@ -191,6 +191,7 @@ public final class OpenUISerializer {
         String kind = Objects.toString(text(o, "k"), "");
         String op = text(o, "op");
         int prec = switch (kind) {
+            case "Assign" -> 0;
             case "Ternary" -> 1;
             case "UnaryOp" -> 8;
             case "BinOp" -> switch (op) {
@@ -217,10 +218,15 @@ public final class OpenUISerializer {
                 yield pairs.toString();
             }
             case "BinOp" -> operand(o.get("left"), prec) + " " + op + " " + operand(o.get("right"), prec + 1);
-            case "UnaryOp" -> op + operand(o.get("operand"), 8);
+            case "UnaryOp" -> {
+                String inner = operand(o.get("operand"), 8);
+                // A - before a digit lexes as part of the number (§1.3): -5 is Num(-5), not -(5).
+                yield op + ("-".equals(op) && !inner.isEmpty() && Character.isDigit(inner.charAt(0))
+                        ? "(" + inner + ")" : inner);
+            }
             case "Ternary" -> operand(o.get("cond"), 2) + " ? " + operand(o.get("then"), 2)
                     + " : " + operand(o.get("else"), 2);
-            case "Member" -> operand(o.get("obj"), 9) + "." + text(o, "field");
+            case "Member" -> operand(o.get("obj"), 9) + "." + key(text(o, "field"));
             case "Index" -> operand(o.get("obj"), 9) + "[" + value(o.get("index")) + "]";
             case "Assign" -> text(o, "target") + " = " + value(o.get("value"));
             case "Comp" -> {
@@ -233,8 +239,15 @@ public final class OpenUISerializer {
         return prec < min ? "(" + expr + ")" : expr;
     }
 
-    /** A bare key must not start with {@code $}, which the parser reads as a state reference. */
+    /**
+     * An object key or member field (§1.5). Only a name is written bare: a keyword reads as the
+     * key {@code ?}, {@code $} starts a state reference, and digits lex as a number that swallows
+     * a following field, so {@code m.0.1} is the one field {@code 0.1}. Anything else is quoted.
+     */
     private static String key(String name) {
-        return name.matches("[A-Za-z_][A-Za-z0-9_]*") ? name : OpenUIValue.Companion.of(name).toJson();
+        return name.matches("[A-Za-z_][A-Za-z0-9_]*") && !KEYWORDS.contains(name) ? name
+                : OpenUIValue.Companion.of(name).toJson();
     }
+
+    private static final Set<String> KEYWORDS = Set.of("true", "false", "null");
 }
