@@ -59,7 +59,7 @@ class StackGroupsAndMissingValuesTest {
     void seriesWithTheSameStackIdShareOneBar() {
         runOnFxAndWait(() -> {
             OpenUIView view = render(bars("\"grouped\"", "{Android: \"mobile\", iOS: \"mobile\"}"));
-            var chart = (CartesianCharts.GroupedBarChart) chart(view);
+            var chart = (GroupedBarChart) chart(view);
             assertEquals(List.of(List.of(0), List.of(1, 2)), chart.slots());
             assertEquals(Map.of("Android", "mobile", "iOS", "mobile"), chart.getStackGroups());
 
@@ -78,7 +78,7 @@ class StackGroupsAndMissingValuesTest {
     void withoutSharedIdsEverySeriesKeepsItsOwnSlot() {
         runOnFxAndWait(() -> {
             for (String groups : new String[]{null, "{Android: \"a\", iOS: \"b\"}", "{}"}) {
-                var chart = (CartesianCharts.GroupedBarChart) chart(render(bars("\"grouped\"", groups)));
+                var chart = (GroupedBarChart) chart(render(bars("\"grouped\"", groups)));
                 assertEquals(3, chart.slots().size(), String.valueOf(groups));
                 double[] xs = chart.getData().stream()
                         .mapToDouble(s -> s.getData().get(0).getNode().getLayoutX()).distinct().toArray();
@@ -90,7 +90,7 @@ class StackGroupsAndMissingValuesTest {
     @Test
     void nullVariantIsGroupedAndStackedIgnoresStackGroups() {
         runOnFxAndWait(() -> {
-            var grouped = (CartesianCharts.GroupedBarChart) chart(render(bars("null", "{Android: \"m\", iOS: \"m\"}")));
+            var grouped = (GroupedBarChart) chart(render(bars("null", "{Android: \"m\", iOS: \"m\"}")));
             assertEquals(2, grouped.slots().size());
 
             var stacked = chart(render(bars("\"stacked\"", "{Android: \"m\", iOS: \"m\"}")));
@@ -107,7 +107,7 @@ class StackGroupsAndMissingValuesTest {
         runOnFxAndWait(() -> {
             OpenUIView view = render("root = Stack([BarChart([\"Q1\"], [Series(\"A\", [6]), Series(\"B\", [4]), "
                     + "Series(\"C\", [-3])], \"grouped\", \"\", \"\", 260, {A: \"s\", B: \"s\", C: \"s\"})])\n");
-            var chart = (CartesianCharts.GroupedBarChart) chart(view);
+            var chart = (GroupedBarChart) chart(view);
             NumberAxis y = (NumberAxis) chart.getYAxis();
             double zero = y.getDisplayPosition(0);
             Node a = bar(chart, 0), b = bar(chart, 1), c = bar(chart, 2);
@@ -122,7 +122,7 @@ class StackGroupsAndMissingValuesTest {
     void changingStackGroupsRelaysOutTheSameChart() {
         runOnFxAndWait(() -> {
             OpenUIView view = render(bars("\"grouped\"", null));
-            var chart = (CartesianCharts.GroupedBarChart) chart(view);
+            var chart = (GroupedBarChart) chart(view);
             view.setText(bars("\"grouped\"", "{Desktop: \"all\", Android: \"all\", iOS: \"all\"}"));
             view.flush();
             view.applyCss();

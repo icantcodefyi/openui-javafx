@@ -1,6 +1,9 @@
 package dev.openuifx.components.matrix;
 
 import dev.openuifx.components.charts.CartesianCharts;
+import dev.openuifx.components.charts.GroupedBarChart;
+import dev.openuifx.components.charts.VariantAreaChart;
+import dev.openuifx.components.charts.VariantLineChart;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.chart.Axis;
@@ -110,25 +113,25 @@ final class ChartCases {
         bar.prop("stackGroups")
                 .with("series", "[Series(\"Desktop\", [11, 4]), Series(\"Android\", [10, 5]), Series(\"iOS\", [9, 6])]")
                 .is("{Android: \"mobile\", iOS: \"mobile\"}", (n, r) -> {
-                    var c = (CartesianCharts.GroupedBarChart) n.getProperties().get("openui.bar.chart");
+                    var c = (GroupedBarChart) n.getProperties().get("openui.bar.chart");
                     assertEquals(List.of(List.of(0), List.of(1, 2)), c.slots());
                     assertEquals(List.of(11.0, 4.0), yValues(c, 0));
                 })
                 .is("default", "null", (n, r) -> {
-                    var c = (CartesianCharts.GroupedBarChart) n.getProperties().get("openui.bar.chart");
+                    var c = (GroupedBarChart) n.getProperties().get("openui.bar.chart");
                     assertEquals(3, c.slots().size());
                 });
 
         var line = categoryChart("LineChart", "openui.line.chart", "Line chart");
         line.enums("variant", v -> (n, r) -> {
-            CartesianCharts.VariantLineChart c = (CartesianCharts.VariantLineChart) n.getProperties().get("openui.line.chart");
+            VariantLineChart c = (VariantLineChart) n.getProperties().get("openui.line.chart");
             assertEquals(CartesianCharts.CurveVariant.parse(v), c.getCurveVariant());
             assertEquals(v, c.getCurveVariant().name().toLowerCase(java.util.Locale.ROOT));
         });
 
         var area = categoryChart("AreaChart", "openui.area.chart", "Area chart");
         area.enums("variant", v -> (n, r) -> {
-            CartesianCharts.VariantAreaChart c = (CartesianCharts.VariantAreaChart) n.getProperties().get("openui.area.chart");
+            VariantAreaChart c = (VariantAreaChart) n.getProperties().get("openui.area.chart");
             assertEquals(v, c.getCurveVariant().name().toLowerCase(java.util.Locale.ROOT));
         });
 

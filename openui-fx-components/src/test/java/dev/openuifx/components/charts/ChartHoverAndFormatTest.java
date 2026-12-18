@@ -146,7 +146,7 @@ class ChartHoverAndFormatTest {
             OpenUIView view = render("""
                     root = LineChart(["A", "B", "C", "D", "E"], [Series("S", [1, 2, null, 4, null])])
                     """);
-            var chart = (CartesianCharts.VariantLineChart) view.lookup(".openui-chart");
+            var chart = (VariantLineChart) view.lookup(".openui-chart");
             assertEquals(List.of(false, false, true), visibleDots(chart), "only D, between two gaps, has a dot");
 
             Point2D b = overCategory(chart, (CategoryAxis) chart.getXAxis(), "B", false);

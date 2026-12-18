@@ -2,7 +2,8 @@ package dev.openuifx.components;
 
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.UINode;
-import dev.openuifx.components.charts.CartesianCharts;
+import dev.openuifx.components.charts.VariantAreaChart;
+import dev.openuifx.components.charts.VariantLineChart;
 import dev.openuifx.components.testdouble.FakeRenderContext;
 import dev.openuifx.components.testdouble.FxTestSupport;
 import dev.openuifx.components.testdouble.MapProps;
@@ -91,7 +92,7 @@ class ChartVariantsAndBehaviorTest {
                         "labels", labels, "series", series, "variant", variant, "height", 240)));
                 mountAndLayout(node);
 
-                CartesianCharts.VariantAreaChart chart = (CartesianCharts.VariantAreaChart) node.lookup(".openui-chart");
+                VariantAreaChart chart = (VariantAreaChart) node.lookup(".openui-chart");
                 Group group = (Group) chart.getData().get(0).getNode();
                 Path fill = (Path) group.getChildren().stream()
                         .filter(c -> c.getStyleClass().contains("chart-series-area-fill")).findFirst().orElseThrow();
@@ -130,7 +131,7 @@ class ChartVariantsAndBehaviorTest {
             Node wrapper = ctx.render(new UINode("LineChart", "lc", MapProps.of(
                     "labels", labels, "series", series, "variant", "linear")));
             mountAndLayout(wrapper);
-            CartesianCharts.VariantLineChart chart = (CartesianCharts.VariantLineChart) wrapper.lookup(".openui-chart");
+            VariantLineChart chart = (VariantLineChart) wrapper.lookup(".openui-chart");
             var originalSeries = chart.getData().get(0);
             var originalPoint = originalSeries.getData().get(0);
 
