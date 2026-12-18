@@ -53,6 +53,7 @@ public class MonidToolPanel extends VBox {
     private final TableView<Map<String, Object>> results = new TableView<>();
     private final Label receipt = styled(new Label(""), "monid-receipt");
     private final Label wallet = muted("");
+    private final TableColumn<Map<String, Object>, Object> timeColumn;
     private MonidSchemaForm form;
     private Map<String, Object> inspection;
     private CompletableFuture<?> pending;
@@ -82,7 +83,7 @@ public class MonidToolPanel extends VBox {
                 setText(empty || !(item instanceof Map<?, ?> m) ? null : String.valueOf(m.get("price")));
             }
         });
-        var timeColumn = column("Typical time", r -> r.get("p50Ms") instanceof Number n ? n.longValue() : null, 100);
+        timeColumn = column("Typical time", r -> r.get("p50Ms") instanceof Number n ? n.longValue() : null, 100);
         timeColumn.setComparator(Comparator.nullsLast(Comparator.comparingLong((Object v) -> ((Number) v).longValue())));
         timeColumn.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
             @Override protected void updateItem(Object item, boolean empty) {
@@ -95,8 +96,9 @@ public class MonidToolPanel extends VBox {
                 column("Endpoint", r -> r.get("endpoint"), 200),
                 priceColumn,
                 timeColumn,
-                column("Status", r -> r.get("status"), 70),
+                column("Status", r -> r.get("status"), 64),
                 column("Description", r -> r.get("description"), 260)));
+        timeColumn.setVisible(false);
         endpoints.getSortOrder().setAll(List.of(priceColumn));
         endpoints.getSelectionModel().selectedItemProperty().addListener((o, old, row) -> {
             if (row != null) select(String.valueOf(row.get("provider")), String.valueOf(row.get("endpoint")));
@@ -120,7 +122,6 @@ public class MonidToolPanel extends VBox {
                 row(section("Find an endpoint"), gap(), wallet), searchRow, found, endpoints,
                 section("Endpoint"), endpointTitle, endpointSummary, formHolder, preview, runRow,
                 section("Results"), results, receipt);
-        monid.addReceiptListener(r -> showReceipt(r));
     }
 
     /** Runs {@code /v1/discover} for the query and lists the endpoints by price. */
@@ -132,6 +133,8 @@ public class MonidToolPanel extends VBox {
             List<Map<String, Object>> rows = rows(result);
             endpoints.getItems().setAll(rows);
             endpoints.sort();
+            // Discover gives a typical time only for some endpoints; hide the column when none has one.
+            timeColumn.setVisible(rows.stream().anyMatch(r -> r.get("p50Ms") != null));
             int hidden = result.get("hidden") instanceof Number n ? n.intValue() : 0;
             found.setText(rows.size() + " endpoints" + (hidden > 0 ? ", " + hidden + " hidden: over the "
                     + MonidPricing.money(monid.maxCost()) + " cap or down" : "") + ". Sorted by price.");
@@ -173,6 +176,7 @@ public class MonidToolPanel extends VBox {
         String endpoint = String.valueOf(inspection.get("endpoint"));
         return track(monid.run(provider, endpoint, form.input()), result -> {
             showRows(rows(result), result);
+            showReceipt(MonidGeneric.map(result.get("receipt")));
             refreshPrice();
             done(result.get("count") + " rows");
             refreshWallet();
@@ -217,11 +221,17 @@ public class MonidToolPanel extends VBox {
     }
 
     private void showRows(List<Map<String, Object>> rows, Map<String, Object> result) {
+        List<Map<String, Object>> sample = rows.subList(0, Math.min(rows.size(), 20));
         Set<String> keys = new LinkedHashSet<>();
-        for (Map<String, Object> row : rows.subList(0, Math.min(rows.size(), 20))) keys.addAll(row.keySet());
+        for (Map<String, Object> row : sample) keys.addAll(row.keySet());
+        // Leave out columns that are empty in every row, and ids and links unless little else is left.
+        keys.removeIf(k -> sample.stream().allMatch(r -> r.get(k) == null || String.valueOf(r.get(k)).isBlank()));
         List<String> chosen = new ArrayList<>(keys.stream().filter(k -> !boring(k)).limit(8).toList());
         if (chosen.size() < 3) chosen = keys.stream().limit(8).toList();
-        results.getColumns().setAll(chosen.stream().map(k -> column(k, r -> r.get(k), 120)).toList());
+        results.getColumns().setAll(chosen.stream().map(k -> {
+            double average = sample.stream().mapToInt(r -> String.valueOf(r.getOrDefault(k, "")).length()).average().orElse(0);
+            return column(k, r -> r.get(k), average > 40 ? 360 : average > 14 ? 150 : 90);
+        }).toList());
         if (rows.isEmpty() && result.get("item") instanceof Map<?, ?> item) {
             results.getColumns().setAll(List.of(column("Field", r -> r.get("field"), 160), column("Value", r -> r.get("value"), 400)));
             List<Map<String, Object>> pairs = new ArrayList<>();
@@ -232,13 +242,13 @@ public class MonidToolPanel extends VBox {
         }
     }
 
-    private void showReceipt(MonidReceipt r) {
-        fx(() -> {
-            String estimate = r.estimateUsd() == null || r.cached() ? "" : "   estimated " + MonidPricing.money(r.estimateUsd());
-            receipt.setText("Receipt   " + r.provider() + " " + r.endpoint() + "   billed " + r.costText() + estimate
-                    + "   " + (r.cached() ? "cached" : seconds(r.durationMs()) + "   run " + r.runId())
-                    + "   session " + MonidPricing.money(monid.spentUsd()) + " of " + MonidPricing.money(monid.sessionBudget()));
-        });
+    private void showReceipt(Map<String, Object> r) {
+        boolean cached = Boolean.TRUE.equals(r.get("cached"));
+        String estimate = cached || String.valueOf(r.getOrDefault("estimate", "")).isEmpty() ? "" : "   estimated " + r.get("estimate");
+        long ms = r.get("ms") instanceof Number n ? n.longValue() : 0;
+        receipt.setText("Receipt   " + r.get("provider") + " " + r.get("endpoint") + "   billed " + r.get("cost") + estimate
+                + "   " + (cached ? "cached" : seconds(ms) + "   run " + r.get("runId"))
+                + "   session " + MonidPricing.money(monid.spentUsd()) + " of " + MonidPricing.money(monid.sessionBudget()));
     }
 
     private <T> CompletableFuture<T> track(CompletableFuture<T> work, java.util.function.Consumer<T> onFx) {

@@ -1,8 +1,15 @@
 # Monid data layer (`openui-fx-monid`)
 
-`openui-fx-monid` connects OpenUI Lang `Query()` statements directly to the [Monid](https://monid.ai) tool gateway (`POST https://api.monid.ai/v1/run`). A model streams a native JavaFX layout with `Query(...)` bindings, and `MonidToolProvider` fetches live data asynchronously, normalizes nested provider responses into flat rows, and updates mounted JavaFX tables and charts in place.
+`openui-fx-monid` connects OpenUI Lang `Query()` statements to the [Monid](https://monid.ai) gateway. A model can find any Monid endpoint, read its input fields and price, run it, and bind the rows and the receipt to native JavaFX tables and charts. The same module has a JavaFX panel that does the same steps by hand.
 
-Queries run once streaming finishes. The provider fetches Reddit or YouTube data and turns the results into rows for JavaFX tables and charts. It caches responses in memory and applies a timeout and a per-call `maxCost` limit. To try it offline, replay **Live data via Monid** in the [Playground](playground.md).
+Runs cost real money, so the provider checks every price before it calls. It refuses a run whose price is open-ended or above the per-call cap, and it stops at a session budget. Every run gives a receipt with the cost from Monid's own billing record.
+
+To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playground](playground.md). It replays calls recorded from the real API.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/monid-tools-dark.png">
+  <img alt="The Monid tools sheet: a form for crawl4ai /google/maps-reviews with the request and its exact price beside Run, five review rows, and a receipt with the billed cost, the estimate and the run id. The sidebar shows the wallet and a receipt for each run." src="media/monid-tools.png" width="880">
+</picture>
 
 ## Quick start
 
@@ -17,7 +24,7 @@ dependencies {
 
 Inside this repository, depend on `project(":openui-fx-monid")`.
 
-Register `MonidToolProvider` on an `OpenUIView` and append `MonidToolProvider.systemPromptSnippet()` to your LLM system prompt:
+Register `MonidToolProvider` on an `OpenUIView` and append `MonidToolProvider.systemPromptSnippet()` to your system prompt:
 
 ```java
 import dev.openuifx.OpenUIView;
@@ -31,21 +38,117 @@ MonidToolProvider.fromEnv().ifPresent(view::setToolProvider);
 String systemPrompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet();
 ```
 
-When a model streams an OpenUI program like:
+The prompt teaches the model to discover, inspect and then run, and names two endpoints that work well.
 
+## Any endpoint: discover, inspect, run
+
+Four tools reach the whole Monid catalogue.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `monid_discover` | `query`, `limit` (1 to 20, default 10) | `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}` |
+| `monid_inspect` | `provider`, `endpoint` | `{provider, endpoint, description, summary, price, priceUsd, priceNotes, docUrl, p50Ms, count, fields, rows}`. Each field has `name`, `in`, `type`, `required`, `description`, and `options`, `default`, `minimum` or `maximum` when the schema gives them. |
+| `monid_run` | `provider`, `endpoint`, `input` | `{status, runId, count, rows, item, output, cost, costUsd, receipt}` |
+| `monid_wallet` | none | `{balance, held, available, currency, text}` |
+
+`monid_discover` leaves out endpoints whose cheapest call is above the per-call cap, and endpoints Monid marks as down or not read-only. `hidden` counts them. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
+
+`monid_run` takes the endpoint's body as `input`, or a map with `body`, `queryParams` and `pathParams`. Whole numbers are sent as JSON integers. When the output holds a list, each item becomes a flat row: `author: {name}` becomes `author_name`, a list of plain values becomes comma-separated text, and anything deeper becomes JSON text. An output that is a single object comes back as `item`.
+
+Here a model's program runs two endpoints and shows what each cost. It is the program the Playground sheet renders:
+
+<!-- file: examples/src/main/resources/dev/openuifx/examples/monid/any-endpoint.openui -->
 ```openui
-$sub = "java"
-posts = Query("reddit_top", {subreddit: $sub, limit: 8}, {subreddit: "java", count: 0, rows: []})
-chart = BarChart(posts.rows.shortTitle, [Series("Upvotes", posts.rows.upvotes)], "grouped", "Post", "Upvotes")
-tbl = Table([Col("Title", posts.rows.title), Col("Author", posts.rows.author), Col("Upvotes", posts.rows.upvotes, "number")])
-root = Stack([chart, tbl])
+root = Stack([header, placesCard, reviewsCard], "column", "m")
+
+places = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/google/maps-places",
+   input: {query: "coffee", location: "Sydney NSW", limit: 8}},
+  {count: 0, rows: [], cost: "", receipt: {runId: "", ms: 0}})
+reviews = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/google/maps-reviews",
+   input: {place: "ChIJ3S-JXmauEmsRUcIaWtf4MzE", limit: 5}},
+  {count: 0, rows: [], cost: "", receipt: {runId: "", ms: 0}})
+
+header = CardHeader(
+  "Any Monid endpoint from OpenUI Lang",
+  "Query(\"monid_run\")  /  rows and receipt bound in place")
+
+placesCard = Card([
+  InlineHeader("Coffee near Sydney Harbour",
+    "crawl4ai /google/maps-places  /  billed " + places.cost),
+  HorizontalBarChart(places.rows.name,
+    [Series("Reviews", places.rows.review_count)],
+    "grouped", "Reviews"),
+  Table([
+    Col("Name", places.rows.name),
+    Col("Rating", places.rows.rating, "number"),
+    Col("Reviews", places.rows.review_count, "number"),
+    Col("Street", places.rows.street),
+    Col("Category", places.rows.category)
+  ]),
+  TextContent("Run " + places.receipt.runId + " in " + places.receipt.ms + " ms", "small")
+])
+
+reviewsCard = Card([
+  InlineHeader("Sydney Opera House reviews",
+    "crawl4ai /google/maps-reviews  /  billed " + reviews.cost),
+  Table([
+    Col("Rating", reviews.rows.rating, "number"),
+    Col("Review", reviews.rows.text)
+  ]),
+  TextContent("Run " + reviews.receipt.runId + " in " + reviews.receipt.ms + " ms", "small")
+])
 ```
 
-`OpenUIView` renders the shell immediately with the default `rows: []` and invokes `MonidToolProvider` on the FX thread. The provider starts an asynchronous HTTP request. The view reconciles the `BarChart` and `Table` in place when Monid responds. Changing `$sub` through a `Select` re-runs the `Query` automatically.
+The same calls are plain Java methods that return a `CompletableFuture`: `discover(query, limit)`, `inspect(provider, endpoint)`, `run(provider, endpoint, input)`, `wallet()`, and `quote(provider, endpoint, input)`, which runs the price check without running the endpoint.
 
-## Curated tools
+## Prices, budget and receipts
 
-All six tools use Monid's free `sft` (*Simple Free Tools*) provider ($0/call, subject to Monid's workspace free-tier rate limits) and return flat, JSON-compatible maps ready for OpenUI Lang array plucking:
+Before a run, the provider reads the endpoint's price from `/v1/inspect`. Inspections are free and kept until `clearCache()`. It works out the most one call can cost for this input:
+
+- `PER_CALL` is the amount. The figure is exact.
+- `PER_RESULT` is the amount times the count the input asks for, from `limit`, `maxResults`, `maxItems` or a similar field, or from the schema's default for it, plus any `flatFee`. The figure is an estimate. With no count anywhere, the price is open-ended.
+- `TIERED` uses the tier whose condition the input meets, such as `price: true`, or the default tier. The figure is exact.
+- `PER_UNIT_MATRIX` uses the variant the input selects, such as a `route`. When the input selects none, it takes the dearest variant and calls the figure an estimate.
+
+The run is refused with `MonidException` code `COST_LIMIT`, and nothing is sent, when the price is open-ended, when the figure is above `maxCost`, or when it would take the session past `sessionBudget`. The message says which and gives the figures. The cap is also sent to Monid as `maxCost`, lowered to what is left of the budget.
+
+```java
+var monid = MonidToolProvider.builder(apiKey)
+        .maxCost(0.002)                          // the most one call may cost, in USD
+        .sessionBudget(0.05)                     // the most all runs together may cost
+        .pollInterval(Duration.ofSeconds(2))     // how often to ask about a 202 run
+        .runTimeout(Duration.ofMinutes(3))       // how long to wait for one run
+        .timeout(Duration.ofSeconds(45))         // per HTTP request
+        .cacheTtl(Duration.ofMinutes(15))
+        .build();
+
+monid.addReceiptListener(receipt -> log.append(receipt + "\n"));
+```
+
+When Monid answers a run with `202`, the provider polls `GET /v1/runs/:runId` until the run completes or fails. Monid has no endpoint to stop a run. Cancelling the future, or reaching `runTimeout`, stops polling and keeps the run id. Calling the same run again resumes polling that run id instead of starting a second paid run. Two identical calls made at once share one run.
+
+Each finished run produces a `MonidReceipt`: provider, endpoint, status, the billed cost, the estimate from the price check, time, run id, and whether it came from the cache. The billed cost comes from Monid's record, `billing.actualCost`, then `billing.reportedCost`, then `cost`. A cached result has its own receipt with a cost of zero. Listeners run on the JavaFX application thread when the toolkit is running. The result carries the receipt as `receipt`, so a program can bind `places.cost` or `places.receipt.runId`. `spentUsd()` and `receipts()` give the session totals.
+
+## Native panel
+
+`MonidToolPanel` is a JavaFX control for the same steps by hand:
+
+```java
+var panel = new MonidToolPanel(monid);
+panel.search("google maps reviews");
+```
+
+It has a search field and a table of discover results sorted by price, with columns for status and typical time when Monid gives one. Choosing a row reads the endpoint and builds a `MonidSchemaForm`. The form has a spinner for integers and numbers, a combo box for a fixed set of values, a check box for a flag, and a text field for text and for lists written comma-separated. Required fields are marked, and Run checks every field first. An optional field left empty is not sent.
+
+Beside Run, the panel shows the price for the current input, marked exact or estimated, and says when the run would be refused. Ticking a flag that moves the endpoint into a dearer tier updates it at once. Below, it shows the request it will send. After a run, the rows fill a table and the receipt shows the billed cost next to the estimate.
+
+`MonidSchemaForm` also works alone. Build it from `MonidSchemaForm.fields(inspection)`, call `validate()`, then pass `input()` to `run`.
+
+## Presets
+
+Six free tools from Monid's `sft` provider stay available under short names. They return normalized rows ready for charts:
 
 | OpenUI tool | Monid endpoint (`sft`) | Arguments | Normalized output |
 | --- | --- | --- | --- |
@@ -56,40 +159,46 @@ All six tools use Monid's free `sft` (*Simple Free Tools*) provider ($0/call, su
 | `youtube_search` | `/free/youtube/search` | `query` (required), `limit` (1–10, default 8) | `{query, count, rows: [{rank, id, title, shortTitle, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}]}` |
 | `youtube_video` | `/free/youtube/video` | `id` (or `video` / `url`, required) | `{id, title, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}` |
 
-Unknown tool names return `null` per the `ToolProvider` contract so you can compose `MonidToolProvider` with your own local tools.
+```openui
+$sub = "java"
+posts = Query("reddit_top", {subreddit: $sub, limit: 8}, {subreddit: "java", count: 0, rows: []})
+chart = BarChart(posts.rows.shortTitle, [Series("Upvotes", posts.rows.upvotes)], "grouped", "Post", "Upvotes")
+tbl = Table([Col("Title", posts.rows.title), Col("Author", posts.rows.author), Col("Upvotes", posts.rows.upvotes, "number")])
+root = Stack([chart, tbl])
+```
 
-## Configuration and guardrails
+Unknown tool names return `null` per the `ToolProvider` contract, so you can compose `MonidToolProvider` with your own tools.
 
-Use `MonidToolProvider.builder(apiKey)` to customize defaults:
+## Keys and errors
+
+The key comes from `MONID_API_KEY` through `fromEnv()`, or from the builder. It is sent only in the `Authorization` header. It never appears in `toString()`, logs or error messages.
+
+Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
+
+## Replay without a key
+
+`MonidReplay` is an `HttpClient` that answers Monid requests from recorded JSON. Give it to the builder and the whole provider runs offline, price checks, budget and receipts included:
 
 ```java
-var monid = MonidToolProvider.builder(apiKey)
-        .maxCost(0.002)                     // Per-call USD cap sent in every /v1/run request
-        .timeout(Duration.ofSeconds(45))    // Per-request HTTP timeout
-        .cacheTtl(Duration.ofMinutes(15))   // In-memory TTL cache for normalized public output
-        .maxCacheEntries(128)               // Bounded cache capacity
+var monid = MonidToolProvider.builder("replay")
+        .httpClient(new MonidReplay((method, path, body) -> switch (path) {
+            case "/v1/discover" -> Files.readString(Path.of("discover.json"));
+            case "/v1/inspect" -> Files.readString(Path.of("inspect.json"));
+            case "/v1/run" -> Files.readString(Path.of("run.json"));
+            default -> null;   // 404
+        }, Duration.ofMillis(350)))
         .build();
 ```
 
-- **Credentials**: read from `MONID_API_KEY` via `fromEnv()` or passed to the constructor/builder. The key is sent only in the `Authorization: Bearer` header and is never logged or exposed in `toString()` or exception messages.
-- **Caching**: successful normalized results are cached in memory by canonical `(tool, requestBody)` key. Failed calls are never cached.
-- **Error mapping**: HTTP `429` or `providerResponse.httpStatus == 429` throws `MonidException` with `errorCode = "RATE_LIMITED"`; `401`/`403` maps to `"UNAUTHORIZED"`; `402`, `status = "BLOCKED"`, or `errorCode = "MAX_COST_EXCEEDED"` maps to `"COST_LIMIT"`; `404` maps to `"NOT_FOUND"`; timeouts map to `"TIMEOUT"`.
+The Playground's **Monid tools** sheet works this way. Its recordings, under `examples/src/main/resources/dev/openuifx/examples/monid/`, came from the live API: two discover queries, the inspections of `crawl4ai /google/maps-reviews` and `crawl4ai /google/maps-places`, one run of each ($0.00014 and $0.00013), and the wallet. Reviewer names were replaced and account fields removed. The replay answers every run of those two endpoints with the recorded result, and the wallet falls by what the session spends.
 
-## Playground: offline replay and live mode
+The sheet opens with the search done and the reviews endpoint filled in. Press Run to get the rows and a receipt. Below the panel, the OpenUI program above runs both endpoints through `Query("monid_run")`. The sidebar shows the wallet, the session's spend and a receipt for each run.
 
-### Offline replay (no key required)
+## Playground modes
 
-Run the Playground and open sheet **07 · Live data via Monid**:
+Sheet 07, **Live data via Monid**, replays the presets: switch the subreddit to watch `Query("reddit_top")` run again and update the chart and table.
 
-```sh
-./gradlew :examples:run
-```
-
-Sheet `07-monid-live-data.openui` replays recorded real Monid JSON fixtures stored under `examples/src/main/resources/dev/openuifx/examples/monid/` through `MonidToolProvider.parseAndNormalize(...)`. Switch the **Subreddit** selector between `r/java`, `r/kotlin`, and `r/programming` to watch `Query("reddit_top")` re-run and update both the upvotes `BarChart` and the top-posts `Table` live.
-
-### Live mode with Monid
-
-Export `MONID_API_KEY` alongside your LLM settings before launching the Playground:
+For live calls, export `MONID_API_KEY` with your model settings before you start the Playground:
 
 ```sh
 MONID_API_KEY="your-monid-key" \
@@ -98,16 +207,13 @@ OPENAI_MODEL="gpt-4o-mini" \
 ./gradlew :examples:run
 ```
 
-Switch to **Live** (`⌘3` / `Ctrl+3`). A `[ MONID ]` status tag appears in the session toolbar, `MonidToolProvider` is attached to every streamed view, and `MonidToolProvider.systemPromptSnippet()` is appended to the system prompt automatically. Ask for live views such as *"Show the top r/java posts in a table and upvotes bar chart with a subreddit selector"* or *"Search YouTube for Java 21 virtual threads and chart views"*.
+**Monid tools** then calls the live API. In **Live** (`⌘3` / `Ctrl+3`), a `[ MONID ]` tag shows in the toolbar, every streamed view gets the provider, and the prompt snippet goes into the system prompt. Each run a view makes adds a receipt line to the session log. Ask for *"Coffee places in Melbourne with ratings and a chart of review counts"*, or *"Find an endpoint for Google Maps reviews and show its price"*.
 
 ## Running tests
 
-Unit tests run without network access using a fake `HttpClient`. One live integration test (`MonidLiveIntegrationTest`) runs only when `MONID_API_KEY` is set and is skipped otherwise:
+Unit tests use recorded replies and no network. The panel tests run JavaFX under Monocle, so no window opens. One live test runs only when `MONID_API_KEY` is set:
 
 ```sh
-# Offline unit tests (integration test skipped)
 ./gradlew :openui-fx-monid:test
-
-# Include the live integration test against Monid's free sft gateway
 MONID_API_KEY="your-monid-key" ./gradlew :openui-fx-monid:test --rerun-tasks
 ```

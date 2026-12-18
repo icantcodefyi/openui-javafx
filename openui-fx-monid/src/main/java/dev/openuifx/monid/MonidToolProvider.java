@@ -184,11 +184,13 @@ public final class MonidToolProvider implements ToolProvider {
                 Known endpoints that work well:
                 - `crawl4ai` `/google/maps-places` `{query: "coffee", location: "Sydney NSW", limit: 8}` -> rows with name, rating, review_count, address, category, place_id. $0.00013 per call.
                 - `crawl4ai` `/google/maps-reviews` `{place: "<place_id or Maps link>", limit: 5}` -> rows with rating, text, date, author_name, likes. $0.00014 per call.
-                Example: places, then reviews of the first place, with the receipt shown:
+                Use `HorizontalBarChart` when category labels are long, such as place names.
+                Example: a places search with the cost from its receipt:
                 ```
                 places = Query("monid_run", {provider: "crawl4ai", endpoint: "/google/maps-places", input: {query: "coffee", location: "Sydney NSW", limit: 8}}, {count: 0, rows: [], cost: ""})
                 tbl = Table([Col("Name", places.rows.name), Col("Rating", places.rows.rating, "number"), Col("Reviews", places.rows.review_count, "number"), Col("Address", places.rows.address)])
-                spend = TextContent("Monid run cost " + places.cost, "small")
+                chart = HorizontalBarChart(places.rows.name, [Series("Reviews", places.rows.review_count)], "grouped", "Reviews")
+                spend = TextContent("Monid run " + places.receipt.runId + " cost " + places.cost, "small")
                 ```
 
                 ### Presets (free)

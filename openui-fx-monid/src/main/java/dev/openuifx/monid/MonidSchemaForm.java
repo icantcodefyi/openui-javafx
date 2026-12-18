@@ -1,7 +1,6 @@
 package dev.openuifx.monid;
 
 import javafx.css.PseudoClass;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -12,8 +11,8 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
@@ -68,11 +67,13 @@ public class MonidSchemaForm extends VBox {
 
             var name = new Label(field.name());
             name.getStyleClass().add("monid-field-name");
-            var head = new HBox(4, name);
-            head.setAlignment(Pos.CENTER_LEFT);
+            var head = new VBox(2, name);
+            head.setMinWidth(Region.USE_PREF_SIZE);
+            name.setMinWidth(Region.USE_PREF_SIZE);
             if (field.required()) {
                 var star = new Label("required");
                 star.getStyleClass().add("monid-required");
+                star.setMinWidth(Region.USE_PREF_SIZE);
                 head.getChildren().add(star);
             }
             String description = String.valueOf(spec.getOrDefault("description", "")).replace("`", "");

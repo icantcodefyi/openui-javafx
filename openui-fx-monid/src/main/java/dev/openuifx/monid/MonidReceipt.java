@@ -34,6 +34,16 @@ public record MonidReceipt(
         return MonidPricing.money(costUsd);
     }
 
+    /** The price check's figure as text, or an empty string when there was none. */
+    public String estimateText() {
+        return estimateUsd == null ? "" : MonidPricing.money(estimateUsd);
+    }
+
+    /** USD with up to six decimals and no trailing zeros, such as {@code $0.00014}. */
+    public static String formatUsd(double usd) {
+        return MonidPricing.money(usd);
+    }
+
     /** The receipt as JSON-compatible data, the shape bound as {@code result.receipt} in OpenUI Lang. */
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>();
@@ -43,7 +53,7 @@ public record MonidReceipt(
         map.put("costUsd", costUsd);
         map.put("cost", costText());
         if (estimateUsd != null) map.put("estimateUsd", estimateUsd);
-        map.put("estimate", estimateUsd == null ? "" : MonidPricing.money(estimateUsd));
+        map.put("estimate", estimateText());
         map.put("ms", durationMs);
         map.put("runId", runId);
         map.put("cached", cached);

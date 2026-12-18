@@ -420,3 +420,81 @@
 .bench-progress > .track { -fx-background-color: -rule; -fx-background-insets: 0; -fx-background-radius: 0; }
 .bench-progress > .bar { -fx-background-color: -signal; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 1; }
 .system-fonts .bench-editor, .system-fonts .key.diagnostic { -fx-font-family: "Monospaced"; }
+
+/* Monid tools sheet: the library panel in the sheet's palette */
+.monid-card {
+    -fx-background-color: -surface;
+    -fx-border-color: -rule;
+    -fx-padding: 20;
+}
+.monid-panel .label { -fx-text-fill: -ink; -fx-font-size: 13px; }
+.monid-panel .monid-section {
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -secondary;
+    -fx-padding: 6 0 0 0;
+}
+.monid-panel .monid-endpoint { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 15px; -fx-font-weight: bold; }
+.monid-panel .monid-muted { -fx-text-fill: -secondary; -fx-font-size: 12.5px; }
+.monid-panel .monid-muted:error, .monid-panel .monid-error { -fx-text-fill: -signal-text; }
+.monid-panel .monid-field-name { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12.5px; }
+.monid-panel .monid-required { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 10.5px; -fx-text-fill: -signal-text; }
+.monid-panel .monid-price { -fx-font-family: "IBM Plex Mono"; -fx-text-fill: -ok; }
+.monid-panel .monid-price:refused { -fx-text-fill: -signal-text; }
+.monid-panel .monid-receipt { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 11.5px; }
+.monid-panel .monid-mono {
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -secondary;
+    -fx-background-color: -paper;
+    -fx-border-color: -rule;
+    -fx-padding: 8 10;
+}
+.monid-panel .text-field, .monid-panel .combo-box, .monid-panel .spinner {
+    -fx-background-color: -surface;
+    -fx-background-radius: 0;
+    -fx-border-color: -rule;
+    -fx-border-radius: 0;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -secondary;
+    -fx-highlight-fill: -selection;
+    -fx-highlight-text-fill: -ink;
+}
+.monid-panel .spinner .text-field { -fx-border-width: 0; }
+.monid-panel .combo-box .list-cell { -fx-text-fill: -ink; -fx-background-color: transparent; }
+.monid-panel .text-field:invalid, .monid-panel .combo-box:invalid, .monid-panel .spinner:invalid { -fx-border-color: -signal; }
+.monid-panel .check-box .box { -fx-background-color: -surface; -fx-border-color: -rule; -fx-background-radius: 0; -fx-border-radius: 0; }
+.monid-panel .check-box .mark { -fx-background-color: -ink; }
+.monid-panel .table-view {
+    -fx-background-color: -surface;
+    -fx-border-color: -rule;
+    -fx-control-inner-background: -surface;
+    -fx-control-inner-background-alt: -paper;
+    -fx-table-cell-border-color: -rule;
+    -fx-text-background-color: -ink;
+    -fx-selection-bar: -selection;
+    -fx-selection-bar-non-focused: -selection;
+    -fx-selection-bar-text: -ink;
+    -fx-font-size: 12.5px;
+}
+.monid-panel .table-view .column-header, .monid-panel .table-view .column-header-background, .monid-panel .table-view .filler {
+    -fx-background-color: -paper;
+    -fx-border-color: -rule;
+    -fx-border-width: 0 1 1 0;
+}
+.monid-panel .table-view .column-header .label { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 11.5px; -fx-text-fill: -secondary; }
+.monid-panel .table-view .placeholder .label { -fx-text-fill: -secondary; }
+.receipt-line { -fx-padding: 0 0 4 0; }
+.monid-panel .table-row-cell {
+    -fx-background-color: -rule, -surface;
+    -fx-background-insets: 0, 0 0 1 0;
+    -fx-text-background-color: -ink;
+}
+.monid-panel .table-row-cell:odd { -fx-background-color: -rule, -paper; }
+.monid-panel .table-row-cell:selected { -fx-background-color: -rule, -selection; }
+.monid-panel .table-row-cell .table-cell { -fx-text-fill: -ink; -fx-border-color: transparent; }
+.monid-panel .table-view .corner { -fx-background-color: -paper; }
+.monid-panel:graphite .table-row-cell { -fx-background-color: #3A3934, #1C1C1A; }
+.monid-panel:graphite .table-row-cell:odd { -fx-background-color: #3A3934, #141413; }
+.monid-panel:graphite .table-row-cell:selected { -fx-background-color: #3A3934, #36211D; }
+.monid-panel:graphite .table-row-cell .table-cell { -fx-text-fill: #ECE8DE; }

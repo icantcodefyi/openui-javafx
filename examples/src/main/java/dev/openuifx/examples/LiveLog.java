@@ -2,6 +2,7 @@ package dev.openuifx.examples;
 
 import dev.openuifx.OpenUIView;
 import dev.openuifx.api.ToolProvider;
+import dev.openuifx.monid.MonidReceipt;
 import dev.openuifx.monid.MonidToolProvider;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -60,6 +61,7 @@ final class LiveLog {
             monidBadge.setTooltip(new Tooltip("Monid live tools active · "
                     + String.join(", ", MonidToolProvider.supportedTools())));
         }
+        if (monidProvider instanceof MonidToolProvider monid) monid.addReceiptListener(this::receipt);
         this.clearBtn = button("Clear", "Clear the session log", () -> {
             cancel();
             views.clear();
@@ -297,6 +299,20 @@ final class LiveLog {
         } catch (IllegalArgumentException ex) {
             finish("Check the endpoint and API key format in Settings.");
         }
+    }
+
+    /** A receipt line in the session log for each Monid run the streamed views make. */
+    void receipt(MonidReceipt r) {
+        if (views.isEmpty()) return;
+        String time = r.cached() ? "cached" : r.durationMs() < 1000 ? r.durationMs() + " ms"
+                : String.format(java.util.Locale.ROOT, "%.1f s", r.durationMs() / 1000.0);
+        String estimate = r.estimateUsd() == null || r.cached() ? "" : "  /  estimated " + r.estimateText();
+        var line = label("RECEIPT  /  " + r.provider() + " " + r.endpoint() + "  /  billed " + r.costText()
+                + estimate + "  /  " + time + (r.runId().isEmpty() ? "" : "  /  run " + r.runId()), "micro",
+                "COMPLETED".equals(r.status()) ? "ok-text" : "signal");
+        line.getStyleClass().add("receipt-line");
+        line.setWrapText(true);
+        log.getChildren().add(line);
     }
 
     private static boolean valid(String url) {
