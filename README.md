@@ -38,7 +38,7 @@ Add JitPack (`maven("https://jitpack.io")`) and JavaFX Controls 21 to your build
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.15")
+implementation("com.github.icantcodefyi.openui-javafx:openui-fx-components:v0.4.16")
 ```
 
 Create a view and push the model's text into it as it arrives:
@@ -82,7 +82,7 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.15/javadoc/).
+Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.jitpack.io/com/github/icantcodefyi/openui-javafx/openui-fx/v0.4.16/javadoc/).
 
 ## Credits and license
 

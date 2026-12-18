@@ -31,7 +31,7 @@ val central = providers.gradleProperty("central").isPresent
 
 allprojects {
     group = if (central) "io.github.icantcodefyi" else "com.github.icantcodefyi.openui-javafx"
-    version = providers.gradleProperty("releaseVersion").getOrElse("0.4.15-SNAPSHOT")
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.4.16-SNAPSHOT")
     repositories { mavenCentral() }
 }
 
