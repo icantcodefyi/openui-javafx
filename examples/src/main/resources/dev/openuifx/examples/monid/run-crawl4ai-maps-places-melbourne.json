@@ -1,0 +1,359 @@
+{
+  "runId": "01MA5QF8PZCJ894T2SJJBM2C7G",
+  "provider": "crawl4ai",
+  "endpoint": "/google/maps-places",
+  "status": "COMPLETED",
+  "outputSizeBytes": 6739,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "TIERED",
+    "amount": {
+      "value": 0.00013,
+      "currency": "USD"
+    },
+    "default": {
+      "type": "PER_CALL",
+      "amount": {
+        "value": 0.00013,
+        "currency": "USD"
+      }
+    },
+    "tiers": [
+      {
+        "label": "price=true",
+        "when": {
+          "price": true
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00073,
+            "currency": "USD"
+          }
+        }
+      }
+    ],
+    "notes": [
+      "A failed call is free."
+    ]
+  },
+  "cost": {
+    "value": 0.00013,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 130,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T23:23:23.612Z",
+  "completedAt": "2026-12-18T23:23:25.618Z",
+  "output": {
+    "rows": [
+      {
+        "address": "12 Drewery Ln, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "10807151803406578736",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "8:30 AM–5 PM",
+          "Saturday": "8:30 AM–5 PM",
+          "Sunday": "8:30 AM–5 PM",
+          "Thursday": "8:30 AM–5 PM",
+          "Tuesday": "8:30 AM–5 PM",
+          "Wednesday": "8:30 AM–5 PM"
+        },
+        "latitude": -37.810993,
+        "longitude": 144.964066,
+        "name": "Little Rogue.",
+        "phone": null,
+        "place_id": "ChIJFydOVspC1moRMHTFc063-pU",
+        "position": 1,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "Victoria",
+        "review_count": 1936,
+        "street": "12 Drewery Ln",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJFydOVspC1moRMHTFc063-pU",
+        "website": "https://www.littlerogue.com.au/"
+      },
+      {
+        "address": "247 Flinders Ln, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Cafe",
+          "Coffee wholesaler",
+          "Espresso bar"
+        ],
+        "category": "Coffee shop",
+        "cid": "14613930949668356929",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "7 AM–4:30 PM",
+          "Monday": "7 AM–4:30 PM",
+          "Saturday": "8 AM–5 PM",
+          "Sunday": "Closed",
+          "Thursday": "7 AM–4:30 PM",
+          "Tuesday": "7 AM–4:30 PM",
+          "Wednesday": "7 AM–4:30 PM"
+        },
+        "latitude": -37.816790999999995,
+        "longitude": 144.966162,
+        "name": "Dukes Coffee Roasters",
+        "phone": "+61 3 9417 5578",
+        "place_id": "ChIJyaNNI7RC1moRQcMRU8Ucz8o",
+        "position": 2,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "Victoria",
+        "review_count": 1677,
+        "street": "247 Flinders Ln",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJyaNNI7RC1moRQcMRU8Ucz8o",
+        "website": "http://www.dukescoffee.com.au/"
+      },
+      {
+        "address": "359 Little Bourke St, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Breakfast restaurant",
+          "Cafe"
+        ],
+        "category": "Coffee shop",
+        "cid": "2671482016910835537",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "7 AM–6 PM",
+          "Monday": "7 AM–5 PM",
+          "Saturday": "8 AM–6 PM",
+          "Sunday": "8 AM–5 PM",
+          "Thursday": "7 AM–6 PM",
+          "Tuesday": "7 AM–5 PM",
+          "Wednesday": "7 AM–5 PM"
+        },
+        "latitude": -37.813541,
+        "longitude": 144.9620988,
+        "name": "Brother Baba Budan",
+        "phone": null,
+        "place_id": "ChIJ6VLiOLVC1moRUX_Qgb0CEyU",
+        "position": 3,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.5,
+        "region": "Victoria",
+        "review_count": 3468,
+        "street": "359 Little Bourke St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ6VLiOLVC1moRUX_Qgb0CEyU",
+        "website": "http://sevenseeds.com.au/pages/brother-baba-budan"
+      },
+      {
+        "address": "Rear of, 493-495 Little Bourke St, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Cafe",
+          "Coffee roastery",
+          "Espresso bar"
+        ],
+        "category": "Coffee shop",
+        "cid": "14702440401848209537",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "7 AM–4 PM",
+          "Saturday": "Closed",
+          "Sunday": "Closed",
+          "Thursday": "Closed",
+          "Tuesday": "7 AM–4 PM",
+          "Wednesday": "7 AM–4 PM"
+        },
+        "latitude": -37.8146934,
+        "longitude": 144.9582383,
+        "name": "Patricia Coffee Brewers",
+        "phone": null,
+        "place_id": "ChIJn1FUnktd1moRgZCDC6aPCcw",
+        "position": 4,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "VIC",
+        "review_count": 4609,
+        "street": "Rear of, 493-495 Little Bourke St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJn1FUnktd1moRgZCDC6aPCcw",
+        "website": "http://www.patriciacoffee.com.au/"
+      },
+      {
+        "address": "GROUND FLOOR/38-40 Little La Trobe St, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Cafe"
+        ],
+        "category": "Cafe",
+        "cid": "17596356239311434979",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "9 AM–6 PM",
+          "Monday": "9 AM–6 PM",
+          "Saturday": "9 AM–6 PM",
+          "Sunday": "9 AM–6 PM",
+          "Thursday": "9 AM–6 PM",
+          "Tuesday": "9 AM–6 PM",
+          "Wednesday": "9 AM–6 PM"
+        },
+        "latitude": -37.809249099999995,
+        "longitude": 144.9624404,
+        "name": "REGULARS",
+        "phone": null,
+        "place_id": "ChIJV3nhjmhD1moR4_RiKcXQMvQ",
+        "position": 5,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "Victoria",
+        "review_count": 670,
+        "street": "GROUND FLOOR/38-40 Little La Trobe St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJV3nhjmhD1moR4_RiKcXQMvQ",
+        "website": "https://www.instagram.com/regularsmelb?igsh=MTdid3UzNzNhZm1oMQ=="
+      },
+      {
+        "address": "Store 1/140 King St, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Cafe",
+          "Coffee roastery",
+          "Coffee store"
+        ],
+        "category": "Coffee shop",
+        "cid": "2535751888978122153",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "7 AM–3 PM",
+          "Monday": "7 AM–3 PM",
+          "Saturday": "7 AM–3 PM",
+          "Sunday": "7 AM–3 PM",
+          "Thursday": "7 AM–3 PM",
+          "Tuesday": "7 AM–3 PM",
+          "Wednesday": "7 AM–3 PM"
+        },
+        "latitude": -37.81688,
+        "longitude": 144.9561555,
+        "name": "Project Zero Coffee Meriton Suites",
+        "phone": null,
+        "place_id": "ChIJidh4n8hd1moRqRURdejMMCM",
+        "position": 6,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.7,
+        "region": "Victoria",
+        "review_count": 548,
+        "street": "Store 1/140 King St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJidh4n8hd1moRqRURdejMMCM",
+        "website": "https://projectzero.coffee/"
+      },
+      {
+        "address": "83-85 Victoria St, Melbourne VIC 3000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Cafe"
+        ],
+        "category": "Coffee shop",
+        "cid": "528490450662057385",
+        "city": "Melbourne",
+        "country": "AU",
+        "hours": {
+          "Friday": "7 AM–4 PM",
+          "Monday": "7 AM–3 PM",
+          "Saturday": "7 AM–4 PM",
+          "Sunday": "8 AM–4 PM",
+          "Thursday": "7 AM–4 PM",
+          "Tuesday": "7 AM–4 PM",
+          "Wednesday": "7 AM–3 PM"
+        },
+        "latitude": -37.8062804,
+        "longitude": 144.9580131,
+        "name": "Market Lane Coffee - Victoria St, Queen Victoria Market",
+        "phone": "+61 3 9804 7434",
+        "place_id": "ChIJT-tyjjRd1moRqeXlykOTVQc",
+        "position": 7,
+        "postal_code": "3000",
+        "price_level": null,
+        "rating": 4.4,
+        "region": "Victoria",
+        "review_count": 1390,
+        "street": "83-85 Victoria St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJT-tyjjRd1moRqeXlykOTVQc",
+        "website": "https://www.marketlane.com.au/"
+      },
+      {
+        "address": "193 Lygon St, Carlton VIC 3053, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Bar",
+          "Cafe"
+        ],
+        "category": "Coffee shop",
+        "cid": "6061171234962005744",
+        "city": "Carlton",
+        "country": "AU",
+        "hours": {
+          "Friday": "8 AM–1 AM",
+          "Monday": "8 AM–11 PM",
+          "Saturday": "8 AM–1 AM",
+          "Sunday": "8 AM–11 PM",
+          "Thursday": "8 AM–11 PM",
+          "Tuesday": "8 AM–11 PM",
+          "Wednesday": "8 AM–11 PM"
+        },
+        "latitude": -37.8011848,
+        "longitude": 144.9666528,
+        "name": "Good Measure",
+        "phone": null,
+        "place_id": "ChIJBwYNYs5D1moR8N657h-bHVQ",
+        "position": 8,
+        "postal_code": "3053",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "Victoria",
+        "review_count": 2239,
+        "street": "193 Lygon St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJBwYNYs5D1moR8N657h-bHVQ",
+        "website": "https://www.goodmeasure.au/"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 736,
+        "llm_calls": 0,
+        "pages_fetched": 2,
+        "partial": false,
+        "warnings": []
+      },
+      "recipe": "google-maps-places",
+      "version": 7
+    }
+  }
+}

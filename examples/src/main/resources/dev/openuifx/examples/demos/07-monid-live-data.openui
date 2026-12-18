@@ -1,60 +1,61 @@
-root = Stack([header, controls, chartCard, postsCard, videosCard], "column", "m")
+root = Stack([header, controls, chartCard, placesCard, storiesCard], "column", "m")
 
-$sub = "java"
-posts = Query("reddit_top",
-  {subreddit: $sub, sort: "top", limit: 8},
-  {subreddit: "java", count: 0, rows: []})
-videos = Query("youtube_search",
-  {query: "java 21 virtual threads", limit: 6},
-  {query: "java 21 virtual threads", count: 0, rows: []})
+$city = "Sydney NSW"
+places = Query("monid_run",
+  {provider: "crawl4ai", endpoint: "/google/maps-places",
+   input: {query: "coffee", location: $city, limit: 8}},
+  {count: 0, rows: [], cost: ""})
+stories = Query("monid_run",
+  {provider: "litescrape", endpoint: "/hackernews/stories",
+   input: {queryParams: {feed: "top", limit: 8}}},
+  {count: 0, rows: [], cost: ""})
 
 header = CardHeader(
   "Live data via Monid",
-  "Query(\"reddit_top\")  /  r/" + $sub + "  /  Native JavaFX")
+  "Query(\"monid_run\")  /  paid read-only endpoints  /  Native JavaFX")
 
 controls = Card([
-  InlineHeader("Subreddit feed",
-    "Switch subreddit to re-run Query(\"reddit_top\") through Monid"),
-  Form("monidFeed", feedActions, [subControl])
+  InlineHeader("Coffee near",
+    "Switch city to re-run crawl4ai /google/maps-places through Monid"),
+  Form("monidPlaces", placesActions, [cityControl])
 ])
-subControl = FormControl("Subreddit",
-  Select("subreddit", [
-    SelectItem("java", "r/java"),
-    SelectItem("kotlin", "r/kotlin"),
-    SelectItem("programming", "r/programming")
-  ], "Choose subreddit", null, $sub))
-feedActions = Buttons([
-  Button("Refresh feed", Action([@Run(posts)]))
+cityControl = FormControl("City",
+  Select("city", [
+    SelectItem("Sydney NSW", "Sydney"),
+    SelectItem("Melbourne VIC", "Melbourne"),
+    SelectItem("Brisbane QLD", "Brisbane")
+  ], "Choose city", null, $city))
+placesActions = Buttons([
+  Button("Refresh places", Action([@Run(places)]))
 ])
 
 chartCard = Card([
-  InlineHeader("Upvotes by post",
-    "Top discussions in r/" + $sub),
-  BarChart(
-    posts.rows.shortTitle,
-    [Series("Upvotes", posts.rows.upvotes)],
-    "grouped", "Post", "Upvotes", 230)
+  InlineHeader("Reviews by place",
+    "Google Maps review counts for coffee in " + $city),
+  HorizontalBarChart(
+    places.rows.name,
+    [Series("Reviews", places.rows.review_count)],
+    "grouped", "Reviews")
 ])
 
-postsCard = Card([
-  InlineHeader("Top posts in r/" + $sub,
-    "Normalized rows from Monid /free/reddit/subreddit-posts"),
+placesCard = Card([
+  InlineHeader("Coffee in " + $city,
+    "crawl4ai /google/maps-places  /  billed " + places.cost + " a run"),
   Table([
-    Col("Title", posts.rows.title),
-    Col("Author", posts.rows.author),
-    Col("Upvotes", posts.rows.upvotes, "number"),
-    Col("Comments", posts.rows.comments, "number"),
-    Col("Date", posts.rows.date)
+    Col("Name", places.rows.name),
+    Col("Rating", places.rows.rating, "number"),
+    Col("Reviews", places.rows.review_count, "number"),
+    Col("Address", places.rows.address)
   ])
 ])
 
-videosCard = Card([
-  InlineHeader("YouTube talks · Java 21 virtual threads",
-    "Normalized rows from Monid /free/youtube/search"),
+storiesCard = Card([
+  InlineHeader("Hacker News front page",
+    "litescrape /hackernews/stories  /  billed " + stories.cost + " a run"),
   Table([
-    Col("Title", videos.rows.title),
-    Col("Channel", videos.rows.channel),
-    Col("Views", videos.rows.views, "number"),
-    Col("Duration", videos.rows.duration)
+    Col("Title", stories.rows.title),
+    Col("Score", stories.rows.score, "number"),
+    Col("Comments", stories.rows.descendants, "number"),
+    Col("By", stories.rows.by)
   ])
 ])

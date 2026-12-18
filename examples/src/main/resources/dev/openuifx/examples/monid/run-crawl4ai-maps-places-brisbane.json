@@ -1,0 +1,373 @@
+{
+  "runId": "01MA5QFC28ZM4G5ZBTNFGS9NQ5",
+  "provider": "crawl4ai",
+  "endpoint": "/google/maps-places",
+  "status": "COMPLETED",
+  "outputSizeBytes": 7067,
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "TIERED",
+    "amount": {
+      "value": 0.00013,
+      "currency": "USD"
+    },
+    "default": {
+      "type": "PER_CALL",
+      "amount": {
+        "value": 0.00013,
+        "currency": "USD"
+      }
+    },
+    "tiers": [
+      {
+        "label": "price=true",
+        "when": {
+          "price": true
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00073,
+            "currency": "USD"
+          }
+        }
+      }
+    ],
+    "notes": [
+      "A failed call is free."
+    ]
+  },
+  "cost": {
+    "value": 0.00013,
+    "currency": "USD"
+  },
+  "billing": {
+    "reportedCost": {
+      "currency": "USD",
+      "value": 130,
+      "unit": "MICRO_DOLLAR"
+    }
+  },
+  "resultCount": 1,
+  "billedUnits": 1,
+  "createdAt": "2026-12-18T23:23:27.023Z",
+  "completedAt": "2026-12-18T23:23:28.959Z",
+  "output": {
+    "rows": [
+      {
+        "address": "Shop 1/100 Edward St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Breakfast restaurant",
+          "Brunch restaurant",
+          "Cafe",
+          "Coffee store",
+          "Dessert shop",
+          "Espresso bar",
+          "Lunch restaurant",
+          "Takeout Restaurant",
+          "Sandwich shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "4707901528793412060",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "7 AM–3:30 PM",
+          "Saturday": "7:30 AM–2:30 PM",
+          "Sunday": "7:30 AM–2:30 PM",
+          "Thursday": "7 AM–2:30 PM",
+          "Tuesday": "7 AM–3:30 PM",
+          "Wednesday": "7 AM–3:30 PM"
+        },
+        "latitude": -27.4704547,
+        "longitude": 153.0288481,
+        "name": "The Hideout Specialty Coffee on Edward",
+        "phone": null,
+        "place_id": "ChIJdXnpDTJbkWsR3PE_NX_TVUE",
+        "position": 1,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "Queensland",
+        "review_count": 824,
+        "street": "Shop 1/100 Edward St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJdXnpDTJbkWsR3PE_NX_TVUE",
+        "website": "https://www.thehideoutspecialtycoffee.com/"
+      },
+      {
+        "address": "Ground Level/340 Adelaide St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Breakfast restaurant",
+          "Brunch restaurant",
+          "Cafe",
+          "Coffee store",
+          "Dessert shop",
+          "Espresso bar",
+          "Lunch restaurant",
+          "Takeout Restaurant",
+          "Sandwich shop"
+        ],
+        "category": "Coffee shop",
+        "cid": "15190692485150381740",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "6:30 AM–3 PM",
+          "Saturday": "7:30 AM–2:30 PM",
+          "Sunday": "7:30 AM–2:30 PM",
+          "Thursday": "6:30 AM–2:30 PM",
+          "Tuesday": "6:30 AM–3 PM",
+          "Wednesday": "6:30 AM–3 PM"
+        },
+        "latitude": -27.4645678,
+        "longitude": 153.0295464,
+        "name": "The Hideout Specialty Coffee on Adelaide",
+        "phone": null,
+        "place_id": "ChIJ823fFE1ZkWsRrJaV3VQu0NI",
+        "position": 2,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "Queensland",
+        "review_count": 657,
+        "street": "Ground Level/340 Adelaide St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ823fFE1ZkWsRrJaV3VQu0NI",
+        "website": "https://www.thehideoutspecialtycoffee.com/"
+      },
+      {
+        "address": "340 George St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Breakfast restaurant",
+          "Brunch restaurant",
+          "Cafe",
+          "Lunch restaurant"
+        ],
+        "category": "Coffee shop",
+        "cid": "13673906584913438563",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "7 AM–2:30 PM",
+          "Saturday": "8 AM–2 PM",
+          "Sunday": "Closed",
+          "Thursday": "7 AM–2:30 PM",
+          "Tuesday": "7 AM–2:30 PM",
+          "Wednesday": "7 AM–2:30 PM"
+        },
+        "latitude": -27.469303,
+        "longitude": 153.0217069,
+        "name": "Coffee Iconic",
+        "phone": "+61 485 588 246",
+        "place_id": "ChIJz3IXEgRakWsRY-ejbZd5w70",
+        "position": 3,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.6,
+        "region": "Queensland",
+        "review_count": 1590,
+        "street": "340 George St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJz3IXEgRakWsRY-ejbZd5w70",
+        "website": "https://www.facebook.com/coffeeiconic.au"
+      },
+      {
+        "address": "155 Charlotte St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Cafe",
+          "Breakfast restaurant",
+          "Coffee shop"
+        ],
+        "category": "Cafe",
+        "cid": "9889845183708669791",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "7:30 AM–3:30 PM",
+          "Monday": "7:30 AM–3:30 PM",
+          "Saturday": "7:30 AM–2 PM",
+          "Sunday": "7:30 AM–2 PM",
+          "Thursday": "7:30 AM–3:30 PM",
+          "Tuesday": "7:30 AM–3:30 PM",
+          "Wednesday": "7:30 AM–3:30 PM"
+        },
+        "latitude": -27.4704616,
+        "longitude": 153.0280493,
+        "name": "Coffee Anthology",
+        "phone": null,
+        "place_id": "ChIJw76Y3BpakWsRXyeQwsvJP4k",
+        "position": 4,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.3,
+        "region": "Queensland",
+        "review_count": 2048,
+        "street": "155 Charlotte St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJw76Y3BpakWsRXyeQwsvJP4k",
+        "website": "http://www.intersectionfd.com.au/"
+      },
+      {
+        "address": "21 Railway Ter, Milton QLD 4064, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Coffee shop",
+          "Cafe",
+          "Espresso bar"
+        ],
+        "category": "Coffee shop",
+        "cid": "1741467458834589211",
+        "city": "Milton",
+        "country": "AU",
+        "hours": {
+          "Friday": "6 AM–2 PM",
+          "Monday": "6 AM–3 PM",
+          "Saturday": "6 AM–2 PM",
+          "Sunday": "6 AM–2 PM",
+          "Thursday": "6 AM–3 PM",
+          "Tuesday": "6 AM–3 PM",
+          "Wednesday": "6 AM–3 PM"
+        },
+        "latitude": -27.4689515,
+        "longitude": 153.00628609999998,
+        "name": "Bunker Coffee",
+        "phone": "+61 422 124 767",
+        "place_id": "ChIJ4VlzDK9QkWsRG-a8V23vKhg",
+        "position": 5,
+        "postal_code": "4064",
+        "price_level": null,
+        "rating": 4.7,
+        "region": "Queensland",
+        "review_count": 727,
+        "street": "21 Railway Ter",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJ4VlzDK9QkWsRG-a8V23vKhg",
+        "website": "http://www.bunkercoffee.com.au/"
+      },
+      {
+        "address": "40 Charlotte St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Cafe",
+          "Coffee store"
+        ],
+        "category": "Cafe",
+        "cid": "16495239861322214084",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "Closed",
+          "Monday": "6:30 AM–2:30 PM",
+          "Saturday": "Closed",
+          "Sunday": "Closed",
+          "Thursday": "6:30–11 AM",
+          "Tuesday": "6:30 AM–2:30 PM",
+          "Wednesday": "6:30 AM–2:30 PM"
+        },
+        "latitude": -27.4715771,
+        "longitude": 153.0254005,
+        "name": "John Mills Himself",
+        "phone": "+61 434 064 349",
+        "place_id": "ChIJe9Sp3gRakWsRxGr5IkLd6uQ",
+        "position": 6,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "Queensland",
+        "review_count": 1147,
+        "street": "40 Charlotte St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJe9Sp3gRakWsRxGr5IkLd6uQ",
+        "website": null
+      },
+      {
+        "address": "210 Adelaide St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Cafe",
+          "Coffee shop"
+        ],
+        "category": "Cafe",
+        "cid": "5330754636996286659",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "5 AM–3:30 PM",
+          "Monday": "5 AM–3:30 PM",
+          "Saturday": "5 AM–12:30 PM",
+          "Sunday": "5 AM–12:30 PM",
+          "Thursday": "5 AM–3:30 PM",
+          "Tuesday": "5 AM–3:30 PM",
+          "Wednesday": "5 AM–3:30 PM"
+        },
+        "latitude": -27.467115999999997,
+        "longitude": 153.0265038,
+        "name": "Sugar 'N Spice Cafe",
+        "phone": "+61 7 3221 2222",
+        "place_id": "ChIJmw1ELgNakWsRwxjuShml-kk",
+        "position": 7,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "Queensland",
+        "review_count": 671,
+        "street": "210 Adelaide St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJmw1ELgNakWsRwxjuShml-kk",
+        "website": null
+      },
+      {
+        "address": "25/275 Edward St, Brisbane City QLD 4000, Australia",
+        "business_status": "operational",
+        "categories": [
+          "Cafe"
+        ],
+        "category": "Cafe",
+        "cid": "2883756524188626039",
+        "city": "Brisbane City",
+        "country": "AU",
+        "hours": {
+          "Friday": "6:30 AM–2 PM",
+          "Monday": "6:30 AM–2 PM",
+          "Saturday": "Closed",
+          "Sunday": "Closed",
+          "Thursday": "6:30 AM–2 PM",
+          "Tuesday": "6:30 AM–2 PM",
+          "Wednesday": "6:30 AM–2 PM"
+        },
+        "latitude": -27.4671495,
+        "longitude": 153.02596169999998,
+        "name": "Edward Espresso & Kitchen",
+        "phone": null,
+        "place_id": "ChIJt-iHLgNakWsRd2z6qkcpBSg",
+        "position": 8,
+        "postal_code": "4000",
+        "price_level": null,
+        "rating": 4.8,
+        "region": "Queensland",
+        "review_count": 400,
+        "street": "25/275 Edward St",
+        "url": "https://www.google.com/maps/place/?q=place_id:ChIJt-iHLgNakWsRd2z6qkcpBSg",
+        "website": "https://edwardespresso.com.au/"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 684,
+        "llm_calls": 0,
+        "pages_fetched": 2,
+        "partial": false,
+        "warnings": []
+      },
+      "recipe": "google-maps-places",
+      "version": 7
+    }
+  }
+}

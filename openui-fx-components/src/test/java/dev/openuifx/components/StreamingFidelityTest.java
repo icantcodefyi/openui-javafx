@@ -216,14 +216,14 @@ class StreamingFidelityTest {
                 }
             });
         }
-        // 15 of 7,163 frames. 13 before value axes took d3's 1, 2 and 5 steps, whose range follows
+        // 15 of 7,217 frames. 13 before value axes took d3's 1, 2 and 5 steps, whose range follows
         // the data closely, so a series still arriving moves a tick more often. 52 before held
         // function calls and enclosing expressions, and 23 before values over data still streaming
         // in a later statement (the KPI case alone had 10). The rest are charts
         // redrawn from a series still arriving (an axis tick, a slice's share) and a fixture
         // placeholder that prints a whole object as its entries arrive. docs/streaming-report.md
         // lists them.
-        assertEquals(7163, frames[0], "frames");
+        assertEquals(7217, frames[0], "frames");
         System.out.printf("Frames with a value the answer never has: %d of %d%n", transients.size(), frames[0]);
         assertTrue(transients.size() <= 15, transients.size() + " frames: " + String.join("\n", transients));
     }
