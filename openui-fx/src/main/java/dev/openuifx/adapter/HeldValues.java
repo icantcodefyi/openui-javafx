@@ -391,6 +391,9 @@ final class HeldValues {
                     if (test.mentions(bound) || !plain(test.source(source))) return and(first, and(then, otherwise));
                     return and(first, "(" + test.source(source) + " ? " + then + " : " + otherwise + ")");
                 }
+                case Expr.GROUP -> {
+                    return guard(node.parts.get(0), bound, shadow);
+                }
                 case Expr.OTHER -> {
                     String guard = SETTLED;
                     for (var part : node.parts) {

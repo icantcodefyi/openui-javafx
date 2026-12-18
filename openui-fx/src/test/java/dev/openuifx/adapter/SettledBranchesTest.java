@@ -184,4 +184,16 @@ class SettledBranchesTest {
                         + "root = Stack(@Each(rows, \"r\", TextContent(r.ok ? r.t : later)))\nlater = \"L\"\n",
                 "later =", List.of("A", "B"), List.of("A", "B"), "L"));
     }
+
+    // A judge's case: parentheses group a computation, and the group waits as its contents do.
+    @Test void aGroupHoldsAsItsContents() throws Exception {
+        fx(() -> {
+            check("root = Stack([TextContent(\"price=\" + (@Sum(xs) * 2))])\nxs = [12,100]\n",
+                    "xs =", List.of("price="), List.of("price=224"), "price=0", "price=24");
+            check("root = Stack([TextContent(\"n=\" + ((xs) + 1))])\nxs = 4\n",
+                    "xs =", List.of("n="), List.of("n=5"), "n=1");
+            check("root = Stack([TextContent((true) ? \"Ready\" : later)])\nother = 1\nlater = \"Never\"\n",
+                    "later =", List.of("Ready"), List.of("Ready"), "Never");
+        });
+    }
 }
