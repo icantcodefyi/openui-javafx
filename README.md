@@ -14,7 +14,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 82 standard components and 84 chat components render and update in place.
 - 291,322 streamed states from 317 programs were compared with the TypeScript reference. 289,271 are equal, and the rest follow the written spec where it differs from the reference.
 - 17,735 streamed prefixes ran through the real view, with node identity checked 89,816 times. All 73 finished views match fresh renders.
-- 3,253 tests pass.
+- 3,256 tests pass.
 
 These need JDK 17 or later and open no window.
 
@@ -63,6 +63,8 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 ```sh
 ./gradlew :examples-desk:run
 ```
+
+For a Swing app, the [Swing tickets example](examples-swing/README.md) hosts the view in a `JFXPanel` beside a `JList`.
 
 <img alt="The expense desk: a table of claims on the left and a streamed answer with pending claims, an approval limit and a question form on the right" src="docs/media/desk.png" width="880">
 

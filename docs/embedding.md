@@ -40,6 +40,10 @@ client.streamCompletion(
 
 The core module has no compile dependency on the components module; the constructor finds `StandardComponents` by name and throws an `IllegalStateException` that explains the fix when it is missing. For a custom library or registry, create the view in code with `new OpenUIView(library, registry)`, or in FXML with `<fx:factory>` on a static method of your own.
 
+### In a Swing app
+
+Host the view in a `JFXPanel`, from the `javafx.swing` module. Creating the first panel starts JavaFX. Create the view on the FX thread with `Platform.runLater`, then call `panel.setScene`. Swing code may call `push`, `finish` and `setState` directly. Tools and listeners run on the FX thread, so they use `SwingUtilities.invokeLater` to change a Swing component or model. A tool can return `CompletableFuture.supplyAsync(work, SwingUtilities::invokeLater)` and the view takes the result back to the FX thread. The [Swing tickets example](../examples-swing/README.md) shows both directions and tests them headless.
+
 ## Connect your own model client
 
 Send the model the prompt of the library the view parses. `StandardLibrary.prompt()` is the full standard prompt, including its examples and the extra rules for forms, state resets and query refreshes. `LibrarySpec.prompt()` generates the syntax, signature and action sections without those examples and rules. Use it for a [custom library](#generate-a-prompt-for-a-custom-library) and pass your own `examples` and `additionalRules` in its options. On the JavaFX thread, pass a method reference such as `client::stream` to `Model.render`. The client should send the system prompt with the user request, call `onChunk` for each text delta and call `onDone` at the end.
