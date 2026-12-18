@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Drop-in vertical {@link VBox} that culls far-offscreen children when hosted inside
@@ -30,7 +31,8 @@ import java.util.Set;
  *
  * <p>Children outside the viewport + overscan band are measured once when created (or
  * whenever their subtree requests layout), have their exact CSS-styled height cached,
- * and are detached from the live scene graph until scrolled back into view. This keeps
+ * and are detached from the live scene graph until scrolled back into view. When more than
+ * 256 rows wait, a pass measures 48 and later pulses measure the rest. This keeps
  * {@code applyCss()}, {@code layout()}, and software rendering cost O(viewport) as
  * streamed answers grow to thousands of statements, while preserving focus and typed input. After a width
  * change, detached rows use an estimate until measured at the new width.
@@ -46,6 +48,12 @@ public final class ViewportVBox extends VBox {
     private static final int VIRTUALIZE_THRESHOLD = 12;
     private static final double OVERSCAN_PX = 160.0;
     private static final double DEFAULT_ESTIMATED_HEIGHT = 80.0;
+    // JavaFX 21 records every styled Parent under a node with stylesheets in a list it searches
+    // linearly, so styling thousands of new rows at once costs O(n^2). Up to MEASURE_ALL new offscreen
+    // rows are measured together. Past that, MEASURE_BATCH per pass, and the rest use the running
+    // estimate until a later pulse measures them.
+    private static final int MEASURE_ALL = 256;
+    private static final int MEASURE_BATCH = 48;
 
     // Most columns are small card bodies, so start every map small. They grow on demand.
     private static final int SMALL = 4;
@@ -98,8 +106,28 @@ public final class ViewportVBox extends VBox {
         else node.getProperties().remove(TEXT_ONLY);
     }
 
-    private static boolean isTextOnly(Node node) {
-        return node.hasProperties() && node.getProperties().get(TEXT_ONLY) == Boolean.TRUE;
+    /**
+     * Marks a container whose text-only state follows its current rows, such as a card that holds
+     * only text while its rows do. The test runs each time the column asks.
+     *
+     * @param node     a row of a column
+     * @param textOnly whether the node holds only text right now
+     */
+    public static void setTextOnly(Node node, BooleanSupplier textOnly) {
+        node.getProperties().put(TEXT_ONLY, textOnly);
+    }
+
+    /**
+     * Whether a node is a {@link Label} or was marked as text-only with {@link #setTextOnly}.
+     *
+     * @param node a node
+     * @return whether the node shows only text
+     */
+    public static boolean isTextOnly(Node node) {
+        if (node instanceof Label) return true;
+        if (!node.hasProperties()) return false;
+        Object mark = node.getProperties().get(TEXT_ONLY);
+        return mark == Boolean.TRUE || mark instanceof BooleanSupplier test && test.getAsBoolean();
     }
 
     private void sceneWindowChanged() {
@@ -245,10 +273,11 @@ public final class ViewportVBox extends VBox {
         if (!allowVirtualize) return false;
         if (logicalChildren.size() < VIRTUALIZE_THRESHOLD) return false;
         if (scrollPane == null) {
-            if (logicalChildren.size() < SCENE_THRESHOLD || getScene() == null || getScene().getHeight() <= 0)
+            Scene scene = windowScene();
+            if (logicalChildren.size() < SCENE_THRESHOLD || scene == null || scene.getHeight() <= 0)
                 return false;
             // Without a scroll host, keep controls and their focus traversal in the scene.
-            for (Node child : logicalChildren) if (!(child instanceof Label) && !isTextOnly(child)) return false;
+            for (Node child : logicalChildren) if (!isTextOnly(child)) return false;
         } else {
             Bounds vp = scrollPane.getViewportBounds();
             if (vp == null || vp.getHeight() <= 0) return false;
@@ -258,6 +287,15 @@ public final class ViewportVBox extends VBox {
             if (p == Priority.ALWAYS || p == Priority.SOMETIMES) return false;
         }
         return true;
+    }
+
+    /**
+     * The scene this column shows in. A new parent gets its scene before this column does, so reading
+     * it from the parent lets a long column detach its offscreen rows before they join the scene.
+     */
+    private Scene windowScene() {
+        Scene scene = getScene();
+        return scene != null || getParent() == null ? scene : getParent().getScene();
     }
 
     private Node findFocusedLogicalChild() {
@@ -386,6 +424,8 @@ public final class ViewportVBox extends VBox {
     private boolean isLogicalChildFocusable(Node child) {
         if (child == null || !child.isManaged() || child.isDisabled()) return false;
         if (!child.isVisible() && !hiddenForMeasure.contains(child)) return false;
+        // A row of text has no focus stops, so a long column of cards need not walk each one.
+        if (isTextOnly(child)) return false;
         boolean attached = child.getParent() == this;
         Object stamp = child.hasProperties() ? child.getProperties().get(FxComponent.RENDERED) : null;
         Focusable cached = cachedFocusable.get(child);
@@ -468,7 +508,7 @@ public final class ViewportVBox extends VBox {
 
     private double[] computeCullWindow() {
         if (scrollPane == null) {
-            Scene scene = getScene();
+            Scene scene = windowScene();
             if (scene != null) {
                 Bounds window = sceneToLocal(new BoundingBox(0, 0, scene.getWidth(), scene.getHeight()));
                 if (window != null) return new double[]{window.getMinY() - OVERSCAN_PX, window.getMaxY() + OVERSCAN_PX};
@@ -574,6 +614,11 @@ public final class ViewportVBox extends VBox {
 
             List<Node> desiredAttached = new ArrayList<>(16);
             attachedSet.clear();
+            int unmeasured = 0;
+            for (int i = 0, n = logicalChildren.size(); i < n && unmeasured <= MEASURE_ALL; i++) {
+                if (needsMeasure(logicalChildren.get(i))) unmeasured++;
+            }
+            int measureBudget = unmeasured <= MEASURE_ALL ? unmeasured : MEASURE_BATCH;
 
             for (int i = 0, n = logicalChildren.size(); i < n; i++) {
                 Node c = logicalChildren.get(i);
@@ -591,14 +636,15 @@ public final class ViewportVBox extends VBox {
                 boolean keepVisible = inWindow || focusKeepAlive.contains(c);
                 // Stale rows use the current width's estimate until they enter the window.
                 // Only new or independently dirtied rows need a hidden measurement pass.
-                boolean dirty = !cachedHeights.containsKey(c) || (c instanceof Parent p && p.isNeedsLayout());
+                boolean dirty = needsMeasure(c);
 
                 if (keepVisible) {
                     restoreIfHidden(c);
                     desiredAttached.add(c);
                     attachedSet.add(c);
-                } else if (dirty) {
+                } else if (dirty && measureBudget > 0) {
                     // Attach invisibly for one CSS+layout pass to measure exact styled height.
+                    measureBudget--;
                     hideForMeasure(c);
                     desiredAttached.add(c);
                     attachedSet.add(c);
@@ -615,6 +661,10 @@ public final class ViewportVBox extends VBox {
         } finally {
             syncingChildren = false;
         }
+    }
+
+    private boolean needsMeasure(Node c) {
+        return c.isManaged() && (!cachedHeights.containsKey(c) || (c instanceof Parent p && p.isNeedsLayout()));
     }
 
     /**

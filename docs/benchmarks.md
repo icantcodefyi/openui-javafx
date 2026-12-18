@@ -121,6 +121,21 @@ Run `./gradlew -q :benchmarks:tokenToFrame --args=--unfinished`. A 960 × 720 sc
 
 These are individual local runs. In a warmed scroll pane, parsing took about 2.2 ms, static evaluation under 0.01 ms and reconciliation about 1.4 ms. In a direct scene after parser reuse, CSS and layout still took roughly 10 and 15 ms respectively. Columns of at least 512 labels now cull outside the scene bounds with 160 px of overscan. A detached label remains in the logical children list and rejoins the scene when it comes into view. Initial measurement and detaching offscreen nodes can still cause a slow update. The parser reuses immutable siblings in flat static lists while the final quoted argument grows and falls back on an escape or structural change.
 
+## Long card lists
+
+Run `./gradlew -q :benchmarks:tokenToFrame --args="--long-list 2000"`. One `setText` renders `root = Stack(@Each(items, "it", Card([CardHeader(it.t), TextContent(it.b)])))` over 2,000 `{t, b}` objects, then CSS and layout run, in a 960 × 720 scroll pane and with the view as the scene root. Each cell is the median of six samples, three in each of two fresh JVMs, alternating with the baseline. Times are milliseconds on the M4 Pro described [above](#profile-guided-pass-on-3678700).
+
+| Renderer | Host | setText + flush | CSS | Ready |
+| --- | --- | ---: | ---: | ---: |
+| Before (`5937201`) | Scroll pane | 236.9 | 1,861.1 | 2,124.5 |
+| After | Scroll pane | 72.4 | 11.9 | 97.3 |
+| Before (`5937201`) | Scene root | 243.5 | 2,724.9 | 2,990.1 |
+| After | Scene root | 72.2 | 12.0 | 88.5 |
+
+A profile put 63% of FX-thread samples in `StyleManager$RefList.add`. JavaFX 21 records every Parent it styles under a node with stylesheets, here the view, in a list that it searches linearly before each insert, so styling 2,000 cards at once was quadratic. `ViewportVBox` attached every new offscreen row, hidden, to measure it. It now measures up to 256 new rows together as before and, past that, 48 per pass, with the rest using the running height estimate until a later pulse measures them. A card that holds only text, such as a header and a paragraph, now counts as a text row, so a column of 512 or more of them without a scroll pane culls outside the scene and decides this before its rows join the scene. Cards with controls or links stay in the scene for focus traversal.
+
+Streaming the same program in 512-character pushes did not get slower. Ready p95 was 9.83 and 10.36 ms before and 8.27 and 8.74 ms after. On the [large unfinished expression](#large-unfinished-expression-1), first render fell from 710 and 806 ms to 231 and 228 ms, and the largest update from 160 and 180 ms to 24 ms. p50 rose from 3.0 and 3.6 ms to 4.4 and 4.6 ms, because that loop never yields to a pulse, so each push also measures the next 48 rows. p95 overlapped, at 9.0 and 10.3 ms before and 10.6 and 9.8 ms after. `LongCardListTest` checks the attached row count, not time.
+
 ## Skipping unchanged components
 
 On the 2,000-statement fleet, median ready p95 fell **10.6%** and FX-thread allocation per push fell **11.7%**. Reuse includes both successful in-place updates and unchanged nodes retained without an update.
