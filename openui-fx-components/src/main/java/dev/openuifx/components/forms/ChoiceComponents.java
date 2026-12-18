@@ -10,6 +10,7 @@ import dev.openuifx.components.support.AccessibilitySupport;
 import dev.openuifx.components.support.ComponentSupport;
 import dev.openuifx.components.support.ResponsiveGridPane;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -78,15 +79,11 @@ public final class ChoiceComponents {
 
     private static void toggleSelectionValue(SelectionState state, String value) {
         if ("single".equals(state.mode)) {
-            if (state.selected.contains(value)) {
-                state.selected.clear();
-            } else {
-                state.selected.clear();
-                state.selected.add(value);
-            }
-        } else {
-            if (state.selected.contains(value)) state.selected.remove(value);
-            else state.selected.add(value);
+            boolean wasSelected = state.selected.contains(value);
+            state.selected.clear();
+            if (!wasSelected) state.selected.add(value);
+        } else if (!state.selected.remove(value)) {
+            state.selected.add(value);
         }
         state.commit(selectionValue(state));
     }
@@ -95,6 +92,22 @@ public final class ChoiceComponents {
         return "single".equals(state.mode)
                 ? (state.selected.isEmpty() ? null : state.selected.iterator().next())
                 : new ArrayList<>(state.selected);
+    }
+
+    /** Renders {@code child}, if any, as a decorative node at the end of {@code kids}. */
+    private static void addDecoration(List<Node> kids, UINode child, RenderContext ctx) {
+        if (child == null) return;
+        Node rendered = ctx.render(child);
+        if (rendered == null) return;
+        AccessibilitySupport.markDecorative(rendered);
+        kids.add(rendered);
+    }
+
+    /** Shows a chip or card as selected, and tells assistive technology when that changes. */
+    private static void markSelected(Node node, String styleClass, boolean selected) {
+        boolean was = node.getStyleClass().contains(styleClass);
+        ComponentSupport.setStyleFlag(node, styleClass, selected);
+        if (was != selected) node.notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED);
     }
 
     public static final class ChipsComponent implements FxComponent {
@@ -147,14 +160,7 @@ public final class ChoiceComponents {
                         AccessibilitySupport.firstNonBlank(label, AccessibilitySupport.humanizeName(slot.value), "Option"));
 
                 List<Node> kids = new ArrayList<>(2);
-                UINode iconNode = ComponentSupport.uiChild(item.props(), "icon");
-                if (iconNode != null) {
-                    Node icon = ctx.render(iconNode);
-                    if (icon != null) {
-                        AccessibilitySupport.markDecorative(icon);
-                        kids.add(icon);
-                    }
-                }
+                addDecoration(kids, ComponentSupport.uiChild(item.props(), "icon"), ctx);
                 if (!label.equals(slot.label.getText())) slot.label.setText(label);
                 kids.add(slot.label);
                 ComponentSupport.reconcileNodes(chip.getChildren(), kids);
@@ -187,10 +193,7 @@ public final class ChoiceComponents {
 
         private static void refreshChips(SelectionState state, ChipsModel model) {
             for (ChipSlot slot : model.slots.values()) {
-                boolean selected = state.selected.contains(slot.value);
-                boolean was = slot.chip.getStyleClass().contains("openui-chip-selected");
-                ComponentSupport.setStyleFlag(slot.chip, "openui-chip-selected", selected);
-                if (was != selected) slot.chip.notifyAccessibleAttributeChanged(javafx.scene.AccessibleAttribute.SELECTED);
+                markSelected(slot.chip, "openui-chip-selected", state.selected.contains(slot.value));
             }
         }
     }
@@ -211,14 +214,7 @@ public final class ChoiceComponents {
             String label = ComponentSupport.str(node.props(), "label", "");
             boolean disabled = ComponentSupport.bool(node.props(), "disabled", false);
             List<Node> kids = new ArrayList<>();
-            UINode iconNode = ComponentSupport.uiChild(node.props(), "icon");
-            if (iconNode != null) {
-                Node icon = ctx.render(iconNode);
-                if (icon != null) {
-                    AccessibilitySupport.markDecorative(icon);
-                    kids.add(icon);
-                }
-            }
+            addDecoration(kids, ComponentSupport.uiChild(node.props(), "icon"), ctx);
             Label l = (Label) chip.getProperties().computeIfAbsent("openui.chip.label", k -> new Label());
             if (!label.equals(l.getText())) l.setText(label);
             kids.add(l);
@@ -284,14 +280,7 @@ public final class ChoiceComponents {
                 AccessibilitySupport.setAccessibleHelp(card, MarkdownLabel.plainText(subtitle));
 
                 List<Node> kids = new ArrayList<>(3);
-                UINode top = ComponentSupport.uiChild(item.props(), "topContent");
-                if (top != null) {
-                    Node topNode = ctx.render(top);
-                    if (topNode != null) {
-                        AccessibilitySupport.markDecorative(topNode);
-                        kids.add(topNode);
-                    }
-                }
+                addDecoration(kids, ComponentSupport.uiChild(item.props(), "topContent"), ctx);
                 slot.title.setMarkdown(title, ctx);
                 kids.add(slot.title);
                 if (!subtitle.isEmpty()) {
@@ -332,10 +321,7 @@ public final class ChoiceComponents {
 
         private static void refreshCards(SelectionState state, CardsModel model) {
             for (CardSlot slot : model.slots.values()) {
-                boolean selected = state.selected.contains(slot.value);
-                boolean was = slot.card.getStyleClass().contains("openui-option-card-selected");
-                ComponentSupport.setStyleFlag(slot.card, "openui-option-card-selected", selected);
-                if (was != selected) slot.card.notifyAccessibleAttributeChanged(javafx.scene.AccessibleAttribute.SELECTED);
+                markSelected(slot.card, "openui-option-card-selected", state.selected.contains(slot.value));
             }
         }
     }
@@ -357,14 +343,7 @@ public final class ChoiceComponents {
             boolean disabled = ComponentSupport.bool(node.props(), "disabled", false);
 
             List<Node> kids = new ArrayList<>();
-            UINode top = ComponentSupport.uiChild(node.props(), "topContent");
-            if (top != null) {
-                Node topNode = ctx.render(top);
-                if (topNode != null) {
-                    AccessibilitySupport.markDecorative(topNode);
-                    kids.add(topNode);
-                }
-            }
+            addDecoration(kids, ComponentSupport.uiChild(node.props(), "topContent"), ctx);
             MarkdownLabel t = (MarkdownLabel) card.getProperties().computeIfAbsent("openui.optcard.title", k -> {
                 MarkdownLabel l = new MarkdownLabel();
                 l.getStyleClass().add("openui-option-card-title");
