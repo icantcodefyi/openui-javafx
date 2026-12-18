@@ -85,6 +85,8 @@ final class TailScanner {
     private int[] ops = new int[16];
     /** Whether the argument's last token finished an operand, so that a next operand is a next item. */
     private boolean[] ends = new boolean[16];
+    /** Whether the argument's last operand is a component call that has closed. */
+    private boolean[] picked = new boolean[16];
     /** In an object: where the entry being read starts, and whether its key has its ':'. */
     private int[] entries = new int[16];
     private boolean[] keyed = new boolean[16];
@@ -92,6 +94,8 @@ final class TailScanner {
     private final Predicate<String> functions;
     /** Open brackets above the statement level, which is frame 0. */
     private int depth;
+    /** Where the last component call opened its parenthesis, or -1. */
+    private int component;
     private int read;
 
     private char quote;
@@ -159,6 +163,12 @@ final class TailScanner {
 
     void reset() {
         read = 0;
+        exponentTail.setLength(0);
+        exponentRead = false;
+        breakTail.setLength(0);
+        stringTail.setLength(0);
+        branchOpen = false;
+        component = -1;
         clear();
         lineStart = true;
         ticks = 0;
@@ -180,6 +190,7 @@ final class TailScanner {
         dot = -1;
         exponent = -1;
         kinds[0] = NAME;
+        picked[0] = false;
         callees[0] = -1;
         holds[0] = -1;
         strict[0] = false;
@@ -194,6 +205,125 @@ final class TailScanner {
     void append(CharSequence text) {
         for (int i = read, n = text.length(); i < n; i++) step(text, i, text.charAt(i));
         read = text.length();
+    }
+
+    /**
+     * An exponent marker after a number's digits, with its sign, that no digit has followed yet.
+     * It stays out of the parser's text until a digit arrives, and is dropped if anything else does.
+     */
+    private final StringBuilder exponentTail = new StringBuilder();
+    /** Whether the number being read already has an exponent, so a further {@code e} starts a name. */
+    private boolean exponentRead;
+    /**
+     * Whether a statement-level ternary's {@code :} has no operand after it yet, and the line breaks
+     * and spaces read since, held until the next character shows whether they continue the statement.
+     */
+    private boolean branchOpen;
+    private final StringBuilder breakTail = new StringBuilder();
+    /**
+     * Raw whitespace control characters at the end of an open string, escaped once more of it
+     * arrives. At the end of the text they are whitespace that §1.2 trims, as lang-core does.
+     */
+    private final StringBuilder stringTail = new StringBuilder();
+
+    /**
+     * Appends {@code delta}, a raw chunk, to {@code source}, the text the parser reads, and reads it.
+     * Two inputs that lang-core 1.3.0 misreads are rewritten on the way, so offsets stay those of
+     * {@code source}:
+     * <ul>
+     * <li>A raw control character inside a double-quoted string, such as a line break, becomes its
+     * JSON escape. §1.4 allows raw line breaks in strings, but the lexer decodes a string with
+     * {@code JSON.parse}, which rejects them, and then keeps every escape in it undecoded.</li>
+     * <li>An exponent marker that no digit follows is dropped, as JavaScript's {@code parseFloat}
+     * reads {@code 1e} as 1. The lexer reads it as NaN.</li>
+     * <li>A line break after a statement-level ternary's {@code :}, before its first operand, becomes
+     * a space. §1.4 keeps the ternary open until that operand, but lang-core's statement splitter
+     * ends the statement there. A fence or comment line that follows keeps the break.</li>
+     * </ul>
+     */
+    void append(StringBuilder source, CharSequence delta) {
+        for (int k = 0, n = delta.length(); k < n; k++) {
+            char c = delta.charAt(k);
+            if (!stringTail.isEmpty()) {
+                if (whitespace(c)) {
+                    stringTail.append(c);
+                    continue;
+                }
+                for (int j = 0; j < stringTail.length(); j++) escape(source, stringTail.charAt(j));
+                stringTail.setLength(0);
+            }
+            if (!breakTail.isEmpty()) {
+                if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+                    breakTail.append(c);
+                    continue;
+                }
+                boolean keep = c == '`' || c == '#' || c == '/';
+                for (int j = 0; j < breakTail.length(); j++) {
+                    char space = breakTail.charAt(j);
+                    emit(source, keep || space != '\n' && space != '\r' ? space : ' ');
+                }
+                breakTail.setLength(0);
+                branchOpen = false;
+            } else if (branchOpen && c == '\n' && quote == 0 && !comment && depth == 0 && !script) {
+                breakTail.append(c);
+                continue;
+            }
+            if (!exponentTail.isEmpty()) {
+                if (isDigit(c)) {
+                    for (int j = 0; j < exponentTail.length(); j++) emit(source, exponentTail.charAt(j));
+                    exponentTail.setLength(0);
+                    exponentRead = true;
+                } else if ((c == '+' || c == '-') && exponentTail.length() == 1) {
+                    exponentTail.append(c);
+                    continue;
+                } else exponentTail.setLength(0);
+            }
+            if (!number) exponentRead = false;
+            if (number && (c == 'e' || c == 'E') && dot < 0 && !exponentRead && !script) {
+                exponentTail.append(c);
+                continue;
+            }
+            if (c < ' ' && quote == '"' && escape < 0 && !script) {
+                if (whitespace(c)) stringTail.append(c);
+                else escape(source, c);
+            } else {
+                boolean colon = c == ':' && quote == 0 && !comment && !script && depth == 0
+                        && kinds[0] != NAME && ternary > 0;
+                emit(source, c);
+                if (colon) branchOpen = true;
+                else if (c != ' ' && c != '\t' && c != '\r') branchOpen = false;
+            }
+        }
+    }
+
+    private static boolean whitespace(char c) {
+        return c == '\n' || c == '\r' || c == '\t' || c == '\u000b' || c == '\f';
+    }
+
+    /** Emits the JSON escape of a control character. */
+    private void escape(StringBuilder source, char c) {
+        String escaped = switch (c) {
+            case '\n' -> "\\n";
+            case '\r' -> "\\r";
+            case '\t' -> "\\t";
+            case '\b' -> "\\b";
+            case '\f' -> "\\f";
+            default -> String.format("\\u%04x", (int) c);
+        };
+        for (int j = 0; j < escaped.length(); j++) emit(source, escaped.charAt(j));
+    }
+
+    private void emit(StringBuilder source, char c) {
+        source.append(c);
+        step(source, source.length() - 1, c);
+        read = source.length();
+    }
+
+    /** The text the parser reads for a complete {@code text}: see {@link #append(StringBuilder, CharSequence)}. */
+    static String parserText(String text) {
+        var source = new StringBuilder(text.length() + 16);
+        new TailScanner().append(source, text);
+        return text.contentEquals(source) ? text : source.toString();
     }
 
     /** How much of the text read so far is safe to show while it streams. */
@@ -212,9 +342,16 @@ final class TailScanner {
         if (top == NAME) return read;
         // "a" + with no operand yet, or one still being read: show "a".
         if (top == PLUS) return ops[depth];
+        // A ternary at statement level whose branches are all there, the last a finished component
+        // call: the component it picks is settled.
+        if (top == EXPR && picked[depth] && depth == 0 && ternary == 0 && wordStart < 0)
+            return slash >= 0 ? slash : read;
         if (top == EXPR || top == NEG || top == NUM || wordStart >= 0) return starts[depth];
         return slash >= 0 ? slash : read;
     }
+
+    /** Where an escape that the end of an open string leaves partial starts, or -1. */
+    int partialEscape() { return quote != 0 ? escape : -1; }
 
     /**
      * When the tail {@link #end} holds back is a {@code $name} that is the whole argument so far of a
@@ -228,6 +365,12 @@ final class TailScanner {
 
     /** The offset of the name of the innermost frame's call, valid when {@link #stateArgument} is not -1. */
     int callee() { return callees[depth]; }
+
+    /**
+     * Whether a component call opened at or after {@code from}. A held tail that holds none is
+     * values alone, such as arithmetic, whose every prefix may show a value the answer never has.
+     */
+    boolean componentFrom(int from) { return component >= from; }
 
     /**
      * The offset of the name before the innermost open parenthesis, or -1 when that parenthesis
@@ -376,6 +519,7 @@ final class TailScanner {
             }
             endWord(text);
         }
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n' && c != ')' && c != ']' && c != '}') picked[depth] = false;
         switch (c) {
             case ' ', '\t', '\r' -> {}
             case '\n' -> lineEnd(i);
@@ -417,8 +561,10 @@ final class TailScanner {
             }
             case ')', ']', '}' -> {
                 if (depth > 0 && opens[depth] == match(c)) {
+                    boolean call = c == ')' && callees[depth] >= 0 && Character.isUpperCase(text.charAt(callees[depth]));
                     depth--;
                     ends[depth] = true;
+                    picked[depth] = call;
                 }
             }
             case '-' -> {
@@ -477,6 +623,7 @@ final class TailScanner {
         boolean inStrict = strict[depth] && holds[depth] >= 0;
         if (text.charAt(start) != '@') {
             // A component: what an expression picks or joins, streamed as itself.
+            component = at;
             push('(', at, start, inStrict ? hold : -1, inStrict);
         } else if (functions.test(text.subSequence(start + 1, wordEnd).toString())) {
             // Each argument that arrives changes a function's value: hold it all until ')'.
@@ -655,6 +802,7 @@ final class TailScanner {
     }
 
     private void open(int frame, int start) {
+        picked[frame] = false;
         kinds[frame] = EMPTY;
         starts[frame] = start;
         ends[frame] = false;
@@ -675,6 +823,7 @@ final class TailScanner {
             ends = java.util.Arrays.copyOf(ends, size);
             entries = java.util.Arrays.copyOf(entries, size);
             keyed = java.util.Arrays.copyOf(keyed, size);
+            picked = java.util.Arrays.copyOf(picked, size);
         }
         opens[depth] = open;
         kinds[depth] = EMPTY;
@@ -687,6 +836,7 @@ final class TailScanner {
         ends[depth] = false;
         entries[depth] = at + 1;
         keyed[depth] = false;
+        picked[depth] = false;
     }
 
     private static char match(char close) {

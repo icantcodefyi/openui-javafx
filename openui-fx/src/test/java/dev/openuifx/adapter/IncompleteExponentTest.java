@@ -8,12 +8,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * §1.3: an {@code e} after the digits is an exponent marker even with no digits after it, and
- * that token is not a usable number. The written spec gives it no other value, and TypeScript
- * {@code @openuidev/lang-core} 1.3.0 evaluates it as {@code +"1e"}, which is NaN, in streaming and
- * batch parses alike. These cases pin that agreement, the expected values being the reference's
- * output for the same text, and check that the finished stream equals the batch parse (§4).
- * A change here after an upgrade means docs/spec-compatibility.md needs updating. The view does not
- * show such a value: while an argument is an unfinished expression it shows nothing new (TailScanner).
+ * that token is not a usable number. Its value is implementation-defined. TypeScript
+ * {@code @openuidev/lang-core} 1.3.0 and Kotlin 1.3.0 evaluate it as {@code +"1e"}, which is NaN.
+ * The adapter reads it as JavaScript's {@code parseFloat} does, as the number before the marker
+ * ({@link TailScanner#append(StringBuilder, CharSequence)}), in streaming and batch parses alike.
+ * These cases pin that and check that the finished stream equals the batch parse (§4). The view does
+ * not show such a value either way: while an argument is an unfinished expression it shows nothing
+ * new (TailScanner).
  */
 class IncompleteExponentTest {
     private static Object text(com.openui.lang.ParseResult result) {
@@ -29,11 +30,11 @@ class IncompleteExponentTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "root = TextContent(\"Total \" + 1e|Total NaN|+2)|Total 100",
-            "root = TextContent(\"Total \" + 1E-|Total NaN|3)|Total 0.001",
-            "root = TextContent(\"Sum \" + @Sum([1e|Sum NaN|2, 1]))|Sum 101",
+            "root = TextContent(\"Total \" + 1e|Total 1|+2)|Total 100",
+            "root = TextContent(\"Total \" + 1E-|Total 1|3)|Total 0.001",
+            "root = TextContent(\"Sum \" + @Sum([1e|Sum 1|2, 1]))|Sum 101",
     })
-    void unfinishedExponentMatchesTheReference(String prefix, String partial, String rest, String complete) {
+    void unfinishedExponentIsTheNumberBeforeIt(String prefix, String partial, String rest, String complete) {
         var program = new Program(Catalog.forRenderer(StandardLibrary.load()), false);
         program.push(prefix);
         assertEquals(partial, text(program.result()));

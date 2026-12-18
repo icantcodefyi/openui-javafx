@@ -33,12 +33,19 @@ final class Fixtures {
      */
     static int[] shownEnds(String source, Library library) {
         var scanner = new TailScanner(library);
+        // The parser's text (TailScanner#append), and its length after each character of source.
         var text = new StringBuilder();
+        int[] read = new int[source.length() + 1];
         int[] ends = new int[source.length() + 1];
+        int shown = 0;
         for (int i = 1; i <= source.length(); i++) {
-            text.append(source.charAt(i - 1));
-            scanner.append(text);
-            ends[i] = Program.nextShown(ends[i - 1], Program.end(scanner, text, library), i);
+            scanner.append(text, source.subSequence(i - 1, i));
+            read[i] = text.length();
+            shown = Program.nextShown(scanner, shown, Program.end(scanner, text, library), text.length());
+            // The longest prefix of source whose parser text the view shows.
+            int k = i;
+            while (read[k] > shown) k--;
+            ends[i] = k;
         }
         return ends;
     }

@@ -12,16 +12,19 @@ import java.util.Map;
 /** Single-owner incremental parser. Only the live tail uses pending-statement semantics. */
 public final class Program {
     private final Library library;
+    // The response's program as written, and as the parser reads it (TailScanner#append):
+    // offsets of the scanner, the parser and every probe are offsets into source.
     private final StringBuilder text = new StringBuilder();
+    private final StringBuilder source = new StringBuilder();
     private final List<String> pendingPatches = new ArrayList<>();
     private StreamParser parser;
     private InlineTail inline;
     private int renderedLength;
-    // While streaming, the parser has read text[0, shown): the text without a tail not worth showing.
+    // While streaming, the parser has read source[0, shown): the text without a tail not worth showing.
     private final TailScanner scanner;
     private int shown;
     private boolean started;
-    private String textCache, shownCache;
+    private String textCache, sourceCache, shownCache;
     // The component the shown text leaves open innermost, or "", and its offset. An open Input
     // is probed once per parse: whether more arguments may follow decides how it masks.
     private String openType = "";
@@ -43,8 +46,11 @@ public final class Program {
     // Runs before each parse step. Tests replace it to make the parser throw.
     Runnable beforeParse = () -> {};
 
-    // Whether the stream shows only the settled prefix (TailScanner). Parser conformance tests turn it off.
-    private final boolean settled;
+    // Whether the stream shows only the settled prefix (TailScanner). Parser conformance tests and
+    // OpenUIView.setShowUnsettledValues turn it off. With it off, the view still waits for an escape
+    // to end, but parser conformance tests show it partial too.
+    private boolean settled;
+    private final boolean escapes;
 
     public Program(Library library) { this(library, true); }
 
@@ -52,6 +58,7 @@ public final class Program {
     Program(Library library, boolean settled) {
         this.library = library;
         this.settled = settled;
+        escapes = settled;
         scanner = new TailScanner(library);
     }
 
@@ -67,12 +74,24 @@ public final class Program {
         return textCache;
     }
 
-    /** The text the current result was parsed from: while streaming, a prefix of {@link #text()}. */
+    /** {@link #text()} as the parser reads it. */
+    String source() {
+        if (sourceCache == null) sourceCache = source.toString();
+        return sourceCache;
+    }
+
+    /** The text the current result was parsed from: while streaming, a prefix of {@link #source()}. */
     String shown() {
-        if (!streaming) return text();
-        if (shownCache == null) shownCache = shown == text.length() ? text() : text.substring(0, shown);
+        if (!streaming) return source();
+        if (shownCache == null) shownCache = shown == source.length() ? source() : source.substring(0, shown);
         return shownCache;
     }
+
+    /**
+     * Whether the stream shows only what has settled, the default, or every prefix as the parser
+     * closes it, except an escape the prefix leaves partial. Takes effect with the next chunk.
+     */
+    void settled(boolean settled) { this.settled = settled; }
 
     boolean streaming() { return streaming; }
     ParseResult result() {
@@ -157,11 +176,13 @@ public final class Program {
     /**
      * Where the shown text ends after the text grew to {@code length}, given where it ended
      * before and where {@link TailScanner#end} says it can end now. A tail that starts before the
-     * shown text keeps the last frame, until it settles or grows past {@link #HOLD_LIMIT}.
+     * shown text keeps the last frame until it settles. One that holds a component call is shown
+     * anyway once it grows past {@link #HOLD_LIMIT}, so the components in it stream. One that holds
+     * values alone, such as arithmetic, waits to settle, since each prefix may show a wrong value.
      */
-    static int nextShown(int shown, int end, int length) {
+    static int nextShown(TailScanner scanner, int shown, int end, int length) {
         if (end >= shown) return end;
-        return length - shown > HOLD_LIMIT ? length : shown;
+        return length - shown > HOLD_LIMIT && scanner.componentFrom(end) ? length : shown;
     }
 
     void push(String delta) {
@@ -172,6 +193,8 @@ public final class Program {
             actionProbe = null;
             tailActionProbe = null;
             text.setLength(0);
+            source.setLength(0);
+            sourceCache = null;
             scanner.reset();
             shown = 0;
             started = false;
@@ -200,22 +223,25 @@ public final class Program {
         }
         text.append(delta);
         textCache = null;
-        scanner.append(text);
-        int end = end(scanner, text, library);
-        int next = settled ? nextShown(shown, end, text.length()) : text.length();
+        scanner.append(source, delta);
+        sourceCache = null;
+        int end = end(scanner, source, library);
+        int escape = escapes ? scanner.partialEscape() : -1;
+        int next = settled ? nextShown(scanner, shown, end, source.length())
+                : escape >= 0 ? Math.max(shown, escape) : source.length();
         // Nothing new to show: keep the frame. A fresh parser and an empty push still parse.
         if (next < shown || next == shown && started && !delta.isEmpty()) return;
         started = true;
         // StreamParser.push records the scan immediately but materializes its snapshot lazily.
         // Advance it even on a cache hit so a structural edit can fall back without replay.
-        String appended = text.substring(shown, next);
+        String appended = source.substring(shown, next);
         guard(() -> pending = parser.push(appended, false));
         shown = next;
         shownCache = null;
         // The shown text leaves open the calls whose brackets it holds.
-        openAt = next == text.length() || next == end ? scanner.openCall(next) : -1;
+        openAt = next == source.length() || next == end ? scanner.openCall(next) : -1;
         if (openAt >= next) openAt = -1;
-        openType = openAt < 0 || !Character.isUpperCase(text.charAt(openAt)) ? "" : word(text, openAt);
+        openType = openAt < 0 || !Character.isUpperCase(source.charAt(openAt)) ? "" : word(source, openAt);
     }
 
     private static String word(CharSequence text, int start) {
@@ -240,6 +266,8 @@ public final class Program {
         parser = library.stream();
         text.setLength(0);
         textCache = null;
+        source.setLength(0);
+        sourceCache = null;
         scanner.reset();
         shown = 0;
         started = false;
@@ -272,7 +300,8 @@ public final class Program {
         load(ResponseContent.program(message));
     }
 
-    private void load(String source) {
+    private void load(String written) {
+        String source = TailScanner.parserText(written);
         response = null;
         pendingPatches.clear();
         parser = null;
@@ -280,8 +309,11 @@ public final class Program {
         inline = null;
         streaming = false;
         text.setLength(0);
-        text.append(source);
-        textCache = source;
+        text.append(written);
+        textCache = written;
+        this.source.setLength(0);
+        this.source.append(source);
+        sourceCache = source;
         shownCache = null;
         failure = null;
         result = null;
@@ -342,19 +374,20 @@ public final class Program {
     private String merge(String source, String patch) {
         // §7 and editing/006 keep orphans on ordinary edits without "root".
         // Extend pruning only when replacing the §2.2 fallback entry itself.
-        var current = streaming ? parse(source) : result;
+        var current = streaming ? parse(TailScanner.parserText(source)) : result;
         String entryId = "root";
         if (current != null && current.getHasRoot() && current.getMeta().getErrors().stream()
                 .anyMatch(error -> error.getCode() == OpenUIErrorCode.NoRoot)) {
             var entry = current.evaluateRoot(new EvaluationContext());
             if (entry != null && entry.getStatementId() != null) {
                 // An empty base normalizes fences and skips incomplete patch statements.
-                var edits = Definitions.of(MergeKt.mergeStatements("", patch, "root"));
+                var edits = Definitions.of(MergeKt.mergeStatements("", TailScanner.parserText(patch), "root"));
                 if (!edits.defines("root") && edits.defines(entry.getStatementId()))
                     entryId = entry.getStatementId();
             }
         }
-        return MergeKt.mergeStatements(source, patch, entryId);
+        // §7: the merge reads both texts as the parser does, multi-line ternaries included.
+        return MergeKt.mergeStatements(TailScanner.parserText(source), TailScanner.parserText(patch), entryId);
     }
 
     /** What is unfinished in {@code root}, the evaluation of the current result. */
@@ -380,7 +413,7 @@ public final class Program {
     // The finished text with a marker at the end of the string it leaves open, or null.
     private ParseResult stringProbe() {
         if (streaming || result == null || !result.getMeta().getIncomplete()) return null;
-        String tail = text().stripTrailing();
+        String tail = source().stripTrailing();
         // A pending escape (including a partial Unicode escape) must not eat the marker.
         String source = tail + "0000" + marker;
         TokenList tokens = Lexer.INSTANCE.tokenize(source);

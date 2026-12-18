@@ -43,6 +43,7 @@ public final class Session {
     private Set<String> placedUnknown = Set.of();
     private FxComponent unknownComponent = unknownComponents(null);
     private boolean holdPendingSlots;
+    private boolean showUnsettled;
     private final Map<String, OpenUIValue> restoredForms = new LinkedHashMap<>();
     private OpenUIObject declarations;
     private boolean edited;
@@ -70,6 +71,7 @@ public final class Session {
         store = new Store();
         edits = new StreamingEdits();
         program = new Program(library);
+        program.settled(!showUnsettled);
         reconciler = new Reconciler(this, registry);
     }
 
@@ -108,6 +110,13 @@ public final class Session {
     /** Whether containers hold the places of children that wait on later statements. Off by default (§4 rule 5). */
     public void holdPendingSlots(boolean hold) { holdPendingSlots = hold; }
     public boolean holdsPendingSlots() { return holdPendingSlots; }
+
+    /** Whether a stream shows every prefix as the parser closes it, instead of only what has settled. Off by default. */
+    public void showUnsettled(boolean show) {
+        showUnsettled = show;
+        program.settled(!show);
+    }
+    public boolean showsUnsettled() { return showUnsettled; }
 
     List<dev.openuifx.api.PendingSlot> pendingSlots(dev.openuifx.api.UINode node, String slot) {
         return pendingSlots.find(node, slot);
@@ -284,7 +293,7 @@ public final class Session {
     Definitions definitions() {
         if (parsed != result()) {
             parsed = result();
-            definitions = Definitions.of(program.text());
+            definitions = Definitions.of(program.source());
         }
         return definitions;
     }
