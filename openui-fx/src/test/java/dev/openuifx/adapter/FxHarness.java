@@ -42,7 +42,7 @@ public final class FxHarness implements AutoCloseable {
                 .register("Input", new Input()).register("Button", new Click())
                 .register("Text", new Text()).register("Metric", new Text());
         view = new OpenUIView(Fixtures.LIBRARY, registry);
-        view.setActionListener(event -> {
+        view.addActionListener(event -> {
             var actual = new HashMap<String, Object>();
             actual.put("type", event.type());
             actual.put("humanFriendlyMessage", event.humanFriendlyMessage());

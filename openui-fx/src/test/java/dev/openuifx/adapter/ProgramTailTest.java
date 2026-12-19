@@ -26,7 +26,7 @@ class ProgramTailTest {
         fx(() -> {
             var view = finished("root = Stack([EditableTable(\"links\", [{type: \"url\", key: \"u\", header: \"URL\"}], [{id: \"r1\", values: [\"https://example.com/partial");
             var urls = new ArrayList<String>();
-            view.setUrlOpener(urls::add);
+            view.addUrlOpener(urls::add);
             var button = (Button) view.lookup(".openui-url-open-btn");
             button.fire();
             assertEquals(List.of(), urls);
@@ -48,7 +48,7 @@ class ProgramTailTest {
                 for (boolean complete : List.of(false, true)) {
                     var view = finished(source + (complete ? "\"" : ""));
                     var urls = new ArrayList<String>();
-                    view.setUrlOpener(urls::add);
+                    view.addUrlOpener(urls::add);
                     var node = view.lookup(entry.getKey());
                     assertNotNull(node, source);
                     Runnable click = node instanceof ButtonBase button
@@ -98,7 +98,7 @@ class ProgramTailTest {
             assertSkipped("root = Button(\"Go\",Action([@ToAssistant(\"Hello\"),@OpenUr()]))");
             var view = finished("root = Stack([Button(\"Go\"),Button(\"Other\",@OpenUr");
             var messages = new ArrayList<String>();
-            view.setActionListener(event -> messages.add(event.humanFriendlyMessage()));
+            view.addActionListener(event -> messages.add(event.humanFriendlyMessage()));
             view.lookupAll(".button").forEach(node -> ((Button) node).fire());
             assertEquals(List.of("Go"), messages);
         });
@@ -131,7 +131,7 @@ class ProgramTailTest {
             for (String source : List.of("root = Button(\"Save\", null, \"secondary\")", "root = Button(\"Save\", null)")) {
                 var view = finished(source);
                 var sent = new ArrayList<String>();
-                view.setAssistantListener((message, context, form) -> sent.add(message));
+                view.addAssistantListener((message, context, form) -> sent.add(message));
                 ((Button) view.lookup(".button")).fire();
                 view.flush();
                 assertEquals(List.of("Save"), sent, source);
@@ -144,7 +144,7 @@ class ProgramTailTest {
         fx(() -> {
             var view = finished("root = Button(\"Go\", @ToAssistant(\"Done\")");
             var sent = new ArrayList<String>();
-            view.setActionListener(event -> sent.add(event.humanFriendlyMessage()));
+            view.addActionListener(event -> sent.add(event.humanFriendlyMessage()));
             ((Button) view.lookup(".button")).fire();
             assertEquals(List.of("Done"), sent);
         });
@@ -169,8 +169,8 @@ class ProgramTailTest {
 
     private static void assertSkipped(String source) {
         var view = finished(source);
-        view.setUrlOpener(url -> fail(source + " opened " + url));
-        view.setActionListener(event -> fail(source + " dispatched " + event));
+        view.addUrlOpener(url -> fail(source + " opened " + url));
+        view.addActionListener(event -> fail(source + " dispatched " + event));
         ((Button) view.lookup(".button")).fire();
         view.flush();
         assertTrue(view.getErrors().stream().anyMatch(e -> e.getMessage().contains("Action skipped")), source);
@@ -183,9 +183,9 @@ class ProgramTailTest {
                     "@Set($name, \"par")) {
                 var view = finished("root = Button(\"Visit\", " + action);
                 var opened = new ArrayList<String>();
-                view.setUrlOpener(opened::add);
+                view.addUrlOpener(opened::add);
                 var before = view.getState();
-                view.setActionListener(event -> fail(event.toString()));
+                view.addActionListener(event -> fail(event.toString()));
                 ((Button) view.lookup(".button")).fire();
                 view.flush();
                 assertTrue(opened.isEmpty());
@@ -199,7 +199,7 @@ class ProgramTailTest {
         fx(() -> {
             var view = finished("root = Button(\"Visit\", @OpenUrl(\"https://example.com\"))\ncap = TextContent(\"https://example.com");
             var opened = new ArrayList<String>();
-            view.setUrlOpener(opened::add);
+            view.addUrlOpener(opened::add);
             ((Button) view.lookup(".button")).fire();
             assertEquals(List.of("https://example.com"), opened);
         });

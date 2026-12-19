@@ -30,7 +30,7 @@ class FormFieldRegistrationTest {
     @BeforeEach void mount() {
         runOnFxAndWait(() -> {
             view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-            view.setAssistantListener((message, context, form) -> {
+            view.addAssistantListener((message, context, form) -> {
                 messages.add(message);
                 forms.add(form);
             });

@@ -164,7 +164,7 @@ class LiveModelStreamTest {
 
     private static String fire(dev.openuifx.OpenUIView view) {
         var sent = new AtomicReference<String>();
-        view.setAssistantListener((message, context, fields) -> sent.set(message
+        view.addAssistantListener((message, context, fields) -> sent.set(message
                 + (context == null ? "" : "\nContext   " + context)
                 + (fields == null || fields.isEmpty() ? "" : "\nFields   " + fields)));
         var button = view.lookupAll(".button").stream().filter(Button.class::isInstance).map(Button.class::cast)

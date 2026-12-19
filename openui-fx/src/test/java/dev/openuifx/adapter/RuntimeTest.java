@@ -276,12 +276,12 @@ class RuntimeTest {
         fx(() -> {
             var view = new OpenUIView(StandardLibrary.load(), app.registry);
             var messages = new ArrayList<Object>();
-            view.setAssistantListener((message, context, state) -> {
+            view.addAssistantListener((message, context, state) -> {
                 messages.add(message);
                 messages.add(context);
                 messages.add(state.get("$name"));
             });
-            view.setUrlOpener(messages::add);
+            view.addUrlOpener(messages::add);
             view.setText("""
                     $name = ""
                     root = Stack([name, go])

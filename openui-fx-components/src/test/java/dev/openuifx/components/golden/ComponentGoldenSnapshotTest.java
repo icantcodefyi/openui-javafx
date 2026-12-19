@@ -217,6 +217,7 @@ class ComponentGoldenSnapshotTest {
         return out.get();
     }
 
+    @SuppressWarnings("deprecation") // Keep covering the legacy pending-slot option.
     private static String renderMidStream(GoldenCatalog.StreamScenario scenario, boolean dark) {
         AtomicReference<String> out = new AtomicReference<>();
         FxTestSupport.runOnFxAndWait(() -> {
@@ -249,7 +250,7 @@ class ComponentGoldenSnapshotTest {
         view.setDark(dark);
         view.setUrlPolicy(url -> url.startsWith("data:") || url.startsWith("file:")
                 || url.startsWith("jar:") || url.startsWith("https:"));
-        view.setUrlOpener(url -> {});
+        view.addUrlOpener(url -> {});
         return view;
     }
 

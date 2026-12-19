@@ -50,9 +50,9 @@ final class Rig {
         ComponentRegistry recording = new ComponentRegistry();
         base.all().forEach((type, component) -> recording.register(type, new Recording(type, component)));
         view = new OpenUIView(chat ? ChatLibrary.load() : StandardLibrary.load(), recording);
-        view.setActionListener(actions::add);
+        view.addActionListener(actions::add);
         view.addStateListener(states::add);
-        view.setUrlOpener(opened::add);
+        view.addUrlOpener(opened::add);
         view.setUrlPolicy(url -> url.startsWith("https://") || url.startsWith("http://")
                 || url.startsWith("file:") || url.startsWith("jar:"));
         host = new StackPane(view);

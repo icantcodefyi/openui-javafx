@@ -345,7 +345,7 @@ final class LiveLog {
         var answered = new AtomicBoolean();
         if (monidProvider != null) view.setToolProvider(afterAnswer(monidProvider, answered::get));
         views.add(view);
-        view.setAssistantListener(this::followUp);
+        view.addAssistantListener(this::followUp);
         var text = label(prompt, "log-prompt");
         text.setWrapText(true);
         var output = label("OUTPUT  /  " + (viaMonid ? "Gemini via Monid" : model.getText()), "micro", "muted");

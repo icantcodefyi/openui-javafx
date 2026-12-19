@@ -1038,9 +1038,9 @@ class StreamingFormTest {
     void incompleteActionIsAtomic(String source) {
         runOnFxAndWait(() -> {
             view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-            view.setActionListener(event -> fail());
-            view.setAssistantListener((message, context, form) -> fail());
-            view.setUrlOpener(url -> fail());
+            view.addActionListener(event -> fail());
+            view.addAssistantListener((message, context, form) -> fail());
+            view.addUrlOpener(url -> fail());
             view.push(source);
             view.finish();
             view.flush();

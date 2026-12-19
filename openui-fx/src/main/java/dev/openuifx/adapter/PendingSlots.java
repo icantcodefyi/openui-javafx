@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * through other statements. Anything else that did not render, such as an invalid call, is not held.
  *
  * <p>Spec §4 rule 5 leaves such entries out without a hole or skeleton, so this answers only for a session
- * whose host opted in ({@code OpenUIView.setHoldPendingSlots}). Each session owns one instance, which keeps
+ * whose host enabled pending slots. Each session owns one instance, which keeps
  * the analysis for one parse result.
  */
 final class PendingSlots {

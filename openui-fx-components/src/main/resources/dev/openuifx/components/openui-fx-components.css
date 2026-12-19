@@ -335,7 +335,7 @@
     -fx-padding: 0;
 }
 
-/* Opt-in (OpenUIView.setHoldPendingSlots): holds the place of a child that waits on a later statement. Static: no shimmer. */
+/* Legacy pending slot: holds the place of a child that waits on a later statement. Static: no shimmer. */
 .openui-pending-slot {
     -fx-background-color: -oui-surface-sunk;
     -fx-background-radius: 4;

@@ -32,10 +32,11 @@ public final class InteractionBenchmark {
     private boolean probing;
     private String first;
 
+    @SuppressWarnings("deprecation") // Keep covering the legacy pending-slot option.
     private InteractionBenchmark() {
         view.setToolProvider((name, params) -> CompletableFuture.completedFuture("ok"));
         // --args=--hold measures the opt-in held child slots; the default follows spec §4 rule 5.
-        view.setHoldPendingSlots(HOLD);
+        if (HOLD) view.setHoldPendingSlots(true);
         stage.setScene(new Scene(view, 960, 1800));
         stage.show();
         stage.requestFocus();

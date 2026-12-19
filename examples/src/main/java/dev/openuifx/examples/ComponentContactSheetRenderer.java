@@ -113,7 +113,7 @@ public final class ComponentContactSheetRenderer {
             view.setDark(dark);
             view.setUrlPolicy(url -> url.startsWith("file:") || url.startsWith("jar:")
                     || url.startsWith("data:") || url.startsWith("https:"));
-            view.setUrlOpener(url -> {});
+            view.addUrlOpener(url -> {});
             view.push(section.source() + "\n");
             view.finish();
             view.flush();

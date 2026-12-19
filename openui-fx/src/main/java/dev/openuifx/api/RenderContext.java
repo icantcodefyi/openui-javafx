@@ -117,8 +117,8 @@ public interface RenderContext {
 
     /**
      * While streaming, returns the entries of the children slot {@code slot} of {@code node} that wait
-     * on statements the stream has not defined yet, in source order. Empty unless the host opted in with
-     * {@code OpenUIView.setHoldPendingSlots(true)}, and always empty after the stream finishes. Spec §4
+     * on statements the stream has not defined yet, in source order. Empty unless the host enabled pending
+     * slots, and always empty after the stream finishes. Spec §4
      * rule 5 leaves unresolved entries out without a hole or skeleton, so use this only to hold space
      * the host asked for.
      *

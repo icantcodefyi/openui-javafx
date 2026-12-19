@@ -6,7 +6,7 @@ import java.util.Map;
  * Receives the messages that {@code @ToAssistant} and follow-up suggestions send to the model.
  *
  * <pre>{@code
- * view.setAssistantListener((message, context, form) -> chat.send(message));
+ * view.addAssistantListener((message, context, form) -> chat.send(message));
  * }</pre>
  */
 @FunctionalInterface

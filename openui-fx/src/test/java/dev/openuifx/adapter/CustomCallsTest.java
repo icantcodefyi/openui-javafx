@@ -39,7 +39,7 @@ class CustomCallsTest {
 
     private static List<String> click(OpenUIView view) {
         var sent = new ArrayList<String>();
-        view.setAssistantListener((message, context, form) -> sent.add(message));
+        view.addAssistantListener((message, context, form) -> sent.add(message));
         ((Button) view.lookup(".button")).fire();
         view.flush();
         return sent;

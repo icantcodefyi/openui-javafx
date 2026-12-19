@@ -33,9 +33,9 @@ class LegacyActionTest {
     private OpenUIView view(Library library, String program) {
         var view = new OpenUIView(library, StandardComponents.createRegistry());
         new Scene(view);
-        view.setActionListener(events::add);
-        view.setUrlOpener(urls::add);
-        view.setAssistantListener((message, context, form) -> messages.add(message));
+        view.addActionListener(events::add);
+        view.addUrlOpener(urls::add);
+        view.addAssistantListener((message, context, form) -> messages.add(message));
         view.setText(program);
         view.flush();
         return view;

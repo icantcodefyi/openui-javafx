@@ -611,7 +611,9 @@ public final class OpenUIView extends VBox {
      * their content renders or the stream finishes. Set it before pushing a message.
      *
      * @param hold {@code true} to reserve the space
+     * @deprecated Leave this off. Reserving space did not reduce vertical movement in the streaming benchmarks.
      */
+    @Deprecated(since = "0.7.1")
     public void setHoldPendingSlots(boolean hold) {
         session.holdPendingSlots(hold);
         invalidateFrame();
@@ -620,7 +622,7 @@ public final class OpenUIView extends VBox {
     /**
      * Tells whether the view holds space for children that wait on later statements.
      *
-     * @return {@code true} after {@code setHoldPendingSlots(true)}
+     * @return {@code true} if pending slots are enabled
      */
     public boolean isHoldPendingSlots() { return session.holdsPendingSlots(); }
 
@@ -654,7 +656,9 @@ public final class OpenUIView extends VBox {
      * with {@link #addAssistantListener} stay registered.
      *
      * @param callback the listener, or {@code null} to clear it
+     * @deprecated Use {@link #addAssistantListener} and {@link #removeAssistantListener}.
      */
+    @Deprecated(since = "0.7.1")
     public void setAssistantListener(AssistantListener callback) { assistant = callback; }
 
     /**
@@ -676,7 +680,9 @@ public final class OpenUIView extends VBox {
      * URL policy. Handlers added with {@link #addUrlOpener} stay registered.
      *
      * @param callback the handler, or {@code null} to clear it
+     * @deprecated Use {@link #addUrlOpener} and {@link #removeUrlOpener}.
      */
+    @Deprecated(since = "0.7.1")
     public void setUrlOpener(Consumer<String> callback) { urlOpener = callback; }
 
     /**
@@ -752,7 +758,9 @@ public final class OpenUIView extends VBox {
      * {@link #addActionListener} stay registered.
      *
      * @param callback the listener, or {@code null} to clear it
+     * @deprecated Use {@link #addActionListener} and {@link #removeActionListener}.
      */
+    @Deprecated(since = "0.7.1")
     public void setActionListener(Consumer<ActionEvent> callback) { listener = callback; }
 
     /**

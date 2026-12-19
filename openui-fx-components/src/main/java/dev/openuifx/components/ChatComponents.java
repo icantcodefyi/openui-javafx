@@ -25,7 +25,7 @@ import static dev.openuifx.components.support.ComponentSupport.*;
  *
  * <pre>{@code
  * OpenUIView chat = ChatComponents.createView();
- * chat.setAssistantListener((message, context, form) -> sendToModel(message));
+ * chat.addAssistantListener((message, context, form) -> sendToModel(message));
  * // System prompt for the model: ChatLibrary.prompt()
  * }</pre>
  */
