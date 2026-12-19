@@ -57,6 +57,7 @@ class RuntimeTest {
                     """);
             app.view.flush();
             assertTrue(requests.isEmpty());
+            assertEquals("waiting", label("response"), "§6.1 query default while streaming");
             app.view.finish();
             app.view.flush();
             assertEquals("waiting", label("response"));
