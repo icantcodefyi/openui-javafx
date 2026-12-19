@@ -6,9 +6,8 @@ description = "Streaming OpenUI Lang renderer for JavaFX"
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 dependencies {
-    // 1.3.0 or a later 1.x, so a host can take upstream fixes or share openui-lang with another
-    // renderer. LangInternals checks at first use that every internal member it reads is present.
-    api("com.openui:openui-lang") { version { require("1.3.0"); reject("[2.0,)") } }
+    // LangInternals binds Kotlin internal members that can change in any release.
+    api("com.openui:openui-lang") { version { strictly("1.3.0") } }
     testImplementation(project(":openui-fx-components"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -99,5 +98,20 @@ registerTestTask("judgeTest") {
     doFirst {
         // A failed test must never inherit evidence from a previous run.
         layout.buildDirectory.dir("reports/judgeTest").get().asFile.deleteRecursively()
+    }
+}
+
+// Gradle writes a plain version for strictly(), which Maven treats as a preference.
+publishing.publications.named<MavenPublication>("mavenJava") {
+    pom.withXml {
+        val dependencies = asElement().getElementsByTagName("dependency")
+        for (i in 0 until dependencies.length) {
+            val dependency = dependencies.item(i) as org.w3c.dom.Element
+            if (dependency.getElementsByTagName("groupId").item(0).textContent == "com.openui" &&
+                dependency.getElementsByTagName("artifactId").item(0).textContent == "openui-lang") {
+                val version = dependency.getElementsByTagName("version").item(0)
+                version.textContent = "[${version.textContent}]"
+            }
+        }
     }
 }
