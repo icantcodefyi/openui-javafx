@@ -6,7 +6,7 @@
 
 OpenUI/FX turns [OpenUI Lang](https://github.com/thesysdev/openui), the text a model writes to describe an interface, into native JavaFX controls as it streams in, so people can use a form while the model is still writing it.
 
-It is built on OpenUI's official Kotlin parser, `com.openui:openui-lang`, so it reads the language exactly as the reference implementation does. Where that parser differs from the written spec, the adapter follows the spec, in one documented step ([spec compatibility](docs/spec-compatibility.md)). A few things a streaming renderer needs have no public API in the parser yet, and [openui#2018](https://github.com/thesysdev/openui/issues/2018) asks for them.
+It is built on OpenUI's official Kotlin parser, `com.openui:openui-lang`, so it reads the language the way OpenUI does. Where that parser and the written spec disagree, it follows the spec, in one documented step ([spec compatibility](docs/spec-compatibility.md)). A few things a streaming renderer needs have no public API in the parser yet, and [openui#2018](https://github.com/thesysdev/openui/issues/2018) asks for them.
 
 Try it: `jbang openui@icantcodefyi/openui-javafx`
 
