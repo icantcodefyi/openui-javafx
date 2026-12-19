@@ -6,7 +6,49 @@
 
 OpenUI/FX turns [OpenUI Lang](https://github.com/thesysdev/openui), the text a model writes to describe an interface, into native JavaFX controls as it streams in, so people can use a form while the model is still writing it.
 
+It is built on OpenUI's official Kotlin parser, `com.openui:openui-lang`, so it reads the language exactly as the reference implementation does. Where that parser differs from the written spec, the adapter follows the spec, in one documented step ([spec compatibility](docs/spec-compatibility.md)). A few things a streaming renderer needs have no public API in the parser yet, and [openui#2018](https://github.com/thesysdev/openui/issues/2018) asks for them.
+
 Try it: `jbang openui@icantcodefyi/openui-javafx`
+
+## Quick start
+
+You need JDK 17 or later. Add JavaFX Controls 21 and the renderer from Maven Central. With Gradle:
+
+<!-- excerpt: examples-hello/build.gradle.kts -->
+```kotlin
+implementation("io.github.icantcodefyi:openui-fx-components:0.5.1")
+```
+
+With Maven:
+
+```xml
+<dependency>
+  <groupId>io.github.icantcodefyi</groupId>
+  <artifactId>openui-fx-components</artifactId>
+  <version>0.5.1</version>
+</dependency>
+```
+
+Create a view and push the model's text into it as it arrives:
+
+<!-- excerpt: examples/src/test/java/dev/openuifx/examples/QuickStartTest.java -->
+```java
+var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
+stage.setScene(new Scene(view, 420, 180));
+view.push("root = Card([TextContent(\"Hello");  // call push from any thread
+view.push(" from JavaFX\")])");
+view.finish();
+```
+
+Send `StandardLibrary.prompt()` to the model as its system message. The examples run from a clone with no API key:
+
+```sh
+./gradlew :examples-hello:run   # the program above, streamed into a window
+./gradlew :examples-desk:run    # an expense app with a streaming assistant
+./gradlew :examples:run         # the Playground, which replays every demo
+```
+
+Next, [getting started](docs/getting-started.md) builds a complete Gradle or Maven project and tests it without a window, and [embedding the view](docs/embedding.md) connects a real model.
 
 ## For judges
 
@@ -17,7 +59,7 @@ Try it: `jbang openui@icantcodefyi/openui-javafx`
 - 18,210 streamed prefixes ran through the real view, with node identity checked 90,766 times. All 75 finished views match fresh renders.
 - 3,347 tests pass.
 
-These need JDK 17 or later and open no window. For a quick pass, `./gradlew quickCheck` runs the conformance fixtures, a sample of the upstream comparison, the streaming and identity tests and the smoke run in about half a minute on a warm build.
+None of these opens a window. For a quick pass, `./gradlew quickCheck` runs the conformance fixtures, a sample of the upstream comparison, the streaming and identity tests and the smoke run in about half a minute on a warm build.
 
 ```sh
 ./gradlew -Pmonocle :openui-fx:test --rerun --tests '*ConformanceTest' --tests '*UpstreamDiffTest' --tests '*ProductionPrefixTest'
@@ -35,7 +77,7 @@ A model can also fetch live data in any app. With Monid, a program finds any of 
 
 <img alt="The Monid tools sheet: a form built from an endpoint schema, its exact price beside Run, Google Maps reviews in a table and the billed receipt" src="docs/media/monid-tools.png" width="880">
 
-To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an expense table with an assistant whose streamed answers approve claims and fill a form, and it needs no API key. To use the renderer, add `io.github.icantcodefyi:openui-fx-components:0.5.1` from Maven Central. [Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
+[Reading the code](docs/architecture.md#reading-the-code) walks the core in eight files, in the order a chunk travels through them.
 
 <img alt="A passenger types Maya Chen, selects Chen and chooses Premium while OpenUI Lang streams on the right and a fare chart appears below" src="docs/media/hero.gif" width="880">
 
@@ -43,35 +85,9 @@ To see it inside an ordinary app, run `./gradlew :examples-desk:run`. It is an e
 
 [Watch the demo](https://youtu.be/kqVMOjtfrvI), or download the Playground from the [latest release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key.
 
-## Quick start
-
-The renderer is on Maven Central. Add JavaFX Controls 21 to your build, then this dependency:
-
-<!-- excerpt: examples-hello/build.gradle.kts -->
-```kotlin
-implementation("io.github.icantcodefyi:openui-fx-components:0.5.1")
-```
-
-Create a view and push the model's text into it as it arrives:
-
-<!-- excerpt: examples/src/test/java/dev/openuifx/examples/QuickStartTest.java -->
-```java
-var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-stage.setScene(new Scene(view, 420, 180));
-view.push("root = Card([TextContent(\"Hello");  // call push from any thread
-view.push(" from JavaFX\")])");
-view.finish();
-```
-
-Send `StandardLibrary.prompt()` to the model as its system message. [Getting started](docs/getting-started.md) has a full Gradle or Maven project.
-
 ## In an app
 
-The [expense desk](examples-desk/README.md) is a small JavaFX app with a table of expense claims and an assistant beside it. Answers stream in as OpenUI Lang, approve claims through the app's own Java methods, pick up the selected row as state and show live rows with a custom component. It runs offline with recorded replies:
-
-```sh
-./gradlew :examples-desk:run
-```
+The [expense desk](examples-desk/README.md) is a small JavaFX app with a table of expense claims and an assistant beside it. Answers stream in as OpenUI Lang, approve claims through the app's own Java methods, pick up the selected row as state and show live rows with a custom component. `./gradlew :examples-desk:run` runs it offline with recorded replies.
 
 <img alt="The expense desk: a table of claims on the left and a streamed answer with pending claims, an approval limit and a question form on the right" src="docs/media/desk.png" width="880">
 
@@ -83,17 +99,9 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 - Queries, mutations and actions call your own [tools](docs/embedding.md#connect-tools-and-assistant-messages).
 - Your own [custom components](docs/custom-components.md) next to the standard ones.
 
-## Verified
-
-- It passes every conformance fixture in the upstream spec.
-- Its parser output matches the TypeScript reference at every prefix of each test program, except where the written spec says otherwise.
-- Each frame shown while streaming is checked against a fresh render of the same text, and a fuzzer types and clicks between chunks.
-
-[Verification](docs/verification.md) has the numbers and how each check works.
-
 ## Documentation
 
-Start with [getting started](docs/getting-started.md) and [embedding the view](docs/embedding.md). The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.5.1).
+The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.5.1).
 
 ## Credits and license
 

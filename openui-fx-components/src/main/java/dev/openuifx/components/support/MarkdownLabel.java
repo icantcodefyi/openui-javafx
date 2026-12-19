@@ -69,8 +69,8 @@ public final class MarkdownLabel extends Label {
             return;
         }
         String flat = flatten(value);
-        if (hold) flat = MarkdownBuilder.holdBack(flat, true);
-        List<Node> runs = MarkdownBuilder.inlineRuns(flat, ref, true);
+        if (hold) flat = MarkdownHoldBack.holdBack(flat, true);
+        List<Node> runs = MarkdownInline.inlineRuns(flat, ref, true);
         if (runs.isEmpty() || runs.size() == 1 && runs.get(0) instanceof Text only
                 && only.getStyleClass().equals(List.of("openui-md-text"))) {
             plain(runs.isEmpty() ? "" : ((Text) runs.get(0)).getText());
@@ -83,7 +83,7 @@ public final class MarkdownLabel extends Label {
         }
         for (Node run : runs) style(run, false);
         flow.getChildren().setAll(runs);
-        String plain = MarkdownBuilder.stripInlineSyntax(flat, true);
+        String plain = MarkdownInline.stripInlineSyntax(flat, true);
         if (!plain.equals(getText())) setText(plain);
         setGraphic(flow);
         setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -162,7 +162,7 @@ public final class MarkdownLabel extends Label {
     public static String plainText(String text) {
         if (text == null || text.isEmpty()) return "";
         if (!SYNTAX.matcher(text).find()) return text;
-        return MarkdownBuilder.stripInlineSyntax(flatten(text), true);
+        return MarkdownInline.stripInlineSyntax(flatten(text), true);
     }
 
     /** The plain text of {@code first}, and of {@code second} after a comma when it is not empty. */
