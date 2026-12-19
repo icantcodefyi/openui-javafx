@@ -147,8 +147,9 @@ public class MonidToolPanel extends VBox {
             // Discover gives a typical time only for some endpoints; hide the column when none has one.
             timeColumn.setVisible(rows.stream().anyMatch(r -> r.get("p50Ms") != null));
             int hidden = result.get("hidden") instanceof Number n ? n.intValue() : 0;
-            found.setText(rows.size() + " endpoints" + (hidden > 0 ? ", " + hidden + " hidden: over the "
-                    + MonidPricing.money(monid.maxCost()) + " cap or down" : "") + ". Sorted by price.");
+            found.setText(rows.size() + " endpoints" + (hidden > 0 ? ", " + hidden + " hidden: over "
+                    + MonidPricing.money(monid.callLimitUsd()) + (monid.hasCallCap() ? " a call" : ", what the budget has left")
+                    + ", or down" : "") + ". Sorted by price.");
             done("");
         });
     }
@@ -231,8 +232,8 @@ public class MonidToolPanel extends VBox {
         String effect = MonidGeneric.text(inspection.get("sideEffect"));
         if (!effect.isEmpty() && !monid.allowsSideEffects()) verdict = "refused, it may change data (" + effect + ")";
         else if (quote.usd() == null) verdict = "open-ended, will be refused";
-        else if (quote.usd() > monid.maxCost()) verdict = "over the " + MonidPricing.money(monid.maxCost()) + " cap";
-        else if (monid.spentUsd() + quote.usd() > monid.sessionBudget()) verdict = "past the session budget";
+        else if (monid.hasCallCap() && quote.usd() > monid.maxCost()) verdict = "over the " + MonidPricing.money(monid.maxCost()) + " cap";
+        else if (quote.usd() > monid.availableUsd() + 1e-12) verdict = "past the session budget";
         else verdict = null;
         price.setText(quote.label() + (verdict == null ? "" : ", " + verdict));
         price.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("refused"), verdict != null);
@@ -241,7 +242,7 @@ public class MonidToolPanel extends VBox {
         request.put("provider", inspection.get("provider"));
         request.put("endpoint", inspection.get("endpoint"));
         request.put("input", form.input());
-        request.put("maxCost", monid.maxCost());
+        if (verdict == null) request.put("maxCost", monid.capFor(quote.usd(), null));
         preview.setText("POST /v1/run  " + MonidJson.encode(request));
     }
 

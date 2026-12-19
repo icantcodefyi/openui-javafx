@@ -24,9 +24,11 @@ import javafx.stage.Stage;
 import javax.imageio.ImageIO;
 
 /**
- * A desktop answer desk on one Monid key. With {@code MONID_API_KEY} set, Gemini through Monid
- * writes each answer and its queries run live; without it, or with {@code --replay}, the app
- * replays answers recorded live.
+ * A desktop answer desk on one Monid key. With {@code MONID_API_KEY} set, Monid's search finds
+ * the tools for each question, Gemini through Monid writes the answer, and its queries run live;
+ * without the key, or with {@code --replay}, the app replays answers recorded live. A live desk
+ * keeps its Monid runs in progress in a journal under {@link #dataDir()}, so a restart never pays
+ * twice for one.
  *
  * <p>{@code --smoke} replays the first recorded answer, checks its receipts and quits.
  * {@code --screenshot <png>} replays it and saves the window. {@code --record <dir> [question...]}
@@ -37,6 +39,8 @@ public final class AnswerDesk extends Application {
     static final Duration TIMEOUT = Duration.ofSeconds(90);
     /** The pause before each replayed reply, so the app shows its waiting states. */
     static final Duration REPLAY_DELAY = Duration.ofMillis(350);
+    /** The budget for each recorded question, so a recording run costs a few cents at most. */
+    static final double RECORD_BUDGET = 0.01;
 
     @Override
     public void start(Stage stage) {
@@ -49,11 +53,13 @@ public final class AnswerDesk extends Application {
         String key = System.getenv(MonidToolProvider.ENV_API_KEY);
         boolean replay = check || args.contains("--replay") || key == null || key.isBlank();
         var recorded = RecordedAnswer.bundled();
-        var monid = replay ? replayProvider(recorded, check ? Duration.ZERO : REPLAY_DELAY) : liveProvider(key.strip(), null);
+        var monid = replay ? replayProvider(recorded, check ? Duration.ZERO : REPLAY_DELAY)
+                : liveProvider(key.strip(), null).journal(dataDir()).build();
         var view = new AnswerView(monid, recorded, replay);
         stage.setScene(new Scene(view, 1240, 860));
         stage.setTitle("Answer desk");
         stage.show();
+        if (!replay) view.recover();
 
         if (recorded.isEmpty()) return;
         RecordedAnswer first = recorded.get(0);
@@ -72,11 +78,29 @@ public final class AnswerDesk extends Application {
         }
     }
 
-    /** A live provider with the Monid key, optionally sending through {@code http}. */
-    static MonidToolProvider liveProvider(String key, HttpClient http) {
+    /** A live provider's builder with the Monid key, optionally sending through {@code http}. */
+    static MonidToolProvider.Builder liveProvider(String key, HttpClient http) {
         var builder = MonidToolProvider.builder(key).timeout(TIMEOUT);
         if (http != null) builder.httpClient(http);
-        return builder.build();
+        return builder;
+    }
+
+    /**
+     * Where the desk keeps its data: {@code ANSWER_DESK_HOME} when set, otherwise the user's
+     * application data folder, such as {@code ~/Library/Application Support/Answer Desk} on macOS.
+     */
+    static Path dataDir() {
+        String home = System.getenv("ANSWER_DESK_HOME");
+        if (home != null && !home.isBlank()) return Path.of(home.strip());
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        Path user = Path.of(System.getProperty("user.home"));
+        if (os.contains("mac")) return user.resolve("Library/Application Support/Answer Desk");
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+            return (appData != null && !appData.isBlank() ? Path.of(appData) : user.resolve("AppData/Roaming")).resolve("Answer Desk");
+        }
+        String xdg = System.getenv("XDG_DATA_HOME");
+        return (xdg != null && !xdg.isBlank() ? Path.of(xdg) : user.resolve(".local/share")).resolve("answer-desk");
     }
 
     /** A provider that answers from the recorded answers. Its price checks, budget and receipts work as live. */
@@ -87,18 +111,23 @@ public final class AnswerDesk extends Application {
         return provider.get();
     }
 
-    /** Replays the first answer and checks that every recorded run was billed again, to the cent. */
+    /**
+     * Replays the first answer and checks that its tools were found by Monid's search and that every
+     * recorded run was billed again, to the cent.
+     */
     private static void smoke(AnswerView view, RecordedAnswer first) {
         view.ask(first.question());
         when(view::settled, () -> {
             if (!view.answer().getErrors().isEmpty()) fail("Errors: " + view.answer().getErrors());
+            var found = view.current().found;
+            if (found == null || found.fallback() || found.tools().isEmpty()) fail("The tools were not found by search: " + found);
             var receipts = view.current().receipts;
             double expected = first.billed().stream().mapToDouble(Double::doubleValue).sum();
             if (receipts.size() != first.billed().size() || Math.abs(view.current().totalUsd() - expected) > 1e-9) {
                 fail("Receipts " + receipts + " do not match the recording's " + first.billed());
             }
-            System.out.println("SMOKE OK  " + first.question() + "  " + receipts.size() + " calls  "
-                    + MonidReceipt.formatUsd(view.current().totalUsd()));
+            System.out.println("SMOKE OK  " + first.question() + "  " + found.tools().size() + " tools found  "
+                    + receipts.size() + " calls  " + MonidReceipt.formatUsd(view.current().totalUsd()));
             Platform.exit();
         });
     }
@@ -120,7 +149,8 @@ public final class AnswerDesk extends Application {
         }
         String q = questions.get(index);
         var log = Tape.newLog();
-        var monid = liveProvider(key, Tape.recorder(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build(), log));
+        var monid = liveProvider(key, Tape.recorder(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build(), log))
+                .sessionBudget(RECORD_BUDGET).build();
         var view = new AnswerView(monid, List.of(), false);
         stage.setScene(new Scene(view, 1240, 860));
         stage.show();
@@ -137,7 +167,10 @@ public final class AnswerDesk extends Application {
                 throw new UncheckedIOException(e);
             }
             var receipts = view.current() == null ? List.<MonidReceipt>of() : view.current().receipts;
-            System.out.println("Recorded " + file.getFileName() + "  " + receipts.size() + " calls  "
+            var found = view.current() == null ? null : view.current().found;
+            System.out.println("Recorded " + file.getFileName() + "  " + (found == null ? "no tools" : "searched " + found.searches()
+                    + ", " + found.tools().size() + " tools found" + (found.fallback() ? " (short list: " + found.reason() + ")" : "")
+                    + ": " + found.summary()) + "\n    " + receipts.size() + " calls  "
                     + MonidReceipt.formatUsd(monid.spentUsd()) + "  errors " + view.answer().getErrors().size()
                     + "  " + view.statusLabel().getText());
             receipts.forEach(r -> System.out.println("    " + r));

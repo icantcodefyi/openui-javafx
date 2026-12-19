@@ -15,8 +15,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class MonidModelTest {
     private final List<Map<String, Object>> runs = Collections.synchronizedList(new ArrayList<>());
 
-    private MonidToolProvider provider(double maxCost) {
-        return MonidToolProvider.builder("test-key").receiptExecutor(Runnable::run).maxCost(maxCost)
+    private MonidToolProvider provider(Double maxCost) {
+        var builder = MonidToolProvider.builder("test-key");
+        if (maxCost != null) builder.maxCost(maxCost);
+        return builder.receiptExecutor(Runnable::run)
                 .httpClient(new MonidReplay((method, path, body) -> switch (path) {
                     case "/v1/inspect" -> "/google/gemini".equals(body.get("endpoint")) ? fixture("inspect-litescrape-google-gemini.json") : null;
                     case "/v1/run" -> {
@@ -73,7 +75,7 @@ class MonidModelTest {
 
     @Test
     void askRunsTheModelThroughThePriceCheckAndGivesTheProgramAndAReceipt() {
-        var monid = provider(MonidToolProvider.DEFAULT_MAX_COST);
+        var monid = provider(null);
         var model = new MonidModel(monid);
         var quote = model.quote().join();
         assertEquals("$0.00015 exact", quote.get("text"));

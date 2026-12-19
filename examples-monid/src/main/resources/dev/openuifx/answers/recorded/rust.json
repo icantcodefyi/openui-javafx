@@ -1,6 +1,6 @@
 {
   "question": "Is Rust worth learning in 2027?",
-  "recordedAt": "2026-12-18T23:21:13Z",
+  "recordedAt": "2026-12-19T05:31:13Z",
   "exchanges": [
     {
       "method": "POST",
@@ -76,8 +76,8 @@
         "metrics": {
           "status": "healthy",
           "runTimeMs": {
-            "p50": 17159,
-            "p95": 40551
+            "p50": 7710,
+            "p95": 14332
           }
         },
         "hints": {
@@ -94,18 +94,18 @@
         "endpoint": "/google/gemini",
         "input": {
           "queryParams": {
-            "prompt": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Stack(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps typed `ActionExpression` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (@ToAssistant, @OpenUrl).\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\n### Layout\nStack(children: any[], direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Flex container. direction: \"row\"|\"column\" (default \"column\"). gap: \"none\"|\"xs\"|\"s\"|\"m\"|\"l\"|\"xl\"|\"2xl\" (default \"m\"). align: \"start\"|\"center\"|\"end\"|\"stretch\"|\"baseline\". justify: \"start\"|\"center\"|\"end\"|\"between\"|\"around\"|\"evenly\".\nTabs(items: TabItem[]) — Tabbed container\nTabItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is tab label, content is array of components\nAccordion(items: AccordionItem[]) — Collapsible sections\nAccordionItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is section title\nSteps(items: StepsItem[]) — Step-by-step guide\nStepsItem(title: string, details: string) — title and details text for one step\nCarousel(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[][], variant?: \"card\" | \"sunk\") — Horizontal scrollable carousel\nSeparator(orientation?: \"horizontal\" | \"vertical\", decorative?: boolean) — Visual divider between content sections\nModal(title: string, open?: $binding<boolean>, children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[], size?: \"sm\" | \"md\" | \"lg\") — Modal dialog. open is a reactive $boolean binding — set to true to open, X/Escape/backdrop auto-closes. Put Form with buttons inside children.\n- For grid-like layouts, use Stack with direction \"row\" and wrap set to true.\n- Prefer justify \"start\" (or omit justify) with wrap=true for stable columns instead of uneven gutters.\n- Use nested Stacks when you need explicit rows/sections.\n- Show/hide sections: $editId != \"\" ? Card([editForm]) : null\n- Modal: Modal(\"Title\", $showModal, [content]) — $showModal is boolean, X/Escape auto-closes. Put Form with its own buttons inside children.\n- Use Tabs for alternative views (chart types, data sections) — no $variable needed\n- Shared filter across Tabs: same $days binding in Query args works across all TabItems\n\n### Content\nCard(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock | Tabs | Carousel | Stack)[], variant?: \"card\" | \"sunk\" | \"clear\", direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Styled container. variant: \"card\" (default, elevated) | \"sunk\" (recessed) | \"clear\" (transparent). Always full width. Accepts all Stack flex params (default: direction \"column\"). Cards flex to share space in row/wrap layouts.\nCardHeader(title?: string, subtitle?: string) — Header with optional title and subtitle\nTextContent(text: string, size?: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\") — Text block. Supports markdown. Optional size: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\".\nMarkDownRenderer(textMarkdown: string, variant?: \"clear\" | \"card\" | \"sunk\") — Renders markdown text with optional container variant\nCallout(variant: \"info\" | \"warning\" | \"error\" | \"success\" | \"neutral\", title: string, description: string, visible?: $binding<boolean>) — Callout banner. Optional visible is a reactive $boolean — auto-dismisses after 3s by setting $visible to false.\nTextCallout(variant?: \"neutral\" | \"info\" | \"warning\" | \"success\" | \"danger\", title?: string, description?: string) — Text callout with variant, title, and description\nImage(alt: string, src?: string) — Image with alt text and optional URL\nImageBlock(src: string, alt?: string) — Image block with loading state\nImageGallery(images: {src: string, alt?: string, details?: string}[]) — Gallery grid of images with modal preview\nCodeBlock(language: string, codeString: string) — Syntax-highlighted code block\nInlineHeader(heading: string, description?: string) — Compact section heading with an optional one-line description, for use inside cards.\n- InlineHeader is a compact heading + description pair for labelling a block (lighter than CardHeader).\n- Use Cards to group related KPIs or sections. Stack with direction \"row\" for side-by-side layouts.\n- Success toast: Callout(\"success\", \"Saved\", \"Done.\", $showSuccess) — use @Set($showSuccess, true) in save action, auto-dismisses after 3s. For errors: result.status == \"error\" ? Callout(\"error\", \"Failed\", result.error) : null\n- KPI card: Card([TextContent(\"Label\", \"small\"), TextContent(\"\" + @Count(@Filter(data.rows, \"field\", \"==\", \"value\")), \"large-heavy\")])\n\n### Tables\nTable(columns: Col[]) — Data table — column-oriented. Each Col holds its own data array.\nCol(label: string, data: any, type?: \"string\" | \"number\" | \"action\") — Column definition — holds label + data array\nEditableTable(name?: string, columns?: {type: \"text\" | \"number\" | \"date-single\" | \"select\" | \"url\", key?: string, header?: string, width?: number, options?: {value: string, label: string}[]}[], data?: {id: string, values: (string | number)[]}[]) — Spreadsheet-like table whose cells the user can edit inline (text, number, url, date, select columns); edits are saved back as a form field\n- EditableTable lets the user edit cells inline. Give it a unique name, columns of { type, key, header } with type one of text | number | date-single | select | url (select also needs options: [{ value, label }]).\n- data is an array of { id, values } rows where values are ordered positionally to match columns. Edited data is submitted when the user clicks Save Changes.\n- Table is COLUMN-oriented: Table([Col(\"Label\", dataArray), Col(\"Count\", countArray, \"number\")]). Use array pluck for data: data.rows.fieldName\n- Col data can be component arrays for styled cells: Col(\"Status\", @Each(data.rows, \"item\", Tag(item.status, null, \"sm\", item.status == \"open\" ? \"success\" : \"danger\")))\n- Row actions: Col(\"Actions\", @Each(data.rows, \"t\", Button(\"Edit\", Action([@Set($showEdit, true), @Set($editId, t.id)]))))\n- Sortable: sorted = @Sort(data.rows, $sortField, \"desc\"). Bind $sortField to Select. Use sorted.fieldName for Col data\n- Searchable: filtered = @Filter(data.rows, \"title\", \"contains\", $search). Bind $search to Input\n- Chain sort + filter: filtered = @Filter(...) then sorted = @Sort(filtered, ...) — use sorted for both Table and Charts\n- Empty state: @Count(data.rows) > 0 ? Table([...]) : TextContent(\"No data yet\")\n\n### Charts (2D)\nBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string, height?: number, stackGroups?: Record<string, string>) — Vertical bars; use for comparing values across categories with one or more series\nLineChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Lines over categories; use for trends and continuous data over time\nAreaChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Filled area under lines; use for cumulative totals or volume trends over time\nRadarChart(labels: string[], series: Series[]) — Spider/web chart; use for comparing multiple variables across one or more entities\nHorizontalBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string) — Horizontal bars; prefer when category labels are long or for ranked lists\nSeries(category: string, values: number[]) — One data series; use null for a missing value\n- Charts accept column arrays: LineChart(labels, [Series(\"Name\", values)]). Use array pluck: LineChart(data.rows.day, [Series(\"Views\", data.rows.views)])\n- Use Cards to wrap charts with CardHeader for titled sections\n- Chart + Table from same source: use @Sort or @Filter result for both LineChart and Table Col data\n- Multiple chart views: use Tabs — Tabs([TabItem(\"line\", \"Line\", [LineChart(...)]), TabItem(\"bar\", \"Bar\", [BarChart(...)])])\n\n### Charts (1D)\nPieChart(labels: string[], values: number[], variant?: \"pie\" | \"donut\", appearance?: \"circular\" | \"semiCircular\") — Circular slices; use plucked arrays: PieChart(data.categories, data.values)\nRadialChart(labels: string[], values: number[]) — Radial bars; use plucked arrays: RadialChart(data.categories, data.values)\nSingleStackedBarChart(labels: string[], values: number[]) — Single horizontal stacked bar; use plucked arrays: SingleStackedBarChart(data.categories, data.values)\nSlice(category: string, value: number) — One slice with label and numeric value\n- PieChart and BarChart need NUMBERS, not objects. For list data, use @Count(@Filter(...)) to aggregate:\n- PieChart from list: `PieChart([\"Low\", \"Med\", \"High\"], [@Count(@Filter(data.rows, \"priority\", \"==\", \"low\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"medium\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"high\"))], \"donut\")`\n- KPI from count: `TextContent(\"\" + @Count(@Filter(data.rows, \"status\", \"==\", \"open\")), \"large-heavy\")`\n\n### Charts (Scatter)\nScatterChart(datasets: ScatterSeries[], xLabel?: string, yLabel?: string) — X/Y scatter plot; use for correlations, distributions, and clustering\nScatterSeries(name: string, points: Point[]) — Named dataset\nPoint(x: number, y: number, z?: number) — Data point with numeric coordinates\n\n### Buttons\nButton(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", type?: \"normal\" | \"destructive\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\") — Clickable button\nButtons(buttons: Button[], direction?: \"row\" | \"column\") — Group of Button components. direction: \"row\" (default) | \"column\".\nIconButton(name: string, icon: Icon, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\", shape?: \"square\" | \"circle\") — Icon-only button. name is the accessible label and the action label; icon is an Icon; action fires on click.\n- Icon renders a lucide icon by kebab-case name; it is also used as the icon of IconButton, IconText and OptionCard.\n- Toggle in @Each: @Each(rows, \"t\", Button(t.status == \"open\" ? \"Close\" : \"Reopen\", Action([...])))\n\n### Data Display\nTagBlock(tags: string[], size?: \"sm\" | \"md\" | \"lg\") — tags is an array of strings; optional size sm | md | lg\nTag(text: string, icon?: Icon, size?: \"sm\" | \"md\" | \"lg\", variant?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\") — Styled tag/badge with optional Icon and variant\nIcon(name: string, category?: string) — A lucide icon by kebab-case name (e.g. 'circle-check'). Optional category picks a topical fallback when the name doesn't resolve.\nEntityList(rows?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}[], size?: \"small\" | \"default\", header?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}, footer?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}) — Two-column key/value rows (left label, right value). size 'default' supports optional header and footer rows; rightVariant 'number' uses tabular numbers.\nListBlock(items: ListItem[], variant?: \"number\" | \"image\", size?: \"default\" | \"small\") — A list of items with number or image indicators. Each item can optionally have an action. size small renders a compact list.\nListItem(title: string, subtitle?: string, image?: {src: string, alt: string}, actionLabel?: string, action?: ActionExpression) — Item in a ListBlock — displays a title with an optional subtitle and image. When action is provided, the item becomes clickable.\n- Color-mapped Tag: Tag(value, null, \"sm\", value == \"high\" ? \"danger\" : value == \"medium\" ? \"warning\" : \"neutral\")\n- EntityList is a compact two-column list of { left, right } rows (e.g. name / value). size='default' also supports a header and footer row; size='small' does not.\n- ListBlock is a numbered or image list of ListItem references. An action on ListItem is optional.\n\n## Action — Button Behavior\n\nAn action wires a button click to operations. Pass one @-prefixed step bare, e.g. Button(\"Ask\", @ToAssistant(\"Tell me more\")). Put several steps in Action([...]), e.g. Button(\"Read\", Action([@OpenUrl(\"https://example.com\"), @ToAssistant(\"Summarize this page\")])). Steps execute in order.\nButtons without an action automatically send their label to the assistant (equivalent to @ToAssistant(label)).\n\nAvailable steps:\n- @ToAssistant(message: string, context?: any) — Send a message to the assistant (for conversational buttons like \"Tell me more\", \"Explain this\"). The optional context is any value (object, array, string, number) passed to the assistant as hidden data, e.g. @ToAssistant(\"Show details\", {orderId: 42})\n- @OpenUrl(url: string) — Navigate to a URL\n\nExample — simple nav:\n```\nviewBtn = Button(\"View\", @OpenUrl(\"https://example.com\"))\n```\n\n- An action can be assigned to a variable or inlined: Button(\"Go\", onSubmit) and Button(\"Go\", Action([...])) both work\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Stack(...)` — UI shell appears immediately\n2. Component definitions — fill in as they stream\n3. Data values — leaf content last\n\nAlways write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Stack(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n\n- When asked about data, generate realistic/plausible data\n- For grid-like layouts, use Stack with direction \"row\" and wrap=true. Avoid justify=\"between\" unless you specifically want large gutters.\n- For forms, define one FormControl reference per field so controls can stream progressively.\n- For forms, always provide the second Form argument with Buttons(...) actions: Form(name, buttons, fields).\n- Never nest Form inside Form.\n- Use @Reset($var1, $var2) after form submit to restore defaults — not @Set($var, \"\")\n- Multi-query refresh: Action([@Run(mutation), @Run(query1), @Run(query2), @Reset(...)])\n- $variables are reactive: changing via Select or @Set re-evaluates all Queries and expressions referencing them\n- Use existing components (Tabs, Accordion, Modal) before inventing ternary show/hide patterns\n- Card blocks (SnippetCardBlock, OverviewCardBlock, ContextCardBlock, CompositeCardBlock, VisualCardBlock) need at least 2 items; every item in a block must have the same structure.\n- Text / BoldText / IconText / ImageText / ImageTextLarge / MetricIndicatorInline / MetricIndicatorWithStrikethrough are inline building blocks used INSIDE card items — do not place them directly in a Stack or Card.\n- EntityList size='small' (no header/footer) is only for use inside a CompositeCardItem body; use size='default' everywhere else.\n- Image URLs must be real (from a tool result or the user) — never invent or template an image URL.\n- Always pass a category to Icon — it enables a topical fallback when the exact icon name is unavailable.\n- EditableTable requires the consuming app to persist edits — use it only when the user or app explicitly asks for an editable table; default to Table for read-only data.\n## Live Data Tools (Monid)\nYou have live data tools available via OpenUI Lang `Query(toolName, args, defaultValue)`.\nAlways pass a default object with `rows: []` (or empty fields for single-item tools) so the UI renders immediately while live data loads, then updates in place.\n\n### Any Monid endpoint: discover, inspect, run\nMonid offers thousands of data endpoints (maps, reviews, search, social, jobs, companies). Use them in three steps:\n- `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints over the cost cap or marked down are left out.\n- `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.\n- `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text.\n- `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.\nRuns cost real money. The provider refuses a run whose price is open-ended or above the per-call cap, and stops at the session budget; the Query then fails with a clear message. Ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.\nIf you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query(\"monid_run\", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: \"\"}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.\nWithout those functions: when you know an endpoint, run it directly. When you do not, show `monid_discover` results in a Table so the user can see the options and prices, and run the cheapest fitting one.\nKnown endpoints that work well:\n- `crawl4ai` `/google/maps-places` `{query: \"coffee\", location: \"Sydney NSW\", limit: 8}` -> rows with name, rating, review_count, address, category, place_id. $0.00013 per call.\n- `crawl4ai` `/google/maps-reviews` `{place: \"<place_id or Maps link>\", limit: 5}` -> rows with rating, text, date, author_name, likes. $0.00014 per call.\n- `litescrape` `/hackernews/stories` `{queryParams: {feed: \"top\", limit: 10}}` -> rows with title, score, descendants (comments), by, url. $0.00015 per call.\n- `crawl4ai` `/open-meteo/forecast` `{place: \"Sydney\", days: 7}` -> rows with date, temp_max, temp_min, precipitation_chance, weather. $0.00095 per call.\n- `crawl4ai` `/coingecko/markets` `{limit: 8}` -> rows with name, symbol, price, market_cap, change_24h. $0.00099 per call.\n- `crawl4ai` `/google/news` `{query: \"JavaFX\", limit: 6}` -> rows with title, source, published, url. $0.00012 per call.\n- `litescrape` `/google/search` `{queryParams: {q: \"javafx charts\", num: 6, fast_mode: true}}` -> rows with position, title, link, snippet. $0.00015 per call.\n- `keenable` `/v1/fetch` `{queryParams: {url: \"https://openjdk.org/projects/openjfx/\", max_chars: 3000}}` -> the page as Markdown; bind `page.output.content` for the whole text. $0.001 per call.\nUse `HorizontalBarChart` when category labels are long, such as place names.\nExample: a places search with the cost from its receipt:\n```\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"coffee\", location: \"Sydney NSW\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\ntbl = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Address\", places.rows.address)])\nchart = HorizontalBarChart(places.rows.name, [Series(\"Reviews\", places.rows.review_count)], \"grouped\", \"Reviews\")\nspend = TextContent(\"Monid run \" + places.receipt.runId + \" cost \" + places.cost, \"small\")\n```\n\n### Presets (free)\n- `reddit_top`: `{subreddit: string, sort?: \"top\"|\"hot\"|\"new\", limit?: 1-25, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `reddit_post`: `{url: string}` (Reddit URL or post id) -> `{id, title, subreddit, author, upvotes, upvoteRatio, comments, postedAt, date, url, text, thumbnailUrl}`\n- `reddit_comments`: `{url: string, limit?: 1-25}` -> `{count, rows: [{id, author, text, upvotes, replies, depth, postedAt, date}]}`\n- `reddit_search`: `{query: string, limit?: 1-10, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{query, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `youtube_search`: `{query: string, limit?: 1-10}` -> `{query, count, rows: [{rank, id, title, shortTitle, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}]}`\n- `youtube_video`: `{id: string}` (11-char video id or YouTube URL) -> `{id, title, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}`\n\nExample binding a live Monid query to a BarChart and Table:\n```\n$sub = \"java\"\nposts = Query(\"reddit_top\", {subreddit: $sub, limit: 8}, {subreddit: \"java\", count: 0, rows: []})\nchart = BarChart(posts.rows.shortTitle, [Series(\"Upvotes\", posts.rows.upvotes)], \"grouped\", \"Post\", \"Upvotes\")\ntbl = Table([Col(\"Title\", posts.rows.title), Col(\"Author\", posts.rows.author), Col(\"Upvotes\", posts.rows.upvotes, \"number\"), Col(\"Comments\", posts.rows.comments, \"number\")])\n```\nPrefer `shortTitle` for chart category labels and `title` for table rows. Bind a `Select` to `$sub` so switching options re-runs the `Query` automatically.\n\n## Answer desk\nThe program you write is the answer to a person's question in a desktop app. Answer it with live data from Monid.\n- Choose one to three `monid_run` endpoints from the known endpoints above, or `litescrape` `/reddit/search` below, that hold the evidence for this question. Bind each with `Query(\"monid_run\", {provider, endpoint, input}, {count: 0, rows: [], cost: \"\"})`. Do not use the free presets (`reddit_top`, `reddit_search`, `youtube_search` and the rest).\n- You write the program before the data arrives, so do not state facts about the data. Start with a `CardHeader` that restates the question, then a `TextContent` of one or two sentences saying what each part shows and what to look for to decide.\n- When the question has more than one side, such as prices and the news about them, use an endpoint for each.\n- Do not use `/google/maps-reviews`: it needs a place id from another run, and a program cannot pass one on.\n- Ask for small results: a `limit` of 5 to 8.\n- Show rows in a `Table`, and add a chart where numbers compare, such as ratings, temperatures, scores or prices.\n- Do not show costs or receipts. The app shows a receipt for every Monid call under the question.\nMore endpoints:\n- `litescrape` `/reddit/search` `{queryParams: {q: \"pixel 10\", limit: 8, sort: \"relevance\", time: \"month\"}}` -> rows with title, subreddit, score, num_comments, published_at, link. $0.00015 per call.\n\n## Request\nIs Rust worth learning in 2027?\n\nAnswer with the openui-lang program only."
+            "prompt": "You choose searches for a catalogue of thousands of paid data APIs: weather, maps and places, reviews, news, web search, Reddit and other forums, Hacker News, jobs, companies, prices, markets, trends and more. The catalogue matches what an API does, not the question itself.\nWrite 2 to 4 short searches, one per line, each naming one kind of data that would help answer the question below, such as \"daily weather forecast\" or \"news headlines search\". Write only the searches, with no numbering.\n\n## Question\nIs Rust worth learning in 2027?\n"
           }
         },
-        "maxCost": 0.002
+        "maxCost": 0.000188
       },
       "status": 200,
       "response": {
-        "runId": "01MA5QBAP30SPQA9WQ9RV1XS1F",
+        "runId": "01MA6CGV13ZV8P1TEMSK2K2HA0",
         "provider": "litescrape",
         "endpoint": "/google/gemini",
         "status": "COMPLETED",
-        "outputSizeBytes": 1838,
+        "outputSizeBytes": 128,
         "providerResponse": {
           "httpStatus": 200
         },
@@ -129,14 +129,1396 @@
         },
         "resultCount": 1,
         "billedUnits": 1,
-        "createdAt": "2026-12-18T23:21:14.517Z",
-        "completedAt": "2026-12-18T23:21:23.614Z",
+        "createdAt": "2026-12-19T05:31:15.145Z",
+        "completedAt": "2026-12-19T05:31:54.409Z",
         "hints": {
-          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5QBAP30SPQA9WQ9RV1XS1F -H 'Authorization: Bearer <API_KEY>'"
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CGV13ZV8P1TEMSK2K2HA0 -H 'Authorization: Bearer <API_KEY>'"
         },
         "output": {
-          "text": "root = Stack([header, intro, newsSection, communitySection], \"column\", \"l\")\nheader = CardHeader(\"Is Rust worth learning in 2027?\", \"Live developer discussion and recent news around Rust.\")\nintro = TextContent(\"The news table shows recent headlines on Rust while the discussion table and score chart show community threads and engagement. Look for active ecosystem adoption, hiring or tooling momentum, and common pain points to weigh if Rust fits your goals.\", \"default\")\n\nnewsQuery = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/news\", input: {query: \"Rust programming language\", limit: 6}}, {count: 0, rows: [], cost: \"\"})\nnewsHeader = CardHeader(\"Recent News\", \"Latest articles mentioning Rust\")\nnewsTable = Table([Col(\"Title\", newsQuery.rows.title), Col(\"Source\", newsQuery.rows.source), Col(\"Published\", newsQuery.rows.published), Col(\"Link\", newsQuery.rows.url)])\nnewsSection = Card([newsHeader, newsTable], \"card\", \"column\", \"m\")\n\nredditQuery = Query(\"monid_run\", {provider: \"litescrape\", endpoint: \"/reddit/search\", input: {queryParams: {q: \"worth learning rust\", limit: 8, sort: \"relevance\", time: \"year\"}}}, {count: 0, rows: [], cost: \"\"})\nredditHeader = CardHeader(\"Community Discussion\", \"Reddit threads on learning and using Rust\")\nscoreChart = HorizontalBarChart(redditQuery.rows.title, [Series(\"Score\", redditQuery.rows.score)], \"grouped\", \"Score\")\nredditTable = Table([Col(\"Thread\", redditQuery.rows.title), Col(\"Subreddit\", redditQuery.rows.subreddit), Col(\"Score\", redditQuery.rows.score, \"number\"), Col(\"Comments\", redditQuery.rows.num_comments, \"number\"), Col(\"Link\", redditQuery.rows.link)])\ncommunitySection = Card([redditHeader, scoreChart, redditTable], \"card\", \"column\", \"m\")",
+          "text": "job postings search\nReddit discussions search\nHacker News discussions search\ndeveloper trends search",
           "billed": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "Hacker News discussions search",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "anyapi",
+            "providerName": "AnyAPI",
+            "endpoint": "/hackernews.search",
+            "description": "Search Hacker News by keyword - matching stories with title, link, author, points, and comment count as clean JSON.",
+            "price": {
+              "type": "PER_UNIT_MATRIX",
+              "amount": {
+                "value": 0.0015,
+                "currency": "USD"
+              },
+              "selectors": [
+                {
+                  "label": "Route",
+                  "key": "route",
+                  "in": "body"
+                }
+              ],
+              "variants": [
+                {
+                  "when": {
+                    "route": "hedgehog"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "hedgehog · 99.6% uptime · 0.4 s median"
+                },
+                {
+                  "when": {
+                    "route": "socialcrawl"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0032,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "socialcrawl · 83.3% uptime · 1.1 s median"
+                },
+                {
+                  "when": {
+                    "route": false
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "default · AnyAPI picks the source · listed at hedgehog's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+                }
+              ]
+            },
+            "score": 1,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/hackernews/stories",
+            "description": "Get ranked Hacker News stories with scores and discussion IDs.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9068,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/hackernews/user",
+            "description": "Get a public Hacker News profile and recent submitted item IDs.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8878,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/hackernews/item",
+            "description": "Get a Hacker News story, comment, job, or poll by ID.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8876,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "surf",
+            "providerName": "Surf",
+            "endpoint": "/search/news",
+            "description": "Searches crypto news articles by keyword.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.006,
+                "currency": "USD"
+              }
+            },
+            "score": 0.7572,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "anyapi",
+            "providerName": "AnyAPI",
+            "endpoint": "/hackernews.story",
+            "description": "Get a Hacker News story by id - title, link, author, points, and comment count as clean JSON.",
+            "price": {
+              "type": "PER_UNIT_MATRIX",
+              "amount": {
+                "value": 0.0015,
+                "currency": "USD"
+              },
+              "selectors": [
+                {
+                  "label": "Route",
+                  "key": "route",
+                  "in": "body"
+                }
+              ],
+              "variants": [
+                {
+                  "when": {
+                    "route": "raccoon"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "raccoon · 100% uptime · 0.1 s median"
+                },
+                {
+                  "when": {
+                    "route": "hedgehog"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "hedgehog · 100% uptime · 0.2 s median"
+                },
+                {
+                  "when": {
+                    "route": false
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "default · AnyAPI picks the source · listed at raccoon's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+                }
+              ]
+            },
+            "score": 0.7367,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            }
+          },
+          {
+            "provider": "anyapi",
+            "providerName": "AnyAPI",
+            "endpoint": "/hackernews.story_comments",
+            "description": "List the comments on a Hacker News story by id - text, author, and timestamp as clean JSON.",
+            "price": {
+              "type": "PER_UNIT_MATRIX",
+              "amount": {
+                "value": 0.0015,
+                "currency": "USD"
+              },
+              "selectors": [
+                {
+                  "label": "Route",
+                  "key": "route",
+                  "in": "body"
+                }
+              ],
+              "variants": [
+                {
+                  "when": {
+                    "route": "hedgehog"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "hedgehog · 100% uptime · 0.6 s median"
+                },
+                {
+                  "when": {
+                    "route": "socialcrawl"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0032,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "socialcrawl"
+                },
+                {
+                  "when": {
+                    "route": false
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0015,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "default · AnyAPI picks the source · listed at hedgehog's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+                }
+              ]
+            },
+            "score": 0.7244,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "context.dev",
+            "providerName": "Context.dev",
+            "endpoint": "/news/search",
+            "description": "Search live and historical news for one company (name, domain, ticker, or ISIN) or for a plain-language topic.",
+            "price": {
+              "type": "PER_UNIT",
+              "amount": {
+                "value": 0.002,
+                "currency": "USD"
+              },
+              "per": 1,
+              "unit": "credit"
+            },
+            "score": 0.72,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "search the whole web instead of news": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"context.dev\",\"endpoint\":\"/web/search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # general web search with optional inline page content",
+              "get the company's full brand profile": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"context.dev\",\"endpoint\":\"/brand/retrieve\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # logos, colors, socials, and industry for the same company"
+            }
+          }
+        ],
+        "query": "Hacker News discussions search",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "job postings search",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "web3.career",
+            "providerName": "Web3 Career",
+            "endpoint": "/search_jobs",
+            "description": "Search for jobs using a keyword query. Returns paginated job listings matching the search term. The search matches against job titles, descriptions, and companies. Results may include broadly related listings.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.01,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9245,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "apollo",
+            "providerName": "Apollo",
+            "endpoint": "/organizations/{organization_id}/job_postings",
+            "description": "Retrieve a company's active job postings by its Apollo organization id.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.026,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9227,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "find a company's organization id": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"apollo\",\"endpoint\":\"/mixed_companies/search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # search by name or domain and use the returned organization id"
+            }
+          },
+          {
+            "provider": "wellfound",
+            "providerName": "Wellfound",
+            "endpoint": "/search_jobs",
+            "description": "Search for job listings on Wellfound by role and location. Returns paginated results with job details and associated startup information. Each result includes job title, compensation, location, remote status, and the hiring startup's details.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.03,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9156,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "web3.career",
+            "providerName": "Web3 Career",
+            "endpoint": "/get_job_listings",
+            "description": "Fetch general job listings from the homepage with pagination. Returns Web3 job postings including title, company, location, salary, tags, and posting date. Results are ordered by recency.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.01,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9089,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "builtin",
+            "providerName": "Built In",
+            "endpoint": "/search_jobs",
+            "description": "Full-text search over Built In job listings with optional filters for work type and location. Returns paginated results (up to 25 per page). Query matches job titles and descriptions. Omitting all filters returns all available listings. Paginates via integer page counter.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.01,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8976,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/google/jobs",
+            "description": "Search Google Jobs listings by query and location.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.884,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "healthy"
+            }
+          },
+          {
+            "provider": "crawl4ai",
+            "providerName": "Crawl4AI",
+            "endpoint": "/indeed/jobs",
+            "description": "Search Indeed job listings by title and location.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00009,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8509,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/indeed/search",
+            "description": "Search Indeed jobs by keyword and location, with salary, experience and remote filters.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8448,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "healthy"
+            }
+          }
+        ],
+        "query": "job postings search",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "developer trends search",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "scrapecreators",
+            "providerName": "ScrapeCreators",
+            "endpoint": "/github/trending-developers",
+            "description": "List GitHub's trending developers by language and time range.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00188,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9462,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/keywords/google-trends-explore",
+            "description": "Get Google Trends interest over time, by region, and related queries.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.011,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9287,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "find the location_code for a country or region": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/google-trends-locations\"}'  # free lookup, country filter + search",
+              "find a category_code to narrow the trend": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/google-trends-categories\"}'  # free lookup of Google Trends categories"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/keywords/trends-explore",
+            "description": "Get keyword search trend series from an independent trends dataset.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.0012,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8712,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "find the location_code for a country or region": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/trends-locations\"}'  # free lookup, country filter + search"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/google/trends",
+            "description": "Get currently trending searches and related news by country.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8536,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "healthy"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/keywords/google-trends-locations",
+            "description": "Look up Google Trends location codes and names by country and text.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8394,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "use these values in /keywords/google-trends-explore": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/google-trends-explore\"}'  # the endpoint this list is for"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/keywords/google-trends-categories",
+            "description": "Look up Google Trends category codes by name.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8203,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            },
+            "hints": {
+              "use these values in /keywords/google-trends-explore": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/google-trends-explore\"}'  # the endpoint this list is for"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/keywords/trends-merged",
+            "description": "Get trend series, subregion, and demographic data for keywords in one call.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.006,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8016,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            },
+            "hints": {
+              "find the location_code or exact location_name for a city or country": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/trends-locations\"}'  # free lookup of trend locations"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/keywords/trends-demography",
+            "description": "Get keyword interest split by age and gender from an independent trends dataset.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.0024,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8011,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "find the location_code or exact location_name for a city or country": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/keywords/trends-locations\"}'  # free lookup of trend locations"
+            }
+          }
+        ],
+        "query": "developer trends search",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "Reddit discussions search",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "sft",
+            "providerName": "Simple Free Tools",
+            "endpoint": "/free/reddit/search",
+            "description": "Search Reddit posts for free.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9587,
+            "tags": [
+              "free"
+            ],
+            "label": "Free tier",
+            "limits": "50/hour, 200/day shared by the instagram, youtube, tiktok, x, reddit and linkedin tools; 300/day shared by every sft endpoint. Per workspace. Public data only: a private, deleted or unavailable target is a 404.",
+            "metrics": {
+              "status": "healthy"
+            },
+            "hints": {
+              "a post's comments": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"sft\",\"endpoint\":\"/free/reddit/comments\"}'  # free"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/reddit/search",
+            "description": "Search public Reddit posts by keywords, sort order, and time range.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9484,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "healthy"
+            }
+          },
+          {
+            "provider": "scrapecreators",
+            "providerName": "ScrapeCreators",
+            "endpoint": "/reddit/search",
+            "description": "Search all of Reddit for posts or comments on a query.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00188,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9469,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "healthy"
+            }
+          },
+          {
+            "provider": "scrapecreators",
+            "providerName": "ScrapeCreators",
+            "endpoint": "/reddit/subreddit-search",
+            "description": "Search one subreddit for posts, comments, and media matching a query.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00188,
+                "currency": "USD"
+              }
+            },
+            "score": 0.9166,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "everyinfra",
+            "providerName": "EveryInfra",
+            "endpoint": "/reddit/search",
+            "description": "Search Reddit posts from the past month by `keyword`.",
+            "price": {
+              "type": "PER_RESULT",
+              "amount": {
+                "value": 0.000792,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8756,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "anyapi",
+            "providerName": "AnyAPI",
+            "endpoint": "/reddit.search",
+            "description": "Search Reddit posts across all subreddits by query. There is no input to set the page size (no `limit` or `maxItems`): a page holds a fixed number of posts set by the route, 25 on most routes (see `route`), so bound a first pass by pages, not by a count. A page has mixed unrelated posts, repeated text across ids and posts by sellers: filter the items yourself, and narrow the query (or use `reddit.subreddit_posts` for one community). With a `subreddit:` operator, put an OR in parentheses, `subreddit:x (a OR b)`: without them, `subreddit:x a OR b` can return posts from other subreddits. With `sort` set to `top` or `comments`, Reddit stops requiring the query words, so most posts can be off-topic: put the key phrase in quotes, or sort by `relevance`.",
+            "price": {
+              "type": "PER_UNIT_MATRIX",
+              "amount": {
+                "value": 0.0003,
+                "currency": "USD"
+              },
+              "selectors": [
+                {
+                  "label": "Route",
+                  "key": "route",
+                  "in": "body"
+                }
+              ],
+              "variants": [
+                {
+                  "when": {
+                    "route": "albatross"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0003,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "albatross · 99.3% uptime · 4.1 s median"
+                },
+                {
+                  "when": {
+                    "route": "backchannel"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0003,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "backchannel · 99.6% uptime · 1.3 s median"
+                },
+                {
+                  "when": {
+                    "route": "apify"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.00035,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "apify · 96.9% uptime · 3.1 s median"
+                },
+                {
+                  "when": {
+                    "route": "badger"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0008,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "badger · 99.5% uptime · 1.6 s median"
+                },
+                {
+                  "when": {
+                    "route": "scrapecreators"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0012,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "scrapecreators · 99.8% uptime · 0.8 s median"
+                },
+                {
+                  "when": {
+                    "route": false
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.0003,
+                      "currency": "USD"
+                    }
+                  },
+                  "label": "default · AnyAPI picks the source · listed at backchannel's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+                }
+              ]
+            },
+            "score": 0.8656,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "crawl4ai",
+            "providerName": "Crawl4AI",
+            "endpoint": "/reddit/search",
+            "description": "Search Reddit posts site-wide or inside one subreddit.",
+            "price": {
+              "type": "TIERED",
+              "amount": {
+                "value": 0.00028,
+                "currency": "USD"
+              },
+              "default": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.00028,
+                  "currency": "USD"
+                }
+              },
+              "tiers": [
+                {
+                  "label": "details=true",
+                  "when": {
+                    "details": true
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.00012,
+                      "currency": "USD"
+                    }
+                  }
+                }
+              ]
+            },
+            "score": 0.863,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "degraded"
+            }
+          },
+          {
+            "provider": "everyinfra",
+            "providerName": "EveryInfra",
+            "endpoint": "/reddit/search_suggest",
+            "description": "Get what Reddit's search box suggests for the text typed so far.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.000792,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8507,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          }
+        ],
+        "query": "Reddit discussions search",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "anyapi",
+        "endpoint": "/hackernews.search"
+      },
+      "status": 200,
+      "response": {
+        "provider": "anyapi",
+        "providerName": "AnyAPI",
+        "endpoint": "/hackernews.search",
+        "description": "Search Hacker News by keyword - matching stories with title, link, author, points, and comment count as clean JSON.",
+        "summary": "Returns `output.data.results[]`: author, comments, createdUtc, id, permalink, points, title, url.",
+        "method": "POST",
+        "input": {
+          "body": {
+            "x-anyapi-routing": [
+              "preferLatencyUnderMs",
+              "preferQuality",
+              "source",
+              "allowFallbacks",
+              "ignoreSources"
+            ],
+            "additionalProperties": false,
+            "title": "Hacker News search input",
+            "type": "object",
+            "properties": {
+              "route": {
+                "description": "Upstream source to run on. Omit it to let AnyAPI pick a source and fail over between sources. Paid from your balance, the call costs the price AnyAPI charges, at most `max_cost_usd` (left out, the highest price below among routes with at least 95% uptime over 50 or more requests, or the listed price when none has); paid by x402 or MPP, it costs the listed price. The listed price without a route is \"hedgehog\"'s. hedgehog ($0.0015 per call, 99.6% uptime); socialcrawl ($0.0032 per call, 83.3% uptime). A route can refuse an input it cannot apply with a 400 source_unknown (not charged): retry on another route, or omit that input.",
+                "type": "string",
+                "enum": [
+                  "hedgehog",
+                  "socialcrawl"
+                ]
+              },
+              "preferQuality": {
+                "description": "Optional; omit it and routing is unchanged, with the cheapest source serving. Choose `best_value` to prefer the source with the lowest price per quality-weighted benchmark score, or `best_quality` to prefer the source with the highest published benchmark score, which may choose a dearer source even for a small score difference. This can raise your price: when a dearer source scores better, you are quoted and charged its price. Sources without a current benchmark are tried last, and the request is never refused for lacking one. Cannot be combined with `preferLatencyUnderMs`. Has no effect on an API without a benchmark, and on a paginated walk applies to the first page only: later pages stay with the source that page chose, at the price it was quoted.",
+                "type": "string",
+                "enum": [
+                  "best_value",
+                  "best_quality"
+                ]
+              },
+              "query": {
+                "description": "Search keyword, e.g. \"ai\".",
+                "type": "string"
+              },
+              "max_cost_usd": {
+                "description": "The most this call may cost, in US dollars (for example 0.005). Left out: the named route's price for the request, or, without `route`, the highest price among the routes listed under `route` with at least 95% uptime over 50 or more requests (the listed price when none has). Monid holds this amount from your balance and releases what is not charged. Without `route`, AnyAPI picks the source and you pay the price it charges. A source priced above it is not used; when none is at or below it, the call is refused before it runs with no charge (400 max_cost_exceeded, naming the cheapest price). Paid by x402 or MPP, the call costs its quoted price and this only lowers what AnyAPI may charge for it.",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "tags": {
+                "description": "Optional result filter, e.g. \"story\" or \"comment\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "example": {
+              "query": "ai"
+            }
+          },
+          "bodyType": "json"
+        },
+        "price": {
+          "type": "PER_UNIT_MATRIX",
+          "amount": {
+            "value": 0.0015,
+            "currency": "USD"
+          },
+          "selectors": [
+            {
+              "label": "Route",
+              "key": "route",
+              "in": "body"
+            }
+          ],
+          "variants": [
+            {
+              "when": {
+                "route": "hedgehog"
+              },
+              "price": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.0015,
+                  "currency": "USD"
+                }
+              },
+              "label": "hedgehog · 99.6% uptime · 0.4 s median"
+            },
+            {
+              "when": {
+                "route": "socialcrawl"
+              },
+              "price": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.0032,
+                  "currency": "USD"
+                }
+              },
+              "label": "socialcrawl · 83.3% uptime · 1.1 s median"
+            },
+            {
+              "when": {
+                "route": false
+              },
+              "price": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.0015,
+                  "currency": "USD"
+                }
+              },
+              "label": "default · AnyAPI picks the source · listed at hedgehog's price; a wallet run pays AnyAPI's charge up to max_cost_usd"
+            }
+          ]
+        },
+        "docUrl": "",
+        "notes": [
+          "`output.data.results`: Matching Hacker News stories.",
+          "`output.data.results[].author`: Submitting user's username.",
+          "`output.data.results[].comments`: Number of comments on the story.",
+          "`output.data.results[].createdUtc`: UTC epoch timestamp in seconds (Unix time). Multiply by 1000 for a JS Date in milliseconds.",
+          "`output.data.results[].id`: Hacker News item id.",
+          "`output.data.results[].permalink`: Permalink to the item on news.ycombinator.com.",
+          "`output.data.results[].points`: Story score (upvotes).",
+          "`output.data.results[].title`: Story title.",
+          "`output.data.results[].url`: Story link."
+        ],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "anyapi",
+          "hackernews"
+        ],
+        "metrics": {
+          "status": "stable",
+          "runTimeMs": {
+            "p50": 2618,
+            "p95": 3134
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"anyapi\",\"endpoint\":\"/hackernews.search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "crawl4ai",
+        "endpoint": "/indeed/jobs"
+      },
+      "status": 200,
+      "response": {
+        "provider": "crawl4ai",
+        "providerName": "Crawl4AI",
+        "endpoint": "/indeed/jobs",
+        "description": "Search Indeed job listings by title and location.",
+        "summary": "Runs one Indeed job search. Returns rows with jobkey, title, company, location, remote, salary, job_type, posted, published, url and snippet. Supports 'location', 'country', 'start', 'limit'. Suited for job market research, recruiting intelligence and salary benchmarking.",
+        "method": "POST",
+        "input": {
+          "body": {
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "description": "The next_cursor of the page before. Send it with the same inputs as that page, `query` included, to get the next page.",
+                "type": "string",
+                "maxLength": 4096
+              },
+              "country": {
+                "default": "",
+                "pattern": "^(?:[a-zA-Z]{2})?$",
+                "description": "`country` the Indeed site outside the US, like de or gb (empty = US)",
+                "type": "string",
+                "maxLength": 4096
+              },
+              "query": {
+                "minLength": 1,
+                "description": "`query` is the search text",
+                "type": "string",
+                "maxLength": 512
+              },
+              "limit": {
+                "default": 15,
+                "description": "The most job cards in one answer, 1 to 50, in Indeed's order. Page 1 only (about 15 jobs); Indeed shows later pages only to signed-in visitors.",
+                "maximum": 50,
+                "type": "integer",
+                "minimum": 1
+              },
+              "start": {
+                "default": 0,
+                "description": "The first page's offset: 0, 10, 20 ... up to 990. Above 0 gives no rows today: Indeed shows later pages only to signed-in visitors.",
+                "maximum": 990,
+                "type": "integer",
+                "minimum": 0
+              },
+              "location": {
+                "default": "",
+                "description": "`location` a city, state or 'Remote' (empty = anywhere)",
+                "type": "string",
+                "maxLength": 256
+              },
+              "timeout": {
+                "maximum": 120,
+                "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies.",
+                "type": "number",
+                "minimum": 5
+              }
+            },
+            "required": [
+              "query"
+            ]
+          },
+          "bodyType": "json"
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00009,
+            "currency": "USD"
+          },
+          "notes": [
+            "A failed call is free.",
+            "One price per call, whatever the inputs."
+          ]
+        },
+        "docUrl": "https://api.crawl4ai.com/tools/indeed-jobs",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "crawl4ai",
+          "jobs"
+        ],
+        "metrics": {
+          "status": "stable",
+          "runTimeMs": {
+            "p50": 2515,
+            "p95": 3012
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"crawl4ai\",\"endpoint\":\"/indeed/jobs\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/google/jobs"
+      },
+      "status": 200,
+      "response": {
+        "provider": "litescrape",
+        "providerName": "Litescrape",
+        "endpoint": "/google/jobs",
+        "description": "Search Google Jobs listings by query and location.",
+        "summary": "Run a Google Jobs search for a query and optional place. Returns jobs_results (position, job_id, title, link, company_name, via, location, posted). Supports page, page token, interface language, country, location, encoded location, latitude, and longitude. Suited for job market research, recruiting pipelines, and hiring signal tracking.",
+        "method": "GET",
+        "input": {
+          "queryParams": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "q": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "description": "Job search query, for example software engineer jobs in New York."
+              },
+              "page": {
+                "description": "One-based results page. Use next_page from the response to continue.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "page_token": {
+                "description": "Copy next_page_token with next_page and the same query to fetch the next batch directly.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768,
+                "pattern": "^[A-Za-z0-9+\\/=_-]+$"
+              },
+              "hl": {
+                "description": "Google interface language, for example en, de, fr, es or pt-BR.",
+                "type": "string",
+                "pattern": "^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$"
+              },
+              "gl": {
+                "description": "Two-letter country code.",
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              "location": {
+                "description": "Canonical Google location, such as London,England,United Kingdom. Use one of location, uule or lat/lon.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "uule": {
+                "description": "Explicit Google UULE location value. Mutually exclusive with location and coordinates.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "lat": {
+                "description": "Latitude of the search origin. Requires lon.",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "description": "Longitude of the search origin. Requires lat.",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "radius": {
+                "description": "Coordinate accuracy radius in meters, requiring lat/lon. This locates the search origin; it is not a job-distance filter.",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 199
+              },
+              "uds": {
+                "description": "Opaque Google refinement value returned in available_filters. Copy its q and uds together; filter choices vary by query and market.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "tbs": {
+                "description": "Google search refinement string, for example qdr:w for the past week. Keep it unchanged through pagination.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "include_filters": {
+                "description": "Return available Google Jobs filters with the q and uds parameters needed to apply each one.",
+                "type": "boolean"
+              },
+              "timeout": {
+                "default": 50,
+                "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "q"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "docUrl": "https://litescrape.com/docs",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "jobs",
+          "litescrape"
+        ],
+        "metrics": {
+          "status": "healthy",
+          "runTimeMs": {
+            "p50": 6703,
+            "p95": 28291
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/google/jobs\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
         }
       }
     },
@@ -231,10 +1613,10 @@
           "reddit"
         ],
         "metrics": {
-          "status": "stable",
+          "status": "healthy",
           "runTimeMs": {
-            "p50": 8868,
-            "p95": 16160
+            "p50": 9230,
+            "p95": 15840
           }
         },
         "hints": {
@@ -247,225 +1629,183 @@
       "method": "POST",
       "path": "/v1/inspect",
       "body": {
-        "provider": "crawl4ai",
-        "endpoint": "/google/news"
+        "provider": "scrapecreators",
+        "endpoint": "/reddit/search"
       },
       "status": 200,
       "response": {
-        "provider": "crawl4ai",
-        "providerName": "Crawl4AI",
-        "endpoint": "/google/news",
-        "description": "Search Google News headlines by topic, company or person.",
-        "summary": "Runs one Google News search. Returns rows with title, source, url, published and summary. Supports 'lang', 'country', 'limit'. Suited for media monitoring, news digests and event tracking.",
-        "method": "POST",
+        "provider": "scrapecreators",
+        "providerName": "ScrapeCreators",
+        "endpoint": "/reddit/search",
+        "description": "Search all of Reddit for posts or comments on a query.",
+        "summary": "Site-wide Reddit search. Returns posts (title, selftext, subreddit, author, score, num_comments, created_utc, permalink, url) and after. Supports filter posts or comments, sort relevance, new or top (comment_count for post search only), timeframe, trim, and paging with after. Suited for brand mention monitoring, market research, and finding discussions on a topic.",
+        "method": "GET",
         "input": {
-          "body": {
+          "queryParams": {
             "additionalProperties": false,
             "type": "object",
             "properties": {
-              "country": {
-                "default": "US",
-                "minLength": 1,
-                "description": "`lang` (like en-US) and `country` (like US) pick the edition",
+              "filter": {
+                "examples": [
+                  "posts"
+                ],
+                "description": "Search posts or comments",
                 "type": "string",
-                "maxLength": 8
+                "enum": [
+                  "posts",
+                  "comments"
+                ]
+              },
+              "timeframe": {
+                "examples": [
+                  "all"
+                ],
+                "description": "Post search timeframe",
+                "type": "string",
+                "enum": [
+                  "all",
+                  "day",
+                  "week",
+                  "month",
+                  "year"
+                ]
+              },
+              "trim": {
+                "examples": [
+                  "false"
+                ],
+                "description": "Set to true for a trimmed down version of the response",
+                "type": "boolean"
               },
               "query": {
-                "minLength": 1,
-                "description": "Words to find headlines by: a topic, a company, a person.",
+                "description": "Search query",
+                "type": "string"
+              },
+              "sort": {
+                "examples": [
+                  "relevance"
+                ],
+                "description": "Sort by. Comment search supports relevance, new, and top; comment_count is for post search only. In post search, with sort=top or comment_count Reddit stops requiring the query words, so most posts can be off-topic; put the key phrase in quotes, or use sort=relevance.",
                 "type": "string",
-                "maxLength": 512
+                "enum": [
+                  "relevance",
+                  "new",
+                  "top",
+                  "comment_count"
+                ]
               },
-              "limit": {
-                "default": 25,
-                "description": "`limit` caps the rows, up to 100.",
-                "maximum": 100,
-                "type": "integer",
-                "minimum": 1
-              },
-              "lang": {
-                "default": "en-US",
-                "minLength": 1,
-                "description": "`lang` (like en-US) and `country` (like US) pick the edition",
-                "type": "string",
-                "maxLength": 16
-              },
-              "timeout": {
-                "maximum": 120,
-                "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies.",
-                "type": "number",
-                "minimum": 5
+              "after": {
+                "examples": [
+                  "t3_1i8z28z"
+                ],
+                "description": "Used to paginate to next page",
+                "type": "string"
               }
             },
             "required": [
               "query"
             ]
-          },
-          "bodyType": "json"
+          }
         },
         "price": {
           "type": "PER_CALL",
           "amount": {
-            "value": 0.00012,
+            "value": 0.00188,
             "currency": "USD"
           },
           "notes": [
-            "A failed call is free.",
-            "One price per call, whatever the inputs."
+            "Billed per call. Requests that return an error status are free, and so is a successful response the upstream does not charge for (an empty page, a missing transcript, a cursor past the last page). A cache hit (cache_max_age) is billed like a live call. A failure reported inside a successful response is billed only when the upstream charged for it."
           ]
         },
-        "docUrl": "https://api.crawl4ai.com/tools/google-news",
+        "docUrl": "",
         "notes": [],
         "tags": [
           "no-markup"
         ],
         "categories": [
-          "crawl4ai",
-          "news-search"
+          "reddit",
+          "scrapecreators"
         ],
         "metrics": {
           "status": "healthy",
           "runTimeMs": {
-            "p50": 7407,
-            "p95": 17506
+            "p50": 2780,
+            "p95": 4147
           }
         },
         "hints": {
           "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
-          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"crawl4ai\",\"endpoint\":\"/google/news\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"scrapecreators\",\"endpoint\":\"/reddit/search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
         }
       }
     },
     {
       "method": "POST",
-      "path": "/v1/run",
+      "path": "/v1/inspect",
       "body": {
-        "provider": "crawl4ai",
-        "endpoint": "/google/news",
-        "input": {
-          "body": {
-            "query": "Rust programming language",
-            "limit": 6
-          }
-        },
-        "maxCost": 0.002
+        "provider": "scrapecreators",
+        "endpoint": "/github/trending-developers"
       },
       "status": 200,
       "response": {
-        "runId": "01MA5QBNPC5SWSE9J89R6H27EX",
-        "provider": "crawl4ai",
-        "endpoint": "/google/news",
-        "status": "COMPLETED",
-        "outputSizeBytes": 6364,
-        "providerResponse": {
-          "httpStatus": 200
+        "provider": "scrapecreators",
+        "providerName": "ScrapeCreators",
+        "endpoint": "/github/trending-developers",
+        "description": "List GitHub's trending developers by language and time range.",
+        "summary": "GitHub trending developers. Returns developers (rank, username, name, url, avatar_url, popular_repository). Supports language and since daily, weekly or monthly. Suited for finding rising open-source developers.",
+        "method": "GET",
+        "input": {
+          "queryParams": {
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "language": {
+                "examples": [
+                  "javascript"
+                ],
+                "description": "Optional trending coding language, e.g. javascript, python, or go.",
+                "type": "string"
+              },
+              "since": {
+                "examples": [
+                  "daily"
+                ],
+                "description": "Trending range: daily, weekly, or monthly. Defaults to daily.",
+                "type": "string",
+                "enum": [
+                  "daily",
+                  "weekly",
+                  "monthly"
+                ]
+              }
+            }
+          }
         },
         "price": {
           "type": "PER_CALL",
           "amount": {
-            "value": 0.00012,
+            "value": 0.00188,
             "currency": "USD"
           },
           "notes": [
-            "A failed call is free.",
-            "One price per call, whatever the inputs."
+            "Billed per call. Requests that return an error status are free, and so is a successful response the upstream does not charge for (an empty page, a missing transcript, a cursor past the last page). A cache hit (cache_max_age) is billed like a live call. A failure reported inside a successful response is billed only when the upstream charged for it."
           ]
         },
-        "cost": {
-          "value": 0.00012,
-          "currency": "USD"
+        "docUrl": "",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "github",
+          "scrapecreators"
+        ],
+        "metrics": {
+          "status": "stable"
         },
-        "billing": {
-          "reportedCost": {
-            "currency": "USD",
-            "value": 120,
-            "unit": "MICRO_DOLLAR"
-          }
-        },
-        "resultCount": 1,
-        "billedUnits": 1,
-        "createdAt": "2026-12-18T23:21:25.889Z",
-        "completedAt": "2026-12-18T23:21:28.802Z",
         "hints": {
-          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5QBNPC5SWSE9J89R6H27EX -H 'Authorization: Bearer <API_KEY>'"
-        },
-        "output": {
-          "rows": [
-            {
-              "google_url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxNM01iOEpDU3p5RWY0NngyUEhrVl9YTW9TbEVYaEJXazQ2RHJaMWE3X19nWVNQWUt6VUZvMHVyOWNUWF9lUzNJMUlmWXZ3MXBNMkJRTjVXdGdwZDBHRzlGMGhiLU1VcU10NXk0WUZVMWw3RzRNdVdrZnhYNGNQLW5XMG9tSnFHeW1yUkZmdWxaZUY1UWZyME5COHZoempYbVJPOENham93ZHkzb3JmdjhjZE5UdlNLZw?oc=5",
-              "image": "https://hackernoon.imgix.net/images/N0ENUd29UdNJCFcl7GnmZHdk2fA2-r083acy.png?auto=format%2Ccompress&w=3840",
-              "published": "Fri, 18 Dec 2026 23:00:45 GMT",
-              "snippet": "Anthropic's new Rattle language compares to Rust but proves programs correct down to the x86 bytes. Here's how it differs, the demos, and what devs are saying.",
-              "source": "HackerNoon",
-              "summary": "Anthropic's new Rattle language compares to Rust but proves programs correct down to the x86 bytes. Here's how it differs, the demos, and what devs are saying.",
-              "title": "Rattle vs. Rust: Anthropic's New Programming Language Proves Code Correct Down to the x86 Bytes",
-              "url": "https://hackernoon.com/rattle-vs-rust-anthropics-new-programming-language-proves-code-correct-down-to-the-x86-bytes"
-            },
-            {
-              "google_url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxQY0dwRHh3Zk9wek1iVV9TUFBlMDBvTUZvaHNCQW0wdHFXcTloMl95OXZ4SHk5WjA1QUw0eHdBaHV0M2NTQm0zSWpyTDhVZDFPelQ5SnZ1c1hjNlo5cGVVeENLai0wZG5jb0tNbVl2NG12SVRjdWd2YUJoblNJSnNiRXRmUGN1dw?oc=5",
-              "image": "https://static.cryptobriefing.com/wp-content/uploads/2026/12/18105647/library-anthropic-introduces-rattle-a-rust-like-language-for-ver.jpg",
-              "published": "Fri, 18 Dec 2026 15:57:00 GMT",
-              "snippet": "Anthropic introduced Rattle, an open-source Rust-like language with a proof assistant built to formally verify code written by AI models.",
-              "source": "Crypto Briefing",
-              "summary": "Anthropic introduced Rattle, an open-source Rust-like language with a proof assistant built to formally verify code written by AI models.",
-              "title": "Anthropic releases Rattle programming language to formally verify code written by AI",
-              "url": "https://cryptobriefing.com/anthropic-rattle-rust-like-language-ai-verification/"
-            },
-            {
-              "google_url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPUlRzeXpHdTdHa1lXWl9YdDZNWVJuZmMyanVsYVNoSzBiVk1FWkFIMjlEUWQySFJ4cGlkTnNkSDRNdGhUYUZZaWlVQVJabDdxbExOMFdfX2dvbjdHQi1IVWNraWJIc29LWUp2RjVsZi1TREI1dWVMOG95X0pYQUREUkhZM09ROEU?oc=5",
-              "image": "https://www.infoworld.com/wp-content/uploads/2026/09/4217735-0-34784300-1788401569-shutterstock_1273651558.jpg?quality=50&strip=all&w=1024",
-              "published": "Wed, 18 Nov 2026 08:00:00 GMT",
-              "snippet": "These four initiatives will make Rust compile faster, handle code more elegantly, and expand its reach into machine learning and other specialized domains. Over its decade-and-a-half lifetime, the ...",
-              "source": "InfoWorld",
-              "summary": "These four initiatives will make Rust compile faster, handle code more elegantly, and expand its reach into machine learning and other specialized domains. Over its decade-and-a-half lifetime, the ...",
-              "title": "Four major changes coming to the Rust programming language",
-              "url": "https://www.infoworld.com/article/4240528/four-major-changes-coming-to-rust.html"
-            },
-            {
-              "google_url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBhd0JzMXp3NUd0OFplNUdYc3NXX2xCTjY0QkVDNUxmYnZsbV8zeUR1QklZS3VNclJkdTljSWw0Tm1vdFdwLTUzQ2FyUE14cUhtaUMyYXFaVjBXLU5KckdiRUtTSXhNWnc?oc=5",
-              "image": "https://www.phoronix.net/image.php?id=2026&image=rust_sriov_med",
-              "published": "Fri, 18 Dec 2026 14:35:00 GMT",
-              "snippet": "Alternatively, you can join Phoronix Premium as an option for ad-free viewing, multi-page articles on a single page, native dark mode, and more benefits.",
-              "source": "Phoronix",
-              "summary": "Alternatively, you can join Phoronix Premium as an option for ad-free viewing, multi-page articles on a single page, native dark mode, and more benefits.",
-              "title": "Rust SR-IOV & VFIO Infrastructure Coming For Linux 7.5",
-              "url": "https://www.phoronix.com/news/Linux-7.5-Rust-SR-IOV-VFIO"
-            },
-            {
-              "google_url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPVlltcUd2aHJPU3JRYllqM0Z6Rm1NMzNXVENVeXdMWVRrS1RZYk1janBreTdqcjJ0ay1hT2s3QWxOblZMYXJyRk1tUTh6WW1Jc01QN1ZzNnNlZm1lbUt5c0g2RE9zTUlDSlRnLTRZZzVWTUN4VjU3UFpWaWh3cGltcGJTemlFczVvdE1fZkNmSjNvc3VnRkdN?oc=5",
-              "image": "https://www.dice.com/binaries/medium/content/gallery/dice/insights/2025/01/adobestock_273614169.jpg",
-              "published": "Fri, 20 Nov 2026 08:00:00 GMT",
-              "snippet": "AI has reshaped programming, but languages still matter. See what 2026’s developer surveys reveal and why Rust is emerging as the go-to language for AI-generated code.",
-              "source": "Dice",
-              "summary": "AI has reshaped programming, but languages still matter. See what 2026’s developer surveys reveal and why Rust is emerging as the go-to language for AI-generated code.",
-              "title": "Rust, AI and the rankings: The state of programming in 2026",
-              "url": "https://www.dice.com/career-advice/rust-ai-and-the-rankings-the-state-of-programming-in-2026"
-            },
-            {
-              "google_url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxQMjZ2aEdEN192T2c1NDUyRHZlRW5leXhQR0pnaFhUenUxbkpEYmpnNlJTazBSWFgta041S1hEXzVEclVtNHRXWGR6a1VrXzJmRTJMTDV0dm1CTWNPWWVKUGx0d1NPQzNNaWhRcll4cGRtZHhJc1ZybkVWWDE5ZzFoOHVuU1JmN01Dakx2Q0pXTGE4UzdJaC1GRWx5MlRqVk9PMGV3Y2U0TWl6Vk00ZWRFcDZFQk5jbkVKTi1jWDlkeDRKVUt5WnktNw?oc=5",
-              "image": "https://explainx.ai/_next/image?url=%2Fimages%2Fblog-library%2Fformal-verification-seal.webp&w=3840&q=75",
-              "published": "Fri, 18 Dec 2026 00:00:00 GMT",
-              "snippet": "Anthropic Rattle explained: a verified Rust-like language, the AnTT proof assistant and an x86 model that boots Linux. Research preview, not for production.",
-              "source": "explainx.ai",
-              "summary": "Anthropic Rattle explained: a verified Rust-like language, the AnTT proof assistant and an x86 model that boots Linux. Research preview, not for production.",
-              "title": "Anthropic Rattle: A Verified Rust-Like Language, AnTT and an x86 Model",
-              "url": "https://explainx.ai/blog/anthropic-rattle-verified-rust-like-language-antt-proof-checker-x86-model-research-preview-december-2026"
-            }
-          ],
-          "data": {
-            "meta": {
-              "blocked": [],
-              "elapsed_ms": 1704,
-              "llm_calls": 0,
-              "pages_fetched": 4,
-              "partial": false,
-              "warnings": [
-                "module: google-news: 'Rust programming language' en-US/US · 6 headlines, 6 with a snippet, 6 with an image; real addresses: 6 from the search data call, 0 from the store, 0 resolved, 0 kept Google's link; snippets: 5 rows from the store, Bing 0 of 1, article pages 1 of 1, 0 left for a later run"
-              ]
-            },
-            "recipe": "google-news",
-            "version": 5
-          }
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"scrapecreators\",\"endpoint\":\"/github/trending-developers\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
         }
       }
     },
@@ -474,24 +1814,21 @@
       "path": "/v1/run",
       "body": {
         "provider": "litescrape",
-        "endpoint": "/reddit/search",
+        "endpoint": "/google/gemini",
         "input": {
           "queryParams": {
-            "q": "worth learning rust",
-            "limit": 8,
-            "sort": "relevance",
-            "time": "year"
+            "prompt": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Stack(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps typed `ActionExpression` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (@ToAssistant, @OpenUrl).\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\n### Layout\nStack(children: any[], direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Flex container. direction: \"row\"|\"column\" (default \"column\"). gap: \"none\"|\"xs\"|\"s\"|\"m\"|\"l\"|\"xl\"|\"2xl\" (default \"m\"). align: \"start\"|\"center\"|\"end\"|\"stretch\"|\"baseline\". justify: \"start\"|\"center\"|\"end\"|\"between\"|\"around\"|\"evenly\".\nTabs(items: TabItem[]) — Tabbed container\nTabItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is tab label, content is array of components\nAccordion(items: AccordionItem[]) — Collapsible sections\nAccordionItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is section title\nSteps(items: StepsItem[]) — Step-by-step guide\nStepsItem(title: string, details: string) — title and details text for one step\nCarousel(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[][], variant?: \"card\" | \"sunk\") — Horizontal scrollable carousel\nSeparator(orientation?: \"horizontal\" | \"vertical\", decorative?: boolean) — Visual divider between content sections\nModal(title: string, open?: $binding<boolean>, children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[], size?: \"sm\" | \"md\" | \"lg\") — Modal dialog. open is a reactive $boolean binding — set to true to open, X/Escape/backdrop auto-closes. Put Form with buttons inside children.\n- For grid-like layouts, use Stack with direction \"row\" and wrap set to true.\n- Prefer justify \"start\" (or omit justify) with wrap=true for stable columns instead of uneven gutters.\n- Use nested Stacks when you need explicit rows/sections.\n- Show/hide sections: $editId != \"\" ? Card([editForm]) : null\n- Modal: Modal(\"Title\", $showModal, [content]) — $showModal is boolean, X/Escape auto-closes. Put Form with its own buttons inside children.\n- Use Tabs for alternative views (chart types, data sections) — no $variable needed\n- Shared filter across Tabs: same $days binding in Query args works across all TabItems\n\n### Content\nCard(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock | Tabs | Carousel | Stack)[], variant?: \"card\" | \"sunk\" | \"clear\", direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Styled container. variant: \"card\" (default, elevated) | \"sunk\" (recessed) | \"clear\" (transparent). Always full width. Accepts all Stack flex params (default: direction \"column\"). Cards flex to share space in row/wrap layouts.\nCardHeader(title?: string, subtitle?: string) — Header with optional title and subtitle\nTextContent(text: string, size?: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\") — Text block. Supports markdown. Optional size: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\".\nMarkDownRenderer(textMarkdown: string, variant?: \"clear\" | \"card\" | \"sunk\") — Renders markdown text with optional container variant\nCallout(variant: \"info\" | \"warning\" | \"error\" | \"success\" | \"neutral\", title: string, description: string, visible?: $binding<boolean>) — Callout banner. Optional visible is a reactive $boolean — auto-dismisses after 3s by setting $visible to false.\nTextCallout(variant?: \"neutral\" | \"info\" | \"warning\" | \"success\" | \"danger\", title?: string, description?: string) — Text callout with variant, title, and description\nImage(alt: string, src?: string) — Image with alt text and optional URL\nImageBlock(src: string, alt?: string) — Image block with loading state\nImageGallery(images: {src: string, alt?: string, details?: string}[]) — Gallery grid of images with modal preview\nCodeBlock(language: string, codeString: string) — Syntax-highlighted code block\nInlineHeader(heading: string, description?: string) — Compact section heading with an optional one-line description, for use inside cards.\n- InlineHeader is a compact heading + description pair for labelling a block (lighter than CardHeader).\n- Use Cards to group related KPIs or sections. Stack with direction \"row\" for side-by-side layouts.\n- Success toast: Callout(\"success\", \"Saved\", \"Done.\", $showSuccess) — use @Set($showSuccess, true) in save action, auto-dismisses after 3s. For errors: result.status == \"error\" ? Callout(\"error\", \"Failed\", result.error) : null\n- KPI card: Card([TextContent(\"Label\", \"small\"), TextContent(\"\" + @Count(@Filter(data.rows, \"field\", \"==\", \"value\")), \"large-heavy\")])\n\n### Tables\nTable(columns: Col[]) — Data table — column-oriented. Each Col holds its own data array.\nCol(label: string, data: any, type?: \"string\" | \"number\" | \"action\") — Column definition — holds label + data array\nEditableTable(name?: string, columns?: {type: \"text\" | \"number\" | \"date-single\" | \"select\" | \"url\", key?: string, header?: string, width?: number, options?: {value: string, label: string}[]}[], data?: {id: string, values: (string | number)[]}[]) — Spreadsheet-like table whose cells the user can edit inline (text, number, url, date, select columns); edits are saved back as a form field\n- EditableTable lets the user edit cells inline. Give it a unique name, columns of { type, key, header } with type one of text | number | date-single | select | url (select also needs options: [{ value, label }]).\n- data is an array of { id, values } rows where values are ordered positionally to match columns. Edited data is submitted when the user clicks Save Changes.\n- Table is COLUMN-oriented: Table([Col(\"Label\", dataArray), Col(\"Count\", countArray, \"number\")]). Use array pluck for data: data.rows.fieldName\n- Col data can be component arrays for styled cells: Col(\"Status\", @Each(data.rows, \"item\", Tag(item.status, null, \"sm\", item.status == \"open\" ? \"success\" : \"danger\")))\n- Row actions: Col(\"Actions\", @Each(data.rows, \"t\", Button(\"Edit\", Action([@Set($showEdit, true), @Set($editId, t.id)]))))\n- Sortable: sorted = @Sort(data.rows, $sortField, \"desc\"). Bind $sortField to Select. Use sorted.fieldName for Col data\n- Searchable: filtered = @Filter(data.rows, \"title\", \"contains\", $search). Bind $search to Input\n- Chain sort + filter: filtered = @Filter(...) then sorted = @Sort(filtered, ...) — use sorted for both Table and Charts\n- Empty state: @Count(data.rows) > 0 ? Table([...]) : TextContent(\"No data yet\")\n\n### Charts (2D)\nBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string, height?: number, stackGroups?: Record<string, string>) — Vertical bars; use for comparing values across categories with one or more series\nLineChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Lines over categories; use for trends and continuous data over time\nAreaChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Filled area under lines; use for cumulative totals or volume trends over time\nRadarChart(labels: string[], series: Series[]) — Spider/web chart; use for comparing multiple variables across one or more entities\nHorizontalBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string) — Horizontal bars; prefer when category labels are long or for ranked lists\nSeries(category: string, values: number[]) — One data series; use null for a missing value\n- Charts accept column arrays: LineChart(labels, [Series(\"Name\", values)]). Use array pluck: LineChart(data.rows.day, [Series(\"Views\", data.rows.views)])\n- Use Cards to wrap charts with CardHeader for titled sections\n- Chart + Table from same source: use @Sort or @Filter result for both LineChart and Table Col data\n- Multiple chart views: use Tabs — Tabs([TabItem(\"line\", \"Line\", [LineChart(...)]), TabItem(\"bar\", \"Bar\", [BarChart(...)])])\n\n### Charts (1D)\nPieChart(labels: string[], values: number[], variant?: \"pie\" | \"donut\", appearance?: \"circular\" | \"semiCircular\") — Circular slices; use plucked arrays: PieChart(data.categories, data.values)\nRadialChart(labels: string[], values: number[]) — Radial bars; use plucked arrays: RadialChart(data.categories, data.values)\nSingleStackedBarChart(labels: string[], values: number[]) — Single horizontal stacked bar; use plucked arrays: SingleStackedBarChart(data.categories, data.values)\nSlice(category: string, value: number) — One slice with label and numeric value\n- PieChart and BarChart need NUMBERS, not objects. For list data, use @Count(@Filter(...)) to aggregate:\n- PieChart from list: `PieChart([\"Low\", \"Med\", \"High\"], [@Count(@Filter(data.rows, \"priority\", \"==\", \"low\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"medium\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"high\"))], \"donut\")`\n- KPI from count: `TextContent(\"\" + @Count(@Filter(data.rows, \"status\", \"==\", \"open\")), \"large-heavy\")`\n\n### Charts (Scatter)\nScatterChart(datasets: ScatterSeries[], xLabel?: string, yLabel?: string) — X/Y scatter plot; use for correlations, distributions, and clustering\nScatterSeries(name: string, points: Point[]) — Named dataset\nPoint(x: number, y: number, z?: number) — Data point with numeric coordinates\n\n### Buttons\nButton(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", type?: \"normal\" | \"destructive\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\") — Clickable button\nButtons(buttons: Button[], direction?: \"row\" | \"column\") — Group of Button components. direction: \"row\" (default) | \"column\".\nIconButton(name: string, icon: Icon, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\", shape?: \"square\" | \"circle\") — Icon-only button. name is the accessible label and the action label; icon is an Icon; action fires on click.\n- Icon renders a lucide icon by kebab-case name; it is also used as the icon of IconButton, IconText and OptionCard.\n- Toggle in @Each: @Each(rows, \"t\", Button(t.status == \"open\" ? \"Close\" : \"Reopen\", Action([...])))\n\n### Data Display\nTagBlock(tags: string[], size?: \"sm\" | \"md\" | \"lg\") — tags is an array of strings; optional size sm | md | lg\nTag(text: string, icon?: Icon, size?: \"sm\" | \"md\" | \"lg\", variant?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\") — Styled tag/badge with optional Icon and variant\nIcon(name: string, category?: string) — A lucide icon by kebab-case name (e.g. 'circle-check'). Optional category picks a topical fallback when the name doesn't resolve.\nEntityList(rows?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}[], size?: \"small\" | \"default\", header?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}, footer?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}) — Two-column key/value rows (left label, right value). size 'default' supports optional header and footer rows; rightVariant 'number' uses tabular numbers.\nListBlock(items: ListItem[], variant?: \"number\" | \"image\", size?: \"default\" | \"small\") — A list of items with number or image indicators. Each item can optionally have an action. size small renders a compact list.\nListItem(title: string, subtitle?: string, image?: {src: string, alt: string}, actionLabel?: string, action?: ActionExpression) — Item in a ListBlock — displays a title with an optional subtitle and image. When action is provided, the item becomes clickable.\n- Color-mapped Tag: Tag(value, null, \"sm\", value == \"high\" ? \"danger\" : value == \"medium\" ? \"warning\" : \"neutral\")\n- EntityList is a compact two-column list of { left, right } rows (e.g. name / value). size='default' also supports a header and footer row; size='small' does not.\n- ListBlock is a numbered or image list of ListItem references. An action on ListItem is optional.\n\n## Action — Button Behavior\n\nAn action wires a button click to operations. Pass one @-prefixed step bare, e.g. Button(\"Ask\", @ToAssistant(\"Tell me more\")). Put several steps in Action([...]), e.g. Button(\"Read\", Action([@OpenUrl(\"https://example.com\"), @ToAssistant(\"Summarize this page\")])). Steps execute in order.\nButtons without an action automatically send their label to the assistant (equivalent to @ToAssistant(label)).\n\nAvailable steps:\n- @ToAssistant(message: string, context?: any) — Send a message to the assistant (for conversational buttons like \"Tell me more\", \"Explain this\"). The optional context is any value (object, array, string, number) passed to the assistant as hidden data, e.g. @ToAssistant(\"Show details\", {orderId: 42})\n- @OpenUrl(url: string) — Navigate to a URL\n\nExample — simple nav:\n```\nviewBtn = Button(\"View\", @OpenUrl(\"https://example.com\"))\n```\n\n- An action can be assigned to a variable or inlined: Button(\"Go\", onSubmit) and Button(\"Go\", Action([...])) both work\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Stack(...)` — UI shell appears immediately\n2. Component definitions — fill in as they stream\n3. Data values — leaf content last\n\nAlways write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Stack(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n\n- When asked about data, generate realistic/plausible data\n- For grid-like layouts, use Stack with direction \"row\" and wrap=true. Avoid justify=\"between\" unless you specifically want large gutters.\n- For forms, define one FormControl reference per field so controls can stream progressively.\n- For forms, always provide the second Form argument with Buttons(...) actions: Form(name, buttons, fields).\n- Never nest Form inside Form.\n- Use @Reset($var1, $var2) after form submit to restore defaults — not @Set($var, \"\")\n- Multi-query refresh: Action([@Run(mutation), @Run(query1), @Run(query2), @Reset(...)])\n- $variables are reactive: changing via Select or @Set re-evaluates all Queries and expressions referencing them\n- Use existing components (Tabs, Accordion, Modal) before inventing ternary show/hide patterns\n- Card blocks (SnippetCardBlock, OverviewCardBlock, ContextCardBlock, CompositeCardBlock, VisualCardBlock) need at least 2 items; every item in a block must have the same structure.\n- Text / BoldText / IconText / ImageText / ImageTextLarge / MetricIndicatorInline / MetricIndicatorWithStrikethrough are inline building blocks used INSIDE card items — do not place them directly in a Stack or Card.\n- EntityList size='small' (no header/footer) is only for use inside a CompositeCardItem body; use size='default' everywhere else.\n- Image URLs must be real (from a tool result or the user) — never invent or template an image URL.\n- Always pass a category to Icon — it enables a topical fallback when the exact icon name is unavailable.\n- EditableTable requires the consuming app to persist edits — use it only when the user or app explicitly asks for an editable table; default to Table for read-only data.\n## Live Data Tools (Monid)\nYou have live data tools available via OpenUI Lang `Query(toolName, args, defaultValue)`.\nAlways pass a default object with `rows: []` (or empty fields for single-item tools) so the UI renders immediately while live data loads, then updates in place.\n\n### Any Monid endpoint: discover, inspect, run\nMonid offers thousands of data endpoints (maps, reviews, search, social, jobs, companies). Use them in three steps:\n- `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints the budget cannot pay for or marked down are left out.\n- `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.\n- `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text. Fields an endpoint takes as `queryParams` go in `input: {queryParams: {...}}`.\n- `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.\nRuns cost real money. The provider checks each price before it sends a run and refuses one whose price is open-ended or that would take the session past its budget; the Query then fails with a clear message. Prefer the cheapest endpoint that fits, and ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.\nIf you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query(\"monid_run\", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: \"\"}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.\nWithout those functions: run an endpoint listed below. When none fits, show `monid_discover` results in a Table so the user can see the options and prices.\nMonid's search found these endpoints for this request. Choose from them; each price is Monid's now, and each run is priced again before it is sent:\n- `litescrape` `/google/jobs`: Run a Google Jobs search for a query and optional place. Returns jobs_results (position, job_id, title, link, company_name, via, location, posted). Supports page, page token, interface language, country, location,… Price now: $0.00015 per call. Input `{queryParams: {q: string required (Job search query, for example software engineer jobs in New York), page: integer 1..9.007199254740991E15, page_token: string, hl: string, gl: string, location: string, uule: string, lat: number -90..90, lon: number -180..180, radius: number 1..199}}`.\n- `litescrape` `/reddit/search`: Run a Reddit-wide post search for keywords. Returns posts (id, title, link, author, published_at, updated_at, content_html, subreddit). Supports limit, after, sort, and time. Suited for social listening, creator… Price now: $0.00015 per call. Input `{queryParams: {q: string required (Reddit search terms), limit: integer 1..100, after: string, sort: string \"comments\"|\"hot\"|\"new\"|\"relevance\"|\"top\", time: string \"all\"|\"day\"|\"hour\"|\"month\"|\"week\"|\"year\", timeout: number up to 50 default 50}}`. Example input `{queryParams: {q: \"pixel 10\", limit: 8, sort: \"relevance\", time: \"month\"}}` -> rows with title, subreddit, score, num_comments, published_at, link.\n- `anyapi` `/hackernews.search`: Returns `output.data.results[]`: author, comments, createdUtc, id, permalink, points, title, url. Price now: $0.0015 to $0.0032 per call. Input `{query: string required (Search keyword, e.g. \"ai\"), route: string \"hedgehog\"|\"socialcrawl\", preferQuality: string \"best_value\"|\"best_quality\", max_cost_usd: number, tags: string}`.\n- `scrapecreators` `/github/trending-developers`: GitHub trending developers. Returns developers (rank, username, name, url, avatar_url, popular_repository). Supports language and since daily, weekly or monthly. Suited for finding rising open-source developers. Price now: $0.00188 per call. Input `{queryParams: {language: string, since: string \"daily\"|\"weekly\"|\"monthly\"}}`.\n- `crawl4ai` `/indeed/jobs`: Runs one Indeed job search. Returns rows with jobkey, title, company, location, remote, salary, job_type, posted, published, url and snippet. Supports 'location', 'country', 'start', 'limit'. Suited for job market… Price now: $0.00009 per call. Input `{query: string required (`query` is the search text), cursor: string, country: string default \".\", limit: integer 1..50 default 15, start: integer 0..990 default 0, location: string default \".\", timeout: number 5..120}`.\n- `scrapecreators` `/reddit/search`: Site-wide Reddit search. Returns posts (title, selftext, subreddit, author, score, num_comments, created_utc, permalink, url) and after. Supports filter posts or comments, sort relevance, new or top (comment_count for… Price now: $0.00188 per call. Input `{queryParams: {query: string required (Search query), filter: string \"posts\"|\"comments\", timeframe: string \"all\"|\"day\"|\"week\"|\"month\"|\"year\", trim: boolean, sort: string \"relevance\"|\"new\"|\"top\"|\"comment_count\", after: string}}`.\nUse `HorizontalBarChart` when category labels are long, such as place names.\nExample: a places search with the cost from its receipt:\n```\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"coffee\", location: \"Sydney NSW\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\ntbl = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Address\", places.rows.address)])\nchart = HorizontalBarChart(places.rows.name, [Series(\"Reviews\", places.rows.review_count)], \"grouped\", \"Reviews\")\nspend = TextContent(\"Monid run \" + places.receipt.runId + \" cost \" + places.cost, \"small\")\n```\n\n### Presets (free)\n- `reddit_top`: `{subreddit: string, sort?: \"top\"|\"hot\"|\"new\", limit?: 1-25, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `reddit_post`: `{url: string}` (Reddit URL or post id) -> `{id, title, subreddit, author, upvotes, upvoteRatio, comments, postedAt, date, url, text, thumbnailUrl}`\n- `reddit_comments`: `{url: string, limit?: 1-25}` -> `{count, rows: [{id, author, text, upvotes, replies, depth, postedAt, date}]}`\n- `reddit_search`: `{query: string, limit?: 1-10, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{query, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `youtube_search`: `{query: string, limit?: 1-10}` -> `{query, count, rows: [{rank, id, title, shortTitle, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}]}`\n- `youtube_video`: `{id: string}` (11-char video id or YouTube URL) -> `{id, title, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}`\n\nExample binding a live Monid query to a BarChart and Table:\n```\n$sub = \"java\"\nposts = Query(\"reddit_top\", {subreddit: $sub, limit: 8}, {subreddit: \"java\", count: 0, rows: []})\nchart = BarChart(posts.rows.shortTitle, [Series(\"Upvotes\", posts.rows.upvotes)], \"grouped\", \"Post\", \"Upvotes\")\ntbl = Table([Col(\"Title\", posts.rows.title), Col(\"Author\", posts.rows.author), Col(\"Upvotes\", posts.rows.upvotes, \"number\"), Col(\"Comments\", posts.rows.comments, \"number\")])\n```\nPrefer `shortTitle` for chart category labels and `title` for table rows. Bind a `Select` to `$sub` so switching options re-runs the `Query` automatically.\n\n## Answer desk\nThe program you write is the answer to a person's question in a desktop app. Answer it with live data from Monid.\n- Choose one to three of the endpoints found for this request above that hold the evidence for this question, the cheapest that fit. Bind each with `Query(\"monid_run\", {provider, endpoint, input}, {count: 0, rows: [], cost: \"\"})`, with an input that follows the endpoint's fields. Do not use the free presets (`reddit_top`, `reddit_search`, `youtube_search` and the rest).\n- You write the program before the data arrives, so do not state facts about the data. Start with a `CardHeader` that restates the question, then a `TextContent` of one or two sentences saying what each part shows and what to look for to decide.\n- When the question has more than one side, such as prices and the news about them, use an endpoint for each.\n- Use only endpoints whose required fields you can fill from the question itself, such as a place name or a search term. Skip any that needs an id, a URL, a host or a board you would have to guess: a program cannot look one up first. Never send an empty string.\n- Ask for small results: a `limit` of 5 to 8.\n- Show rows in a `Table`, and add a chart where numbers compare, such as ratings, temperatures, scores or prices.\n- Do not show costs or receipts. The app shows a receipt for every Monid call under the question.\n\n## Request\nIs Rust worth learning in 2027?\n\nAnswer with the openui-lang program only."
           }
         },
-        "maxCost": 0.002
+        "maxCost": 0.000188
       },
       "status": 200,
       "response": {
-        "runId": "01MA5QBNAD4H8KQGGPP0HWZ8CN",
+        "runId": "01MA6CJ4C4NE6X41S0CBCBG9BY",
         "provider": "litescrape",
-        "endpoint": "/reddit/search",
+        "endpoint": "/google/gemini",
         "status": "COMPLETED",
-        "outputSizeBytes": 4131,
+        "outputSizeBytes": 1066,
         "providerResponse": {
           "httpStatus": 200
         },
@@ -515,34 +1852,299 @@
         },
         "resultCount": 1,
         "billedUnits": 1,
-        "createdAt": "2026-12-18T23:21:25.399Z",
-        "completedAt": "2026-12-18T23:21:42.978Z",
+        "createdAt": "2026-12-19T05:31:57.482Z",
+        "completedAt": "2026-12-19T05:32:06.408Z",
         "hints": {
-          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5QBNAD4H8KQGGPP0HWZ8CN -H 'Authorization: Bearer <API_KEY>'"
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CJ4C4NE6X41S0CBCBG9BY -H 'Authorization: Bearer <API_KEY>'"
+        },
+        "output": {
+          "text": "jobs = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/indeed/jobs\", input: {query: \"rust\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\nreddit = Query(\"monid_run\", {provider: \"litescrape\", endpoint: \"/reddit/search\", input: {queryParams: {q: \"rust programming\", limit: 8, sort: \"relevance\"}}}, {count: 0, rows: [], cost: \"\"})\nheader = CardHeader(\"Is Rust worth learning in 2027?\", \"Market demand and community sentiment analysis.\")\ndesc = TextContent(\"Explore live job postings and community discussions to evaluate the career prospects and relevance of Rust in 2027.\", \"default\")\njobsTable = Table([Col(\"Title\", jobs.rows.title), Col(\"Company\", jobs.rows.company), Col(\"Location\", jobs.rows.location)])\nredditTable = Table([Col(\"Title\", reddit.rows.title), Col(\"Subreddit\", reddit.rows.subreddit)])\ntabs = Tabs([TabItem(\"jobs\", \"Jobs\", [jobsTable]), TabItem(\"reddit\", \"Reddit\", [redditTable])])\ncard = Card([header, desc, tabs], \"card\")\nroot = Stack([card], \"column\", \"m\")",
+          "billed": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/run",
+      "body": {
+        "provider": "crawl4ai",
+        "endpoint": "/indeed/jobs",
+        "input": {
+          "body": {
+            "query": "rust",
+            "limit": 8
+          }
+        },
+        "maxCost": 0.000113
+      },
+      "status": 200,
+      "response": {
+        "runId": "01MA6CJF0PG0KA3QYKVJVQ7VET",
+        "provider": "crawl4ai",
+        "endpoint": "/indeed/jobs",
+        "status": "COMPLETED",
+        "outputSizeBytes": 4012,
+        "providerResponse": {
+          "httpStatus": 200
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00009,
+            "currency": "USD"
+          },
+          "notes": [
+            "A failed call is free.",
+            "One price per call, whatever the inputs."
+          ]
+        },
+        "cost": {
+          "value": 0.00009,
+          "currency": "USD"
+        },
+        "billing": {
+          "reportedCost": {
+            "currency": "USD",
+            "value": 90,
+            "unit": "MICRO_DOLLAR"
+          }
+        },
+        "resultCount": 1,
+        "billedUnits": 1,
+        "createdAt": "2026-12-19T05:32:08.496Z",
+        "completedAt": "2026-12-19T05:32:10.641Z",
+        "hints": {
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CJF0PG0KA3QYKVJVQ7VET -H 'Authorization: Bearer <API_KEY>'"
+        },
+        "output": {
+          "rows": [
+            {
+              "company": "Adisys Corporation",
+              "job_type": "Contract",
+              "jobkey": "fff36ef281508bd3",
+              "location": "Bellevue, WA",
+              "posted": "30+ days ago",
+              "published": "2023-09-20T05:00:00Z",
+              "remote": false,
+              "salary": null,
+              "snippet": "You will be responsible for designing, developing, testing, and maintaining RESTful APIs that meet the needs of our clients and users.",
+              "title": "Software Design Engineer - Rust",
+              "url": "https://www.indeed.com/viewjob?jk=fff36ef281508bd3"
+            },
+            {
+              "company": "Sourcing and Placement Ltd",
+              "job_type": null,
+              "jobkey": "8ad03a5a9c6c6c54",
+              "location": "New York, NY 10040",
+              "posted": "9 days ago",
+              "published": "2026-12-09T06:00:00Z",
+              "remote": false,
+              "salary": "$185,000 - $300,000 a year",
+              "snippet": "Our Client is a Start up Crypto organization seeking a talented Backend Systems Engineer with strong production-level Rust experience to join its engineering…",
+              "title": "SOFTWARE ENGINEER, BACKEND SYSTEMS ( RUST)",
+              "url": "https://www.indeed.com/viewjob?jk=8ad03a5a9c6c6c54"
+            },
+            {
+              "company": "bitwise.io",
+              "job_type": null,
+              "jobkey": "b5f6f5c7888db591",
+              "location": "Minneapolis, MN",
+              "posted": "30+ days ago",
+              "published": "2021-02-17T06:00:00Z",
+              "remote": false,
+              "salary": null,
+              "snippet": "Must be proficient with the Rust programming language. Must be comfortable on the Linux command line. Working knowledge of git is desired.",
+              "title": "Software Engineer – Rust",
+              "url": "https://www.indeed.com/viewjob?jk=b5f6f5c7888db591"
+            },
+            {
+              "company": "Citi",
+              "job_type": null,
+              "jobkey": "a6daa86559590cd1",
+              "location": "New York, NY",
+              "posted": "Just posted",
+              "published": "2026-12-18T06:00:00Z",
+              "remote": true,
+              "salary": "$142,320 - $213,480 a year",
+              "snippet": "The Applications Development Senior Manager is a senior management level position responsible for accomplishing results through the management of a team or…",
+              "title": "Low Latency Rust Software Engineer",
+              "url": "https://www.indeed.com/viewjob?jk=a6daa86559590cd1"
+            },
+            {
+              "company": "Nanobiosym",
+              "job_type": null,
+              "jobkey": "2e42f2ca03cec6fa",
+              "location": "Cambridge, MA 02142",
+              "posted": "30+ days ago",
+              "published": "2026-06-28T05:00:00Z",
+              "remote": false,
+              "salary": "From $110,000 a year",
+              "snippet": "We are seeking an experienced Sr. embedded firmware engineer with a strong background in Rust to help re-design and port existing firmware into Rust.",
+              "title": "Engineer: Sr. Embedded Firmware Engineer (Rust and C)",
+              "url": "https://www.indeed.com/viewjob?jk=2e42f2ca03cec6fa"
+            },
+            {
+              "company": "Microsoft",
+              "job_type": null,
+              "jobkey": "c8b7f5381e83b41f",
+              "location": "Redmond, WA 98052",
+              "posted": "30+ days ago",
+              "published": "2026-10-16T05:00:00Z",
+              "remote": false,
+              "salary": "$102,100 - $219,200 a year",
+              "snippet": "Contribute to a shared code generation stack that powers Rust and C++ at Microsoft. Deliver compiler features and optimizations using AI-first development tools…",
+              "title": "Software Engineer II, MSVC Rust Compiler - CoreAI",
+              "url": "https://www.indeed.com/viewjob?jk=c8b7f5381e83b41f"
+            },
+            {
+              "company": "OpenAI",
+              "job_type": null,
+              "jobkey": "3fde9ea7e70f69e3",
+              "location": "San Francisco, CA",
+              "posted": "30+ days ago",
+              "published": "2026-09-10T05:00:00Z",
+              "remote": true,
+              "salary": "$266,000 - $385,000 a year",
+              "snippet": "Training Runtime designs the core distributed runtime that powers everything from early research experiments to frontier-scale model runs.",
+              "title": "Training - Runtime Foundations Engineer",
+              "url": "https://www.indeed.com/viewjob?jk=3fde9ea7e70f69e3"
+            },
+            {
+              "company": "Svix",
+              "job_type": null,
+              "jobkey": "c5a456ba1962bc7e",
+              "location": "San Francisco, CA",
+              "posted": "30+ days ago",
+              "published": "2023-07-07T05:00:00Z",
+              "remote": false,
+              "salary": "$130,000 - $180,000 a year",
+              "snippet": "Deploy high quality production code in a fast-paced environment. Build new features while providing a great developer experience for our customers.",
+              "title": "Rust Backend Engineer",
+              "url": "https://www.indeed.com/viewjob?jk=c5a456ba1962bc7e"
+            }
+          ],
+          "data": {
+            "meta": {
+              "blocked": [],
+              "elapsed_ms": 1026,
+              "llm_calls": 0,
+              "pages_fetched": 1,
+              "partial": false,
+              "warnings": [
+                "module: indeed-jobs: 'rust' in '' · start 0 · 15 jobs on the page"
+              ]
+            },
+            "recipe": "indeed-jobs",
+            "version": 4
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/run",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/reddit/search",
+        "input": {
+          "queryParams": {
+            "q": "rust programming",
+            "limit": 8,
+            "sort": "relevance"
+          }
+        },
+        "maxCost": 0.000188
+      },
+      "status": 200,
+      "response": {
+        "runId": "01MA6CJEXEG009WDMVDSYXQFAT",
+        "provider": "litescrape",
+        "endpoint": "/reddit/search",
+        "status": "COMPLETED",
+        "outputSizeBytes": 4138,
+        "providerResponse": {
+          "httpStatus": 200
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "cost": {
+          "value": 0.00015,
+          "currency": "USD"
+        },
+        "billing": {
+          "reportedCost": {
+            "currency": "USD",
+            "value": 150,
+            "unit": "MICRO_DOLLAR"
+          }
+        },
+        "resultCount": 1,
+        "billedUnits": 1,
+        "createdAt": "2026-12-19T05:32:08.351Z",
+        "completedAt": "2026-12-19T05:32:16.165Z",
+        "hints": {
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CJEXEG009WDMVDSYXQFAT -H 'Authorization: Bearer <API_KEY>'"
         },
         "output": {
           "search_parameters": {
             "limit": 8,
             "after": null,
-            "q": "worth learning rust",
+            "q": "rust programming",
             "sort": "relevance",
-            "time": "year",
+            "time": "all",
             "type": "posts"
           },
           "posts": [
             {
-              "id": "t3_1y7hdxl",
-              "title": "Is Rust Wortith to learn for 2027?",
-              "link": "https://www.reddit.com/r/cscareers/comments/1y7hdxl/is_rust_wortith_to_learn_for_2027/",
-              "author": "/u/Shubh-2811",
-              "published_at": "2026-11-28T08:43:46.563000+00:00",
+              "id": "t3_1ylak7v",
+              "title": "Why is Rust associated with AI?",
+              "link": "https://www.reddit.com/r/NoStupidQuestions/comments/1ylak7v/why_is_rust_associated_with_ai/",
+              "author": "/u/bakamitaikazzy",
+              "published_at": "2026-12-15T07:31:22.406000+00:00",
               "updated_at": null,
               "content_html": null,
-              "subreddit": "cscareers",
-              "subreddit_id": "t5_3bg15",
-              "author_id": "t2_28nzdhytke",
-              "score": 0,
-              "num_comments": 18,
+              "subreddit": "NoStupidQuestions",
+              "subreddit_id": "t5_2w844",
+              "author_id": "t2_1bbtjh0e2p",
+              "score": 21,
+              "num_comments": 38,
+              "nsfw": false,
+              "spoiler": false
+            },
+            {
+              "id": "t3_1y6xmnu",
+              "title": "is rust worth the hype?",
+              "link": "https://www.reddit.com/r/programmer/comments/1y6xmnu/is_rust_worth_the_hype/",
+              "author": "/u/Either-Name-6285",
+              "published_at": "2026-11-27T16:36:29.515000+00:00",
+              "updated_at": null,
+              "content_html": null,
+              "subreddit": "programmer",
+              "subreddit_id": "t5_2qnoo",
+              "author_id": "t2_9pxwjfvq",
+              "score": 2,
+              "num_comments": 34,
+              "nsfw": false,
+              "spoiler": false
+            },
+            {
+              "id": "t3_1ykkn8f",
+              "title": "Is Rust the new Java?",
+              "link": "https://www.reddit.com/r/AskProgramming/comments/1ykkn8f/is_rust_the_new_java/",
+              "author": "/u/hues_and_muse_69",
+              "published_at": "2026-12-14T11:23:19.813000+00:00",
+              "updated_at": null,
+              "content_html": null,
+              "subreddit": "AskProgramming",
+              "subreddit_id": "t5_2seko",
+              "author_id": "t2_ra1hd0kn",
+              "score": 5,
+              "num_comments": 98,
               "nsfw": false,
               "spoiler": false
             },
@@ -563,54 +2165,6 @@
               "spoiler": false
             },
             {
-              "id": "t3_1xy84gn",
-              "title": "Should I learn Rust",
-              "link": "https://www.reddit.com/r/learnprogramming/comments/1xy84gn/should_i_learn_rust/",
-              "author": "/u/Competitive-Fan97",
-              "published_at": "2026-11-17T02:02:00.371000+00:00",
-              "updated_at": null,
-              "content_html": null,
-              "subreddit": "learnprogramming",
-              "subreddit_id": "t5_2r7yd",
-              "author_id": "t2_2q14645oyg",
-              "score": 1,
-              "num_comments": 18,
-              "nsfw": false,
-              "spoiler": false
-            },
-            {
-              "id": "t3_1yo2uy6",
-              "title": "should i learn rust?",
-              "link": "https://www.reddit.com/r/rust/comments/1yo2uy6/should_i_learn_rust/",
-              "author": "/u/Curious-Life-674",
-              "published_at": "2026-12-18T18:37:08.270000+00:00",
-              "updated_at": null,
-              "content_html": null,
-              "subreddit": "rust",
-              "subreddit_id": "t5_2s7lj",
-              "author_id": "t2_2qkass3dj9",
-              "score": 0,
-              "num_comments": 18,
-              "nsfw": false,
-              "spoiler": false
-            },
-            {
-              "id": "t3_1wa1gut",
-              "title": "Is it worth getting into rust?",
-              "link": "https://www.reddit.com/r/rust/comments/1wa1gut/is_it_worth_getting_into_rust/",
-              "author": "/u/tryhard_noob",
-              "published_at": "2026-09-07T19:14:06.075000+00:00",
-              "updated_at": null,
-              "content_html": null,
-              "subreddit": "rust",
-              "subreddit_id": "t5_2s7lj",
-              "author_id": "t2_se0a7ly",
-              "score": 0,
-              "num_comments": 6,
-              "nsfw": false,
-              "spoiler": false
-            },
-            {
               "id": "t3_1yn8twp",
               "title": "Is it worth learning Rust programming if everyone is just using AI?",
               "link": "https://www.reddit.com/r/antiai/comments/1yn8twp/is_it_worth_learning_rust_programming_if_everyone/",
@@ -622,23 +2176,39 @@
               "subreddit_id": "t5_37shj",
               "author_id": "t2_7xnfx673",
               "score": 2,
-              "num_comments": 45,
+              "num_comments": 47,
               "nsfw": false,
               "spoiler": false
             },
             {
-              "id": "t3_1u6qlyb",
-              "title": "Y'all should start learning Rust",
-              "link": "https://www.reddit.com/r/BtechCoders/comments/1u6qlyb/yall_should_start_learning_rust/",
-              "author": "/u/Bright_Character_557",
-              "published_at": "2026-06-15T19:26:14.427000+00:00",
+              "id": "t3_1xqudci",
+              "title": "Everything is becoming Rust now?",
+              "link": "https://www.reddit.com/r/rust/comments/1xqudci/everything_is_becoming_rust_now/",
+              "author": "/u/FrostByte2441",
+              "published_at": "2026-11-08T09:18:40.994000+00:00",
               "updated_at": null,
               "content_html": null,
-              "subreddit": "BtechCoders",
-              "subreddit_id": "t5_ekykhs",
-              "author_id": "t2_pjgwswwg1",
-              "score": 10,
-              "num_comments": 56,
+              "subreddit": "rust",
+              "subreddit_id": "t5_2s7lj",
+              "author_id": "t2_2lkum3vu6f",
+              "score": 1154,
+              "num_comments": 459,
+              "nsfw": false,
+              "spoiler": false
+            },
+            {
+              "id": "t3_1ykr3n2",
+              "title": "I made Minecraft in Rust, which only uses <100MB RAM and also supports Java plugins",
+              "link": "https://www.reddit.com/r/vibecoding/comments/1ykr3n2/i_made_minecraft_in_rust_which_only_uses_100mb/",
+              "author": "/u/de_hannes",
+              "published_at": "2026-12-14T16:24:34.849000+00:00",
+              "updated_at": null,
+              "content_html": null,
+              "subreddit": "vibecoding",
+              "subreddit_id": "t5_djga4z",
+              "author_id": "t2_1o6cq8yxl4",
+              "score": 1130,
+              "num_comments": 117,
               "nsfw": false,
               "spoiler": false
             }
@@ -646,7 +2216,7 @@
           "pagination": {
             "has_more": true,
             "next_page": null,
-            "next_page_token": "ct2_gAAAAABrJcAF3j8tKPbwZv-txv6wLf-6mEMsF6etjnHoNGqHfpVf0EyONsy7_mMfq032lbtbOVz21ICYMXNiceqTklOa1elVRhuGAoJODN8m7HozJAOyaqp-y6FdoJsRn2zfbBsXvmQ4bkA4TbpDXoSGvx3AAS_Ws9SNfLLj3y6rQGNGFoRCxtSqlYEhhDUOb5jbHf0PLHOGzfW2Zn-faBMtNFXZ3U4hSIaQSIZmlC0_tM-oof3zjoTctj3lsTdHDoDDA6X_wU-05zG9kXQOXI8rLwtERZcjdv16J1KawPTCL_JtRP-w23hIpqGIJwaJjjSm4WNjvAQQ3y1tV0CS9SHxivHqV_bh7ewLeYqC4pNHGiQh2WCpzBT1mTZ3cywntUKupFugWIygzUIkqVxiQDbvg-8ZagVhGnlQTZiWWoCc2XhCbE1u63xV_KBlPqtB0pHexUSpemiiuVACwXOT8j-qDzSVLmFYbr8rQoU1UEZ_DPDNiZ1hL4FiriFiJFBdU3WXHyahdyKA8z25RHCBYBGzP2PDTG6KD8gCDhH_ATEBKZIbQAW0SjscvGttUGl2seZJ3OrUD30pmYj7MsjaLugiSKcbFBbMmfTwvhVlgskk9tNJvVlCmTnbpBWeDAeIXrG2JUucmoJtJscBn76EP8lfb-2Cb-VN_vKZj41OmGlyWmT-e4Wru4fVC7jbcCrmEuurt2e-eGthzC5ss4B2RYlueGANgUQx4rQ-Ga4_IWQTeq2zE7mOXAaE_-lAO6Vg8rWP8r8mJc2ET2zPoGTmYXSizdDPXJ4xXkDUP1bvzNMf1FCCK28YQpHNvr_iXf2hy0ELpyFZmGNVmbag51wQRAgI7RrlbupmwILORuQysCO91afNeXpKXrkuMuHJft7WL_jZQrRQ4rYJ2kgHAcD3kvupEpuyevJf0D9gXYgOJfYl7l67W3JV6e1CKB6kTf9YOUbjGAU-KMrk7emCS2tb_zVp-Y4E2WjZEA"
+            "next_page_token": "ct2_gAAAAABrJhbeb6A_mmsLESWa26zeIPFWXTOb97_Pqvd5HLWnXN_dlko1z1_I59aXR6eiIg1_GTNzo66mNc6Fii1S6PpiDF0NDH2e8M_DWbzhs4lLSLcTzBz_YrDQNFIrRMtv4yG3g1M9PBodcIIJeTHBeFUAOebjE0sMHGeunQzkpt-hcXQ4Zwp7SIqEjkGaSQxI6X_3LlndFmodFIoiQJ5-NOds09U8QSl7NTkJZt0oConfRUk6N129nnFPAeUxTs9zG-juXUQpRvfFjAuouwZZ2vqsV0Qod9Ailzwu5LTNxVcZ3GPHpYX0y4A_dGRmLJsscHr6kd2-dHwAK5ZnZFVKz_jSsC_kP084t8jWVJxkNkA7WfM-VKg0tltCqUJnvaG0uZiOBs4W7jR41zlhhfMJ9Z22A4J71DOY1FHv9B1ur2DWfZddkhPqccwqCBsJjsC4di4cxD60G8nwJiWNKEdHZElLHyCH0MeZb98PItE2cQ_xC0IlG1ZQ7qpNvK2Mr2PM5cXM8FvNv_d1EfEFF0tUdPPfIGESZ1uJS21ynY12kt0BcowAxv0bDVXVJLKMju7Isko8cFKnPO54mlHQZ0RaqqH_HqRj3IMJ_aP_mCXkYHFApyiaAfIQ9pFSSH6gvY8cgeMHMu5eQWnF-gvaehLY1iP-m2plX2bNw0ZUnb0PnJWuqXGcejXHVXyU2KQdjQ_QdmAirQZkh2qwGigq5bQWb5UdzBbIyQg-lpnaYZIRCZ2aNrNkNrp9eI0IqoIjz1w0A--LAPK5sG-8ufsCzaagCCUVOs86-aBJHcgB2thg9Id3eywCbie69MX04oO5NTuNBju358i4J3abw1FHava6cRKo1_ZxK_2ITmZiPJTc8ZD18lK5T3ikp0Bzlo20CRkl3Fndw0o1"
           },
           "billed": true
         }

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.openuifx.monid.MonidModel;
 import dev.openuifx.monid.MonidReceipt;
+import dev.openuifx.monid.MonidToolFinder;
 import dev.openuifx.monid.MonidToolProvider;
 import java.io.IOException;
 import java.io.InputStream;
@@ -75,11 +76,26 @@ class AnswerDeskTest {
     }
 
     @Test
-    void theDeskPromptFitsTheModelEndpoint() {
-        var prompt = MonidModel.prompt(MonidModel.systemPrompt() + AnswerView.DESK_PROMPT, null, RECORDED.get(0).question());
-        assertTrue(prompt.text().length() <= MonidModel.MAX_PROMPT);
-        assertTrue(prompt.text().contains("## Answer desk"));
-        assertTrue(prompt.text().contains("/reddit/search"));
+    void everyRecordingFindsItsToolsBeforeTheAnswerIsWritten() {
+        for (RecordedAnswer answer : RECORDED) {
+            List<String> paths = answer.exchanges().stream().map(Tape.Exchange::path).toList();
+            int discover = paths.indexOf("/v1/discover");
+            assertTrue(discover >= 0, () -> answer.question() + " never searched Monid");
+            assertTrue(paths.lastIndexOf("/v1/inspect") > discover, () -> answer.question() + " priced nothing it found");
+        }
+    }
+
+    @Test
+    void theDeskPromptFitsTheModelEndpointWithTheToolsFound() throws Exception {
+        for (RecordedAnswer recorded : RECORDED) {
+            var monid = AnswerDesk.replayProvider(RECORDED, Duration.ZERO);
+            MonidToolFinder.Found found = new MonidToolFinder(monid, new MonidModel(monid)).find(recorded.question()).get(20, TimeUnit.SECONDS);
+            assertFalse(found.fallback(), () -> recorded.question() + ": " + found.reason());
+            var prompt = MonidModel.prompt(MonidModel.systemPrompt(found.promptSection()) + AnswerView.DESK_PROMPT, null, recorded.question());
+            assertTrue(prompt.text().length() <= MonidModel.MAX_PROMPT, recorded.question());
+            assertTrue(prompt.text().contains("## Answer desk"));
+            for (MonidToolFinder.Tool tool : found.tools()) assertTrue(prompt.text().contains(tool.endpoint()), tool::label);
+        }
     }
 
     @Test
@@ -97,9 +113,19 @@ class AnswerDeskTest {
                 assertEquals(total, view.current().totalUsd(), 1e-9);
                 assertEquals(total, view.monid().spentUsd(), 1e-9);
                 assertEquals("This answer cost " + MonidReceipt.formatUsd(total), view.totalLabel().getText());
-                // One row per call in the receipt strip, the model's first.
+                // One row per call in the receipt strip, the model's first: it chose what to search for.
                 assertEquals(receipts.size() * 4, view.calls().getChildren().size());
                 assertEquals(MonidModel.PROVIDER + " " + MonidModel.ENDPOINT, ((Label) view.calls().getChildren().get(0)).getText());
+                assertEquals("chose the searches", ((Label) view.calls().getChildren().get(1)).getText());
+                // The data came from the tools Monid's search found, not a list in the app.
+                var found = view.current().found;
+                assertFalse(found.fallback(), found::reason);
+                assertTrue(view.toolsLabel().getText().startsWith("Searched Monid for"), view.toolsLabel().getText());
+                for (MonidReceipt r : receipts) {
+                    if ((r.provider() + " " + r.endpoint()).equals(MonidModel.PROVIDER + " " + MonidModel.ENDPOINT)) continue;
+                    assertTrue(found.tools().stream().anyMatch(t -> t.provider().equals(r.provider()) && t.endpoint().equals(r.endpoint())),
+                            () -> recorded.question() + ": " + r.endpoint() + " was not found");
+                }
                 return null;
             });
             fx(() -> { stage.close(); return null; });
@@ -152,6 +178,85 @@ class AnswerDeskTest {
     }
 
     @Test
+    void eachStepShowsAsItHappens() throws Exception {
+        show(AnswerDesk.replayProvider(RECORDED, Duration.ofMillis(300)));
+        String q = RECORDED.get(0).question();
+        fx(() -> {
+            view.ask(q);
+            assertEquals(AnswerView.Phase.FINDING, view.phase());
+            assertTrue(view.statusLabel().getText().startsWith("Finding tools"), view.statusLabel().getText());
+            return null;
+        });
+        // The planning call is listed with its price while it runs.
+        waitFor(() -> texts().contains("choosing searches"));
+        fx(() -> {
+            assertTrue(texts().stream().anyMatch(t -> t.startsWith("running, ")), texts()::toString);
+            assertTrue(view.statusLabel().getText().contains("what to search Monid's catalogue for"), view.statusLabel().getText());
+            return null;
+        });
+        waitFor(() -> view.phase() == AnswerView.Phase.ASKING && texts().contains("writing the view"));
+        fx(() -> {
+            assertTrue(view.statusLabel().getText().startsWith("Asking Gemini through Monid"), view.statusLabel().getText());
+            assertTrue(view.toolsLabel().getText().startsWith("Searched Monid for"), view.toolsLabel().getText());
+            int row = texts().indexOf("writing the view");
+            assertTrue(texts().get(row + 1).startsWith("$"), "the model call shows its price while it runs");
+            return null;
+        });
+        // The reply appears piece by piece, and no data is fetched until all of it is in.
+        waitFor(() -> view.phase() == AnswerView.Phase.WRITING);
+        fx(() -> {
+            assertTrue(view.statusLabel().getText().startsWith("Gemini replied after"), view.statusLabel().getText());
+            assertTrue(view.answer().isStreaming());
+            assertTrue(view.current().calls.values().stream().noneMatch(c -> c.role.equals("data")));
+            return null;
+        });
+        waitFor(() -> view.settled());
+        fx(() -> {
+            assertFalse(view.answer().isStreaming());
+            assertTrue(view.current().calls.values().stream().anyMatch(c -> c.role.equals("data")));
+            assertTrue(view.answer().getErrors().isEmpty(), () -> view.answer().getErrors().toString());
+            return null;
+        });
+    }
+
+    @Test
+    void stopWhileTheAnswerAppearsFetchesNoData() throws Exception {
+        show(AnswerDesk.replayProvider(RECORDED, Duration.ofMillis(50)));
+        fx(() -> { view.ask(RECORDED.get(0).question()); return null; });
+        waitFor(() -> view.phase() == AnswerView.Phase.WRITING, 0);
+        fx(() -> { view.stop(); return null; });
+        Thread.sleep((long) AnswerView.REVEAL.toMillis() + 500);
+        fx(() -> {
+            assertTrue(view.statusLabel().getText().startsWith("Stopped. The answer shows as far as it got"), view.statusLabel().getText());
+            assertFalse(view.answer().isStreaming());
+            assertTrue(view.current().calls.values().stream().noneMatch(c -> c.role.equals("data")));
+            assertTrue(view.monid().receipts().stream().allMatch(r -> (r.provider() + " " + r.endpoint())
+                    .equals(MonidModel.PROVIDER + " " + MonidModel.ENDPOINT)));
+            return null;
+        });
+    }
+
+    @Test
+    void withoutMonidsSearchGeminiChoosesFromTheShortList() throws Exception {
+        List<RecordedAnswer> noSearch = RECORDED.stream().map(r -> new RecordedAnswer(r.question(), r.recordedAt(),
+                r.exchanges().stream().filter(e -> !e.path().equals("/v1/discover")).toList())).toList();
+        var provider = new AtomicReference<MonidToolProvider>();
+        var tape = Tape.player(noSearch, Duration.ZERO, () -> provider.get().spentUsd());
+        provider.set(MonidToolProvider.builder("replay").httpClient(tape).build());
+        show(provider.get());
+        fx(() -> { view.ask(RECORDED.get(0).question()); return null; });
+        waitFor(() -> view.phase() == AnswerView.Phase.ASKING || view.phase() == AnswerView.Phase.WRITING || view.settled());
+        fx(() -> {
+            var found = view.current().found;
+            assertTrue(found.fallback());
+            assertFalse(found.tools().isEmpty());
+            assertTrue(found.tools().stream().allMatch(MonidToolFinder.Tool::shortList));
+            assertTrue(view.toolsLabel().getText().startsWith("Monid's search could not be used"), view.toolsLabel().getText());
+            return null;
+        });
+    }
+
+    @Test
     void theBudgetRefusesTheModelCall() throws Exception {
         var provider = new AtomicReference<MonidToolProvider>();
         var tape = Tape.player(RECORDED, Duration.ZERO, () -> provider.get().spentUsd());
@@ -188,14 +293,19 @@ class AnswerDeskTest {
     }
 
     private static void waitFor(BooleanSupplier ready) throws Exception {
+        waitFor(ready, 100);
+    }
+
+    /** Waits until {@code ready} holds, and still holds {@code settleMs} later, so late query results land. */
+    private static void waitFor(BooleanSupplier ready, long settleMs) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
             if (fx(ready::getAsBoolean)) {
-                // Let late query results land.
-                Thread.sleep(100);
+                if (settleMs == 0) return;
+                Thread.sleep(settleMs);
                 if (fx(ready::getAsBoolean)) return;
             }
-            Thread.sleep(25);
+            Thread.sleep(10);
         }
         throw new AssertionError("Timed out");
     }

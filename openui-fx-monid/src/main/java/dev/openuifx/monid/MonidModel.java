@@ -21,7 +21,9 @@ import java.util.regex.Pattern;
  * budget and leaves a {@link MonidReceipt}.
  *
  * <p>The endpoint returns the whole reply at once, after 10 to 40 seconds; it does not stream.
- * Push the reply into an {@code OpenUIView} as usual and it renders in one pass.
+ * Push the reply into an {@code OpenUIView} as usual and it renders in one pass, or push it in
+ * pieces to show it arriving, as the answer desk does. {@link MonidToolProvider#addRunListener}
+ * reports the call while it waits.
  *
  * <pre>{@code
  * var model = new MonidModel(monid);
@@ -68,9 +70,17 @@ public final class MonidModel {
         this.monid = Objects.requireNonNull(monid, "monid");
     }
 
-    /** The system prompt Live mode uses: the standard library's prompt and the Monid snippet. */
+    /** The system prompt Live mode uses: the standard library's prompt and the Monid snippet with its short list. */
     public static String systemPrompt() {
         return StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet();
+    }
+
+    /**
+     * The system prompt with {@code endpoints} in place of the short list, such as the endpoints
+     * {@link MonidToolFinder} found for this request ({@link MonidToolFinder.Found#promptSection()}).
+     */
+    public static String systemPrompt(String endpoints) {
+        return StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet(endpoints);
     }
 
     /**
@@ -141,6 +151,23 @@ public final class MonidModel {
         } catch (MonidException tooLong) {
             return CompletableFuture.failedFuture(tooLong);
         }
+        return send(prompt);
+    }
+
+    /**
+     * Sends {@code prompt} as it is, for a short task that is not a program, such as choosing what
+     * to search for. Priced, budgeted and cancelled as {@link #ask} is.
+     */
+    public CompletableFuture<Reply> complete(String prompt) {
+        Objects.requireNonNull(prompt, "prompt");
+        if (prompt.length() > MAX_PROMPT) {
+            return CompletableFuture.failedFuture(new MonidException(0, "INVALID_ARGS", "The prompt is " + prompt.length()
+                    + " characters, longer than the " + MAX_PROMPT + " that " + PROVIDER + " " + ENDPOINT + " takes."));
+        }
+        return send(new Prompt(prompt, List.of(), false));
+    }
+
+    private CompletableFuture<Reply> send(Prompt prompt) {
         CompletableFuture<Map<String, Object>> run = monid.run(PROVIDER, ENDPOINT, input(prompt.text()));
         CompletableFuture<Reply> reply = run.thenApply(result -> {
             // The raw output: row and item cells are cut short for tables, and a program must arrive whole.

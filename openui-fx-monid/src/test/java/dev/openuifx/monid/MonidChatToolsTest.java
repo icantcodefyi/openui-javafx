@@ -42,7 +42,8 @@ class MonidChatToolsTest {
     @Test
     @SuppressWarnings("unchecked")
     void discoverGivesAtMostFiveRowsAndALine() {
-        var tools = new MonidChatTools(provider().build());
+        // With a per-call cap of $0.002, serpapi's $0.015 endpoint is hidden.
+        var tools = new MonidChatTools(provider().maxCost(0.002).build());
         var result = tools.call("monid_discover", "{\"query\":\"google maps reviews\",\"limit\":8}").join();
         assertTrue(result.ok());
         assertEquals("discover “google maps reviews” · 5 endpoints · 1 hidden", result.line());

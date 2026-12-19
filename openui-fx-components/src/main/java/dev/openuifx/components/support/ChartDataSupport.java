@@ -13,9 +13,11 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Normalizes OpenUI chart props across standard, tabular (Query), and legacy Slice/Point formats.
@@ -30,6 +32,14 @@ public final class ChartDataSupport {
     public record ScatterPoint(double x, double y, Double z) {}
     public record ScatterSeriesData(String name, List<ScatterPoint> points) {}
     public record Chart2D(List<String> labels, List<SeriesData> series) {
+        /**
+         * A label that repeats an earlier one gets zero-width spaces after it, so each row keeps
+         * its own band, as in react-ui: a category axis takes each category once.
+         */
+        public Chart2D {
+            if (labels != null) labels = distinctLabels(labels);
+        }
+
         /** A forward reference can supply a series name several pulses before its values. */
         public boolean hasSamples() {
             for (SeriesData row : series) {
@@ -43,6 +53,28 @@ public final class ChartDataSupport {
     }
 
     private ChartDataSupport() {}
+
+    /** The character {@link Chart2D} appends to a repeated label. */
+    private static final char REPEAT_MARK = '\u200B';
+
+    private static List<String> distinctLabels(List<String> labels) {
+        Set<String> seen = new HashSet<>();
+        List<String> out = null;
+        for (int i = 0; i < labels.size(); i++) {
+            String label = labels.get(i), unique = label;
+            while (!seen.add(unique)) unique += REPEAT_MARK;
+            if (out == null && !unique.equals(label)) out = new ArrayList<>(labels.subList(0, i));
+            if (out != null) out.add(unique);
+        }
+        return out == null ? labels : List.copyOf(out);
+    }
+
+    /** A label as written, without the marks that keep a repeated one distinct on the axis. */
+    public static String label(String label) {
+        int end = label.length();
+        while (end > 0 && label.charAt(end - 1) == REPEAT_MARK) end--;
+        return label.substring(0, end);
+    }
 
     /**
      * Parses 2D chart data from (labels, series) supporting both:
@@ -324,7 +356,7 @@ public final class ChartDataSupport {
                 Double v = s.values().get(i);
                 if (v == null) continue;
                 if (shown > 0) sb.append(", ");
-                sb.append(data.labels().get(i)).append(' ').append(ComponentSupport.formatNumber(v));
+                sb.append(label(data.labels().get(i))).append(' ').append(ComponentSupport.formatNumber(v));
                 shown++;
             }
             if (count > 5) sb.append(", ...");

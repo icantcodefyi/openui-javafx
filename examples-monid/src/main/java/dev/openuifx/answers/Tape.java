@@ -3,6 +3,7 @@ package dev.openuifx.answers;
 import dev.openuifx.OpenUIValues;
 import dev.openuifx.monid.MonidModel;
 import dev.openuifx.monid.MonidReplay;
+import dev.openuifx.monid.MonidToolFinder;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
@@ -17,6 +18,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -184,7 +186,8 @@ final class Tape {
 
     /**
      * A transport that answers from recorded answers. A run is matched by provider, endpoint and
-     * input; the model's run by the question inside its prompt. A run recorded while it was still
+     * input; a search by its words, answered with the endpoints its recording priced; the model's runs by the question inside their prompt, the call
+     * that chose the searches apart from the one that wrote the answer. A run recorded while it was still
      * going is answered with how it ended. The wallet starts at {@link #REPLAY_WALLET} less what
      * {@code spent} reports.
      */
@@ -192,11 +195,16 @@ final class Tape {
         Map<String, Object> runs = new LinkedHashMap<>();
         Map<String, Object> byEndpoint = new LinkedHashMap<>();
         Map<String, Object> model = new LinkedHashMap<>();
+        Map<String, Object> plans = new LinkedHashMap<>();
         Map<String, Object> inspections = new LinkedHashMap<>();
         Map<String, Object> other = new LinkedHashMap<>();
         for (RecordedAnswer answer : answers) {
             Map<String, Object> polled = new LinkedHashMap<>();
-            for (Exchange e : answer.exchanges()) if (e.method().equals("GET")) polled.put(e.path(), e.response());
+            Set<String> priced = new HashSet<>();
+            for (Exchange e : answer.exchanges()) {
+                if (e.method().equals("GET")) polled.put(e.path(), e.response());
+                if (e.path().equals("/v1/inspect")) priced.add(e.body().get("provider") + " " + e.body().get("endpoint"));
+            }
             for (Exchange e : answer.exchanges()) {
                 String endpoint = e.body().get("provider") + " " + e.body().get("endpoint");
                 switch (e.path()) {
@@ -207,12 +215,14 @@ final class Tape {
                             reply = polled.getOrDefault("/v1/runs/" + m.get("runId"), reply);
                         }
                         if (endpoint.equals(MonidModel.PROVIDER + " " + MonidModel.ENDPOINT)) {
-                            model.put(answer.question(), reply);
+                            (prompt(e.body()).contains(MonidToolFinder.PLAN_HEADING + answer.question()) ? plans : model)
+                                    .put(answer.question(), reply);
                         } else {
                             runs.putIfAbsent(endpoint + " " + canonical(e.body().get("input")), reply);
                             byEndpoint.putIfAbsent(endpoint, reply);
                         }
                     }
+                    case "/v1/discover" -> other.putIfAbsent(e.method() + " " + e.path() + " " + canonical(e.body()), searched(e.response(), priced));
                     default -> other.putIfAbsent(e.method() + " " + e.path() + " " + canonical(e.body()), e.response());
                 }
             }
@@ -224,7 +234,7 @@ final class Tape {
                         "held", Map.of("value", 0.0, "currency", "USD"));
                 case "/v1/inspect" -> inspections.get(endpoint);
                 case "/v1/run" -> endpoint.equals(MonidModel.PROVIDER + " " + MonidModel.ENDPOINT)
-                        ? modelReply(model, body)
+                        ? modelReply(prompt(body).contains(MonidToolFinder.PLAN_HEADING) ? plans : model, body)
                         : runs.getOrDefault(endpoint + " " + canonical(body.get("input")), byEndpoint.get(endpoint));
                 default -> other.get(method + " " + path + " " + canonical(body));
             };
@@ -233,16 +243,36 @@ final class Tape {
         return new MonidReplay(resolver, delay);
     }
 
+    /**
+     * A recorded search with only the endpoints the recording went on to price. The app hides
+     * matches above what a call may spend, so a replay with more budget left than the recording
+     * had would otherwise pick endpoints that were never priced.
+     */
+    private static Object searched(Object response, Set<String> priced) {
+        if (!(response instanceof Map<?, ?> map) || !(map.get("results") instanceof List<?> results)) return response;
+        Map<String, Object> out = new LinkedHashMap<>(cast(map));
+        out.put("results", results.stream().filter(r -> r instanceof Map<?, ?> row
+                && priced.contains(row.get("provider") + " " + row.get("endpoint"))).toList());
+        return out;
+    }
+
     /** The recorded model reply for the question asked in this prompt. */
     private static Object modelReply(Map<String, Object> model, Map<String, Object> body) {
-        String prompt = String.valueOf(body.get("input"));
-        if (body.get("input") instanceof Map<?, ?> input && input.get("queryParams") instanceof Map<?, ?> q) {
-            prompt = String.valueOf(q.get("prompt"));
-        }
+        String prompt = prompt(body);
         for (var e : model.entrySet()) {
-            if (prompt.contains("## Request\n" + e.getKey())) return e.getValue();
+            if (prompt.contains("## Request\n" + e.getKey()) || prompt.contains(MonidToolFinder.PLAN_HEADING + e.getKey())) {
+                return e.getValue();
+            }
         }
         return null;
+    }
+
+    /** The prompt sent to the model in a run's body. */
+    private static String prompt(Map<String, Object> body) {
+        if (body.get("input") instanceof Map<?, ?> input && input.get("queryParams") instanceof Map<?, ?> q) {
+            return String.valueOf(q.get("prompt"));
+        }
+        return String.valueOf(body.get("input"));
     }
 
     // ---- Plumbing --------------------------------------------------------------------------

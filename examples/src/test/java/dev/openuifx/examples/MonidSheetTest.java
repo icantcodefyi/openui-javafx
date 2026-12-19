@@ -53,7 +53,8 @@ class MonidSheetTest {
         });
         onFx(() -> {
             var panel = sheet.panel();
-            assertEquals(7, panel.endpointTable().getItems().size());
+            // Without a per-call cap, every match the session budget can pay for is listed.
+            assertEquals(8, panel.endpointTable().getItems().size());
             assertEquals("crawl4ai  /google/maps-reviews", textOf(panel, ".monid-endpoint"));
             assertEquals(MonidSheet.PLACE, ((TextField) panel.form().control("place")).getText());
             assertEquals("$0.00014 exact", panel.priceLabel().getText());

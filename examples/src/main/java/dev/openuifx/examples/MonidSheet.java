@@ -301,7 +301,7 @@ final class MonidSheet {
 
     private void updateSpend() {
         spend.setText("Session " + money(monid.spentUsd()) + " of " + money(monid.sessionBudget())
-                + "\nCap " + money(monid.maxCost()) + " a call");
+                + (monid.hasCallCap() ? "\nCap " + money(monid.maxCost()) + " a call" : "\nA call may use what is left"));
     }
 
     private void showWallet(Map<String, Object> w) {
