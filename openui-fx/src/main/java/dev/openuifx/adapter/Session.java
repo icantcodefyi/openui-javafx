@@ -212,6 +212,10 @@ public final class Session {
 
     /** Most recent parser output, before evaluation. */
     public ParseResult result() { return program.result(); }
+
+    /** The library this session parses with, as the renderer adapted it. */
+    Library library() { return library; }
+
     void changed() { invalidate.run(); }
 
     EvaluationContext context() { return context(errors); }

@@ -49,8 +49,9 @@ import java.util.*;
  * {@link Program} can be deleted.
  */
 final class LanguageRules {
-    private static final String[] BARE = Builtins.INSTANCE.getCALLS().keySet().stream()
-            .filter(n -> !n.equals("Action")).toArray(String[]::new);
+    /** The builtins other than {@code Action}. Empty when the guard will refuse this openui-lang anyway. */
+    private static final String[] BARE = !LangInternals.compatible() ? new String[0]
+            : Builtins.INSTANCE.getCALLS().keySet().stream().filter(n -> !n.equals("Action")).toArray(String[]::new);
     /** {@link #BARE} plus each library's own functions and actions, per library. */
     private static final Map<Library, String[]> NAMES = Collections.synchronizedMap(new WeakHashMap<>());
     /** Each library's component, function and action names. */
@@ -109,6 +110,7 @@ final class LanguageRules {
     }
 
     static ParseResult apply(Library library, String source, ParseResult original, boolean streaming) {
+        LangInternals.requireCompatible();
         var memo = MEMO.get();
         try {
             return apply(memo, library, source, original, streaming);
@@ -119,6 +121,7 @@ final class LanguageRules {
     }
 
     static ParseResult apply(Memo memo, Library library, String source, ParseResult original, boolean streaming) {
+        LangInternals.requireCompatible();
         var names = bareNames(library);
         boolean bare = hasBareCall(source, names);
         if (!bare && !source.contains("steps") && !source.contains("@Each") && !hasReservedName(source)

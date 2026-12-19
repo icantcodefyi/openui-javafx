@@ -66,7 +66,15 @@ public final class OpenUIValues {
     public static OpenUIObject object(String json) {
         OpenUIValue value = fromJson(json);
         if (value instanceof OpenUIObject object) return object;
-        throw new IllegalArgumentException("Expected a JSON object, got " + dev.openuifx.adapter.LangInternals.typeOf(value));
+        throw new IllegalArgumentException("Expected a JSON object, got " + jsonType(value));
+    }
+
+    /** JavaScript's {@code typeof} for a value parsed from JSON, which holds no {@code undefined}. */
+    private static String jsonType(OpenUIValue value) {
+        if (value instanceof OpenUIValue.Str) return "string";
+        if (value instanceof OpenUIValue.Num) return "number";
+        if (value instanceof OpenUIValue.Bool) return "boolean";
+        return "object";
     }
 
     /**

@@ -25,6 +25,12 @@ class OpenUIValuesTest {
         var spec = LibrarySpec.fromJson(StandardLibrary.spec()).extend().add("Badge", badge, "Card.children").build();
         assertTrue(spec.prompt().contains("Badge("));
         assertThrows(IllegalArgumentException.class, () -> OpenUIValues.object("[1, 2]"));
+        // The message names the JSON type as JavaScript's typeof does.
+        for (var json : Map.of("[1, 2]", "object", "null", "object", "\"a\"", "string", "-1.5e3", "number", "false", "boolean")
+                .entrySet()) {
+            var thrown = assertThrows(IllegalArgumentException.class, () -> OpenUIValues.object(json.getKey()));
+            assertEquals("Expected a JSON object, got " + json.getValue(), thrown.getMessage());
+        }
         assertEquals(OpenUIValue.Companion.of(42.0), OpenUIValues.of(42));
         assertEquals(Map.of("a", List.of(1.0, "x", true)), OpenUIValues.toJava(OpenUIValues.fromJson("{\"a\":[1,\"x\",true]}")));
         assertNull(OpenUIValues.toJava(OpenUIValues.fromJson("null")));

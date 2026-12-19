@@ -79,7 +79,7 @@ final class UnknownSlots {
     private void note(OpenUIElement element, Safety frame, Set<String> placed) {
         String identity = identity(element);
         AstNode.Comp call = identity == null ? null : calls.get(identity);
-        if (call == null || !call.getName().equals(element.getTypeName()) || LangInternals.mappedKeys(call) != null) return;
+        if (call == null || !call.getName().equals(element.getTypeName())) return;
         var params = library.componentParams(element.getTypeName());
         if (params == null) return;
         var args = call.getArgs();
