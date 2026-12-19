@@ -2,11 +2,11 @@
 
 `openui-fx-monid` connects OpenUI Lang `Query()` statements to the [Monid](https://monid.ai) gateway. A model can find any Monid endpoint, read its input fields and price, run it, and bind the rows and the receipt to native JavaFX tables and charts. The same module has a JavaFX panel that does the same steps by hand.
 
-Runs cost real money, so the provider checks every price before it calls. It refuses a run whose price is open-ended or above the per-call cap, and it stops at a session budget. Every run gives a receipt with the cost from Monid's own billing record.
+Runs cost real money, so the provider checks every price before it calls. It refuses a run whose price is open-ended or above the per-call cap, when you set one, and it stops at a session budget. Every run gives a receipt with the cost from Monid's own billing record.
 
 The model that writes the program can come through Monid too. `MonidModel` asks Gemini through `litescrape /google/gemini`, so one Monid key writes the view and runs the endpoints it binds. See [One key for the model and the data](#one-key-for-the-model-and-the-data).
 
-The [answer desk](../examples-monid/README.md) is an app built on this: a question goes to Gemini through Monid, which picks paid endpoints and writes the answer, and each answer shows a receipt for every call and its total. `./gradlew :examples-monid:run` starts it; without a key it replays four answers recorded live.
+The [answer desk](../examples-monid/README.md) is an app built on this. Monid's search finds and prices the endpoints for a question, Gemini through Monid picks from them and writes the answer, and each answer shows every call as it runs, then a receipt with its total. `./gradlew :examples-monid:run` starts it; without a key it replays four answers recorded live.
 
 To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playground](playground.md). It replays calls recorded from the real API: nine endpoints across maps, search, news, Hacker News, weather, crypto prices, a page reader and Gemini.
 
@@ -42,7 +42,7 @@ MonidToolProvider.fromEnv().ifPresent(view::setToolProvider);
 String systemPrompt = StandardLibrary.prompt() + MonidToolProvider.systemPromptSnippet();
 ```
 
-The prompt teaches the model to discover, inspect and then run, and names eight endpoints that work well, with the fields their rows carry.
+The prompt teaches the model to discover, inspect and then run. For a model without function calls it lists seven endpoints that work well, with the fields their rows carry. It gives no prices, since prices change: the provider checks each one before a run. `systemPromptSnippet(endpoints)` takes your own list instead, such as the tools [`MonidToolFinder`](#finding-tools-for-a-question) found for a question.
 
 ## Any endpoint: discover, inspect, run
 
@@ -55,7 +55,7 @@ Four tools reach the whole Monid catalogue.
 | `monid_run` | `provider`, `endpoint`, `input` | `{status, runId, count, rows, item, output, cost, costUsd, receipt}` |
 | `monid_wallet` | none | `{balance, held, available, currency, text}` |
 
-`monid_discover` leaves out endpoints whose cheapest call is above the per-call cap, endpoints Monid marks as down, and endpoints that may change something (see [Read-only runs](#read-only-runs)). `hidden` counts them. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
+`monid_discover` leaves out endpoints whose cheapest call is above what a call may spend (the per-call cap, or what is left of the session budget when there is none), endpoints Monid marks as down, and endpoints that may change something (see [Read-only runs](#read-only-runs)). `hidden` counts them. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
 
 `monid_run` takes the endpoint's body as `input`, or a map with `body`, `queryParams` and `pathParams`. Whole numbers are sent as JSON integers. When the output holds a list, each item becomes a flat row: `author: {name}` becomes `author_name`, a list of plain values becomes comma-separated text, and anything deeper becomes JSON text. An output that is a single object comes back as `item`.
 
@@ -182,11 +182,13 @@ Before a run, the provider reads the endpoint's price from `/v1/inspect`. Inspec
 - `TIERED` uses the tier whose condition the input meets, such as `price: true`, or the default tier. The figure is exact.
 - `PER_UNIT_MATRIX` uses the variant the input selects, such as a `route`. When the input selects none, it takes the dearest variant and calls the figure an estimate.
 
-The run is refused with `MonidException` code `COST_LIMIT`, and nothing is sent, when the price is open-ended, when the figure is above `maxCost`, or when it would take the session past `sessionBudget`. The message says which and gives the figures. The cap is also sent to Monid as `maxCost`, lowered to what is left of the budget, and that whole amount is reserved until the run is billed. Calls made at once can never take the session past its budget, even if a price rises after the quote.
+The run is refused with `MonidException` code `COST_LIMIT`, and nothing is sent, when the price is open-ended, when the figure is above `maxCost`, or when it would take the session past `sessionBudget`. The message says which and gives the figures.
+
+There is no per-call cap unless you set one: a call may use what is left of the session budget, which stays the hard limit. The provider sends Monid a `maxCost` of the figure plus a quarter, at least $0.00001 more, so a small price change does not block the run, and never more than the cap or what is left of the budget. That amount is reserved until the run is billed, so calls made at once can never take the session past its budget, even if a price rises after the quote.
 
 ```java
 var monid = MonidToolProvider.builder(apiKey)
-        .maxCost(0.002)                          // the most one call may cost, in USD
+        .maxCost(0.002)                          // optional: the most one call may cost, in USD
         .sessionBudget(0.05)                     // the most all runs together may cost
         .pollInterval(Duration.ofSeconds(2))     // how often to ask about a 202 run
         .runTimeout(Duration.ofMinutes(3))       // how long to wait for one run
@@ -208,7 +210,32 @@ An identical call made while a cancelled run is still being stopped waits for th
 
 If the request to start a run fails in transit, Monid may still have started it. Monid's run request takes no idempotency key, so the next identical call reads `GET /v1/runs` for runs of the same endpoint created within a minute, and reads each one's stored input with `GET /v1/runs/:runId`. It resumes a run only when that input equals its own. When there is no such run, it sends the request again. When a candidate's input cannot be read, it never guesses: the call fails with `RUN_UNVERIFIED`, naming the candidate runs, and nothing is sent again.
 
+`addRunListener` hears about each run as it happens: `PRICED` with the quote and the amount reserved, just before it is sent; `REFUSED` when a check stops it; then `FINISHED` with the receipt, or `FAILED`. Events share an id per run, so an app can show a row that reads "running" and fill in the billed cost when it settles.
+
 Each finished run produces a `MonidReceipt`: provider, endpoint, status, the billed cost, the estimate from the price check, time, run id, and whether it came from the cache. The billed cost comes from Monid's record, `billing.actualCost`, then `billing.reportedCost`, then `cost`. A cached result has its own receipt with a cost of zero. Listeners run on the JavaFX application thread when the toolkit is running. The result carries the receipt as `receipt`, so a program can bind `places.cost` or `places.receipt.runId`. `spentUsd()` and `receipts()` give the session totals.
+
+### Restarts
+
+Runs in flight live in memory, so a crash or a quit could lose track of a run Monid is still billing. Give the builder a directory and the provider keeps them on disk too:
+
+```java
+var monid = MonidToolProvider.builder(apiKey).journal(Path.of(appDataDir)).build();
+monid.reconcile().thenAccept(r -> log.append(r + "\n"));   // checked, settled, cleared, still open
+```
+
+`monid-runs.jsonl` gets a line before each run is sent, one when Monid gives it a run id, and one when it settles. Lines hold the provider, endpoint, a digest of the input, the reservation and the run id; never the input, the key or the rows. On the next start, runs that were open hold their reservation against the budget again, and `reconcile()` resolves them without sending anything. It reads each one with `GET /v1/runs/:runId`, or, when its run id never came back, looks for it as a [lost request](#prices-budget-and-receipts) is looked for. A run that ended is counted once and its result cached. A run still going stays open, and the next identical call resumes it instead of paying again. A request Monid never received is cleared. A run already counted is never counted again, and lines older than a day are dropped. A write that fails stops the run before it is sent, with code `JOURNAL_ERROR`.
+
+## Finding tools for a question
+
+`MonidToolFinder` finds the endpoints for a question at the moment it is asked, so an app needs no list of its own:
+
+```java
+var finder = new MonidToolFinder(monid, new MonidModel(monid));
+finder.find("Should I visit Lisbon next week?").thenAccept(found ->
+        model.ask(MonidModel.systemPrompt(found.promptSection()), null, found.question()));
+```
+
+Monid's search matches endpoint descriptions, so a whole question finds poor matches. The finder first asks the model, for $0.00015, for two to four short catalogue searches, such as "daily weather forecast" and "news headlines search". It runs each with `/v1/discover`, takes the best matches from each in turn, leaves out Monid's free presets and endpoints that answer with a model, and reads each one's price and fields with `/v1/inspect`. It keeps up to six endpoints that only read, whose price an input can bound, and whose cheapest call the budget can pay for. `promptSection()` lists them with their price and fields for the model. Without a planner, the question itself is the search. When discover fails or finds nothing usable, it falls back to the seven endpoints of the snippet, priced the same way, and `fallback()` says why.
 
 ## Read-only runs
 
@@ -263,7 +290,7 @@ Unknown tool names return `null` per the `ToolProvider` contract, so you can com
 
 The key comes from `MONID_API_KEY` through `fromEnv()`, or from the builder. It is sent only in the `Authorization` header. It never appears in `toString()`, logs or error messages.
 
-Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `SIDE_EFFECTS` (an endpoint that may change something), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `RUN_PENDING` (a status check failed; calling again resumes the run), `RUN_UNVERIFIED` (a lost request could not be matched to a run), `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
+Failures complete the future with `MonidException`. Its `errorCode` is one of `COST_LIMIT` (a refused price, the budget, a `402`, or Monid's own `MAX_COST_EXCEEDED`), `SIDE_EFFECTS` (an endpoint that may change something), `RATE_LIMITED` (`429`), `UNAUTHORIZED` (`401`, `403`), `NOT_FOUND` (`404`), `TIMEOUT`, `RUN_PENDING` (a status check failed; calling again resumes the run), `RUN_UNVERIFIED` (a lost request could not be matched to a run), `JOURNAL_ERROR` (the journal could not be written, so nothing was sent), `UPSTREAM_ERROR`, `INVALID_ARGS`, `INVALID_RESPONSE` or `TRANSPORT_ERROR`. Successful results are cached in memory by request. Failures are not.
 
 ## Replay without a key
 
@@ -302,7 +329,7 @@ The Playground's **Monid tools** sheet works this way. Its recordings, under `ex
 | `keenable /v1/fetch` | openjdk.org/projects/openjfx as Markdown | $0.001 |
 | `litescrape /google/gemini` | the morning briefing prompt | $0.00015 |
 
-Rows were trimmed to eight or fewer, reviewer names were replaced, and account fields such as `tenantId` were removed. There are also two discover replies for Google Maps searches and the wallet. Each endpoint answers every run with its recorded result, whatever the input, and the wallet falls by what the session spends.
+Rows were trimmed to eight or fewer, reviewer names were replaced, and account fields such as `tenantId` were removed. There are also two discover replies for Google Maps searches and the wallet. Each endpoint answers every run with its recorded result, whatever the input, under a run id of its own, and the wallet falls by what the session spends.
 
 The sheet opens with the search done and the reviews endpoint filled in. Press Run to get the rows and a receipt. Search for *weather*, *hacker news*, *crypto*, *news*, *search*, *fetch* or *gemini* to find the others; each form starts with the input its run was recorded with. Below the panel, four buttons pick the OpenUI program: **Places and reviews**, **Morning briefing**, **Research desk**, and **Written by Gemini**, which asks Gemini through Monid for the briefing and renders its reply. The sidebar shows the wallet, the session's spend and a receipt for each run.
 
@@ -379,7 +406,7 @@ Each call goes through `MonidToolProvider.run`, so it is priced before it is sen
 
 The Live system prompt and the Monid snippet together are about 42,000 characters, more than the endpoint takes. `MonidModel.prompt` leaves out sections in a fixed order until the prompt fits: the worked examples, then the card blocks, then forms. Today it drops the first two and sends about 31,200 characters. A follow-up carries the previous program when it fits. The endpoint keeps no conversation, so a longer program is left out and the model starts afresh.
 
-The endpoint does not stream. The whole reply arrives at once, and the view renders it in one pass through the same parser a stream uses. The Playground says so on the log line for each reply.
+The endpoint does not stream. The whole reply arrives at once, and the view renders it in one pass through the same parser a stream uses. The Playground says so on the log line for each reply. The answer desk shows the wait instead: each step as it happens, the model call with its price and a running count of seconds, then the reply pushed into the view a piece at a time, with its queries held until all of it is in.
 
 We tried it on four prompts through the real API, with the system prompt above. Each reply was a complete program, between 13 and 31 seconds, for $0.00015. Two calls sent at the same moment failed with a 503 from the scraper and were not billed; sent again one at a time, they worked.
 
