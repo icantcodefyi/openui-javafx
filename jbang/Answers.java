@@ -1,14 +1,12 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 17+
 //REPOS mavencentral
-//DEPS io.github.icantcodefyi:openui-fx-components:0.6.2
-//DEPS io.github.icantcodefyi:openui-fx-monid:0.6.2
+//DEPS io.github.icantcodefyi:openui-fx-components:0.7.0
+//DEPS io.github.icantcodefyi:openui-fx-monid:0.7.0
 //DEPS org.openjfx:javafx-base:21.0.6:${os.detected.jfxname}
 //DEPS org.openjfx:javafx-graphics:21.0.6:${os.detected.jfxname}
 //DEPS org.openjfx:javafx-controls:21.0.6:${os.detected.jfxname}
 
-// Use the provider with readonly discovery until the next openui-fx-monid release.
-//SOURCES ../openui-fx-monid/src/main/java/dev/openuifx/monid/MonidToolProvider.java
 //SOURCES ../examples-monid/src/main/java/dev/openuifx/answers/AnswerDesk.java
 //SOURCES ../examples-monid/src/main/java/dev/openuifx/answers/AnswerView.java
 //SOURCES ../examples-monid/src/main/java/dev/openuifx/answers/RecordedAnswer.java
