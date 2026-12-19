@@ -31,6 +31,11 @@ tasks.register("quickCheck") {
     description = "Conformance, a sample of the upstream diff, streaming and identity tests and the smoke run, all headless"
     dependsOn(":openui-fx:quickTest", ":openui-fx-components:quickTest", ":examples:quickTest", ":examples:smoke")
 }
+tasks.register("componentContactSheet") {
+    group = "documentation"
+    description = "Render all 82 standard components to PNG tiles and light/dark contact sheets under build/reports/components"
+    dependsOn(":examples:componentContactSheet")
+}
 
 // JitPack serves Git tags under its own group. Maven Central releases pass -Pcentral.
 val central = providers.gradleProperty("central").isPresent
