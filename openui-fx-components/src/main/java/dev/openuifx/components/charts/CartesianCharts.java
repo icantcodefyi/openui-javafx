@@ -151,9 +151,16 @@ public final class CartesianCharts {
         return true;
     }
 
-    private static void setCategories(CategoryAxis axis, List<String> categories) {
+    /**
+     * Gives {@code axis} new categories. {@link CategoryAxis#setCategories} turns auto-ranging off
+     * but leaves the range valid, and the axis recomputes its ticks and spacing only for a new
+     * range or length. A category list streamed after the chart's width settled kept the ticks of
+     * an earlier frame, so the range is invalidated too.
+     */
+    static void setCategories(CategoryAxis axis, List<String> categories) {
         if (!Objects.equals(new ArrayList<>(axis.getCategories()), categories)) {
             axis.setCategories(FXCollections.observableArrayList(categories));
+            axis.invalidateRange(categories);
         }
     }
 

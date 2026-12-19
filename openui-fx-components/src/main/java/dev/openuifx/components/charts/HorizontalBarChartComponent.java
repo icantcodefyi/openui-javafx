@@ -19,10 +19,8 @@ import javafx.scene.chart.XYChart;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 import static dev.openuifx.components.charts.CartesianCharts.configureBars;
 import static dev.openuifx.components.charts.CartesianCharts.hoverCategories;
@@ -85,9 +83,7 @@ public final class HorizontalBarChartComponent implements FxComponent {
                 CartesianCharts.labelAxis(yAxis, yl);
 
                 List<String> categories = data.labels();
-                if (!Objects.equals(new ArrayList<>(yAxis.getCategories()), categories)) {
-                    yAxis.setCategories(FXCollections.observableArrayList(categories));
-                }
+                CartesianCharts.setCategories(yAxis, categories);
 
                 ObservableList<XYChart.Series<Number, String>> fxSeriesList = FXCollections.observableArrayList();
                 for (ChartDataSupport.SeriesData s : data.series()) {
