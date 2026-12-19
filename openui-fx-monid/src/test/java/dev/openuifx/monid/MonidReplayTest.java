@@ -55,4 +55,14 @@ class MonidReplayTest {
         var missing = assertThrows(CompletionException.class, () -> monid.inspect("firecrawl", "/scrape").join());
         assertEquals("NOT_FOUND", ((MonidException) missing.getCause()).errorCode());
     }
+
+    @Test
+    void eachRunOfAnEndpointIsCountedWithARunIdOfItsOwn() {
+        var monid = provider();
+        monid.run("litescrape", "/google/gemini", Map.of("queryParams", Map.of("prompt", "one"))).join();
+        monid.run("litescrape", "/google/gemini", Map.of("queryParams", Map.of("prompt", "two"))).join();
+        assertEquals(2, monid.receipts().size());
+        assertNotEquals(monid.receipts().get(0).runId(), monid.receipts().get(1).runId());
+        assertEquals(0.0003, monid.spentUsd(), 1e-12);
+    }
 }

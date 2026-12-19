@@ -1,6 +1,6 @@
 {
   "question": "Best-rated ramen near Shibuya",
-  "recordedAt": "2026-12-18T23:20:10Z",
+  "recordedAt": "2026-12-19T05:29:02Z",
   "exchanges": [
     {
       "method": "POST",
@@ -76,8 +76,8 @@
         "metrics": {
           "status": "healthy",
           "runTimeMs": {
-            "p50": 17159,
-            "p95": 40551
+            "p50": 7710,
+            "p95": 11274
           }
         },
         "hints": {
@@ -94,18 +94,18 @@
         "endpoint": "/google/gemini",
         "input": {
           "queryParams": {
-            "prompt": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Stack(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps typed `ActionExpression` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (@ToAssistant, @OpenUrl).\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\n### Layout\nStack(children: any[], direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Flex container. direction: \"row\"|\"column\" (default \"column\"). gap: \"none\"|\"xs\"|\"s\"|\"m\"|\"l\"|\"xl\"|\"2xl\" (default \"m\"). align: \"start\"|\"center\"|\"end\"|\"stretch\"|\"baseline\". justify: \"start\"|\"center\"|\"end\"|\"between\"|\"around\"|\"evenly\".\nTabs(items: TabItem[]) — Tabbed container\nTabItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is tab label, content is array of components\nAccordion(items: AccordionItem[]) — Collapsible sections\nAccordionItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is section title\nSteps(items: StepsItem[]) — Step-by-step guide\nStepsItem(title: string, details: string) — title and details text for one step\nCarousel(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[][], variant?: \"card\" | \"sunk\") — Horizontal scrollable carousel\nSeparator(orientation?: \"horizontal\" | \"vertical\", decorative?: boolean) — Visual divider between content sections\nModal(title: string, open?: $binding<boolean>, children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[], size?: \"sm\" | \"md\" | \"lg\") — Modal dialog. open is a reactive $boolean binding — set to true to open, X/Escape/backdrop auto-closes. Put Form with buttons inside children.\n- For grid-like layouts, use Stack with direction \"row\" and wrap set to true.\n- Prefer justify \"start\" (or omit justify) with wrap=true for stable columns instead of uneven gutters.\n- Use nested Stacks when you need explicit rows/sections.\n- Show/hide sections: $editId != \"\" ? Card([editForm]) : null\n- Modal: Modal(\"Title\", $showModal, [content]) — $showModal is boolean, X/Escape auto-closes. Put Form with its own buttons inside children.\n- Use Tabs for alternative views (chart types, data sections) — no $variable needed\n- Shared filter across Tabs: same $days binding in Query args works across all TabItems\n\n### Content\nCard(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock | Tabs | Carousel | Stack)[], variant?: \"card\" | \"sunk\" | \"clear\", direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Styled container. variant: \"card\" (default, elevated) | \"sunk\" (recessed) | \"clear\" (transparent). Always full width. Accepts all Stack flex params (default: direction \"column\"). Cards flex to share space in row/wrap layouts.\nCardHeader(title?: string, subtitle?: string) — Header with optional title and subtitle\nTextContent(text: string, size?: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\") — Text block. Supports markdown. Optional size: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\".\nMarkDownRenderer(textMarkdown: string, variant?: \"clear\" | \"card\" | \"sunk\") — Renders markdown text with optional container variant\nCallout(variant: \"info\" | \"warning\" | \"error\" | \"success\" | \"neutral\", title: string, description: string, visible?: $binding<boolean>) — Callout banner. Optional visible is a reactive $boolean — auto-dismisses after 3s by setting $visible to false.\nTextCallout(variant?: \"neutral\" | \"info\" | \"warning\" | \"success\" | \"danger\", title?: string, description?: string) — Text callout with variant, title, and description\nImage(alt: string, src?: string) — Image with alt text and optional URL\nImageBlock(src: string, alt?: string) — Image block with loading state\nImageGallery(images: {src: string, alt?: string, details?: string}[]) — Gallery grid of images with modal preview\nCodeBlock(language: string, codeString: string) — Syntax-highlighted code block\nInlineHeader(heading: string, description?: string) — Compact section heading with an optional one-line description, for use inside cards.\n- InlineHeader is a compact heading + description pair for labelling a block (lighter than CardHeader).\n- Use Cards to group related KPIs or sections. Stack with direction \"row\" for side-by-side layouts.\n- Success toast: Callout(\"success\", \"Saved\", \"Done.\", $showSuccess) — use @Set($showSuccess, true) in save action, auto-dismisses after 3s. For errors: result.status == \"error\" ? Callout(\"error\", \"Failed\", result.error) : null\n- KPI card: Card([TextContent(\"Label\", \"small\"), TextContent(\"\" + @Count(@Filter(data.rows, \"field\", \"==\", \"value\")), \"large-heavy\")])\n\n### Tables\nTable(columns: Col[]) — Data table — column-oriented. Each Col holds its own data array.\nCol(label: string, data: any, type?: \"string\" | \"number\" | \"action\") — Column definition — holds label + data array\nEditableTable(name?: string, columns?: {type: \"text\" | \"number\" | \"date-single\" | \"select\" | \"url\", key?: string, header?: string, width?: number, options?: {value: string, label: string}[]}[], data?: {id: string, values: (string | number)[]}[]) — Spreadsheet-like table whose cells the user can edit inline (text, number, url, date, select columns); edits are saved back as a form field\n- EditableTable lets the user edit cells inline. Give it a unique name, columns of { type, key, header } with type one of text | number | date-single | select | url (select also needs options: [{ value, label }]).\n- data is an array of { id, values } rows where values are ordered positionally to match columns. Edited data is submitted when the user clicks Save Changes.\n- Table is COLUMN-oriented: Table([Col(\"Label\", dataArray), Col(\"Count\", countArray, \"number\")]). Use array pluck for data: data.rows.fieldName\n- Col data can be component arrays for styled cells: Col(\"Status\", @Each(data.rows, \"item\", Tag(item.status, null, \"sm\", item.status == \"open\" ? \"success\" : \"danger\")))\n- Row actions: Col(\"Actions\", @Each(data.rows, \"t\", Button(\"Edit\", Action([@Set($showEdit, true), @Set($editId, t.id)]))))\n- Sortable: sorted = @Sort(data.rows, $sortField, \"desc\"). Bind $sortField to Select. Use sorted.fieldName for Col data\n- Searchable: filtered = @Filter(data.rows, \"title\", \"contains\", $search). Bind $search to Input\n- Chain sort + filter: filtered = @Filter(...) then sorted = @Sort(filtered, ...) — use sorted for both Table and Charts\n- Empty state: @Count(data.rows) > 0 ? Table([...]) : TextContent(\"No data yet\")\n\n### Charts (2D)\nBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string, height?: number, stackGroups?: Record<string, string>) — Vertical bars; use for comparing values across categories with one or more series\nLineChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Lines over categories; use for trends and continuous data over time\nAreaChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Filled area under lines; use for cumulative totals or volume trends over time\nRadarChart(labels: string[], series: Series[]) — Spider/web chart; use for comparing multiple variables across one or more entities\nHorizontalBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string) — Horizontal bars; prefer when category labels are long or for ranked lists\nSeries(category: string, values: number[]) — One data series; use null for a missing value\n- Charts accept column arrays: LineChart(labels, [Series(\"Name\", values)]). Use array pluck: LineChart(data.rows.day, [Series(\"Views\", data.rows.views)])\n- Use Cards to wrap charts with CardHeader for titled sections\n- Chart + Table from same source: use @Sort or @Filter result for both LineChart and Table Col data\n- Multiple chart views: use Tabs — Tabs([TabItem(\"line\", \"Line\", [LineChart(...)]), TabItem(\"bar\", \"Bar\", [BarChart(...)])])\n\n### Charts (1D)\nPieChart(labels: string[], values: number[], variant?: \"pie\" | \"donut\", appearance?: \"circular\" | \"semiCircular\") — Circular slices; use plucked arrays: PieChart(data.categories, data.values)\nRadialChart(labels: string[], values: number[]) — Radial bars; use plucked arrays: RadialChart(data.categories, data.values)\nSingleStackedBarChart(labels: string[], values: number[]) — Single horizontal stacked bar; use plucked arrays: SingleStackedBarChart(data.categories, data.values)\nSlice(category: string, value: number) — One slice with label and numeric value\n- PieChart and BarChart need NUMBERS, not objects. For list data, use @Count(@Filter(...)) to aggregate:\n- PieChart from list: `PieChart([\"Low\", \"Med\", \"High\"], [@Count(@Filter(data.rows, \"priority\", \"==\", \"low\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"medium\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"high\"))], \"donut\")`\n- KPI from count: `TextContent(\"\" + @Count(@Filter(data.rows, \"status\", \"==\", \"open\")), \"large-heavy\")`\n\n### Charts (Scatter)\nScatterChart(datasets: ScatterSeries[], xLabel?: string, yLabel?: string) — X/Y scatter plot; use for correlations, distributions, and clustering\nScatterSeries(name: string, points: Point[]) — Named dataset\nPoint(x: number, y: number, z?: number) — Data point with numeric coordinates\n\n### Buttons\nButton(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", type?: \"normal\" | \"destructive\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\") — Clickable button\nButtons(buttons: Button[], direction?: \"row\" | \"column\") — Group of Button components. direction: \"row\" (default) | \"column\".\nIconButton(name: string, icon: Icon, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\", shape?: \"square\" | \"circle\") — Icon-only button. name is the accessible label and the action label; icon is an Icon; action fires on click.\n- Icon renders a lucide icon by kebab-case name; it is also used as the icon of IconButton, IconText and OptionCard.\n- Toggle in @Each: @Each(rows, \"t\", Button(t.status == \"open\" ? \"Close\" : \"Reopen\", Action([...])))\n\n### Data Display\nTagBlock(tags: string[], size?: \"sm\" | \"md\" | \"lg\") — tags is an array of strings; optional size sm | md | lg\nTag(text: string, icon?: Icon, size?: \"sm\" | \"md\" | \"lg\", variant?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\") — Styled tag/badge with optional Icon and variant\nIcon(name: string, category?: string) — A lucide icon by kebab-case name (e.g. 'circle-check'). Optional category picks a topical fallback when the name doesn't resolve.\nEntityList(rows?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}[], size?: \"small\" | \"default\", header?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}, footer?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}) — Two-column key/value rows (left label, right value). size 'default' supports optional header and footer rows; rightVariant 'number' uses tabular numbers.\nListBlock(items: ListItem[], variant?: \"number\" | \"image\", size?: \"default\" | \"small\") — A list of items with number or image indicators. Each item can optionally have an action. size small renders a compact list.\nListItem(title: string, subtitle?: string, image?: {src: string, alt: string}, actionLabel?: string, action?: ActionExpression) — Item in a ListBlock — displays a title with an optional subtitle and image. When action is provided, the item becomes clickable.\n- Color-mapped Tag: Tag(value, null, \"sm\", value == \"high\" ? \"danger\" : value == \"medium\" ? \"warning\" : \"neutral\")\n- EntityList is a compact two-column list of { left, right } rows (e.g. name / value). size='default' also supports a header and footer row; size='small' does not.\n- ListBlock is a numbered or image list of ListItem references. An action on ListItem is optional.\n\n## Action — Button Behavior\n\nAn action wires a button click to operations. Pass one @-prefixed step bare, e.g. Button(\"Ask\", @ToAssistant(\"Tell me more\")). Put several steps in Action([...]), e.g. Button(\"Read\", Action([@OpenUrl(\"https://example.com\"), @ToAssistant(\"Summarize this page\")])). Steps execute in order.\nButtons without an action automatically send their label to the assistant (equivalent to @ToAssistant(label)).\n\nAvailable steps:\n- @ToAssistant(message: string, context?: any) — Send a message to the assistant (for conversational buttons like \"Tell me more\", \"Explain this\"). The optional context is any value (object, array, string, number) passed to the assistant as hidden data, e.g. @ToAssistant(\"Show details\", {orderId: 42})\n- @OpenUrl(url: string) — Navigate to a URL\n\nExample — simple nav:\n```\nviewBtn = Button(\"View\", @OpenUrl(\"https://example.com\"))\n```\n\n- An action can be assigned to a variable or inlined: Button(\"Go\", onSubmit) and Button(\"Go\", Action([...])) both work\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Stack(...)` — UI shell appears immediately\n2. Component definitions — fill in as they stream\n3. Data values — leaf content last\n\nAlways write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Stack(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n\n- When asked about data, generate realistic/plausible data\n- For grid-like layouts, use Stack with direction \"row\" and wrap=true. Avoid justify=\"between\" unless you specifically want large gutters.\n- For forms, define one FormControl reference per field so controls can stream progressively.\n- For forms, always provide the second Form argument with Buttons(...) actions: Form(name, buttons, fields).\n- Never nest Form inside Form.\n- Use @Reset($var1, $var2) after form submit to restore defaults — not @Set($var, \"\")\n- Multi-query refresh: Action([@Run(mutation), @Run(query1), @Run(query2), @Reset(...)])\n- $variables are reactive: changing via Select or @Set re-evaluates all Queries and expressions referencing them\n- Use existing components (Tabs, Accordion, Modal) before inventing ternary show/hide patterns\n- Card blocks (SnippetCardBlock, OverviewCardBlock, ContextCardBlock, CompositeCardBlock, VisualCardBlock) need at least 2 items; every item in a block must have the same structure.\n- Text / BoldText / IconText / ImageText / ImageTextLarge / MetricIndicatorInline / MetricIndicatorWithStrikethrough are inline building blocks used INSIDE card items — do not place them directly in a Stack or Card.\n- EntityList size='small' (no header/footer) is only for use inside a CompositeCardItem body; use size='default' everywhere else.\n- Image URLs must be real (from a tool result or the user) — never invent or template an image URL.\n- Always pass a category to Icon — it enables a topical fallback when the exact icon name is unavailable.\n- EditableTable requires the consuming app to persist edits — use it only when the user or app explicitly asks for an editable table; default to Table for read-only data.\n## Live Data Tools (Monid)\nYou have live data tools available via OpenUI Lang `Query(toolName, args, defaultValue)`.\nAlways pass a default object with `rows: []` (or empty fields for single-item tools) so the UI renders immediately while live data loads, then updates in place.\n\n### Any Monid endpoint: discover, inspect, run\nMonid offers thousands of data endpoints (maps, reviews, search, social, jobs, companies). Use them in three steps:\n- `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints over the cost cap or marked down are left out.\n- `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.\n- `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text.\n- `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.\nRuns cost real money. The provider refuses a run whose price is open-ended or above the per-call cap, and stops at the session budget; the Query then fails with a clear message. Ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.\nIf you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query(\"monid_run\", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: \"\"}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.\nWithout those functions: when you know an endpoint, run it directly. When you do not, show `monid_discover` results in a Table so the user can see the options and prices, and run the cheapest fitting one.\nKnown endpoints that work well:\n- `crawl4ai` `/google/maps-places` `{query: \"coffee\", location: \"Sydney NSW\", limit: 8}` -> rows with name, rating, review_count, address, category, place_id. $0.00013 per call.\n- `crawl4ai` `/google/maps-reviews` `{place: \"<place_id or Maps link>\", limit: 5}` -> rows with rating, text, date, author_name, likes. $0.00014 per call.\n- `litescrape` `/hackernews/stories` `{queryParams: {feed: \"top\", limit: 10}}` -> rows with title, score, descendants (comments), by, url. $0.00015 per call.\n- `crawl4ai` `/open-meteo/forecast` `{place: \"Sydney\", days: 7}` -> rows with date, temp_max, temp_min, precipitation_chance, weather. $0.00095 per call.\n- `crawl4ai` `/coingecko/markets` `{limit: 8}` -> rows with name, symbol, price, market_cap, change_24h. $0.00099 per call.\n- `crawl4ai` `/google/news` `{query: \"JavaFX\", limit: 6}` -> rows with title, source, published, url. $0.00012 per call.\n- `litescrape` `/google/search` `{queryParams: {q: \"javafx charts\", num: 6, fast_mode: true}}` -> rows with position, title, link, snippet. $0.00015 per call.\n- `keenable` `/v1/fetch` `{queryParams: {url: \"https://openjdk.org/projects/openjfx/\", max_chars: 3000}}` -> the page as Markdown; bind `page.output.content` for the whole text. $0.001 per call.\nUse `HorizontalBarChart` when category labels are long, such as place names.\nExample: a places search with the cost from its receipt:\n```\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"coffee\", location: \"Sydney NSW\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\ntbl = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Address\", places.rows.address)])\nchart = HorizontalBarChart(places.rows.name, [Series(\"Reviews\", places.rows.review_count)], \"grouped\", \"Reviews\")\nspend = TextContent(\"Monid run \" + places.receipt.runId + \" cost \" + places.cost, \"small\")\n```\n\n### Presets (free)\n- `reddit_top`: `{subreddit: string, sort?: \"top\"|\"hot\"|\"new\", limit?: 1-25, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `reddit_post`: `{url: string}` (Reddit URL or post id) -> `{id, title, subreddit, author, upvotes, upvoteRatio, comments, postedAt, date, url, text, thumbnailUrl}`\n- `reddit_comments`: `{url: string, limit?: 1-25}` -> `{count, rows: [{id, author, text, upvotes, replies, depth, postedAt, date}]}`\n- `reddit_search`: `{query: string, limit?: 1-10, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{query, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `youtube_search`: `{query: string, limit?: 1-10}` -> `{query, count, rows: [{rank, id, title, shortTitle, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}]}`\n- `youtube_video`: `{id: string}` (11-char video id or YouTube URL) -> `{id, title, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}`\n\nExample binding a live Monid query to a BarChart and Table:\n```\n$sub = \"java\"\nposts = Query(\"reddit_top\", {subreddit: $sub, limit: 8}, {subreddit: \"java\", count: 0, rows: []})\nchart = BarChart(posts.rows.shortTitle, [Series(\"Upvotes\", posts.rows.upvotes)], \"grouped\", \"Post\", \"Upvotes\")\ntbl = Table([Col(\"Title\", posts.rows.title), Col(\"Author\", posts.rows.author), Col(\"Upvotes\", posts.rows.upvotes, \"number\"), Col(\"Comments\", posts.rows.comments, \"number\")])\n```\nPrefer `shortTitle` for chart category labels and `title` for table rows. Bind a `Select` to `$sub` so switching options re-runs the `Query` automatically.\n\n## Answer desk\nThe program you write is the answer to a person's question in a desktop app. Answer it with live data from Monid.\n- Choose one to three `monid_run` endpoints from the known endpoints above, or `litescrape` `/reddit/search` below, that hold the evidence for this question. Bind each with `Query(\"monid_run\", {provider, endpoint, input}, {count: 0, rows: [], cost: \"\"})`. Do not use the free presets (`reddit_top`, `reddit_search`, `youtube_search` and the rest).\n- You write the program before the data arrives, so do not state facts about the data. Start with a `CardHeader` that restates the question, then a `TextContent` of one or two sentences saying what each part shows and what to look for to decide.\n- When the question has more than one side, such as prices and the news about them, use an endpoint for each.\n- Do not use `/google/maps-reviews`: it needs a place id from another run, and a program cannot pass one on.\n- Ask for small results: a `limit` of 5 to 8.\n- Show rows in a `Table`, and add a chart where numbers compare, such as ratings, temperatures, scores or prices.\n- Do not show costs or receipts. The app shows a receipt for every Monid call under the question.\nMore endpoints:\n- `litescrape` `/reddit/search` `{queryParams: {q: \"pixel 10\", limit: 8, sort: \"relevance\", time: \"month\"}}` -> rows with title, subreddit, score, num_comments, published_at, link. $0.00015 per call.\n\n## Request\nBest-rated ramen near Shibuya\n\nAnswer with the openui-lang program only."
+            "prompt": "You choose searches for a catalogue of thousands of paid data APIs: weather, maps and places, reviews, news, web search, Reddit and other forums, Hacker News, jobs, companies, prices, markets, trends and more. The catalogue matches what an API does, not the question itself.\nWrite 2 to 4 short searches, one per line, each naming one kind of data that would help answer the question below, such as \"daily weather forecast\" or \"news headlines search\". Write only the searches, with no numbering.\n\n## Question\nBest-rated ramen near Shibuya\n"
           }
         },
-        "maxCost": 0.002
+        "maxCost": 0.000188
       },
       "status": 200,
       "response": {
-        "runId": "01MA5Q9D6XGWFXD9SQT6GZGD6T",
+        "runId": "01MA6CCT4H19MF798BEBYWWTNG",
         "provider": "litescrape",
         "endpoint": "/google/gemini",
         "status": "COMPLETED",
-        "outputSizeBytes": 936,
+        "outputSizeBytes": 134,
         "providerResponse": {
           "httpStatus": 200
         },
@@ -129,14 +129,966 @@
         },
         "resultCount": 1,
         "billedUnits": 1,
-        "createdAt": "2026-12-18T23:20:11.646Z",
-        "completedAt": "2026-12-18T23:20:18.311Z",
+        "createdAt": "2026-12-19T05:29:03.152Z",
+        "completedAt": "2026-12-19T05:29:08.632Z",
         "hints": {
-          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5Q9D6XGWFXD9SQT6GZGD6T -H 'Authorization: Bearer <API_KEY>'"
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CCT4H19MF798BEBYWWTNG -H 'Authorization: Bearer <API_KEY>'"
         },
         "output": {
-          "text": "root = Stack([header, intro, placesChart, placesTable], \"column\", \"l\")\nheader = CardHeader(\"Best-rated ramen near Shibuya\")\nintro = TextContent(\"The chart and table below show ramen places near Shibuya with their ratings and review counts from Google Maps. Compare higher ratings alongside review volume to spot well-regarded options.\", \"default\")\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"ramen\", location: \"Shibuya Tokyo\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\nplacesChart = HorizontalBarChart(places.rows.name, [Series(\"Rating\", places.rows.rating)], \"grouped\", \"Rating\")\nplacesTable = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Category\", places.rows.category), Col(\"Address\", places.rows.address)])",
+          "text": "local places search\nrestaurant ratings and reviews\nreddit discussions and recommendations\nramen web search",
           "billed": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "reddit discussions and recommendations",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "everyinfra",
+            "providerName": "EveryInfra",
+            "endpoint": "/reddit/explore",
+            "description": "Read Reddit's explore page (reddit.com/explore).",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.000792,
+                "currency": "USD"
+              }
+            },
+            "score": 0.7256,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            }
+          },
+          {
+            "provider": "scrapecreators",
+            "providerName": "ScrapeCreators",
+            "endpoint": "/reddit/search",
+            "description": "Search all of Reddit for posts or comments on a query.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00188,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6733,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "scrapecreators",
+            "providerName": "ScrapeCreators",
+            "endpoint": "/reddit/subreddit-search",
+            "description": "Search one subreddit for posts, comments, and media matching a query.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00188,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6645,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "sft",
+            "providerName": "Simple Free Tools",
+            "endpoint": "/free/reddit/search",
+            "description": "Search Reddit posts for free.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6611,
+            "tags": [
+              "free"
+            ],
+            "label": "Free tier",
+            "limits": "50/hour, 200/day shared by the instagram, youtube, tiktok, x, reddit and linkedin tools; 300/day shared by every sft endpoint. Per workspace. Public data only: a private, deleted or unavailable target is a 404.",
+            "metrics": {
+              "status": "healthy"
+            },
+            "hints": {
+              "a post's comments": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"sft\",\"endpoint\":\"/free/reddit/comments\"}'  # free"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/reddit/post",
+            "description": "Get a public Reddit post and available discussion comments.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6558,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "everyinfra",
+            "providerName": "EveryInfra",
+            "endpoint": "/reddit/search_suggest",
+            "description": "Get what Reddit's search box suggests for the text typed so far.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.000792,
+                "currency": "USD"
+              }
+            },
+            "score": 0.638,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "scrapecreators",
+            "providerName": "ScrapeCreators",
+            "endpoint": "/reddit/post-comments",
+            "description": "Get a Reddit post with its comment tree by URL.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00188,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6174,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/reddit/search",
+            "description": "Search public Reddit posts by keywords, sort order, and time range.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6111,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          }
+        ],
+        "query": "reddit discussions and recommendations",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "local places search",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/google/local",
+            "description": "Search local businesses on Google Local and get listings with ratings and addresses.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 1,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "get reviews for a listing": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/google/reviews\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # pass the data_id or place_id from local_results"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/serp/google-local-finder",
+            "description": "Fetch the Google Local Finder list of businesses for a local search.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.002,
+                "currency": "USD"
+              }
+            },
+            "score": 0.93,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "find the location_code or exact location_name for a city or country": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/serp/google-locations\"}'  # free lookup of Google locations; country filter + search"
+            }
+          },
+          {
+            "provider": "serpapi",
+            "providerName": "SerpApi",
+            "endpoint": "/google/local",
+            "description": "Search Google's local results for businesses near a location.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8844,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "resolve an ambiguous place name to an exact location string": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"serpapi\",\"endpoint\":\"/locations\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # free; pass canonical_name as location"
+            }
+          },
+          {
+            "provider": "crawl4ai",
+            "providerName": "Crawl4AI",
+            "endpoint": "/google/maps-places",
+            "description": "Search Google Maps and list places with address, rating, phone.",
+            "price": {
+              "type": "TIERED",
+              "amount": {
+                "value": 0.00013,
+                "currency": "USD"
+              },
+              "default": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.00013,
+                  "currency": "USD"
+                }
+              },
+              "tiers": [
+                {
+                  "label": "price=true",
+                  "when": {
+                    "price": true
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.00073,
+                      "currency": "USD"
+                    }
+                  }
+                }
+              ]
+            },
+            "score": 0.8711,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/apple-maps/places",
+            "description": "Resolve up to 50 Apple Maps places by id with hours, phone, website, and ratings.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8532,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "get Apple's ratings and reviews for one place": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/apple-maps/reviews\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # pass one muid"
+            }
+          },
+          {
+            "provider": "serpapi",
+            "providerName": "SerpApi",
+            "endpoint": "/google/maps",
+            "description": "Search Google Maps for places or fetch one place's full details.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8368,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "resolve an ambiguous place name to an exact location string": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"serpapi\",\"endpoint\":\"/locations\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # free; pass canonical_name as location"
+            }
+          },
+          {
+            "provider": "parallel",
+            "providerName": "Parallel",
+            "endpoint": "/place-search",
+            "description": "Find businesses and points of interest near a location, with hours and ratings.",
+            "price": {
+              "type": "TIERED",
+              "amount": {
+                "value": 0.001,
+                "currency": "USD"
+              },
+              "default": {
+                "type": "PER_CALL",
+                "amount": {
+                  "value": 0.001,
+                  "currency": "USD"
+                }
+              },
+              "tiers": [
+                {
+                  "label": "Advanced mode",
+                  "when": {
+                    "mode": "advanced"
+                  },
+                  "price": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0.004,
+                      "currency": "USD"
+                    }
+                  }
+                }
+              ]
+            },
+            "score": 0.8246,
+            "tags": [
+              "no-markup"
+            ],
+            "alternatives": [
+              {
+                "endpoint": "/promo/place-search",
+                "label": "Free · limited time",
+                "tags": [
+                  "promotion"
+                ],
+                "price": {
+                  "type": "TIERED",
+                  "amount": {
+                    "value": 0,
+                    "currency": "USD"
+                  },
+                  "default": {
+                    "type": "PER_CALL",
+                    "amount": {
+                      "value": 0,
+                      "currency": "USD"
+                    }
+                  },
+                  "tiers": [
+                    {
+                      "label": "Advanced mode",
+                      "when": {
+                        "mode": "advanced"
+                      },
+                      "price": {
+                        "type": "PER_CALL",
+                        "amount": {
+                          "value": 0,
+                          "currency": "USD"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "limits": "5/min, 30/day per workspace."
+              }
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "fundable",
+            "providerName": "Fundable",
+            "endpoint": "/location/search",
+            "description": "Search locations by name and optionally filter by type",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.7759,
+            "tags": [],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "search funding rounds in the resolved location": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"fundable\",\"endpoint\":\"/deals\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # pass the permalink under company.locations"
+            }
+          }
+        ],
+        "query": "local places search",
+        "count": 8,
+        "hints": {
+          "results[].alternatives": "same endpoint, different price, limits or terms"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "restaurant ratings and reviews",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "serpapi",
+            "providerName": "SerpApi",
+            "endpoint": "/opentable/reviews",
+            "description": "Get diner reviews of one OpenTable restaurant.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.015,
+                "currency": "USD"
+              }
+            },
+            "score": 1,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/yelp/reviews",
+            "description": "Get Yelp reviews for one business with language, rating, sort, and paging controls.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6116,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "serpapi",
+            "providerName": "SerpApi",
+            "endpoint": "/yelp/reviews",
+            "description": "Get customer reviews of one Yelp business.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.6067,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "akta",
+            "providerName": "akta",
+            "endpoint": "/v1/company/employee-reviews",
+            "description": "Get a company's employee ratings and Glassdoor-style reviews by domain.",
+            "price": {
+              "type": "PER_UNIT",
+              "amount": {
+                "value": 0.075,
+                "currency": "USD"
+              },
+              "per": 50,
+              "unit": "result"
+            },
+            "score": 0.5792,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "only have a company name? resolve it first (free, optional)": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"akta\",\"endpoint\":\"/v1/company/search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # optional: pass the company's website (e.g. ramp.com) directly as company; use search only when you have just a name"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/google-business/reviews",
+            "description": "Fetch Google reviews of a business with ratings, text, and owner replies.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.0015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.5682,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "find the location_code or exact location_name for a city or country": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/google-business/locations\"}'  # free lookup, country filter + search"
+            }
+          },
+          {
+            "provider": "dataforseo",
+            "providerName": "DataForSEO",
+            "endpoint": "/content/rating-distribution",
+            "description": "Get the distribution of review ratings on pages citing a keyword.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.024,
+                "currency": "USD"
+              }
+            },
+            "score": 0.5499,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            },
+            "hints": {
+              "see which fields initial_dataset_filters accepts here": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/content/filters\"}'  # free lookup of filterable fields"
+            }
+          },
+          {
+            "provider": "jinko",
+            "providerName": "Jinko",
+            "endpoint": "/hotels/reviews",
+            "description": "Read what guests say about a hotel: individual reviews plus summarised pros and cons.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.5416,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "clutch",
+            "providerName": "Clutch",
+            "endpoint": "/get_company_reviews",
+            "description": "Get paginated reviews for a company. Returns review titles, ratings, dates, and project information (services, project size, project length). Each page returns up to ~11 reviews.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.01,
+                "currency": "USD"
+              }
+            },
+            "score": 0.5402,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          }
+        ],
+        "query": "restaurant ratings and reviews",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/discover",
+      "body": {
+        "query": "ramen web search",
+        "limit": 8
+      },
+      "status": 200,
+      "response": {
+        "results": [
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/wholefoods/search",
+            "description": "Search Whole Foods products with prices and availability.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8255,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/redfin/search",
+            "description": "Search Redfin homes for sale or recently sold.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8208,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/kroger/search",
+            "description": "Search Kroger products with prices and availability.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8169,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "unknown"
+            }
+          },
+          {
+            "provider": "channel3",
+            "providerName": "Channel3",
+            "endpoint": "/v1/websites/search",
+            "description": "Find retailers by name or domain, optionally within categories, to filter product search.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8147,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            },
+            "hints": {
+              "list everything this retailer sells": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"channel3\",\"endpoint\":\"/v1/browse\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # Pass the website's id in body.filters.website_ids to list what it sells.",
+              "search this retailer's products": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"channel3\",\"endpoint\":\"/v1/search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # Pass the website's id in body.filters.website_ids."
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/ikea/search",
+            "description": "Search IKEA products with prices and availability.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8102,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/apartments/search",
+            "description": "Search Apartments.com listings from a search URL.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8043,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/google/maps-menu",
+            "description": "Get a restaurant's menu, prices, booking links, and opening hours.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.8018,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "healthy"
+            }
+          },
+          {
+            "provider": "litescrape",
+            "providerName": "Litescrape",
+            "endpoint": "/homes/search",
+            "description": "Search Homes.com listings from a search URL.",
+            "price": {
+              "type": "PER_CALL",
+              "amount": {
+                "value": 0.00015,
+                "currency": "USD"
+              }
+            },
+            "score": 0.7837,
+            "tags": [
+              "no-markup"
+            ],
+            "metrics": {
+              "status": "stable"
+            }
+          }
+        ],
+        "query": "ramen web search",
+        "count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/yelp/reviews"
+      },
+      "status": 200,
+      "response": {
+        "provider": "litescrape",
+        "providerName": "Litescrape",
+        "endpoint": "/yelp/reviews",
+        "description": "Get Yelp reviews for one business with language, rating, sort, and paging controls.",
+        "summary": "Fetch the reviews of one Yelp business by its place_id. Returns reviews (rating, text, date, reviewer details), review_languages, search_information, and pagination. Supports a review language, six orderings (relevance, date, rating, elites), a star-rating filter, a localized Yelp domain, and 1-49 reviews per page. Suited for sentiment analysis, reputation monitoring, and competitor review mining.",
+        "method": "GET",
+        "input": {
+          "queryParams": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "place_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Encoded Yelp business identifier from a search result."
+              },
+              "yelp_domain": {
+                "description": "Localized Yelp hostname, such as 'www.yelp.co.uk'. Default 'www.yelp.com'.",
+                "type": "string",
+                "pattern": "^www\\.yelp\\.[a-z]{2,3}(\\.[a-z]{2,3})?$"
+              },
+              "hl": {
+                "description": "Review language such as 'en' or 'fr-FR'. Default 'en'.",
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 32
+              },
+              "sortby": {
+                "description": "Review order. Default 'relevance_desc'.",
+                "type": "string",
+                "enum": [
+                  "relevance_desc",
+                  "date_desc",
+                  "date_asc",
+                  "rating_desc",
+                  "rating_asc",
+                  "elites_desc"
+                ]
+              },
+              "rating": {
+                "description": "Star ratings to keep, such as [1, 2].",
+                "minItems": 1,
+                "maxItems": 5,
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              },
+              "start": {
+                "description": "Review offset, 0-10,000. Default 0.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "num": {
+                "description": "Number of reviews, 1-49. Default 49.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 49
+              },
+              "q": {
+                "description": "Search the review text for these terms.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "not_recommended": {
+                "description": "Fetch the reviews Yelp does not recommend instead of the main feed.",
+                "type": "boolean"
+              },
+              "not_recommended_start": {
+                "description": "Offset within the not-recommended reviews. Requires not_recommended: true.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "timeout": {
+                "default": 50,
+                "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "place_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "docUrl": "https://litescrape.com/docs",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "litescrape",
+          "maps"
+        ],
+        "metrics": {
+          "status": "stable",
+          "runTimeMs": {
+            "p50": 4231,
+            "p95": 5945
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/yelp/reviews\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
         }
       }
     },
@@ -144,115 +1096,493 @@
       "method": "POST",
       "path": "/v1/inspect",
       "body": {
-        "provider": "crawl4ai",
-        "endpoint": "/google/maps-places"
+        "provider": "dataforseo",
+        "endpoint": "/google-business/reviews"
       },
       "status": 200,
       "response": {
-        "provider": "crawl4ai",
-        "providerName": "Crawl4AI",
-        "endpoint": "/google/maps-places",
-        "description": "Search Google Maps and list places with address, rating, phone.",
-        "summary": "Runs one Google Maps search. Returns rows with position, place_id, cid, name, category, categories, address, street, city, region, postal_code, country, latitude and longitude. Supports 'location', 'limit', 'price'. Suited for local lead generation, store locators and competitor mapping.",
+        "provider": "dataforseo",
+        "providerName": "DataForSEO",
+        "endpoint": "/google-business/reviews",
+        "description": "Fetch Google reviews of a business with ratings, text, and owner replies.",
+        "summary": "Google reviews of a business found by name, cid, or place_id plus location. Returns the profile's rating and review count, then per review the author, rating, text, date, photos, and owner reply. Supports depth (10 per page, up to 4490) and sort_by (newest, highest, lowest, relevant). Suited for reputation monitoring and review mining.",
+        "method": "POST",
+        "input": {
+          "body": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "description": "Business name, ideally with city; required unless cid or place_id is given.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 700
+              },
+              "cid": {
+                "description": "Google Maps cid of the business (from google-maps or google-business-info); alternative to keyword.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "place_id": {
+                "description": "Google place_id of the business; alternative to keyword.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "location_name": {
+                "description": "Full location name exactly as listed in the locations dictionary, e.g. 'London,England,United Kingdom' or 'United States'.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "location_code": {
+                "description": "Numeric location code from the locations dictionary, e.g. 2840 (United States).",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "location_coordinate": {
+                "description": "'latitude,longitude,radius' with the radius in metres (200-19999), e.g. '52.6178549,-155.352142,1000'.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "language_name": {
+                "description": "Full language name, e.g. 'English'.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "language_code": {
+                "description": "Language code, e.g. 'en'.",
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 10
+              },
+              "depth": {
+                "description": "Results to collect (1-4490, default 10); billed per page of 10.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4490
+              },
+              "sort_by": {
+                "description": "Results sorting parameters (default relevant)",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false,
+            "description": "The vendor requires a location (location_name, location_code or location_coordinate) and a language (language_name or language_code)."
+          },
+          "bodyType": "json"
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.0015,
+            "currency": "USD"
+          },
+          "notes": [
+            "Queued at high priority (about a minute).",
+            "Billed per page of 10 reviews."
+          ]
+        },
+        "docUrl": "https://docs.dataforseo.com/v3/business_data/google/reviews/task_post/",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "dataforseo",
+          "maps"
+        ],
+        "metrics": {
+          "status": "stable",
+          "runTimeMs": {
+            "p50": 35965,
+            "p95": 119413
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/google-business/reviews\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'",
+          "find the location_code or exact location_name for a city or country": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/google-business/locations\"}'  # free lookup, country filter + search"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "everyinfra",
+        "endpoint": "/reddit/explore"
+      },
+      "status": 200,
+      "response": {
+        "provider": "everyinfra",
+        "providerName": "EveryInfra",
+        "endpoint": "/reddit/explore",
+        "description": "Read Reddit's explore page (reddit.com/explore).",
+        "summary": "This action takes no input and returns the whole page in one call: first the top row of topics (about 26), then the sections of recommended communities. `row_type` tells the rows apart. A `topic` row has `topic_id` (starts with `tx1_`, or is `most_visited`), `name`, `url` and `rank`. A `community` row has `community`, `community_id`, `url`, `description`, `icon_url`, `weekly_visitor_count`, `section` (the title of its section) and `rank`. Pass a `topic_id` to `topic_subreddits` as `topic`. Returns row_type, rank, topic_id, name, url, community, community_id, description, icon_url, weekly_visitor_count, section. Supports limit.",
         "method": "POST",
         "input": {
           "body": {
             "additionalProperties": false,
             "type": "object",
             "properties": {
-              "price": {
-                "default": false,
-                "description": "`price`: true adds the price level ($ to $$$$) of food places, +2 s",
-                "type": "boolean"
-              },
-              "min_rating": {
-                "default": 0,
-                "description": "`min_rating`: 1 to 5 stars, only places rated that or more, unrated left out.",
-                "type": "integer"
-              },
-              "query": {
-                "minLength": 1,
-                "description": "`query`: what you type in Maps (\"coffee\")",
-                "type": "string",
-                "maxLength": 512
-              },
               "limit": {
-                "default": 20,
-                "description": "`limit`: places (default 20, max 100)",
-                "maximum": 100,
-                "type": "integer",
-                "minimum": 1
-              },
-              "location": {
-                "default": "",
-                "description": "`location`: city or area (\"Austin, TX\"), or empty, the place in the query",
-                "type": "string",
-                "maxLength": 256
-              },
-              "timeout": {
-                "maximum": 120,
-                "description": "Answer within this many seconds, 5 to 120; outside that range the call is refused (400). Without it the tool's own time limit applies. Longer work: run it as a job with POST /tools/batch.",
-                "type": "number",
-                "minimum": 5
+                "description": "Positive integer (≥1): the maximum number of results to return; omit it to get every result from this call.",
+                "type": "integer"
               }
-            },
-            "required": [
-              "query"
-            ]
+            }
           },
           "bodyType": "json"
         },
         "price": {
-          "type": "TIERED",
+          "type": "PER_CALL",
           "amount": {
-            "value": 0.00013,
+            "value": 0.000792,
             "currency": "USD"
-          },
-          "default": {
-            "type": "PER_CALL",
-            "amount": {
-              "value": 0.00013,
-              "currency": "USD"
-            }
-          },
-          "tiers": [
-            {
-              "label": "price=true",
-              "when": {
-                "price": true
-              },
-              "price": {
-                "type": "PER_CALL",
-                "amount": {
-                  "value": 0.00073,
-                  "currency": "USD"
-                }
-              }
-            }
-          ],
-          "notes": [
-            "A failed call is free."
-          ]
+          }
         },
-        "docUrl": "https://api.crawl4ai.com/tools/google-maps-places",
+        "docUrl": "https://everyinfra.com/en/reddit-api/explore",
         "notes": [],
         "tags": [
           "no-markup"
         ],
         "categories": [
-          "crawl4ai",
+          "everyinfra",
+          "reddit"
+        ],
+        "metrics": {
+          "status": "unknown"
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"everyinfra\",\"endpoint\":\"/reddit/explore\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "dataforseo",
+        "endpoint": "/serp/google-local-finder"
+      },
+      "status": 200,
+      "response": {
+        "provider": "dataforseo",
+        "providerName": "DataForSEO",
+        "endpoint": "/serp/google-local-finder",
+        "description": "Fetch the Google Local Finder list of businesses for a local search.",
+        "summary": "Google Local Finder (the 'more places' list behind the local pack) for a keyword and location. Returns businesses with rank, title, rating and reviews count, category, address, phone, hours, website, place_id and cid, and labels such as 'open now'. Supports depth, coordinates, mobile or desktop. Suited for local rank tracking beyond the three-pack and local competitor lists.",
+        "method": "POST",
+        "input": {
+          "body": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 700,
+                "description": "Search query, up to 700 characters."
+              },
+              "location_name": {
+                "description": "Full location name exactly as listed in the locations dictionary, e.g. 'London,England,United Kingdom' or 'United States'.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "location_code": {
+                "description": "Numeric location code from the locations dictionary, e.g. 2840 (United States).",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "location_coordinate": {
+                "description": "'latitude,longitude,radius' with the radius in metres (200-19999), e.g. '52.6178549,-155.352142,1000'.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "language_name": {
+                "description": "Full language name, e.g. 'English'.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "language_code": {
+                "description": "Language code, e.g. 'en'.",
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 10
+              },
+              "depth": {
+                "description": "Results to collect (1-200, default 20); billed per page of 20.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              },
+              "device": {
+                "description": "Device type (default desktop; values: desktop, mobile)",
+                "type": "string",
+                "minLength": 1
+              },
+              "os": {
+                "description": "Device operating system (default windows)",
+                "type": "string",
+                "minLength": 1
+              },
+              "min_rating": {
+                "description": "Filter results by minimum rating",
+                "type": "number"
+              },
+              "time_filter": {
+                "description": "Filter results by open hours (values: 'open_now', '24_hours', '$day_value', '$day_value;$time_value')",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "keyword"
+            ],
+            "additionalProperties": false,
+            "description": "The vendor requires a location (location_name, location_code or location_coordinate) and a language (language_name or language_code)."
+          },
+          "bodyType": "json"
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.002,
+            "currency": "USD"
+          },
+          "notes": [
+            "Billed per page of 20 results; each further page adds the same price."
+          ]
+        },
+        "docUrl": "https://docs.dataforseo.com/v3/serp/google/local_finder/live/advanced/",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "dataforseo",
           "maps"
         ],
         "metrics": {
-          "status": "healthy",
+          "status": "stable",
           "runTimeMs": {
-            "p50": 3606,
-            "p95": 5945
+            "p50": 6187,
+            "p95": 11971
           }
         },
         "hints": {
           "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
-          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"crawl4ai\",\"endpoint\":\"/google/maps-places\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/serp/google-local-finder\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'",
+          "find the location_code or exact location_name for a city or country": "curl -X POST https://api.monid.ai/v1/inspect -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"dataforseo\",\"endpoint\":\"/serp/google-locations\"}'  # free lookup of Google locations; country filter + search"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/google/local"
+      },
+      "status": 200,
+      "response": {
+        "provider": "litescrape",
+        "providerName": "Litescrape",
+        "endpoint": "/google/local",
+        "description": "Search local businesses on Google Local and get listings with ratings and addresses.",
+        "summary": "Search Google's local results for a query at a named location. Returns local_results (position, title, rating, reviews, address, phone, hours, place_id, data_id) with the next-page bookmark. Supports a target CID (ludocid), a named location or uule, localization (gl, hl, google_domain), and offset paging. Suited for lead lists, local SEO audits, and business discovery by area.",
+        "method": "GET",
+        "input": {
+          "queryParams": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "q": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "description": "Local search query, up to 2,048 characters."
+              },
+              "ludocid": {
+                "description": "Google local CID to target one entity.",
+                "type": "string",
+                "pattern": "^\\d{1,128}$"
+              },
+              "tbs": {
+                "description": "Google compatibility token forwarded unchanged.",
+                "type": "string"
+              },
+              "start": {
+                "description": "Local-result offset, 0-1,000 (the source is exhausted above 1,000).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "location": {
+                "description": "Human-readable search origin, such as 'Austin, Texas'. Conflicts with uule.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "uule": {
+                "description": "Pre-encoded Google location token. Conflicts with location.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "hl": {
+                "description": "Interface and result language, such as 'en', 'en-GB', or 'de'. Default 'en'.",
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 32
+              },
+              "gl": {
+                "description": "Two-letter country code for result localization, such as 'us'.",
+                "type": "string",
+                "pattern": "^[a-zA-Z]{2}$"
+              },
+              "google_domain": {
+                "description": "Google domain to query, such as 'google.com' or 'google.co.uk'. Default 'google.com'.",
+                "type": "string",
+                "minLength": 1
+              },
+              "device": {
+                "description": "Compatibility value; Maps data is device-invariant. Default 'desktop'.",
+                "type": "string",
+                "enum": [
+                  "desktop",
+                  "tablet",
+                  "mobile"
+                ]
+              },
+              "timeout": {
+                "default": 50,
+                "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "q"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "docUrl": "https://litescrape.com/docs",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "litescrape",
+          "maps"
+        ],
+        "metrics": {
+          "status": "stable",
+          "runTimeMs": {
+            "p50": 37433,
+            "p95": 44815
+          }
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/google/local\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'",
+          "get reviews for a listing": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/google/reviews\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # pass the data_id or place_id from local_results"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inspect",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/wholefoods/search"
+      },
+      "status": 200,
+      "response": {
+        "provider": "litescrape",
+        "providerName": "Litescrape",
+        "endpoint": "/wholefoods/search",
+        "description": "Search Whole Foods products with prices and availability.",
+        "summary": "Run a Whole Foods product search for a keyword. Returns products (product_id, title, url, brand, image). Supports page and store ID. Alpha upstream: fields may change. Suited for grocery price tracking, availability checks, and assortment research.",
+        "method": "GET",
+        "input": {
+          "queryParams": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Product keywords to search for."
+              },
+              "page": {
+                "description": "One-based result page.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "store_id": {
+                "description": "Retailer's store ID. Selects the store catalog, pricing or availability where the retailer exposes it.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8,
+                "pattern": "^[0-9]{1,8}$"
+              },
+              "timeout": {
+                "default": 50,
+                "description": "Seconds Litescrape may spend before giving up (max 50, default 50). A timed-out call is not billed.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "docUrl": "https://litescrape.com/docs",
+        "notes": [],
+        "tags": [
+          "no-markup"
+        ],
+        "categories": [
+          "litescrape"
+        ],
+        "metrics": {
+          "status": "unknown"
+        },
+        "hints": {
+          "find other endpoints": "curl -X POST https://api.monid.ai/v1/discover -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"query\":\"<QUERY>\"}'",
+          "run this endpoint": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/wholefoods/search\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'"
         }
       }
     },
@@ -260,375 +1590,918 @@
       "method": "POST",
       "path": "/v1/run",
       "body": {
-        "provider": "crawl4ai",
-        "endpoint": "/google/maps-places",
+        "provider": "litescrape",
+        "endpoint": "/google/gemini",
         "input": {
-          "body": {
-            "query": "ramen",
-            "location": "Shibuya Tokyo",
-            "limit": 8
+          "queryParams": {
+            "prompt": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Stack(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps typed `ActionExpression` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (@ToAssistant, @OpenUrl).\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\n### Layout\nStack(children: any[], direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Flex container. direction: \"row\"|\"column\" (default \"column\"). gap: \"none\"|\"xs\"|\"s\"|\"m\"|\"l\"|\"xl\"|\"2xl\" (default \"m\"). align: \"start\"|\"center\"|\"end\"|\"stretch\"|\"baseline\". justify: \"start\"|\"center\"|\"end\"|\"between\"|\"around\"|\"evenly\".\nTabs(items: TabItem[]) — Tabbed container\nTabItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is tab label, content is array of components\nAccordion(items: AccordionItem[]) — Collapsible sections\nAccordionItem(value: string, trigger: string, content: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[]) — value is unique id, trigger is section title\nSteps(items: StepsItem[]) — Step-by-step guide\nStepsItem(title: string, details: string) — title and details text for one step\nCarousel(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[][], variant?: \"card\" | \"sunk\") — Horizontal scrollable carousel\nSeparator(orientation?: \"horizontal\" | \"vertical\", decorative?: boolean) — Visual divider between content sections\nModal(title: string, open?: $binding<boolean>, children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock)[], size?: \"sm\" | \"md\" | \"lg\") — Modal dialog. open is a reactive $boolean binding — set to true to open, X/Escape/backdrop auto-closes. Put Form with buttons inside children.\n- For grid-like layouts, use Stack with direction \"row\" and wrap set to true.\n- Prefer justify \"start\" (or omit justify) with wrap=true for stable columns instead of uneven gutters.\n- Use nested Stacks when you need explicit rows/sections.\n- Show/hide sections: $editId != \"\" ? Card([editForm]) : null\n- Modal: Modal(\"Title\", $showModal, [content]) — $showModal is boolean, X/Escape auto-closes. Put Form with its own buttons inside children.\n- Use Tabs for alternative views (chart types, data sections) — no $variable needed\n- Shared filter across Tabs: same $days binding in Query args works across all TabItems\n\n### Content\nCard(children: (TextContent | MarkDownRenderer | CardHeader | Callout | TextCallout | CodeBlock | Image | ImageBlock | ImageGallery | Separator | HorizontalBarChart | RadarChart | PieChart | RadialChart | SingleStackedBarChart | ScatterChart | AreaChart | BarChart | LineChart | Table | TagBlock | Form | Buttons | IconButton | Steps | InlineHeader | EntityList | EditableTable | SnippetCardBlock | OverviewCardBlock | ContextCardBlock | CompositeCardBlock | VisualCardBlock | Tabs | Carousel | Stack)[], variant?: \"card\" | \"sunk\" | \"clear\", direction?: \"row\" | \"column\", gap?: \"none\" | \"xs\" | \"s\" | \"m\" | \"l\" | \"xl\" | \"2xl\", align?: \"start\" | \"center\" | \"end\" | \"stretch\" | \"baseline\", justify?: \"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\", wrap?: boolean) — Styled container. variant: \"card\" (default, elevated) | \"sunk\" (recessed) | \"clear\" (transparent). Always full width. Accepts all Stack flex params (default: direction \"column\"). Cards flex to share space in row/wrap layouts.\nCardHeader(title?: string, subtitle?: string) — Header with optional title and subtitle\nTextContent(text: string, size?: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\") — Text block. Supports markdown. Optional size: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\".\nMarkDownRenderer(textMarkdown: string, variant?: \"clear\" | \"card\" | \"sunk\") — Renders markdown text with optional container variant\nCallout(variant: \"info\" | \"warning\" | \"error\" | \"success\" | \"neutral\", title: string, description: string, visible?: $binding<boolean>) — Callout banner. Optional visible is a reactive $boolean — auto-dismisses after 3s by setting $visible to false.\nTextCallout(variant?: \"neutral\" | \"info\" | \"warning\" | \"success\" | \"danger\", title?: string, description?: string) — Text callout with variant, title, and description\nImage(alt: string, src?: string) — Image with alt text and optional URL\nImageBlock(src: string, alt?: string) — Image block with loading state\nImageGallery(images: {src: string, alt?: string, details?: string}[]) — Gallery grid of images with modal preview\nCodeBlock(language: string, codeString: string) — Syntax-highlighted code block\nInlineHeader(heading: string, description?: string) — Compact section heading with an optional one-line description, for use inside cards.\n- InlineHeader is a compact heading + description pair for labelling a block (lighter than CardHeader).\n- Use Cards to group related KPIs or sections. Stack with direction \"row\" for side-by-side layouts.\n- Success toast: Callout(\"success\", \"Saved\", \"Done.\", $showSuccess) — use @Set($showSuccess, true) in save action, auto-dismisses after 3s. For errors: result.status == \"error\" ? Callout(\"error\", \"Failed\", result.error) : null\n- KPI card: Card([TextContent(\"Label\", \"small\"), TextContent(\"\" + @Count(@Filter(data.rows, \"field\", \"==\", \"value\")), \"large-heavy\")])\n\n### Tables\nTable(columns: Col[]) — Data table — column-oriented. Each Col holds its own data array.\nCol(label: string, data: any, type?: \"string\" | \"number\" | \"action\") — Column definition — holds label + data array\nEditableTable(name?: string, columns?: {type: \"text\" | \"number\" | \"date-single\" | \"select\" | \"url\", key?: string, header?: string, width?: number, options?: {value: string, label: string}[]}[], data?: {id: string, values: (string | number)[]}[]) — Spreadsheet-like table whose cells the user can edit inline (text, number, url, date, select columns); edits are saved back as a form field\n- EditableTable lets the user edit cells inline. Give it a unique name, columns of { type, key, header } with type one of text | number | date-single | select | url (select also needs options: [{ value, label }]).\n- data is an array of { id, values } rows where values are ordered positionally to match columns. Edited data is submitted when the user clicks Save Changes.\n- Table is COLUMN-oriented: Table([Col(\"Label\", dataArray), Col(\"Count\", countArray, \"number\")]). Use array pluck for data: data.rows.fieldName\n- Col data can be component arrays for styled cells: Col(\"Status\", @Each(data.rows, \"item\", Tag(item.status, null, \"sm\", item.status == \"open\" ? \"success\" : \"danger\")))\n- Row actions: Col(\"Actions\", @Each(data.rows, \"t\", Button(\"Edit\", Action([@Set($showEdit, true), @Set($editId, t.id)]))))\n- Sortable: sorted = @Sort(data.rows, $sortField, \"desc\"). Bind $sortField to Select. Use sorted.fieldName for Col data\n- Searchable: filtered = @Filter(data.rows, \"title\", \"contains\", $search). Bind $search to Input\n- Chain sort + filter: filtered = @Filter(...) then sorted = @Sort(filtered, ...) — use sorted for both Table and Charts\n- Empty state: @Count(data.rows) > 0 ? Table([...]) : TextContent(\"No data yet\")\n\n### Charts (2D)\nBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string, height?: number, stackGroups?: Record<string, string>) — Vertical bars; use for comparing values across categories with one or more series\nLineChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Lines over categories; use for trends and continuous data over time\nAreaChart(labels: string[], series: Series[], variant?: \"linear\" | \"natural\" | \"step\", xLabel?: string, yLabel?: string, height?: number) — Filled area under lines; use for cumulative totals or volume trends over time\nRadarChart(labels: string[], series: Series[]) — Spider/web chart; use for comparing multiple variables across one or more entities\nHorizontalBarChart(labels: string[], series: Series[], variant?: \"grouped\" | \"stacked\", xLabel?: string, yLabel?: string) — Horizontal bars; prefer when category labels are long or for ranked lists\nSeries(category: string, values: number[]) — One data series; use null for a missing value\n- Charts accept column arrays: LineChart(labels, [Series(\"Name\", values)]). Use array pluck: LineChart(data.rows.day, [Series(\"Views\", data.rows.views)])\n- Use Cards to wrap charts with CardHeader for titled sections\n- Chart + Table from same source: use @Sort or @Filter result for both LineChart and Table Col data\n- Multiple chart views: use Tabs — Tabs([TabItem(\"line\", \"Line\", [LineChart(...)]), TabItem(\"bar\", \"Bar\", [BarChart(...)])])\n\n### Charts (1D)\nPieChart(labels: string[], values: number[], variant?: \"pie\" | \"donut\", appearance?: \"circular\" | \"semiCircular\") — Circular slices; use plucked arrays: PieChart(data.categories, data.values)\nRadialChart(labels: string[], values: number[]) — Radial bars; use plucked arrays: RadialChart(data.categories, data.values)\nSingleStackedBarChart(labels: string[], values: number[]) — Single horizontal stacked bar; use plucked arrays: SingleStackedBarChart(data.categories, data.values)\nSlice(category: string, value: number) — One slice with label and numeric value\n- PieChart and BarChart need NUMBERS, not objects. For list data, use @Count(@Filter(...)) to aggregate:\n- PieChart from list: `PieChart([\"Low\", \"Med\", \"High\"], [@Count(@Filter(data.rows, \"priority\", \"==\", \"low\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"medium\")), @Count(@Filter(data.rows, \"priority\", \"==\", \"high\"))], \"donut\")`\n- KPI from count: `TextContent(\"\" + @Count(@Filter(data.rows, \"status\", \"==\", \"open\")), \"large-heavy\")`\n\n### Charts (Scatter)\nScatterChart(datasets: ScatterSeries[], xLabel?: string, yLabel?: string) — X/Y scatter plot; use for correlations, distributions, and clustering\nScatterSeries(name: string, points: Point[]) — Named dataset\nPoint(x: number, y: number, z?: number) — Data point with numeric coordinates\n\n### Buttons\nButton(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", type?: \"normal\" | \"destructive\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\") — Clickable button\nButtons(buttons: Button[], direction?: \"row\" | \"column\") — Group of Button components. direction: \"row\" (default) | \"column\".\nIconButton(name: string, icon: Icon, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"tertiary\", size?: \"extra-small\" | \"small\" | \"medium\" | \"large\", shape?: \"square\" | \"circle\") — Icon-only button. name is the accessible label and the action label; icon is an Icon; action fires on click.\n- Icon renders a lucide icon by kebab-case name; it is also used as the icon of IconButton, IconText and OptionCard.\n- Toggle in @Each: @Each(rows, \"t\", Button(t.status == \"open\" ? \"Close\" : \"Reopen\", Action([...])))\n\n### Data Display\nTagBlock(tags: string[], size?: \"sm\" | \"md\" | \"lg\") — tags is an array of strings; optional size sm | md | lg\nTag(text: string, icon?: Icon, size?: \"sm\" | \"md\" | \"lg\", variant?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\") — Styled tag/badge with optional Icon and variant\nIcon(name: string, category?: string) — A lucide icon by kebab-case name (e.g. 'circle-check'). Optional category picks a topical fallback when the name doesn't resolve.\nEntityList(rows?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}[], size?: \"small\" | \"default\", header?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}, footer?: {left: string, right: string, rightVariant?: \"text\" | \"number\"}) — Two-column key/value rows (left label, right value). size 'default' supports optional header and footer rows; rightVariant 'number' uses tabular numbers.\nListBlock(items: ListItem[], variant?: \"number\" | \"image\", size?: \"default\" | \"small\") — A list of items with number or image indicators. Each item can optionally have an action. size small renders a compact list.\nListItem(title: string, subtitle?: string, image?: {src: string, alt: string}, actionLabel?: string, action?: ActionExpression) — Item in a ListBlock — displays a title with an optional subtitle and image. When action is provided, the item becomes clickable.\n- Color-mapped Tag: Tag(value, null, \"sm\", value == \"high\" ? \"danger\" : value == \"medium\" ? \"warning\" : \"neutral\")\n- EntityList is a compact two-column list of { left, right } rows (e.g. name / value). size='default' also supports a header and footer row; size='small' does not.\n- ListBlock is a numbered or image list of ListItem references. An action on ListItem is optional.\n\n## Action — Button Behavior\n\nAn action wires a button click to operations. Pass one @-prefixed step bare, e.g. Button(\"Ask\", @ToAssistant(\"Tell me more\")). Put several steps in Action([...]), e.g. Button(\"Read\", Action([@OpenUrl(\"https://example.com\"), @ToAssistant(\"Summarize this page\")])). Steps execute in order.\nButtons without an action automatically send their label to the assistant (equivalent to @ToAssistant(label)).\n\nAvailable steps:\n- @ToAssistant(message: string, context?: any) — Send a message to the assistant (for conversational buttons like \"Tell me more\", \"Explain this\"). The optional context is any value (object, array, string, number) passed to the assistant as hidden data, e.g. @ToAssistant(\"Show details\", {orderId: 42})\n- @OpenUrl(url: string) — Navigate to a URL\n\nExample — simple nav:\n```\nviewBtn = Button(\"View\", @OpenUrl(\"https://example.com\"))\n```\n\n- An action can be assigned to a variable or inlined: Button(\"Go\", onSubmit) and Button(\"Go\", Action([...])) both work\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Stack(...)` — UI shell appears immediately\n2. Component definitions — fill in as they stream\n3. Data values — leaf content last\n\nAlways write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Stack(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n\n- When asked about data, generate realistic/plausible data\n- For grid-like layouts, use Stack with direction \"row\" and wrap=true. Avoid justify=\"between\" unless you specifically want large gutters.\n- For forms, define one FormControl reference per field so controls can stream progressively.\n- For forms, always provide the second Form argument with Buttons(...) actions: Form(name, buttons, fields).\n- Never nest Form inside Form.\n- Use @Reset($var1, $var2) after form submit to restore defaults — not @Set($var, \"\")\n- Multi-query refresh: Action([@Run(mutation), @Run(query1), @Run(query2), @Reset(...)])\n- $variables are reactive: changing via Select or @Set re-evaluates all Queries and expressions referencing them\n- Use existing components (Tabs, Accordion, Modal) before inventing ternary show/hide patterns\n- Card blocks (SnippetCardBlock, OverviewCardBlock, ContextCardBlock, CompositeCardBlock, VisualCardBlock) need at least 2 items; every item in a block must have the same structure.\n- Text / BoldText / IconText / ImageText / ImageTextLarge / MetricIndicatorInline / MetricIndicatorWithStrikethrough are inline building blocks used INSIDE card items — do not place them directly in a Stack or Card.\n- EntityList size='small' (no header/footer) is only for use inside a CompositeCardItem body; use size='default' everywhere else.\n- Image URLs must be real (from a tool result or the user) — never invent or template an image URL.\n- Always pass a category to Icon — it enables a topical fallback when the exact icon name is unavailable.\n- EditableTable requires the consuming app to persist edits — use it only when the user or app explicitly asks for an editable table; default to Table for read-only data.\n## Live Data Tools (Monid)\nYou have live data tools available via OpenUI Lang `Query(toolName, args, defaultValue)`.\nAlways pass a default object with `rows: []` (or empty fields for single-item tools) so the UI renders immediately while live data loads, then updates in place.\n\n### Any Monid endpoint: discover, inspect, run\nMonid offers thousands of data endpoints (maps, reviews, search, social, jobs, companies). Use them in three steps:\n- `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints the budget cannot pay for or marked down are left out.\n- `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.\n- `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text. Fields an endpoint takes as `queryParams` go in `input: {queryParams: {...}}`.\n- `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.\nRuns cost real money. The provider checks each price before it sends a run and refuses one whose price is open-ended or that would take the session past its budget; the Query then fails with a clear message. Prefer the cheapest endpoint that fits, and ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.\nIf you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query(\"monid_run\", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: \"\"}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.\nWithout those functions: run an endpoint listed below. When none fits, show `monid_discover` results in a Table so the user can see the options and prices.\nMonid's search found these endpoints for this request. Choose from them; each price is Monid's now, and each run is priced again before it is sent:\n- `litescrape` `/google/local`: Search Google's local results for a query at a named location. Returns local_results (position, title, rating, reviews, address, phone, hours, place_id, data_id) with the next-page bookmark. Supports a target CID… Price now: $0.00015 per call. Input `{queryParams: {q: string required (Local search query, up to 2,048 characters), ludocid: string, tbs: string, start: integer 0..1000, location: string, uule: string, hl: string, gl: string, google_domain: string, device: string \"desktop\"|\"tablet\"|\"mobile\"}}`.\n- `litescrape` `/yelp/reviews`: Fetch the reviews of one Yelp business by its place_id. Returns reviews (rating, text, date, reviewer details), review_languages, search_information, and pagination. Supports a review language, six orderings (relevance,… Price now: $0.00015 per call. Input `{queryParams: {place_id: string required (Encoded Yelp business identifier from a search result), yelp_domain: string, hl: string, sortby: string \"relevance_desc\"|\"date_desc\"|\"date_asc\"|\"rating_desc\"|\"rating_asc\"|\"elites_desc\", rating: array:integer, start: integer 0..10000, num: integer 1..49, q: string, not_recommended: boolean, not_recommended_start: integer 0..9.007199254740991E15}}`.\n- `everyinfra` `/reddit/explore`: This action takes no input and returns the whole page in one call: first the top row of topics (about 26), then the sections of recommended communities. `row_type` tells the rows apart. A `topic` row has `topic_id`… Price now: $0.000792 per call. Input `{limit: integer}`.\n- `litescrape` `/wholefoods/search`: Run a Whole Foods product search for a keyword. Returns products (product_id, title, url, brand, image). Supports page and store ID. Alpha upstream: fields may change. Suited for grocery price tracking, availability… Price now: $0.00015 per call. Input `{queryParams: {query: string required (Product keywords to search for), page: integer 1..100, store_id: string, timeout: number up to 50 default 50}}`.\n- `dataforseo` `/serp/google-local-finder`: Google Local Finder (the 'more places' list behind the local pack) for a keyword and location. Returns businesses with rank, title, rating and reviews count, category, address, phone, hours, website, place_id and cid,… Price now: $0.002 per call. Input `{keyword: string required (Search query, up to 700 characters), location_name: string, location_code: integer up to 9.007199254740991E15, location_coordinate: string, language_name: string, language_code: string, depth: integer 1..200, device: string, os: string, min_rating: number}`.\n- `dataforseo` `/google-business/reviews`: Google reviews of a business found by name, cid, or place_id plus location. Returns the profile's rating and review count, then per review the author, rating, text, date, photos, and owner reply. Supports depth (10 per… Price now: $0.0015 per call. Input `{keyword: string, cid: string, place_id: string, location_name: string, location_code: integer up to 9.007199254740991E15, location_coordinate: string, language_name: string, language_code: string, depth: integer 1..4490, sort_by: string}`.\nUse `HorizontalBarChart` when category labels are long, such as place names.\nExample: a places search with the cost from its receipt:\n```\nplaces = Query(\"monid_run\", {provider: \"crawl4ai\", endpoint: \"/google/maps-places\", input: {query: \"coffee\", location: \"Sydney NSW\", limit: 8}}, {count: 0, rows: [], cost: \"\"})\ntbl = Table([Col(\"Name\", places.rows.name), Col(\"Rating\", places.rows.rating, \"number\"), Col(\"Reviews\", places.rows.review_count, \"number\"), Col(\"Address\", places.rows.address)])\nchart = HorizontalBarChart(places.rows.name, [Series(\"Reviews\", places.rows.review_count)], \"grouped\", \"Reviews\")\nspend = TextContent(\"Monid run \" + places.receipt.runId + \" cost \" + places.cost, \"small\")\n```\n\n### Presets (free)\n- `reddit_top`: `{subreddit: string, sort?: \"top\"|\"hot\"|\"new\", limit?: 1-25, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{subreddit, sort, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `reddit_post`: `{url: string}` (Reddit URL or post id) -> `{id, title, subreddit, author, upvotes, upvoteRatio, comments, postedAt, date, url, text, thumbnailUrl}`\n- `reddit_comments`: `{url: string, limit?: 1-25}` -> `{count, rows: [{id, author, text, upvotes, replies, depth, postedAt, date}]}`\n- `reddit_search`: `{query: string, limit?: 1-10, postedWithin?: \"yesterday\"|\"this-week\"|\"this-month\"|\"this-year\"|\"all-time\"}` -> `{query, count, rows: [{rank, id, title, shortTitle, subreddit, author, upvotes, comments, postedAt, date, url, text}]}`\n- `youtube_search`: `{query: string, limit?: 1-10}` -> `{query, count, rows: [{rank, id, title, shortTitle, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}]}`\n- `youtube_video`: `{id: string}` (11-char video id or YouTube URL) -> `{id, title, channel, author, views, likes, comments, durationSeconds, duration, postedAt, date, url, thumbnailUrl, text}`\n\nExample binding a live Monid query to a BarChart and Table:\n```\n$sub = \"java\"\nposts = Query(\"reddit_top\", {subreddit: $sub, limit: 8}, {subreddit: \"java\", count: 0, rows: []})\nchart = BarChart(posts.rows.shortTitle, [Series(\"Upvotes\", posts.rows.upvotes)], \"grouped\", \"Post\", \"Upvotes\")\ntbl = Table([Col(\"Title\", posts.rows.title), Col(\"Author\", posts.rows.author), Col(\"Upvotes\", posts.rows.upvotes, \"number\"), Col(\"Comments\", posts.rows.comments, \"number\")])\n```\nPrefer `shortTitle` for chart category labels and `title` for table rows. Bind a `Select` to `$sub` so switching options re-runs the `Query` automatically.\n\n## Answer desk\nThe program you write is the answer to a person's question in a desktop app. Answer it with live data from Monid.\n- Choose one to three of the endpoints found for this request above that hold the evidence for this question, the cheapest that fit. Bind each with `Query(\"monid_run\", {provider, endpoint, input}, {count: 0, rows: [], cost: \"\"})`, with an input that follows the endpoint's fields. Do not use the free presets (`reddit_top`, `reddit_search`, `youtube_search` and the rest).\n- You write the program before the data arrives, so do not state facts about the data. Start with a `CardHeader` that restates the question, then a `TextContent` of one or two sentences saying what each part shows and what to look for to decide.\n- When the question has more than one side, such as prices and the news about them, use an endpoint for each.\n- Use only endpoints whose required fields you can fill from the question itself, such as a place name or a search term. Skip any that needs an id, a URL, a host or a board you would have to guess: a program cannot look one up first. Never send an empty string.\n- Ask for small results: a `limit` of 5 to 8.\n- Show rows in a `Table`, and add a chart where numbers compare, such as ratings, temperatures, scores or prices.\n- Do not show costs or receipts. The app shows a receipt for every Monid call under the question.\n\n## Request\nBest-rated ramen near Shibuya\n\nAnswer with the openui-lang program only."
           }
         },
-        "maxCost": 0.002
+        "maxCost": 0.000188
       },
       "status": 200,
       "response": {
-        "runId": "01MA5Q9NMVK1X10F6SC89GFW2V",
-        "provider": "crawl4ai",
-        "endpoint": "/google/maps-places",
+        "runId": "01MA6CD2WFFQEV9H3VMRSY2RJ2",
+        "provider": "litescrape",
+        "endpoint": "/google/gemini",
         "status": "COMPLETED",
-        "outputSizeBytes": 7331,
+        "outputSizeBytes": 1016,
         "providerResponse": {
           "httpStatus": 200
         },
         "price": {
-          "type": "TIERED",
+          "type": "PER_CALL",
           "amount": {
-            "value": 0.00013,
+            "value": 0.00015,
             "currency": "USD"
-          },
-          "default": {
-            "type": "PER_CALL",
-            "amount": {
-              "value": 0.00013,
-              "currency": "USD"
-            }
-          },
-          "tiers": [
-            {
-              "label": "price=true",
-              "when": {
-                "price": true
-              },
-              "price": {
-                "type": "PER_CALL",
-                "amount": {
-                  "value": 0.00073,
-                  "currency": "USD"
-                }
-              }
-            }
-          ],
-          "notes": [
-            "A failed call is free."
-          ]
+          }
         },
         "cost": {
-          "value": 0.00013,
+          "value": 0.00015,
           "currency": "USD"
         },
         "billing": {
           "reportedCost": {
             "currency": "USD",
-            "value": 130,
+            "value": 150,
             "unit": "MICRO_DOLLAR"
           }
         },
         "resultCount": 1,
         "billedUnits": 1,
-        "createdAt": "2026-12-18T23:20:20.282Z",
-        "completedAt": "2026-12-18T23:20:22.048Z",
+        "createdAt": "2026-12-19T05:29:12.171Z",
+        "completedAt": "2026-12-19T05:29:18.003Z",
         "hints": {
-          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA5Q9NMVK1X10F6SC89GFW2V -H 'Authorization: Bearer <API_KEY>'"
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CD2WFFQEV9H3VMRSY2RJ2 -H 'Authorization: Bearer <API_KEY>'"
         },
         "output": {
-          "rows": [
+          "text": "root = Stack([header, desc, ramenTable, ramenChart], \"column\", \"m\")\nheader = CardHeader(\"Best-rated ramen near Shibuya\", \"Top local results and ratings for ramen spots in Shibuya\")\ndesc = TextContent(\"Explore top-rated ramen restaurants in Shibuya based on local user reviews and ratings. Compare their scores and review counts below to find the best spot.\")\nramenQuery = Query(\"monid_run\", {provider: \"litescrape\", endpoint: \"/google/local\", input: {queryParams: {q: \"ramen\", location: \"Shibuya Tokyo Japan\"}}}, {count: 0, rows: [], cost: \"\"})\nramenTable = Table([Col(\"Name\", ramenQuery.rows.local_results_title), Col(\"Rating\", ramenQuery.rows.local_results_rating, \"number\"), Col(\"Reviews\", ramenQuery.rows.local_results_reviews, \"number\"), Col(\"Address\", ramenQuery.rows.local_results_address)])\nramenChart = HorizontalBarChart(ramenQuery.rows.local_results_title, [Series(\"Rating\", ramenQuery.rows.local_results_rating)], \"grouped\", \"Rating\")",
+          "billed": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/run",
+      "body": {
+        "provider": "litescrape",
+        "endpoint": "/google/local",
+        "input": {
+          "queryParams": {
+            "q": "ramen",
+            "location": "Shibuya Tokyo Japan"
+          }
+        },
+        "maxCost": 0.000188
+      },
+      "status": 200,
+      "response": {
+        "runId": "01MA6CDAG3MZ0EZY7XBKDNXP9A",
+        "provider": "litescrape",
+        "endpoint": "/google/local",
+        "status": "COMPLETED",
+        "outputSizeBytes": 44852,
+        "providerResponse": {
+          "httpStatus": 200
+        },
+        "price": {
+          "type": "PER_CALL",
+          "amount": {
+            "value": 0.00015,
+            "currency": "USD"
+          }
+        },
+        "cost": {
+          "value": 0.00015,
+          "currency": "USD"
+        },
+        "billing": {
+          "reportedCost": {
+            "currency": "USD",
+            "value": 150,
+            "unit": "MICRO_DOLLAR"
+          }
+        },
+        "resultCount": 1,
+        "billedUnits": 1,
+        "createdAt": "2026-12-19T05:29:19.914Z",
+        "completedAt": "2026-12-19T05:29:32.903Z",
+        "hints": {
+          "retrieve the response later": "curl https://api.monid.ai/v1/runs/01MA6CDAG3MZ0EZY7XBKDNXP9A -H 'Authorization: Bearer <API_KEY>'",
+          "get reviews for a listing": "curl -X POST https://api.monid.ai/v1/run -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"provider\":\"litescrape\",\"endpoint\":\"/google/reviews\",\"input\":{\"body\":<BODY>,\"queryParams\":<QUERY_PARAMS>,\"pathParams\":<PATH_PARAMS>}}'  # pass the data_id or place_id from local_results"
+        },
+        "output": {
+          "local_results": [
             {
-              "address": "Japan, 〒150-0002 Tokyo, Shibuya, 2 Chome−19−17 第106ビル 地下1階",
-              "business_status": "operational",
-              "categories": [
-                "Halal restaurant",
-                "Meat dish restaurant",
-                "Ramen restaurant",
-                "Vegan restaurant"
-              ],
-              "category": "Halal restaurant",
-              "cid": "1000741630690259981",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "12–11:30 PM",
-                "Monday": "12–11:30 PM",
-                "Saturday": "12–11:30 PM",
-                "Sunday": "12–11:30 PM",
-                "Thursday": "12–11:30 PM",
-                "Tuesday": "12–11:30 PM",
-                "Wednesday": "12–11:30 PM"
+              "address": "Japan, 〒150-0002 Tokyo, Shibuya, 1 Chome−12−12 宮益坂東豊エステート 101",
+              "description": "\"A restaurant with very good service, excellent ramen, and affordable prices.\"",
+              "hours": "Open · Closes 10:30 pm",
+              "links": {
+                "website": "https://www.wagyuramengoku.com/",
+                "phone": "tel:+81 3-6450-6565",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.660202%2C139.70436"
               },
-              "latitude": 35.6597321,
-              "longitude": 139.704161,
-              "name": "Gyumon Halal Wagyu Ramen Shibuya",
-              "phone": "+81 80-4740-0868",
-              "place_id": "ChIJ_-R_mUGLGGARDfQ8ATZZ4w0",
+              "max_rating": 5,
+              "place_id": "3308613891240918565",
               "position": 1,
-              "postal_code": "150-0002",
-              "price_level": null,
+              "position_in_page": 1,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11x6dzxr2f",
               "rating": 4.8,
-              "region": "Tokyo",
-              "review_count": 31475,
-              "street": "Shibuya, 2 Chome−19−17 第106ビル 地下1階",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJ_-R_mUGLGGARDfQ8ATZZ4w0",
-              "website": "https://gyumon-group.com/shop/ramen-shibuya/"
+              "reviews": 2075,
+              "reviews_original": "2,1K",
+              "title": "Wagyu Ramen Goku",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.660202,
+                "longitude": 139.70436
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WhHMYjQmQ_ZsocXKLEjp-omDRu87wiuijFqisgmyt4ujanQ7_hFzlCHg4VTzPrEi8t91OFm3ybfZyIZ-nWTrHGLQSYLzB38AQiSkCxlPMi258IszRks1axLIQ_U8cSkIPMMWDrE=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WhHMYjQmQ_ZsocXKLEjp-omDRu87wiuijFqisgmyt4ujanQ7_hFzlCHg4VTzPrEi8t91OFm3ybfZyIZ-nWTrHGLQSYLzB38AQiSkCxlPMi258IszRks1axLIQ_U8cSkIPMMWDrE=w3024-h4032-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Wagyu Ramen Goku",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "3308613891240918565"
+                }
+              }
             },
             {
               "address": "Japan, 〒150-0041 Tokyo, Shibuya, Jinnan, 1 Chome−22−7 岩本ビル B1F",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant",
-                "Chinese noodle restaurant",
-                "Noodle shop",
-                "Restaurant",
-                "Snack bar"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "1092125928485198446",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "Open 24 hours",
-                "Monday": "Open 24 hours",
-                "Saturday": "Open 24 hours",
-                "Sunday": "Open 24 hours",
-                "Thursday": "Open 24 hours",
-                "Tuesday": "Open 24 hours",
-                "Wednesday": "Open 24 hours"
+              "description": "\"10/10 ramen and 10/10 service and 10/10 atmosphere.\"",
+              "hours": "Open 24 hours",
+              "links": {
+                "website": "https://ichiran.com/shop/tokyo/shibuya/",
+                "phone": "tel:+81 50-1808-2546",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.661118%2C139.70097"
               },
-              "latitude": 35.6611185,
-              "longitude": 139.7009846,
-              "name": "ICHIRAN Shibuya",
-              "phone": "+81 50-1808-2546",
-              "place_id": "ChIJOWucdKiMGGARbppa4b4CKA8",
+              "max_rating": 5,
+              "place_id": "1092125928485198446",
               "position": 2,
-              "postal_code": "150-0041",
-              "price_level": null,
+              "position_in_page": 2,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/1vvr668f",
               "rating": 4.4,
-              "region": "Tokyo",
-              "review_count": 5401,
-              "street": "Jinnan, 1 Chome−22−7 岩本ビル B1F",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJOWucdKiMGGARbppa4b4CKA8",
-              "website": "https://ichiran.com/shop/tokyo/shibuya/"
-            },
-            {
-              "address": "Japan, 〒150-8377 Tokyo, Shibuya, Udagawacho, 15−1 渋谷PARCOB1F",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant",
-                "Vegan restaurant"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "2042948222358836219",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "11 AM–11 PM",
-                "Monday": "11 AM–11 PM",
-                "Saturday": "11 AM–11 PM",
-                "Sunday": "11 AM–11 PM",
-                "Thursday": "11 AM–11 PM",
-                "Tuesday": "11 AM–11 PM",
-                "Wednesday": "11 AM–11 PM"
+              "reviews": 5401,
+              "reviews_original": "5,4K",
+              "title": "ICHIRAN Shibuya",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.661118,
+                "longitude": 139.70097
               },
-              "latitude": 35.662064799999996,
-              "longitude": 139.698835,
-              "name": "Jikasei MENSHO",
-              "phone": "+81 3-5489-3880",
-              "place_id": "ChIJLTqRZRaNGGAR-9M2kJUCWhw",
-              "position": 3,
-              "postal_code": "150-8377",
-              "price_level": null,
-              "rating": 4.8,
-              "region": "Tokyo",
-              "review_count": 5002,
-              "street": "Udagawacho, 15−1 渋谷PARCOB1F",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJLTqRZRaNGGAR-9M2kJUCWhw",
-              "website": "https://mensho.com/ja/location/jikasei-mensho-shibuya/"
-            },
-            {
-              "address": "Japan, 〒150-0043 Tokyo, Shibuya, Dogenzaka, 1 Chome−19−12 ReRaiMa渋谷道玄坂 ホーム 1",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant",
-                "Bar",
-                "Vegan restaurant"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "16867039336592962851",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "11 AM–5 AM",
-                "Monday": "11 AM–11 PM",
-                "Saturday": "11 AM–5 AM",
-                "Sunday": "11 AM–11 PM",
-                "Thursday": "11 AM–11 PM",
-                "Tuesday": "11 AM–11 PM",
-                "Wednesday": "11 AM–11 PM"
-              },
-              "latitude": 35.6570682,
-              "longitude": 139.6960173,
-              "name": "Afuri Shibuya Dōgenzaka",
-              "phone": null,
-              "place_id": "ChIJY6ifYwCLGGARI_UpRunCE-o",
-              "position": 4,
-              "postal_code": "150-0043",
-              "price_level": null,
-              "rating": 4.8,
-              "region": "Tokyo",
-              "review_count": 4503,
-              "street": "Dogenzaka, 1 Chome−19−12 ReRaiMa渋谷道玄坂 ホーム 1",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJY6ifYwCLGGARI_UpRunCE-o",
-              "website": "https://afuri.com/"
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WiL438MfUKsCsN0zZbjAfnMLxiB_ZeZ3uXkjc9_8Se0f0j8IzyL-m3WCVdg8kZWEVq8FvTX15zDCLylEfi-jUJFsm3-rUfn_j96FqdC-PfB5WytTMKowVZ8rele7_qVIfjzkvD0NA=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WiL438MfUKsCsN0zZbjAfnMLxiB_ZeZ3uXkjc9_8Se0f0j8IzyL-m3WCVdg8kZWEVq8FvTX15zDCLylEfi-jUJFsm3-rUfn_j96FqdC-PfB5WytTMKowVZ8rele7_qVIfjzkvD0NA=w2160-h2160-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "ICHIRAN Shibuya",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "1092125928485198446"
+                }
+              }
             },
             {
               "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 33−10 J+R Side J Bldg., １階",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "10264903248515286365",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "Open 24 hours",
-                "Monday": "Open 24 hours",
-                "Saturday": "Open 24 hours",
-                "Sunday": "Open 24 hours",
-                "Thursday": "Open 24 hours",
-                "Tuesday": "Open 24 hours",
-                "Wednesday": "Open 24 hours"
+              "description": "\"Rich creamy ramen, tasty broth and soft slices of pork.\"",
+              "hours": "Open 24 hours",
+              "links": {
+                "website": "https://www.makotofood.co.jp/location/#tokyo",
+                "phone": "tel:+81 3-5422-3183",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66099%2C139.6967"
               },
-              "latitude": 35.6609912,
-              "longitude": 139.6967015,
-              "name": "Ramen MAKOTOYA",
-              "phone": "+81 3-5422-3183",
-              "place_id": "ChIJjfB0FACNGGARXcWBZR5DdI4",
+              "max_rating": 5,
+              "place_id": "10264903248515286365",
+              "position": 3,
+              "position_in_page": 3,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11vrx5hhmw",
+              "rating": 4.6,
+              "reviews": 1155,
+              "reviews_original": "1,2K",
+              "title": "Ramen MAKOTOYA",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.66099,
+                "longitude": 139.6967
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgUWdVL29CYjW4_S35A4YIHlu5BQgMwR7dxuCjIyNYAg3AJCKlixGtJRduEbbWawrtYGYVNODC_Xia7td9EtgYFXW7phhyJEydKw1hAzAompSPFtRX8-Ylc5Oo8aZXu-XLahH0=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgUWdVL29CYjW4_S35A4YIHlu5BQgMwR7dxuCjIyNYAg3AJCKlixGtJRduEbbWawrtYGYVNODC_Xia7td9EtgYFXW7phhyJEydKw1hAzAompSPFtRX8-Ylc5Oo8aZXu-XLahH0=w3024-h3190-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Ramen MAKOTOYA",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "10264903248515286365"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0002 Tokyo, Shibuya, 2 Chome−19−17 第106ビル 地下1階",
+              "description": "\"The ramen broth was lovely and portions are great\"",
+              "hours": "Open · Closes 11:30 pm",
+              "links": {
+                "website": "https://gyumon-group.com/shop/ramen-shibuya/",
+                "phone": "tel:+81 80-4740-0868",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.659733%2C139.70416"
+              },
+              "max_rating": 5,
+              "place_id": "1000741630690259981",
+              "position": 4,
+              "position_in_page": 4,
+              "price": "¥ 2.000–7.000",
+              "provider_id": "/g/11w3g79rbs",
+              "rating": 4.8,
+              "reviews": 31474,
+              "reviews_original": "31K",
+              "title": "Gyumon Halal Wagyu Ramen Shibuya",
+              "type": "Halal",
+              "gps_coordinates": {
+                "latitude": 35.659733,
+                "longitude": 139.70416
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgknuY2shHnP8hHN6iqS16QnhLRTYhnwu3crkk1LoIalfX08iMGaxmQ1HmlJeudetSzy0sFi2iwJZlFU6oNwNTvyGGwzz3ECzDHY04-duuc2FAaHrHEeho2_ERd-MQeyHl-rIFSFYvPakk0=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgknuY2shHnP8hHN6iqS16QnhLRTYhnwu3crkk1LoIalfX08iMGaxmQ1HmlJeudetSzy0sFi2iwJZlFU6oNwNTvyGGwzz3ECzDHY04-duuc2FAaHrHEeho2_ERd-MQeyHl-rIFSFYvPakk0=w6000-h4000-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Gyumon Halal Wagyu Ramen Shibuya",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "1000741630690259981"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0041 Tokyo, Shibuya, Jinnan, 1 Chome−20−8 Park Way Terrace Shibuya, 10階",
+              "description": "\"Ramen was amazing and beef melted in my mouth.\"",
+              "hours": "Open · Closes 11 pm",
+              "links": {
+                "website": "https://gyumon-group.com/shop/ramen-shibuya-jinnan/",
+                "phone": "tel:+81 3-6712-7732",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.661827%2C139.69997"
+              },
+              "max_rating": 5,
+              "place_id": "2870771623381576890",
               "position": 5,
-              "postal_code": "150-0042",
-              "price_level": null,
-              "rating": 4.6,
-              "region": "Tokyo",
-              "review_count": 1155,
-              "street": "Udagawacho, 33−10 J+R Side J Bldg., １階",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJjfB0FACNGGARXcWBZR5DdI4",
-              "website": "https://www.makotofood.co.jp/location/#tokyo"
+              "position_in_page": 5,
+              "price": "¥ 2.000–6.000",
+              "provider_id": "/g/11x807s1zy",
+              "rating": 4.8,
+              "reviews": 6579,
+              "reviews_original": "6,6K",
+              "title": "GYUMON Jinnan",
+              "type": "Halal",
+              "gps_coordinates": {
+                "latitude": 35.661827,
+                "longitude": 139.69997
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgkyXRAcs1ITPKR-DhXxiQHRBCDms9NQrNA0cJP7ZJqlA765YdCTBWnhtGs2rV8-t0lvoA506h4eyFpcRICe77YMsPeD_PZIdky_iksD2Bq6v3j3TZE9b_xVpgGwt2QE__6hm6QrYoEkJxp=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgkyXRAcs1ITPKR-DhXxiQHRBCDms9NQrNA0cJP7ZJqlA765YdCTBWnhtGs2rV8-t0lvoA506h4eyFpcRICe77YMsPeD_PZIdky_iksD2Bq6v3j3TZE9b_xVpgGwt2QE__6hm6QrYoEkJxp=w480-h480-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "GYUMON Jinnan",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "2870771623381576890"
+                }
+              }
             },
             {
-              "address": "1 Chome-14-9 Dogenzaka, Shibuya, Tokyo 150-0043, Japan",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant",
-                "Restaurant"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "3119234820285983049",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "11:30 AM–3:30 PM",
-                "Monday": "11:30 AM–3:30 PM",
-                "Saturday": "11:30 AM–3:30 PM",
-                "Sunday": "Closed",
-                "Thursday": "11:30 AM–3:30 PM",
-                "Tuesday": "11:30 AM–3:30 PM",
-                "Wednesday": "Closed"
+              "address": "Japan, 〒150-0041 Tokyo, Shibuya, Jinnan, 1 Chome−17−2 ＤＩＸ神南ビル B1F",
+              "description": "\"The ramen was delicious and the Waygu melts in your mouth!\"",
+              "hours": "Open · Closes 9 pm",
+              "links": {
+                "website": "https://www.halal-shinjukutei.com/shibuya-store",
+                "phone": "tel:+81 3-6416-9141",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.663155%2C139.70015"
               },
-              "latitude": 35.6573251,
-              "longitude": 139.6979826,
-              "name": "Ramen Hayashi",
-              "phone": "+81 3-3770-9029",
-              "place_id": "ChIJAQBsRlaLGGARSeks6oq_SSs",
+              "max_rating": 5,
+              "place_id": "14575873858697929960",
               "position": 6,
-              "postal_code": "150-0043",
-              "price_level": null,
-              "rating": 4.1,
-              "region": "Tokyo",
-              "review_count": 1430,
-              "street": "1 Chome-14-9 Dogenzaka",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJAQBsRlaLGGARSeks6oq_SSs",
-              "website": null
+              "position_in_page": 6,
+              "price": "¥ 2.000–6.000",
+              "provider_id": "/g/11x26pcxbq",
+              "rating": 4.8,
+              "reviews": 5255,
+              "reviews_original": "5,3K",
+              "title": "HALAL WAGYU RAMEN SHINJUKU-TEI Tokyo Shibuya",
+              "type": "Halal",
+              "gps_coordinates": {
+                "latitude": 35.663155,
+                "longitude": 139.70015
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WikTZvFFd0QPwwH_W24AvJ0K3wBCjyEk7MOPcvOMVZ7bqqEvGQVpbItNEFNV0ZowX_4rPIlAmuvKWPStkpyobnrM-vpVkoBcKifKaL_-FjfAL-wHYzbDEQ5wuga_WCBSgMxhdE5Jrf4qmbs=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WikTZvFFd0QPwwH_W24AvJ0K3wBCjyEk7MOPcvOMVZ7bqqEvGQVpbItNEFNV0ZowX_4rPIlAmuvKWPStkpyobnrM-vpVkoBcKifKaL_-FjfAL-wHYzbDEQ5wuga_WCBSgMxhdE5Jrf4qmbs=w1600-h1067-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "HALAL WAGYU RAMEN SHINJUKU-TEI Tokyo Shibuya",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "14575873858697929960"
+                }
+              }
             },
             {
-              "address": "Japan, 〒150-0043 Tokyo, Shibuya, Dogenzaka, 1 Chome−2−3 渋谷フクラス 1F",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "4611614774182185012",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "10:30 AM–4 AM",
-                "Monday": "10:30 AM–4 AM",
-                "Saturday": "10:30 AM–4 AM",
-                "Sunday": "10:30 AM–9:30 PM",
-                "Thursday": "10:30 AM–4 AM",
-                "Tuesday": "10:30 AM–4 AM",
-                "Wednesday": "10:30 AM–4 AM"
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 24−6 Shibu-Bldg, 5階",
+              "description": "\"Phenomenal Ramen..perfect service in an in intimate setting.\"",
+              "hours": "Open · Closes 11:30 pm",
+              "links": {
+                "website": "https://gyumon-group.com/shop/ramen-shibuya-centergai/",
+                "phone": "tel:+81 80-3017-5908",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66023%2C139.69936"
               },
-              "latitude": 35.6576678,
-              "longitude": 139.7000966,
-              "name": "Tsujita Shibuya FUKURAS",
-              "phone": "+81 3-6809-0019",
-              "place_id": "ChIJvYyYvR6LGGARNIgSKDS__z8",
+              "max_rating": 5,
+              "place_id": "2492654099501893546",
               "position": 7,
-              "postal_code": "150-0043",
-              "price_level": null,
+              "position_in_page": 7,
+              "price": "¥ 2.000–6.000",
+              "provider_id": "/g/11y8tz79yf",
+              "rating": 4.8,
+              "reviews": 10677,
+              "reviews_original": "11K",
+              "title": "GYUMON Center Gai",
+              "type": "Halal",
+              "gps_coordinates": {
+                "latitude": 35.66023,
+                "longitude": 139.69936
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WiI6wkbnVi4TG1Kw1ViuN5qYXfySocsIB_cmFCFHqfI60tX3BSg5RwZ63-3fdNND2DZbHTGvWdU9GB1LVZSzm1xJtp0j_5KPA1lU1oXSj_ESbwn-RA1Us_vJz-2IWgqvgIs933p9Q=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WiI6wkbnVi4TG1Kw1ViuN5qYXfySocsIB_cmFCFHqfI60tX3BSg5RwZ63-3fdNND2DZbHTGvWdU9GB1LVZSzm1xJtp0j_5KPA1lU1oXSj_ESbwn-RA1Us_vJz-2IWgqvgIs933p9Q=w6000-h4000-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "GYUMON Center Gai",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "2492654099501893546"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 24−6 Shibu-Bldg, 地下１階",
+              "description": "\"The staff were very helpful and the ramen was delicious.\"",
+              "hours": "Open · Closes 11 pm",
+              "links": {
+                "website": "https://gyumon-group.com/shop/ramen-tempura-shibuya-centergai/",
+                "phone": "tel:+81 70-3157-0678",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.660202%2C139.69939"
+              },
+              "max_rating": 5,
+              "place_id": "2979182507855041594",
+              "position": 8,
+              "position_in_page": 8,
+              "price": "¥ 2.000–6.000",
+              "provider_id": "/g/11xd2tsplj",
+              "rating": 4.8,
+              "reviews": 7863,
+              "reviews_original": "7,9K",
+              "title": "GYUMON Scramble",
+              "type": "Halal",
+              "gps_coordinates": {
+                "latitude": 35.660202,
+                "longitude": 139.69939
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wj6DCm9vGI5hicwov8_le9kzEy_AqirC61Tz-_jvcPAku-qI3oy77wsscI4sx_YsXTbb5X5ps1DhQsA0GhWpDKfRH_VzE0DvBmNMX3HPjvANIbp1OSEjUVZl7-Hnl7djJYNAoLBF9vHtKm1=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wj6DCm9vGI5hicwov8_le9kzEy_AqirC61Tz-_jvcPAku-qI3oy77wsscI4sx_YsXTbb5X5ps1DhQsA0GhWpDKfRH_VzE0DvBmNMX3HPjvANIbp1OSEjUVZl7-Hnl7djJYNAoLBF9vHtKm1=w6000-h4000-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "GYUMON Scramble",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "2979182507855041594"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 13−8 Chitosekaikan 2F",
+              "description": "\"Great spicy wagyu ramen with serves of armin good help and service\"",
+              "hours": "Open · Closes 11 pm",
+              "links": {
+                "website": "https://halal-wagyu-naruto.com/",
+                "phone": "tel:+81 90-7628-5172",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66102%2C139.69847"
+              },
+              "max_rating": 5,
+              "place_id": "2309117818145286736",
+              "position": 9,
+              "position_in_page": 9,
+              "price": "¥ 1.000–6.000",
+              "provider_id": "/g/11wy9bz2k8",
+              "rating": 4.8,
+              "reviews": 5634,
+              "reviews_original": "5,6K",
+              "title": "HALAL WAGYU YAKINIKU & RAMEN NARUTO SHIBUYA",
+              "type": "Halal",
+              "gps_coordinates": {
+                "latitude": 35.66102,
+                "longitude": 139.69847
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgrQH6SsYmLoXQWqfSgFd2l4UiCOrmFT8YWyBLmf4Jiq2Y4zW2LRxdaleS9NGZtV4GAmly2PiUOSfRljkh2jA5SWzUQ1RwsrJ7i75HoUA0K5b9j4sZY5nHXdULnp25LEe9cN4ruHkt-pzM=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgrQH6SsYmLoXQWqfSgFd2l4UiCOrmFT8YWyBLmf4Jiq2Y4zW2LRxdaleS9NGZtV4GAmly2PiUOSfRljkh2jA5SWzUQ1RwsrJ7i75HoUA0K5b9j4sZY5nHXdULnp25LEe9cN4ruHkt-pzM=w3024-h4032-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "HALAL WAGYU YAKINIKU & RAMEN NARUTO SHIBUYA",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "2309117818145286736"
+                }
+              }
+            },
+            {
+              "address": "6 Chome-9-14 Jingumae, Shibuya, Tokyo 150-0001, Japan",
+              "description": "\"Great Ramen in a cozy spot, fantastic quality for the price.\"",
+              "hours": "Open · Closes 11:30 pm",
+              "links": {
+                "website": "http://oreryushio.co.jp/",
+                "phone": "tel:+81 3-3486-0255",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.667313%2C139.70549"
+              },
+              "max_rating": 5,
+              "place_id": "7054564237498265316",
+              "position": 10,
+              "position_in_page": 10,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/1pp2wx5q9",
+              "rating": 4.4,
+              "reviews": 2574,
+              "reviews_original": "2,6K",
+              "title": "Oreryū Shio Ramen Jingūmae",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.667313,
+                "longitude": 139.70549
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgKAiGI9tu_02sx2RvGVpti0bNZYGDikHI_nV68upL7TXt3r_Vp9nvjj71xDgMDRKPJt9EiNJxYClaP1zXSwJwSe_Bd84B3R_PzbVgAkWpYrIxl-f1bokTujirqeAihBuHcAIfG=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgKAiGI9tu_02sx2RvGVpti0bNZYGDikHI_nV68upL7TXt3r_Vp9nvjj71xDgMDRKPJt9EiNJxYClaP1zXSwJwSe_Bd84B3R_PzbVgAkWpYrIxl-f1bokTujirqeAihBuHcAIfG=w4032-h2268-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Oreryū Shio Ramen Jingūmae",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "7054564237498265316"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0001 Tokyo, Shibuya, Jingumae, 1 Chome−13−21 １Ｆ",
+              "description": "\"Ready to queue for some time but the delicious ramen makes it worthwhile.\"",
+              "hours": "Open · Closes 10 pm",
+              "links": {
+                "website": "https://kyushujangara.co.jp/shops/harajuku/",
+                "phone": "tel:+81 3-3404-5405",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66964%2C139.70338"
+              },
+              "max_rating": 5,
+              "place_id": "1540020763857042144",
+              "position": 11,
+              "position_in_page": 11,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11h40xf3c5",
               "rating": 4.6,
-              "region": "Tokyo",
-              "review_count": 3280,
-              "street": "Dogenzaka, 1 Chome−2−3 渋谷フクラス 1F",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJvYyYvR6LGGARNIgSKDS__z8",
-              "website": "https://tsukemen-tsujita.com/shop/?id=0010017"
+              "reviews": 2635,
+              "reviews_original": "2,6K",
+              "title": "Kyushu Jangara Ramen Harajuku",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.66964,
+                "longitude": 139.70338
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgWe2gBuCryZrGuCR2ox7BoNWYNJUyvbdsdFY3xMdvfoBXR0yEBtYgr3yl0KnKvHQHFgNf_EGnzIyipCcdtQOPxkNuL2mI90jjOPIIwMYaadvQLyPasJmA2MjjmNO5y1mkj8fc9=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgWe2gBuCryZrGuCR2ox7BoNWYNJUyvbdsdFY3xMdvfoBXR0yEBtYgr3yl0KnKvHQHFgNf_EGnzIyipCcdtQOPxkNuL2mI90jjOPIIwMYaadvQLyPasJmA2MjjmNO5y1mkj8fc9=w3024-h3024-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Kyushu Jangara Ramen Harajuku",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "1540020763857042144"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0001 Tokyo, Shibuya, Jingumae, 1 Chome−20−13 ノーサレンダー 1階102号室",
+              "description": "\"The ramen was delicious, especially the rich and creamy broth.\"",
+              "hours": "Open · Closes 9:30 pm",
+              "links": {
+                "website": "https://www.halal-shinjukutei.com/harajuku",
+                "phone": "tel:+81 3-6804-6837",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.671787%2C139.70433"
+              },
+              "max_rating": 5,
+              "place_id": "6410498030214648606",
+              "position": 12,
+              "position_in_page": 12,
+              "price": "¥ 3.000–6.000",
+              "provider_id": "/g/11p2sgsm0w",
+              "rating": 4.8,
+              "reviews": 331,
+              "reviews_original": "331",
+              "title": "HALAL WAGYU RAMEN SHINJUKU-TEI Tokyo Harajuku",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.671787,
+                "longitude": 139.70433
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgnUbSyiT5l24Siwq_-3oVitMcrMQqorB9Q5hAuQJW4_hnbU_ha17LyGVIxHnHav3_DtKyjMLckHJqNV88M5uiaJVnAf3ukMeXYDAMeYd5vbDzYU4BpihHZRb9ysn0eC8GXO-iVRAhAtPTX=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgnUbSyiT5l24Siwq_-3oVitMcrMQqorB9Q5hAuQJW4_hnbU_ha17LyGVIxHnHav3_DtKyjMLckHJqNV88M5uiaJVnAf3ukMeXYDAMeYd5vbDzYU4BpihHZRb9ysn0eC8GXO-iVRAhAtPTX=w1600-h1067-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "HALAL WAGYU RAMEN SHINJUKU-TEI Tokyo Harajuku",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "6410498030214648606"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0001 Tokyo, Shibuya, Jingumae, 6 Chome−5−6 2F",
+              "description": "\"Queue are long but it clear fast … ramen are delicious !\"",
+              "hours": "Open · Closes 10 pm",
+              "links": {
+                "website": "https://ichiran.com/shop/tokyo/harajuku/",
+                "phone": "tel:+81 50-1808-2569",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66787%2C139.70523"
+              },
+              "max_rating": 5,
+              "place_id": "12194424554300215605",
+              "position": 13,
+              "position_in_page": 13,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/1tffzhgs",
+              "rating": 4.3,
+              "reviews": 2420,
+              "reviews_original": "2,4K",
+              "title": "ICHIRAN Harajuku",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.66787,
+                "longitude": 139.70523
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wjd80_K8lpgHPlKDiDuV1sqaqs8RBy94Jpq1CFOhqMvE8R1UIkxFfYlKg_sPxq1-mMIB5kYZVWblNX9hyNmSO8dAweeBWFEaGe1GsA-nnxdtpY4XL1rGyJFhHC6LKDzmo0A0FNJ=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wjd80_K8lpgHPlKDiDuV1sqaqs8RBy94Jpq1CFOhqMvE8R1UIkxFfYlKg_sPxq1-mMIB5kYZVWblNX9hyNmSO8dAweeBWFEaGe1GsA-nnxdtpY4XL1rGyJFhHC6LKDzmo0A0FNJ=w4032-h2268-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "ICHIRAN Harajuku",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "12194424554300215605"
+                }
+              }
+            },
+            {
+              "address": "27-1 Udagawacho, Shibuya, Tokyo 150-0042, Japan",
+              "description": "\"Very delicious ramen, good service and easy to order and sit down to eat.\"",
+              "hours": "Open · Closes 1 am",
+              "links": {
+                "website": "http://keika-raumen.co.jp/",
+                "phone": "tel:+81 3-3462-5231",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.660206%2C139.69872"
+              },
+              "max_rating": 5,
+              "place_id": "16288057366680784858",
+              "position": 14,
+              "position_in_page": 14,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/1tpf73fr",
+              "rating": 4.4,
+              "reviews": 2393,
+              "reviews_original": "2,4K",
+              "title": "Keika Ramen",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.660206,
+                "longitude": 139.69872
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgQPifp9QPTaQznaVrCedYt2a5dhBc-2jqvSstmAUiwnVUCSDH1nEpJEr7yU5t0QUQd1lpZp6HNxH7ZlJ3E5slLkPXLIj7SVdV7h9Oaz0-N2xGIybV40N_4OFUnxicpaU_y-5OHrA=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgQPifp9QPTaQznaVrCedYt2a5dhBc-2jqvSstmAUiwnVUCSDH1nEpJEr7yU5t0QUQd1lpZp6HNxH7ZlJ3E5slLkPXLIj7SVdV7h9Oaz0-N2xGIybV40N_4OFUnxicpaU_y-5OHrA=w5504-h3096-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Keika Ramen",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "16288057366680784858"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 3−12 S:Vort 渋谷神南 1F",
+              "description": "\"most flavorful ramen broth i’ve had during the time in japan!\"",
+              "hours": "Open · Closes 5 pm",
+              "links": {
+                "phone": "tel:+81 90-3801-8247",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66269%2C139.69861"
+              },
+              "max_rating": 5,
+              "place_id": "9103949285475065341",
+              "position": 15,
+              "position_in_page": 15,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11b6jgn76r",
+              "rating": 4.3,
+              "reviews": 587,
+              "reviews_original": "587",
+              "title": "Ramen Nukaji",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.66269,
+                "longitude": 139.69861
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WiBaZ_QzBpBVq6RgNSjWYXyaU1OqrVLaqoM3cMT_7qx-qkjiKUUNZMvvtS9mB2hKV8bqu-0ARSXi6Scenqg4kgyEqrmd3eRS2lbS307sqViZBPQqBtH7reRLuuO0qc7C_cHbfCS=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WiBaZ_QzBpBVq6RgNSjWYXyaU1OqrVLaqoM3cMT_7qx-qkjiKUUNZMvvtS9mB2hKV8bqu-0ARSXi6Scenqg4kgyEqrmd3eRS2lbS307sqViZBPQqBtH7reRLuuO0qc7C_cHbfCS=w4128-h3096-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Ramen Nukaji",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "9103949285475065341"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0001 Tokyo, Shibuya, Jingumae, 6 Chome−6−11 穏田1st.ビル 202",
+              "description": "\"Fresh Ramen with a delicious broth and crispy beef.\"",
+              "hours": "Open · Closes 11 pm",
+              "links": {
+                "website": "https://halal-food-wagyu.com/tokyo/gots-meiji-jingu-ramen/",
+                "phone": "tel:+81 90-5394-0136",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.66751%2C139.70546"
+              },
+              "max_rating": 5,
+              "place_id": "13248424224461106261",
+              "position": 16,
+              "position_in_page": 16,
+              "provider_id": "/g/11p1p782_0",
+              "rating": 4.7,
+              "reviews": 362,
+              "reviews_original": "362",
+              "title": "Wagyu Halal Ramen 轟津 GOTS Harajuku",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.66751,
+                "longitude": 139.70546
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgVJRLXO417zUqPw4JIYXGFcJTDcxluxirZK18e3i13v9OZDGWLyy8V7qhmACogdJ6g9JDJWWyHfizKHNODpBW7pV_oItW8L_8NOi57Ft7QCN8vi68SZ_Jl3QvFFFwmlrD5iMfv4KdLw6wF=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WgVJRLXO417zUqPw4JIYXGFcJTDcxluxirZK18e3i13v9OZDGWLyy8V7qhmACogdJ6g9JDJWWyHfizKHNODpBW7pV_oItW8L_8NOi57Ft7QCN8vi68SZ_Jl3QvFFFwmlrD5iMfv4KdLw6wF=w1206-h1261-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Wagyu Halal Ramen 轟津 GOTS Harajuku",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "13248424224461106261"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 31−9 Kondo Bldg., 1F",
+              "description": "\"ramen was absolutely exceptional, service is fast, atmosphere is good.\"",
+              "hours": "Open · Closes 6 am Sun",
+              "links": {
+                "website": "https://oreryushio.co.jp/",
+                "phone": "tel:+81 3-5489-1523",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.661175%2C139.69781"
+              },
+              "max_rating": 5,
+              "place_id": "4209238843329360346",
+              "position": 17,
+              "position_in_page": 17,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11qmr38flg",
+              "rating": 4.4,
+              "reviews": 974,
+              "reviews_original": "974",
+              "title": "Oreryū Shio Ramen Shibuya Sentāgai",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.661175,
+                "longitude": 139.69781
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-proxy/AJKnRABoGjXSwu8jMzOxYPJTns5IqLTOhvkoTn3aPFP4AWX9ic31cZSatfUaCjulG7BXibQJ6Y1qBWw7_MQVC_oK2thycuNQq002Tb-au3CAyedR9xRoT59JYTPTuL5O9n-UeTkVv9TqtTLwgKYcJsamvYcuqHTl6xMIm2qkRlwQK6pR-t5UBB85_UF6=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-proxy/AJKnRABoGjXSwu8jMzOxYPJTns5IqLTOhvkoTn3aPFP4AWX9ic31cZSatfUaCjulG7BXibQJ6Y1qBWw7_MQVC_oK2thycuNQq002Tb-au3CAyedR9xRoT59JYTPTuL5O9n-UeTkVv9TqtTLwgKYcJsamvYcuqHTl6xMIm2qkRlwQK6pR-t5UBB85_UF6=w550-h440-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Oreryū Shio Ramen Shibuya Sentāgai",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "4209238843329360346"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 26−3 Saint Louis Bld, １階",
+              "description": "\"Great service, huge portions and tasty ramen would recommend\"",
+              "hours": "Open · Closes 6 am Sun",
+              "links": {
+                "website": "https://lit.link/chopsshibuya",
+                "phone": "tel:+81 3-5428-1520",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.659874%2C139.69904"
+              },
+              "max_rating": 5,
+              "place_id": "334108346764705743",
+              "position": 18,
+              "position_in_page": 18,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11t1q60bvz",
+              "rating": 4.5,
+              "reviews": 1606,
+              "reviews_original": "1,6K",
+              "title": "Mazesoba Aburasoba ramen Chops Shibuya",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.659874,
+                "longitude": 139.69904
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wj_RVPZTEOYwq84QGBjOVMkP2ygf6_nZ7NvbtoYJ_jeDoHjKsSXYzRR5sKkvHm69mSmnaHBJ0ql14AuBlZsxHN1dNTTAVI0ryryRLurXVdhj6mxaYjax8UuOu7a6U2_b8BC4gkPRQ=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8Wj_RVPZTEOYwq84QGBjOVMkP2ygf6_nZ7NvbtoYJ_jeDoHjKsSXYzRR5sKkvHm69mSmnaHBJ0ql14AuBlZsxHN1dNTTAVI0ryryRLurXVdhj6mxaYjax8UuOu7a6U2_b8BC4gkPRQ=w1125-h633-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Mazesoba Aburasoba ramen Chops Shibuya",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "334108346764705743"
+                }
+              }
             },
             {
               "address": "1 Chome-22-8 Dogenzaka, Shibuya, Tokyo 150-0043, Japan",
-              "business_status": "operational",
-              "categories": [
-                "Ramen restaurant"
-              ],
-              "category": "Ramen restaurant",
-              "cid": "9362713035972127316",
-              "city": "Shibuya",
-              "country": "JP",
-              "hours": {
-                "Friday": "11 AM–11 PM",
-                "Monday": "11 AM–11 PM",
-                "Saturday": "11 AM–11 PM",
-                "Sunday": "11 AM–11 PM",
-                "Thursday": "11 AM–11 PM",
-                "Tuesday": "11 AM–11 PM",
-                "Wednesday": "11 AM–11 PM"
+              "description": "\"Excellent flavoured ramen served quickly and ready to eat.\"",
+              "hours": "Open · Closes 11 pm",
+              "links": {
+                "website": "http://oreryushio.co.jp/",
+                "phone": "tel:+81 3-5458-0012",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.656128%2C139.69548"
               },
-              "latitude": 35.6561261,
-              "longitude": 139.6954878,
-              "name": "Oreryū Shio Ramen Shibuya Sōhonten",
-              "phone": "+81 3-5458-0012",
-              "place_id": "ChIJxV6MxFWLGGARVKoJg-YJ74E",
-              "position": 8,
-              "postal_code": "150-0043",
-              "price_level": null,
+              "max_rating": 5,
+              "place_id": "9362713035972127316",
+              "position": 19,
+              "position_in_page": 19,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/1vj5_5nq",
               "rating": 4.4,
-              "region": "Tokyo",
-              "review_count": 1538,
-              "street": "1 Chome-22-8 Dogenzaka",
-              "url": "https://www.google.com/maps/place/?q=place_id:ChIJxV6MxFWLGGARVKoJg-YJ74E",
-              "website": "http://oreryushio.co.jp/"
+              "reviews": 1538,
+              "reviews_original": "1,5K",
+              "title": "Oreryū Shio Ramen Shibuya Sōhonten",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.656128,
+                "longitude": 139.69548
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-proxy/AJKnRABHP6cr2wTv_y-MJFuU339sgL7rQ62RBD-Hd43bM2GHVCTEiPSMw-dn6RwNqvLYkY9Zlail_eS-4deo3S1T1ywge5ZX1_bKHh2qaH9j6s2b-uvjDDSkKM8XzZQi18n3E7WdF2deY04jGFZKUcVstY5dA9pAXX3lESwym9o4tSpn_HuqZPk0LuCyYg=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-proxy/AJKnRABHP6cr2wTv_y-MJFuU339sgL7rQ62RBD-Hd43bM2GHVCTEiPSMw-dn6RwNqvLYkY9Zlail_eS-4deo3S1T1ywge5ZX1_bKHh2qaH9j6s2b-uvjDDSkKM8XzZQi18n3E7WdF2deY04jGFZKUcVstY5dA9pAXX3lESwym9o4tSpn_HuqZPk0LuCyYg=w550-h440-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Oreryū Shio Ramen Shibuya Sōhonten",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "9362713035972127316"
+                }
+              }
+            },
+            {
+              "address": "Japan, 〒150-0042 Tokyo, Shibuya, Udagawacho, 31−9 ハナテイビル 1F",
+              "description": "\"Ramen Hayashida – Shibuya One of the best ramen bowls I’ve had in Tokyo.\"",
+              "hours": "Open · Closes 11 pm",
+              "links": {
+                "website": "https://www.ramenings.com/hayashida",
+                "phone": "tel:+81 3-6427-0789",
+                "directions": "https://www.google.com/maps/dir/?api=1&destination=35.661236%2C139.69795"
+              },
+              "max_rating": 5,
+              "place_id": "14261334503661619841",
+              "position": 20,
+              "position_in_page": 20,
+              "price": "¥ 1.000–2.000",
+              "provider_id": "/g/11wx2b4ksl",
+              "rating": 4.4,
+              "reviews": 277,
+              "reviews_original": "277",
+              "title": "Ramen Hayashida Shibuya",
+              "type": "Ramen",
+              "gps_coordinates": {
+                "latitude": 35.661236,
+                "longitude": 139.69795
+              },
+              "thumbnail": "https://lh3.googleusercontent.com/grass-cs/AL4_8WhcVuFut-VKXNmMG_1EWBMQ-iZyAYfQ1OtwabxpTDco73-5Rdyd3tiZW5efw8SYSTKJi7YqlL3iJ4FTmXh2IaUGsiQj3sRAqPCUDtZ9gtOXB4Y1DmoC1uAuSQ9EFR8g7p-MrW0=w120-h120-k-no",
+              "thumbnail_large": "https://lh3.googleusercontent.com/grass-cs/AL4_8WhcVuFut-VKXNmMG_1EWBMQ-iZyAYfQ1OtwabxpTDco73-5Rdyd3tiZW5efw8SYSTKJi7YqlL3iJ4FTmXh2IaUGsiQj3sRAqPCUDtZ9gtOXB4Y1DmoC1uAuSQ9EFR8g7p-MrW0=w3024-h4032-n-k-no",
+              "litescrape_place_link": {
+                "endpoint": "/google/local",
+                "queryParams": {
+                  "q": "Ramen Hayashida Shibuya",
+                  "location": "Shibuya Tokyo Japan",
+                  "google_domain": "google.com",
+                  "hl": "en",
+                  "device": "desktop",
+                  "ludocid": "14261334503661619841"
+                }
+              }
             }
           ],
-          "data": {
-            "meta": {
-              "blocked": [],
-              "elapsed_ms": 615,
-              "llm_calls": 0,
-              "pages_fetched": 2,
-              "partial": false,
-              "warnings": []
+          "pagination": {
+            "next": {
+              "endpoint": "/google/local",
+              "queryParams": {
+                "q": "ramen",
+                "location": "Shibuya Tokyo Japan",
+                "google_domain": "google.com",
+                "hl": "en",
+                "start": 20,
+                "device": "desktop"
+              }
+            }
+          },
+          "local_map": {
+            "gps_coordinates": {
+              "latitude": 35.6611465,
+              "longitude": 139.69968
             },
-            "recipe": "google-maps-places",
-            "version": 7
-          }
+            "image": "data:image/webp;base64,UklGRjQwAABXRUJQVlA4ICgwAACQSQCdASp3AaoAPtForVGoJiQiolQ5OQAaCU0oHa/veNetf1v/L/1nmg97Pmf+w/yv+Z/9X+V7X/+L/y/yK5tvTv95/zf2N9wj9H/o3+t/unbV/5n6wdP9b//K/z3uD/pn9e/6X+X/0X/79t/6P/c/6v/Ef+T2+fI/9d/d/yl+wD+hf1j/T/4L/O/sH9S37//d/2//S+vz1X/3P8v7i/5V/Yv9X/eP3z95z/f/1P+t/+//S93n7d/rv/J/ov9f//Pkb/Nf7F/2f8H/oP/9/1Pnj////w+JL95fZk/gH7/14up/mSg+3Pwt7wesm8Pr7838qPlf8+/w35ReZv6z/1fEp8S/s3+b/Ir5G/5t/Z/xx/KX7H/0vuLOqf2X/Y/jB9AH8n/n3+K/wX7Jf2X///A7zA/kH+C/2/uAfyn+p/6780Pcx6Bf6T/r/YA/jv9M/0n5b/EX9+/6v+S/0H7Keyb9B/wX/T/zP+i/ab6BfyT+j/6X+5/5P/uf5b////D7kfYt/Z/2Lf1f/4n+D/yXbIiTK+ImUc8EgW/ThuLvNB5t/SAf2bqgPQA6Xn/DBlAAOZdJE/r5Qts+z+eRSqw9xuMUzus+2i2FFAB2KcpkQkTI7vIv5UEx7zIs+7RacboJzK5TUOu85d7wDUPp/Fx1HVoTgsOcnchbo5+LI8m7i3AcqizeTuLdMU2gYmzkVAYIvcQyPVlL9NNHkZu6Ia45o56jtn4fTSiAeKz79f0JzyWF2LyA8XER6I8pBR8yQmVpHv1yUQG9Fh00tE5A7Q6K0naKFKkwwWgA/vdCApHT5eJHLzAq8ag2RB+p55OkBiwXBf1mD+OMZsh3uu9LW4OB6dhjCIcAo+evyvkek+yXFDkLbQD6mffI6s/QZu7p1Nw9UnVqlk+FDUVCLdK4Y16CwpqcDDZJDgm7taHninzMQ0s2qVyAil2vBTqj33QV83NVN/7xLU78SMvL0Lbk+YF0cLofjMJSe26jLuq0IQwAqxpQZ8Aw6PI7L8vx0sTPKISDIFAz5RyXyVwEesfz1hrKUFsT+UuuGqwxuOa2qo7w1yVwTQwQxNYRAZIt6cAXCLmc71b3jBDDmAIIuQOZMV0j1jdXW9lREahyiLCpVFhBLwBuHx2Lwg7x6ASTDxpsRLDF8dGTdQm5yS9e2Mx0t0mtQgFiNd+OUhI/j+qsEqLJUBLf3XNOt4FFXb1VFvpLS7bL/pR2LkJiBj6tu7PBRZvhyq+1SnHropKV2QaqHChsfvyHm9+jmUHEDoH8rsZNemW+6TGBadMF2TfPe3EPlfv9qf8w+yrN+s5A7kp/iKnpbzSDLX3Enke7PZeqvD6VgZw2KSRHYvmsizTpDSwD2m9RfmKcaupBkec0X3IAKSEDBEqqsk92mKa9BW6bk1VuhpbUGCa7ixykZkRJwKSVvij/0K4O7GJfESGWw9MIVkn1G+rNxSY0oPzc7lKLZTS/EAjr5oDxijKYZYKKBsEW9ltI4S9NrhKskeCm+B0QO4v9RCxkaTO+RIjvZHs9umvnSEqoSVa1loQZ97PbpmEAgNHUce+2IEK2Pn4SOzbUuzClPfOZmUzCeggWu4zLLsOYwwm9UXfmz/h9SU/K9OSuDDITiRsKcFqBxzG+sywwEKJcrzdKzd68Ca5kkCei1OjeFht0uQxVJAyYiT1+4xgZHfD7H8TbWpFODIpM/Gx4DcKxsxQgXuaXDK+iGj6suWTPmGsUSKRM9XksB2RU2p+ypo+ysnX/DibGoBGez64A2ZNp3wURcoErbcZcj9MbL3zXSl2dk4/uajS3VLB4EpsS+KgEViUrbqg2kmvcHP4bmKxf7Wu8zOmC0a+PBKdeooes3jH2TpUfbd3qg4RX2FhR67n2Oq2InApb+192T6KLkf8H1EJcB4pcifFFIJ9wKspRMAOHtaaOUJ89ppmXKE/kixmqdNgwCsW2j2yn4CdopxWdMQlJZdnwen8tUqNOA0BUpDVcFv46egcvdCsL15ENSt9HO1ptADWynu1cRaSQ6BV4d4/o5QNAikDWC/TXvSbY4uN/Wt3KBga9ba76+RNYMAJy+FlgqpB2ryW+XrboEx5u2wAaYiGnG4MBZZNuFybu7h9eDPH6h9tVrfhV1MP9gwpLJxddgwZOQb056Lnj/E7B41+g+xiiAm6DcDJ56vJ5G2CZJ7HL5AjJojquSVjiaq195VYx1VL6eaDs7QNYJUIXjWn1dliju10XzFMhUJluGYBj3uwIXmkgHOsUeDFnlS22HJAR1ufWIIiDefjB9t40kraDoVH0dCmI/UATkjYLsxwr4VKL1BPdVZOoQ1dzGDeX+Udd8WCmsMwPmf5pdIH5dnDk/qBg44UnKSztiNgSNljp8x1FoJ+AKPsoPH4nq7FpxbPA8+6NTKDsixIh21iY/gT6GBWQaEXppwix0nkHcQkzjUfmHFrt5BhvwkurjNWpu9BjtOeWy8cFfgt5LxVXUsTY2QYmdi2wPIGSobWAAgtdLmLarXaBCdfDSkDT/mwbK0ALKl/nuJRl7Xzjdtnt+2FhXjQmTexYrSxBPcfdyXQqWSnLwCrPU45MgR/YvGp+KzqauYvz/x/5JO+OmwTD15wzMOS8+q5UoP4FpOHpVVIZiBGN3pJ85hfEBHnBDqrGos55tzJNZSneRaXol9A/Km7iB3XACUgEVdNQPUGGRrgvzV0O1DODSJf6MGpVrSzBaDGYaZA0l4tFnRHNr5xd6Ybji419zlG6LhXkQHbvw4Dp0IsAzysGf4ki6qPmgIk+DhMf9e8qf4GOjVyuvS+YwAd35tqwxYQrh+8nQUZSIQ7w0PQbiv4M6Mbz8zWb+C/kZThKi1Mzr4z1zoH+jsjHlIRiy7wWBwbvyV4L/IoHYnxiBBUjHi52DnAU6Iao9XZsWDJXtUKYYZkgbUcn4HCT9A/Xw2/FYVcuEzyz36g/w5LX6VOUyiAT+SAoMnbGcpnQyhqRn8nAGmUPwcd/tJtWlL4jfqiL+wiDH7FjS+JVEANmUD+4PgN0HT5S75Jeh6iZ49UORY+/taBU6E3QYkC0Nl8Mb7Rt1HT2Mkm2Tkrdzvu49+knl6LbD2ngjL2nO9NRK6xq1anpHXfTLzo8pd75/v75WI4t0du63C7jpT7P589mr7q91C1VcGPok8xi5ZhS7ixoK3P8m4zUZypzEcdJtGG8gN6DfN7qU2a7rekSwY698nQTa+8bSH62D0GYC1X4cr7gPgrC28yv6+kW6V17lDcxWpTP1apa/3JiGttyYYFj9DLPcctoTLqrZhZ15OSx33aSfAH1QO8dhYfgVK+0ZUga85V3S1IJ7RC1ryZeDwpd2EMPSvj3Ex7quZ+LTgN5MEEdiyvhfPrConfSnQ3j/eLhn+no9Qpkoc+TB7DBb5daQ45D5bLfnmhjEc+tYTfRT4Po6hYXSRJj5/owYgs5WODvL+1XRnvN68K5muZEhyy43rqKvEaY5FQRH+GGGfj4NmhnfhBUxDeAgKdrXq5I3MXncRU683v7JhriWhkg8qu1vWQUWqLsoH4lWMhW8L1/5Vja5ZY7CBjXnFH1VdoHgseLSCZ5VTqEw9y6ScmVXcWUcb0IvSRxD05kdaxjWJzhMPiW+QmiIFqL46wqaGp/P02L1bkMg1RFjY3kM9brfNXa7+2M8D/evsLhLq61RTiTvVE5PTRoHuabuVOYDsYsYmMecUbsCKuL3tMcFj2g3PpeWFCb7ePjiQDXB3kHSUahvKdOl69NwZZlF/WB9N/iofo/qQ8UFgAERSyYRrhKFRhXvocMsrawJHcXN1cxx9by4oVo76ZSzbY/wsWR/iQi4rbVeXiFGXYNoFxDaCZOQStV/6Rn6nf6vjD2xpVdRuRO5UQaONh0UxgnWncV2PQAoGBzC8WJfSyLgB1yX10Ofm3e5az18PcPCRfwXMyIm0Lj2+nWNQzv8wQkZQJc3M4t/bIuBQ+tTg2dBhxPiTZF67QVQlrBiki5NY67Tcc8MNLw9UXiS09/vrKlbS2duG2ZozuLqLHZq0HJEipVX4YR34+YzFUGdzN0iRxVjY+IYoT6HRAYviSXOGtoMTzGHk8qFaJWVSkHVzMebFW0vbfbFVYQ+Lm+nu/USVhkzdWEpMY+8fH7Uk6wTA4xFGJCRM5pyKRl46Ab4t6yxeDWt3OLREPouF2NI2y/CnSBtc2gjfhXkV7GNcyoNMjcp016d2YOj/wTY1nytyXTWe6efPr89bwkrYQf3j+kDq8xyKB8TzsKdHHHw8aRVN7fB/pzbJhHmivYPTBDkCYMN7HGM0AcPfcmXF1UTplNNjQWbosk5W7ThOlyqPCCjM4gxddipXnz+hJWZ/uQO+9CpkbCnW0pHkmPf9gu9rn0eejfpCBMoCklpIO7YjBtlHNty1M/M549atZoiFoQT9g497OxOYXuy/bvFBm+VNNbI3vAFFbZX1rKSiqPSznGglc19KK3fSpKGZSb7LrZooaV4s72xeA3YfomNtRkknuQO9e38MVN+KNALiDvZY9OjXQpvJD8H5M3lUO3b1v+5PqhIAaLvxBkeP6nAjxTubq4bfccCsmdBSLzoWef3XqGX3XzEI8c1f08KVP98IBhjAQIzPQRV3Jh0qjcSBhluAuuUmAn4YsU8ByEynYAlL9qaytY3aNWmEmP8Ytb8ClgHPfaSVcuHC7U9+kF2xWZKdaubC1L/u7zGpzuCzLONfI2vXFp7M9wil+gLsG5m07je8Nf7wZFa3V44d4T0rZs4a1dD2VRXTl16MEUcWBrUraW5y8vCdX0prWPxBUuBSmHwh2kmMGeQmfL3m1LcRXClVU92tNevzVeRYaJeWUAk2+tjXuGjR2T5OaY+z1xmfP/k4ckLosFBQTgYpmuT6NpNX/OwfDrP2PL5JpFYjVYqd6PnFMfTdCbOjaz2tgFtcp0UMRrJxdMuXQmcJrYeeCpCdk6Qu7qNJqH0Lm442gtp3IC+Zmf5tnBlWQe2uECMFXpBrhUE0kge+Gow8dAKt3sdR8FCpJdGrPnLIEQs0mLuFvK6WLfaScqrNco4H48EoX32ujNRh8/Aynx/1EIXKBzu2lSd8dFa7agS4k7SrY47fT8SBF4LB7owpnru9rT9F1THUyOaBWokD3yx0wO1pdokXd99eXUc7W8/JigUwccpPTXcxeuBsIwRUK28gDLzNAMx8aQeWOge9N6xIDn5Bkgh7y/nllPxo8pzFGm7rLXuQkOivAz3JBjd2WN3j/5zSpEywfU7dhBgul0aelj0NWEIkxonNQk6J6p88urVuKYIMq7j0JOvJIAZ+d4mht8sWqt4oxDKIiUTjqWpYdD0+1RAKQS+y9av6WYhE2dVODFpU1iHdofxppRV8qo+XIWix9sCZ62z53UkdC/NDitz5EO/vD9NYAD8QArnldCAkcEMpTE7xPybDrE8vcRIF71Ye682Q1w3mP8HXKf2QSupyK5IsYyxWNuaygvVtAwDcVD0ZDQYISmTDotVdJjSVggcaTIA1UyYKVEJiWSBkhFn/WBlJUEndobiJCzRaJN0ZkvMi+be1KcWNuRHLQASvAw94qUh/VRYNHWlZd8NAuh/fV7SipZXlyQINbTV2Dxoepk5kp0LdhmhJoo3J9cY04+d6fD48QuRJ/uKMuKk+SEPZMuAN9YCgWlJ4JumbYJE8owpftSz2je5ikxJRtJ4xPrNKZuh/P3oc9aSkxKGbAub1p7C9kHc4UOoCuDzBjlaBF8IqHegaq94CqzDv8qzmXEjuCH4wXic5g4ZOpl0624S+mEEUA10rz15uKlol43JfoL9iLMpJGqDjTEsnPSEKqMJosE7oumcix2N4YKlfXlNlYDK737LNHILZAxGWRnynVW20tcXY+xrSiE3IVkYvpm36f/mHrLheFLU3JSsgRXTFD/WyKVX+XXEqLeWsgIP0ZM1BkyJtI5nIZF6ZRaEX937ftVAPDKovJbDjGkxepgzaM068IqUpGDfi+jnGmBHcK5vM4gGiHOqmLmkmT96gaPx8NA19XYBUGQ0CpOrVGf047uzIq9c9r39/9x+OBPIChr3MTldtbTx3yaeZ0kltQTfvRBOFKLpZz8+xI/cmXfZ5Gwidbp8l9EsMfccvZ7U4wWEkrhio2RS0C/AOj2zOU/m0ik19C40kqzt+wmvhiBI5WyOsA3C8SX5TiMTB15X1jcIkwzeM5Bk73AQzDxZXs4Fjn676n/liQI0B3RNVoYXPov+Eud2D9MA22ytJ6oG3+TvsGTEwaXrZzdGug5hyBO4BPMJLCTDiJL8rq5jDltgVJJhmc6matbt4AamsMmHYNox2xPdTMCaPead508jfK60j86eqGXs3VLYKCv3XoB7iyoBF43e1Jy7T9j3HgG0UDu1gFKf2rpmwEGEqDmA7JFB4v5ptZFXy0yObuzUo0I322OZYrRl0XgqHlwvxlZ8SwGivk0hTOolyrnZxahUGvu5JWIiOo7ATu3Tfuw+QIRIwxoOruIZo7nGrAs/aT/cm+xq/vBdtSDfYBClUifgkz2yp1PYpvTtGSJZxT7YS+98gTHwUhwzXVl7tpRFkLebUVzkNfcciVFcTVZARW3fnNx8Jd/3PHAPWi+74TjU4jIo7b/buU9VDjhdajoPmYBpg3G/z5F/Ch4vacUXI4SrlJ8UwQY2kY4n9MgRWYLqh/Yq7CY6oMZE2o/ho358UrPEBkZR9jZwZXQ0ItJttq5GfYLkaeJ4eL9oNPPkJalbDUSxlBUItmt6sI7pU2vA/7BXQh1D4PcbYuXn4Yez0lG+t0zYdZ3lXv6zPabI6nYmZLOjNCpHw0gxA5Vryr29s01hptQo5QtWJBe3Svnxh1fTyx5mHFjyLGHjB33EXOlN6rVcmX9iwj+ta++nbn5Dle65W1o4YCl/tf2gSWxozh3q1x+FJ0ScPyGhVasq1+XNC7zS3AFrwsw0MBe0aNfXqn0AaI2R8a78Gqg8BOZggC9YdrFE4AItaKWcMrSJfFZEm30/rNYVqhmKcSMJ/m/WGsKcDt2oXDDoGqdLkm8HS105JAXxxp2P8cGdHjIn0yUB1+bYAzRmRHyA1rm4DG3kHfuXyOjkyogw+tsnXP/Ty+2HirkMt5DVzeVyfkFWIG7BX2zYOKRphQCf/i/+7p/GC7R+b+C00H1ysgtmb3H8X9v0OZDQMnxHK6X29AAAtF4OGkXsrq62zm4xEuwkzmH/8o+kdGILjbScwMljAOaNcGIDMimeChLtSleA3SQgS1PDl8Fi8DSbKaQlHoiC4pXn9FAEovLYG5gxgEw6FXr6gGI1MPhyVwgPLziCm5+vX7ZNUhCmBNnNxI7uNQZ9GP2dvfJhvfy0PfSCMfoNk53HG3VVKaezfdD1aPt3x5PR9yur75nYTz+5w1U0vxr2grIcP0Q7D0wkUKLoy2d1mmnKDpum7IfbvRMNNTD49PLkWq2nZhkyFD0vJxu68QJYWWz5UueHTdrQ8rQfeN36ODRFP/EKOepe4a4nrFDkjtVK+wnfVAtHV6gKxHbKLJuAdwf2F/pnF0EtfOwKYSpS8lL3V8GBKJih2oa40os+s6IDEBGA/qd1IahndavqUUwjtRxvL3V/I4VITCuxdQyNCrgssc4p/e14XUnpdMN8PzVnJCUXeD7S2o6h1YqN/+W4sBh+DooYgTpgcBz2++NkoqQLk/G4saLASfSwSq84u/ND5PsTHUv/WN//8sEFNCUqdDNrz/1qzNXkmPAgLLc4jhj9Zk33t6zhPM9di8gWD8M6QBW40Mlel1ottQhdgmvbPnn6xzH04Ox80zjXiSg01RwYL9op8pR+2NJ5derO1/Js3BIjU9zTBlTAAvzU0hKXhS8iBzsO+IufnCiAcUf8OU7bM/B77XFLSrhvZ+0rOMxi8LicRzKwb3IUE7tr7UOIbyxK3NkVfdP+RtR4gD+HmI3ADiCBzjFA8q+1xaxkXZVReepEiYYWAdKljk7VcxczEltEcdzCdyP+Ri+6k+37Akn70XxH9mcn2Zwd/+CamM9B0KGahNpNd3FCeJOKdAYij90nfStxPP6cPAxI7HFPvvtwu5ihfRKapQGiHEZ7UthU6BC2j4nfj2u2E/vMG8X9ThftWS/Cr+L2o/uY29/2w5cZlObg7xdeHEnnGDbmVyS572ugS6X4jCv58G5TsJzgZ61GwrjVegOzLhxZKozHmPgDfm/TDAWHljhGp87ZfD+1vUgNg7aZ1/KOQHjOYqZ/Bndj4A6IMcRiuZFHpa3S0qNDKY3O4k+HHIB3z7e5yRK+zBUNRRvS6s5O0s2HtxfftoS9vGny/Pu5iX3IL8uYFQohPHffXut7TqvLmD+f0cWzUav+2oLXVLGYdBYQmsB9iaktbzLjQvxnlctwppEuZODbjd7+kd8IyVuZg6cx4xa5CkqEqlWPOgah1O3I/7w508NHb/GQ+iczmuVdEQgwv6vz+Yf2xQHp47ldVwckdUCcs8in9aF3AGYocFzH1896AyC2w6gfuO9+b/RO/kdsg+2m5TMi6PUJsbbS9VSCh4ft+zYOlrIzRQL0JP52DznvkR9sRiB3Fy38Fx9luQTtxoTEhNsNQxOnYkDLI2gaNEtwcEuEdl0G+Wkq2YGaBtWUeXD88oyKxoFRRkJgFGBAo2/Uivn6EqlURRUQLiO3K0b3SnScp6OstW+SqPn8huRdMMSoE9QhO1A2b9DWO6RlfWFjOnA9nyBSnSgm//KQhrisglAdc7Ln7SQPrHOeCWNNB2sPmiRfoZEDelUD4uZBPzD2TUJFCgJsLTD3q1hM7KKvk/Zj0XTrP0dTgq9JfEjQbe3xo1OTJFB8c2aQS+0Rj7MXME72BbvdU6w/KHptQP18guvjZheMwrZcXa4aY4Fn1a1RzSFYtEDCHVluiNAzBRMO0JmtIkCrSgKXzUne2jGKGdToSbuW3PFsgcXD3tbeyoAtZ+XTozfT6vnYU4fd5KNXlQd5Zyb+EO+wF535TDQYI5d69nj1pri4D5MchuEzm6nU1ny8ENHWJ6X2iTv/XFAJGcjKC7/E+rCPaXA+wWhCv1/E61M9KeKAUbjbV0zw6TPkIwLcHWycZKezDrUAPZ16vu5v0FlQoX1EEMLY7oW9ONbuOzY33O8O/7bu3yH5ZYbfWSiaCB/zuBClh6/Cor2URD7zyqdnVH2cyQq2rZ2so1sUuM68I6DT/T2kjGT2s0yXv7iTlYGQKjmAzbpAZGK/FcJphqRP/+jVDvk5+tFZLsLVOxWR5uNm10tc88dySTPHQhtuLzkB5F69ckGqidxnq4YyeqAv6BBf5pPWCdGVaD1GtL+wesQVhNhNQ0K87Ilj4NixMp+tfnwAM/BnletgxRHHUL95X7kFLUM6GQl/pabXpNjB8msUSBMD6mXrgRSwgEb8zDXPeYo0qc8N7c6JyNMTZn9XpM9zq91OS/BJf3TavVCy6AQaD/d038Tts22XTrzW9shRl8A4q57hub+Tbff0f16ZI6f0hWiqi/TFR1cAHjwHFVKLoR4NJdyMZlphyxFYO40nN4POSCmz98J6lU9gTXgEMJxsX3xl/mhN4vVFouUVrS7cKJaJ5i1wx8Qt9U0aEo5KUSt92bE3s75bFB9bHSIf0MaxBsmkoyqQjLnBDdhZrBqxaStM/heT6GmrBaAZCXxM54o95uA3zmojIZWxCeRfJJ7mO3LVw5cdJadj76kZeIXdt6jr4U2BVcPqW0rgd6w3u9iO+JuOvzuFSnJVHP1HWekOmxGPcP8IG3YGvV78PFEt4/r5J5eB6MhxazPjr3FoghI2eZeACQSs7LudIazQCZylUDkHVH7IGI6lnrrwX7yHBJFDhHEPxeBRaN7AlgBpF1q0nmgpaw4EM4JzTEV/XfDZRnyfVMfrZZxEEo99H0DUdvjx26snU2C9bY4iaSJC3hVh0kJXs0STUZ/82fBHwhWtbsfuMary4f04pRYL+tF1MPiLNMganERz+au79c8FEk8Ffh2oelsnQ6HNr/QUgvfF32/gGy5nbC+ZydnVg9KGHYsFbW3pmMaXa9LvleE7CE99+fdpjkozlcuGb5w2xR/Q8U3u2G1mW/tqZuj+ZR4Rg+N059TD0ZwOkZlb2xz1TCh+dEtHHPToeYYUzfz9dPRtRPu9tXYL6f0OAdCybwf+simcaB0cCSVjUyrc3Uk4NRTT0ObBYBhHdlFDgAtdWr/eFJMxKTtMaXivp0UCkXM2Kd+CVPLdAnUrigBevgCOViX9M4FtR5NrhfPuAtO1iUWtgTTB4I0NFzj9OFoXlG7E7O6PFIiqJs8pm2cIW16wKuVU2fXWGpS/i/hAjpaGhfkmdLUXSf46zm+6WHRp6TYPkPMI6t3pSWfzUbPpNuF5KsJx5DKsI27ccOXKwgu4CwzuHN5RjMqFnhrJqIcaV7xAUmcJHysvVASnvIWAfKYut4wXr2AYwKySkEwUhDaXJOIDaBgzY84Z/zsH5izsgkh4CZ19zsRNCJIZMZLKdcPcVbg5g5CJRGA4MMP71pvmVdfHPSGBvApZwtbLXdbFoFB+Z1Q0sgmL67bMWXh1z16Tawe1c4F72ic5AyvJXJt7+gzu7+o+ENwZjVMXHvnG+H31agTKydHWxZQ6UnK7Cc/36eczxNwVyz7YpmQUPYcKgA8ezAQylUQrzq5kEC/PKZFuwGy4w6+69Wbb/DknZqG59YoL3Af3e9mJ6MV/FW5IyC6Lf1ZZuZTp4rkSKz3xkLK2NOl7YugnongmDcJsgjuOrvTd80vQIaQV7fMGNlo9yJe5eJ5xmdYNzgUN9HBI4lkO3JpjQJAqGminSJjR3zekeQZOm7E6ryMCaA3GDR9THiUreK69aF6FvNX5sbuawdHEry4t+7PybfDxZL68QV4i/RyKTA4li5rhXlQn7pXOYkVdfFdMzC7udIgYrKp43C22dlHmSP3c8pbzidZRdo2juM7vcFpO24rp9FD5wp3dk9X0TW1ZSEcJxSGdSQv3UwfIT5/NYZXScS/hUUcsyuHK3Y5FnNVOQHLtWB1dZMZHBVaXJ731BPKX0UStACu8d8UDQYYH1dKQSjVHMmuPbJkhHUG94Lz8dmKqyM8Yo1l8nMMimr9eZYzhAwoW2v0EM09XMaxcQx55f8O+xtKV9dDJpwWpu6Tb96YkRAmlzZ11Oydj4ns40H98jbdxTA2sokAw81Mp+/+U05qHz0ZttTTe/Qf2mrf/U+/Qnj+6oMh6oYlXlb2qtD+mS+ht+VSeZdZIYV2todK3TV3ip5n3a2IH+4vJgyVhwqbA/lzkjlMt9O41ritjIPnoF2dP+uCSyPkLUmtTAYv+edw5AJMLLgA+tjsyMOTyO9Ya/KroD2fDhqtdwaYc3A+26ZS5NDsCSFK3Nd7kGhAoRvkRGMFj4qXlr2NcZN3vkDRFP4Hf0cFAk0SrB0uGLdLah7VbfwO8rHfYdoZ2eYuIVA0bVATerzxmLh/2nfqpV+XVxt7W2q9QqrVvfuzXlSBADxWvhsOB4bcO9Mh14BDIq9fUdkV8LMsIHdo3DFFzI1GMJhnZPFrpUKfgmGbcBnMG697nCWe1Qe3atc/knaa5RaNsJk5/UNenC/HYdFY8p/0fD/qGastrNsG8ncssyjhpinHOjQqFV+JXPFUyap+bhE1ucXcm5Lnb+042qkVYbEUCgGgN2Fkmma78PkbH0aMg3rGDTpbMB50vXXDxmT69/03654RHZ0qP94ZS0QrGoe4aCu5gHePRjHZTwzzNAAKEFH6+KbhRz0/fTwdF0TXQsKsLzzE9xax4SM3KSMwOuMM+5kkf8R9OyCxPWqijXdGZu/W/zD3P9JqqfUNnG5PY8y77Ayw9rE61kSHvZKhXB8Fqnu8V48GfU3M+X667lMqcwCdlf1QhVBHDmVlT2V/v6ZYYWArWNUDB70DH1GdbaxI8sVUh34w5RuDlv7dv6hwDi0Hse3SeQw8d4zuG/sbeLlGLo5qXYznxnB4GewBK4LVbJI0KcGk4wawKBGQf6r5P2gRCR3knP6CQGzD0AgJYPxEcxWLJne7TUrIQi3W8Ngm3ZFTqFpBdiDWwfowEx5/BQIKO1G77HJp4gT5xjoEF/H8pkj8ERTQTvPcK6uZU5GZ/3A9JLjGyqC71qXtlCSdXqKXbbxilP5HH81TB5TypRPPHwDNqSl4t7/kdE9n6D4ccAm5Z7i9qF5vBpphbda59AMV5EawveFqGJOi5G0H00ERistQop2ePwS+BK/g68nl+exeI6od0AuoFA+BZ5pNimvh/JaCueY5UZHopQW5A9rNyrMqGbMz/knTzkg7KmnUoFUh+U+M8l6k8xE8srMG8UKgyyCMg1NregkiLebwNIpsvMnETAzVFEWtVZUUiuS1Rm7c0Mr++kgEmi4nOp8v3kdoxTm1qyTgCRL62GL2PrlW+BZj4wPsx9eXCkZSqHWl8NUpWGcYM+AQR2YP829N21C5zpdULGiUy1FJmIEeIzCOd6kBsENbtLY6QCw8D5jPjrNZocYxr80g0A/sKJYFNFe5YD4fUM6QbM8NkwKcSRzG2iD8n5me+46BS50Q02ZISm0J9GsU2RJ4v+UwKaSiHWJWargyCphhBjRCCafpEmuYW3PDkigwJD5PQH8LYYXrheiMxePIhuNRj0cfcWQjvo3AqmwgDjZAdjhE0Hxg53B9NvNV1JRPAMoBE+5/cpwBAktDi/BA3PkrbT/7ZOZleBK4aJJ87aFEQwroWRqg55nNOE0rHaDo2NWHIMuJVvs6lqpfO856Af3YQ+MUn3uZ838p1acmblKSkiAdSGD1cCWShDwpH1zPRl2l2xb/doUM0YfwNoJiXQxbRQfyfzWX38i+aUdGjUbJG6yQVOZOE6fPt8ATmPd3DYQtqI//swviFU/ceNaiVo8+3kAaqgbxodAyt++i1KBGjz02wWjsIkk0bq9hhVjgXexvk85bFvcCVhi2n7mdCxDF/BxQ6jD4QtiGuJTbWZt0rk2T3U24pyHEQWIqeEOZaIkVk03oBEzWh+pOX5We1tCRV+3VlxCvMQDHHA6ZUMTLsnfqMlhqKEs1oI5qaAWzNFXtiNZ1l8oW6p+AoWplk5eTrfv5N285YrxJbcYgnxUJosdMmEsR+/bvurkwaR+gDdui91qGv9/SOEprn0RPI2TnkUJfwf1nZYEXzfDIaAsJrqOrTZ+i6dublnj3tiay8KRvoXcUVRh7l7DnSd0kUnLSVaGyAQR4IcuvR3tzyUdnRYJQplJBgBsvlhTkt5RuN9ezUjqk5+5vm2+ErBXhCqx+cMHKoWrPduy4+LXvKzr9xJSasHFOVx9iWcMGc+1lXZ1a48JQe7Hi92qXk3oCi99aVy8M/G14Oul1HexPLqel65OJ/hKXY3Upu8SBxp4o+kkn1tRkHw35+d2i9iSbtCL6uC/iJ/OnYNBe0xwks97Ypmc46EWTacpK/ve/Zv3eXMydhdrXfJC95w7yVHKqDhsWC9fktgd6pgDHhDA3BMz5hhm1p7Cv80C1k0LqfO7Txb7PEhqkHFU/NN8uXhAgrSDkye/FDyEitOpfilizee0SjReVmzwy9hhp6saHI5aEd+1ki6VYjI8Ai5rHCWN7puL9Oy7PUfC5n74sk1FlRiRSxhLaA6e7EmIBiPgKF2ab6AkFJ1Puc0nCj8EWEyNpmAtuS8xifgGTUbx/wzZmMFPX6N5aK94Ox9VpHUxBHyiNX1VCRkiAEPzWKH+ZO8U91kQL0ZZZBWfc0v4K9suBgSRWl7N4Tt26w5e8myLUXbPi3mp+NjDEPxXp47LxNiV8vA+8SE3yhv9m1aVOhbsNT+4SkxkqwVw6JC9ay37B1CvgrRtfyNHJGlKpj6FBiCV4bSWmfADvikkeK2uogRq5UM4FzTJ6/T8XaNyhbHqx2irsLOoBMrozDLCiG/v/WsRFy9jvCUOV1sLkTYOyAP760cnvudaiLyuENi3qEYm7ij7qGWi2d74oJcIfGy/lgdL+h+yMILwXOyf3jmDRaekDKvupIXWG++RSUuvZCPZUvAvM5wTX+KVyH0XlbdUv0YQo1+ohM2C67r4kbCzC9huLVOl98tOEX61qKJdfmgirYYs+c5IqIrTyBEONsRl9FzuFyktOhqWlAJ0hjyW3ZvnOkPfmuEMyA0+UQ8nkPr3J6nhme3tNOeWNMUxYOXzCs19GajjKNXzy0Y5HMQlwVNcNvFVmh0XPeng8IcZk3aGaK/780XSBGqZq2ojxWChma9EQUqjWKYKZ9/a451JVqmQYT9DHZmrUZ9MrVLhOerRza6nlpdRU6YrVqcCM/4wP3h4iOlT1VJylGjIkWACe25G6k06TgU6Rh0Cvt7orQ8PF/p2zAUBGeIxW4a6WLKcC4f2ScTkiUqgQz0Pv/SzcT0TYVCWIotKu7zDBBT1BF28+S3Mk/ttVaLZ6HOz4k+zTdhmD1BYLGGLtO5uK9YZ3Bg/0EGuyNsURa1DihkjcIAsVVXVaYetif3EH1+LTlwdkE8sSFnl2bmp2+ZJtvVbNqMaXto7CZmM8SGZtx7P9NhnXy54b8XhOapbihn8U13I1nzT3gRC+cQXzppyc89M2bAbqMNVgVRicAPatfGTV53OIb9fhMh6/jGJqAvZBAbpad2qrHGCeQsy0Mk+lLVG/8mobJwmssnSR9Ek6ePmzlcCSLyKIXp4S7GOEV1hKsgVwh037kqYmVAF79iwofzXwlaz4gF4ySNpdr+d5AZbpuZ6FS79hUfYQ4MB1B3Z/ZZGsdHNJ7Y6y5YnEFOyK4mnEZX8PttROGRp/ed4Kq/7lG/NlEVjYK9b6Hi/yGaJqjemq5TfgoNNBKqwhEmmEjMHDJuCxewyoy2EHJ60n3dozsFIxGxDwUvZReIvXIHWsk/yn2R013sTCGSuXmt+IdfdKTdBMAVSkaIkjCKkF36OfTi7jb/tjnA7pE815WaBSo0lseetq9bq3ib7wTaN52PYtnenseqg5g/2OujQopok54JMfnTvRmeiIqhy6AuTxJgOCPrjDywAj4ddOM95pAUVtnJ4OFemN07thMqe+hpEwbRFzymU42afg7gP0ZXFqU4H+LOeJVKZQU0CV/vU8I0mYUuJvqYEfgXe2OgVZpNc/PXyE+Y32rJuNVRMy5H+slchPqr0pspK2O00V4kbPJjVuzIT+bZxO4Va6iUzYZ6PFUC7RGGkvJZT17q7CC6L+pMT2mZRgtmv0WtgAwlmrB2cAKLZOEQBHqRBXKFYeWEeeQSfdbcaJRftmEVGXo/BorB+U1FKc3vbBfA3N3sSMDFOSlfN+mGVFzxkbsR3EIgsVvtFFZb4dpZto1WB3hyL4W4si/osKRF0cFg+0PcoRoWsBMYZ3GsIMLQnXJ8z+F++lXwd3JQkCth5uwNYWh+YhfFdU/Uzr8K1k+VETAKXfA+PMDaxvpzAKpBhW0nhqCkDZUAWDsAPkSnjn6eTp6Q2yfZLp6NByJPwbtqztV5nk23i4Q6mDCIoPTeOGrgf0oVN0EhYHR9YGB5dN9VkOvtXN9uUL99AEuzjXZb2idZU4Dy7bIOy7F9SLrmZ5Ey+TuTUsrcvK1nYAH8V9A41qq+yVr8JMsxD4yLRStY0fyCCRERbzwYBJ8/9NpBeqn28YXc2FFof7/JaY0UUU3bYpHiSNkjnsVO3iruGO7+qtrYUP9uhR6JamFZasYC//yfMNCYteVWQ4L5W+M9vVL3TD/qy/jsdvMw9zZ3Z07EHwTww3sqggdVTni53J2YYEG4Rh0f/9P/Jqx6h8kT5GOiLDBxzBy8qoqKDv75/kQe9RuujBiQLhCkv5aNCkMgYOLjNdPKSd73wx0toB4rkec7CfDoIGPJwx9xggagR7A/Jk6Iny4lgDnxJjS0I/1sh3G7Ulgak2KLeh7zLeU0GKW+U2vLg/M1Hx1YMya9if7x3A/P3SLoyjH7/XryQ1ya/Y/WwIzLUnyct+t4EfFiBvUe/rqK91ZDYDyKajRYLDWJ0QxLBbrCU1Xt+EIH5nbR+a+fOL11wWK+NZavGsmKw0idGnJKt/EdmPMu9GOqHpwA4UP0Qi7U4ZX6kFTWM4/tDScQ5KjKDo+fCLIgfI1mut732eRQHdLr/aKy6PL/p/cw5AzYgfWKjceG6/AZBsJvrnktD5K5IZHCLOy+X2iPhlqO/uH6HKcZNNf3yQTZi3NOTiJSs1qbrR1NlwrDl6+1ZHOdSnhIa8oPZgtkbVlpp4Wlz8YyIH4HOchKwb7dkI4964sFmIXwzEOZb5w19OFKCtmg8aZIwrZ//OHXjGxg0zbLQmsH0BKFqi/mL4mqowR6kaT/hP6/njivfqN9K2S1HarPBaR++pmzg57v1XcUuvQxL718YmR48dqbiMOT8dpKuSRwIe24xMG6ADRCETNg70gOe0KPCloRcMojQCkopC5gf6IbI5H8fZe+7XCMmhH7yCVx/tExAViTx8oD+JrejVs3Wk6//Yp62Luyui4boyrscP+ZZNZGhDMjlNboF5P5kvPwAA",
+            "link": "https://www.google.com/maps/search/ramen/@35.661147,139.699680,13z?hl=en&gl=us"
+          },
+          "search_metadata": {
+            "id": "b63edb8c84666bd4830f5a74",
+            "status": "Success",
+            "created_at": "2026-12-19 05:29:31 UTC",
+            "processed_at": "2026-12-19 05:29:31 UTC",
+            "total_time_taken": 4.762,
+            "provider_url": "https://www.google.com/search?q=ramen&hl=en&uule=w+CAIQICITU2hpYnV5YSBUb2t5byBKYXBhbg&near=Shibuya+Tokyo+Japan&udm=local"
+          },
+          "search_parameters": {
+            "q": "ramen",
+            "location": "Shibuya Tokyo Japan",
+            "google_domain": "google.com",
+            "hl": "en",
+            "start": 0,
+            "device": "desktop"
+          },
+          "litescrape_pagination": {
+            "next": {
+              "endpoint": "/google/local",
+              "queryParams": {
+                "q": "ramen",
+                "location": "Shibuya Tokyo Japan",
+                "google_domain": "google.com",
+                "hl": "en",
+                "start": 20,
+                "device": "desktop"
+              }
+            }
+          },
+          "billed": true
         }
       }
     }

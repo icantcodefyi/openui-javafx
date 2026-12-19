@@ -114,7 +114,8 @@ class ToolLoopTest {
 
     @Test
     void discoverThenInspectThenOpenUIWithRealMonidTools() throws Exception {
-        var monid = MonidToolProvider.builder("replay").receiptExecutor(Runnable::run)
+        // A per-call cap hides the dearer matches from the model.
+        var monid = MonidToolProvider.builder("replay").receiptExecutor(Runnable::run).maxCost(0.002)
                 .httpClient(new MonidReplay((method, path, body) -> switch (path) {
                     case "/v1/discover" -> resource("discover-google-maps-places.json");
                     case "/v1/inspect" -> resource("inspect-crawl4ai-maps-places.json");

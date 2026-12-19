@@ -50,11 +50,11 @@ class MonidGenericToolsTest {
     @Test
     @SuppressWarnings("unchecked")
     void discoverListsEndpointsWithPricesAndHidesOnesOverTheCap() {
-        var monid = provider((m, p, b) -> null).build();
+        var monid = provider((m, p, b) -> null).maxCost(0.002).build();
         var result = (Map<String, Object>) monid.call("monid_discover", Map.of("query", "google maps reviews", "limit", 8.0)).join();
         assertTrue(seen.get(0).contains("\"limit\":8"), seen.get(0));
         var rows = (List<Map<String, Object>>) result.get("rows");
-        // serpapi charges $0.015 a call, above the default cap of $0.002.
+        // serpapi charges $0.015 a call, above this provider's cap of $0.002.
         assertEquals(1, result.get("hidden"));
         assertEquals(7, rows.size());
         assertTrue(rows.stream().noneMatch(r -> "serpapi".equals(r.get("provider"))));
@@ -64,6 +64,73 @@ class MonidGenericToolsTest {
         assertEquals("stable", crawl.get("status"));
         var apify = rows.stream().filter(r -> "apify".equals(r.get("provider"))).findFirst().orElseThrow();
         assertEquals("$0.0002 per result + $0.00005 per call", apify.get("price"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void withoutACapACallMayUseWhatTheBudgetHasLeft() {
+        String serpapi = "{\"provider\":\"serpapi\",\"endpoint\":\"/google/maps-reviews\",\"price\":{\"type\":\"PER_CALL\","
+                + "\"amount\":{\"value\":0.015,\"currency\":\"USD\"}},\"input\":{\"body\":{\"type\":\"object\","
+                + "\"properties\":{\"place\":{\"type\":\"string\"}},\"required\":[\"place\"]}}}";
+        String billed = fixture("run-crawl4ai-maps-reviews.json").replace("\"value\": 140", "\"value\": 15000")
+                .replace("\"value\":140", "\"value\":15000");
+        var monid = MonidToolProvider.builder("test-key").receiptExecutor(Runnable::run).sessionBudget(0.02)
+                .httpClient(new MonidReplay((method, path, body) -> {
+                    seen.add(method + " " + path + " " + MonidJson.encode(body));
+                    return switch (path) {
+                        case "/v1/discover" -> fixture("discover-google-maps-reviews.json");
+                        case "/v1/inspect" -> "serpapi".equals(body.get("provider")) ? serpapi : null;
+                        case "/v1/run" -> billed;
+                        default -> null;
+                    };
+                })).build();
+        assertFalse(monid.hasCallCap());
+        assertEquals(0.02, monid.maxCost(), 1e-12);
+        // serpapi's $0.015 endpoint is not hidden: the budget can pay for it.
+        var found = (Map<String, Object>) monid.call("monid_discover", Map.of("query", "google maps reviews")).join();
+        assertEquals(0, found.get("hidden"));
+        assertTrue(((List<Map<String, Object>>) found.get("rows")).stream().anyMatch(r -> "serpapi".equals(r.get("provider"))));
+
+        monid.run("serpapi", "/google/maps-reviews", Map.of("place", "Rome")).join();
+        String sent = seen.stream().filter(x -> x.startsWith("POST /v1/run ")).findFirst().orElseThrow();
+        assertEquals(0.01875, ((Number) MonidJson.parseObject(sent.substring(sent.indexOf('{'))).get("maxCost")).doubleValue(), 1e-12);
+        // A second call would take the session past its $0.02 budget, which stays the hard limit.
+        MonidException refused = failure(monid.run("serpapi", "/google/maps-reviews", Map.of("place", "Paris")));
+        assertEquals("COST_LIMIT", refused.errorCode());
+        assertTrue(refused.getMessage().contains("past its budget"), refused.getMessage());
+        assertEquals(1, posts("/v1/run"));
+    }
+
+    @Test
+    void runListenersSeeEachRunPricedBeforeItIsSentThenSettled() {
+        var events = Collections.synchronizedList(new ArrayList<MonidRunEvent>());
+        var monid = provider((m, p, b) -> {
+            if ("/v1/run".equals(p)) {
+                // Priced and reported before the request leaves.
+                assertEquals(MonidRunEvent.Kind.PRICED, events.get(events.size() - 1).kind());
+                return fixture("run-crawl4ai-maps-reviews.json");
+            }
+            return null;
+        }).maxCost(0.0001).build();
+        monid.addRunListener(events::add);
+        failure(monid.run("crawl4ai", REVIEWS, Map.of("place", PLACE)));
+        assertEquals(MonidRunEvent.Kind.REFUSED, events.get(0).kind());
+        assertTrue(events.get(0).message().contains("per-call cap"));
+
+        var open = provider((m, p, b) -> "/v1/run".equals(p) ? fixture("run-crawl4ai-maps-reviews.json") : null).build();
+        events.clear();
+        open.addRunListener(events::add);
+        open.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        open.run("crawl4ai", REVIEWS, Map.of("place", PLACE)).join();
+        assertEquals(List.of(MonidRunEvent.Kind.PRICED, MonidRunEvent.Kind.FINISHED, MonidRunEvent.Kind.FINISHED),
+                events.stream().map(MonidRunEvent::kind).toList());
+        MonidRunEvent priced = events.get(0);
+        assertEquals("$0.00014", priced.quoteText());
+        assertEquals(0.000175, priced.capUsd(), 1e-12);
+        assertEquals(priced.id(), events.get(1).id());
+        assertEquals(0.00014, events.get(1).receipt().costUsd(), 1e-12);
+        // The second came from the cache: finished at once, for nothing.
+        assertTrue(events.get(2).receipt().cached());
     }
 
     @Test
@@ -100,7 +167,8 @@ class MonidGenericToolsTest {
         String sent = seen.stream().filter(s -> s.startsWith("POST /v1/run ")).findFirst().orElseThrow();
         assertTrue(sent.contains("\"place\":\"" + PLACE + "\""), sent);
         assertTrue(sent.contains("\"limit\":5,") || sent.contains("\"limit\":5}"), "limit must encode as a JSON integer: " + sent);
-        assertTrue(sent.contains("\"maxCost\":0.002"), sent);
+        // maxCost is the $0.00014 price with a quarter for headroom, not a fixed cap.
+        assertEquals(0.000175, ((Number) MonidJson.parseObject(sent.substring(sent.indexOf('{'))).get("maxCost")).doubleValue(), 1e-12);
 
         var rows = (List<Map<String, Object>>) result.get("rows");
         assertEquals(5, rows.size());

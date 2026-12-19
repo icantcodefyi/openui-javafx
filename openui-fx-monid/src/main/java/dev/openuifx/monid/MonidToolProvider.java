@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -39,11 +41,16 @@ import java.util.function.Consumer;
  * it, and {@code monid_wallet} reads the balance. Six presets map OpenUI tool names onto Monid's
  * free {@code sft} Reddit and YouTube endpoints and normalize their output.
  *
- * <p>Before a paid run the provider reads the endpoint's price and refuses the call when one call
- * could cost more than {@code maxCost}, when the price is open-ended, or when the run would take
- * the session past its budget. It refuses endpoints that may send, write, buy or delete unless
- * the builder allows side effects. A run Monid answers with {@code 202} is polled until it finishes.
- * Every run produces a {@link MonidReceipt} with the cost from Monid's own billing record.
+ * <p>Before a paid run the provider reads the endpoint's price and refuses the call when the price
+ * is open-ended, when the run would take the session past its budget, or when one call could cost
+ * more than a per-call cap, if the builder set one. It refuses endpoints that may send, write, buy
+ * or delete unless the builder allows side effects. A run Monid answers with {@code 202} is polled
+ * until it finishes. Every run produces a {@link MonidReceipt} with the cost from Monid's own
+ * billing record, and {@link #addRunListener} reports each run as it is priced, sent and settled.
+ *
+ * <p>With {@link Builder#journal(Path)} the provider writes its runs in progress to disk, so after a
+ * restart a run that may have started is found at Monid before anything is sent again, and a run
+ * already counted is never counted twice. See {@link #reconcile()}.
  *
  * <p>API keys are supplied via {@code MONID_API_KEY} ({@link #fromEnv()}) or constructor
  * arguments and are never logged or included in string representations or error messages.
@@ -51,7 +58,6 @@ import java.util.function.Consumer;
 public final class MonidToolProvider implements ToolProvider {
     public static final String ENV_API_KEY = "MONID_API_KEY";
     public static final String DEFAULT_BASE_URL = "https://api.monid.ai";
-    public static final double DEFAULT_MAX_COST = 0.002;
     public static final double DEFAULT_SESSION_BUDGET = 0.05;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(45);
     public static final Duration DEFAULT_CACHE_TTL = Duration.ofMinutes(15);
@@ -101,7 +107,8 @@ public final class MonidToolProvider implements ToolProvider {
 
     private final String apiKey;
     private final String apiBase;
-    private final double maxCost;
+    /** The per-call cap, or {@code null} for none: a call may then use what is left of the budget. */
+    private final Double callCap;
     private final double sessionBudget;
     private final Duration timeout;
     private final Duration cacheTtl;
@@ -122,6 +129,12 @@ public final class MonidToolProvider implements ToolProvider {
     /** Runs whose cost is counted, which a lost request is never matched to. */
     private final Set<String> countedRuns = ConcurrentHashMap.newKeySet();
     private final List<Consumer<MonidReceipt>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<MonidRunEvent>> runListeners = new CopyOnWriteArrayList<>();
+    private final AtomicLong runIds = new AtomicLong();
+    /** The journal of runs in progress, or {@code null} when the builder set none. */
+    private final MonidJournal journal;
+    /** Requests a previous process left open, by key, until each is resolved. */
+    private final ConcurrentHashMap<String, MonidJournal.Entry> restored = new ConcurrentHashMap<>();
     private final List<MonidReceipt> receipts = new CopyOnWriteArrayList<>();
     private final Map<String, Double> held = new LinkedHashMap<>();
     private double spent;
@@ -136,7 +149,7 @@ public final class MonidToolProvider implements ToolProvider {
         String base = b.baseUrl.endsWith("/") ? b.baseUrl.substring(0, b.baseUrl.length() - 1) : b.baseUrl;
         if (base.endsWith("/v1/run")) base = base.substring(0, base.length() - "/v1/run".length());
         this.apiBase = base;
-        this.maxCost = b.maxCost;
+        this.callCap = b.maxCost;
         this.sessionBudget = b.sessionBudget;
         this.timeout = b.timeout;
         this.cacheTtl = b.cacheTtl;
@@ -149,6 +162,18 @@ public final class MonidToolProvider implements ToolProvider {
         this.http = b.httpClient != null
                 ? b.httpClient
                 : HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+        this.journal = b.journalDir == null ? null : new MonidJournal(b.journalDir, b.clock);
+        if (journal != null) {
+            MonidJournal.State state = journal.load();
+            countedRuns.addAll(state.counted().keySet());
+            for (MonidJournal.Entry e : state.open().values()) {
+                // What a run left open may still cost is held against this session's budget until it is resolved.
+                held.put(e.key(), e.capUsd());
+                if (e.runId() != null) unfinished.put(e.key(), e.runId());
+                else uncertain.put(e.key(), e.sent());
+                restored.put(e.key(), e);
+            }
+        }
     }
 
     /** Create a provider from {@code MONID_API_KEY} when present and non-blank. */
@@ -176,9 +201,20 @@ public final class MonidToolProvider implements ToolProvider {
 
     /**
      * System-prompt addendum describing the Monid tools so an LLM emits {@code Query(...)}
-     * statements bound to native tables and charts.
+     * statements bound to native tables and charts. It ends with {@link MonidToolFinder#shortList()},
+     * a few endpoints that usually fit, for a model that cannot call {@code monid_discover} itself.
+     * An app that finds endpoints for each request should use {@link #systemPromptSnippet(String)}
+     * with {@link MonidToolFinder.Found#promptSection()} instead.
      */
     public static String systemPromptSnippet() {
+        return systemPromptSnippet(MonidToolFinder.shortList());
+    }
+
+    /**
+     * The same addendum with {@code endpoints} in place of the short list: the endpoints the model
+     * should choose from, such as the ones {@link MonidToolFinder} found for this request.
+     */
+    public static String systemPromptSnippet(String endpoints) {
         return """
 
                 ## Live Data Tools (Monid)
@@ -187,22 +223,15 @@ public final class MonidToolProvider implements ToolProvider {
 
                 ### Any Monid endpoint: discover, inspect, run
                 Monid offers thousands of data endpoints (maps, reviews, search, social, jobs, companies). Use them in three steps:
-                - `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints over the cost cap or marked down are left out.
+                - `monid_discover`: `{query: string, limit?: 1-20}` -> `{query, count, hidden, rows: [{provider, providerName, endpoint, description, price, priceUsd, priceType, status, p50Ms}]}`. Endpoints the budget cannot pay for or marked down are left out.
                 - `monid_inspect`: `{provider: string, endpoint: string}` -> `{provider, endpoint, description, summary, price, priceUsd, docUrl, count, fields: [{name, in, type, required, description, options, default}]}`. Read the fields before you run.
-                - `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text.
+                - `monid_run`: `{provider: string, endpoint: string, input: {...the endpoint's body fields...}}` -> `{status, runId, count, rows: [...], item, cost, receipt: {provider, endpoint, cost, costUsd, estimate, ms, runId, cached}}`. Nested fields are flattened with underscores, so `author: {name}` becomes `author_name`. Lists of plain values become comma-separated text. Fields an endpoint takes as `queryParams` go in `input: {queryParams: {...}}`.
                 - `monid_wallet`: `{}` -> `{balance, held, available, currency, text}`.
-                Runs cost real money. The provider refuses a run whose price is open-ended or above the per-call cap, and stops at the session budget; the Query then fails with a clear message. Ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.
+                Runs cost real money. The provider checks each price before it sends a run and refuses one whose price is open-ended or that would take the session past its budget; the Query then fails with a clear message. Prefer the cheapest endpoint that fits, and ask for small result counts (a `limit` of 5 to 10). Only read-only endpoints run; ones that send, write, buy or delete are refused.
                 If you can call `monid_discover`, `monid_inspect` and `monid_run` as functions, do that before you write any OpenUI: discover endpoints for the task, inspect the best one to learn its fields and price, and run it once with a small `limit` when you need the real row field names. Then write the program and bind `Query("monid_run", {provider, endpoint, input}, default)` with the same input and a default such as `{count: 0, rows: [], cost: ""}`. The same run within 15 minutes comes from the cache and costs nothing. Do not paste rows from a function result into the program; bind them with the Query.
-                Without those functions: when you know an endpoint, run it directly. When you do not, show `monid_discover` results in a Table so the user can see the options and prices, and run the cheapest fitting one.
-                Known endpoints that work well:
-                - `crawl4ai` `/google/maps-places` `{query: "coffee", location: "Sydney NSW", limit: 8}` -> rows with name, rating, review_count, address, category, place_id. $0.00013 per call.
-                - `crawl4ai` `/google/maps-reviews` `{place: "<place_id or Maps link>", limit: 5}` -> rows with rating, text, date, author_name, likes. $0.00014 per call.
-                - `litescrape` `/hackernews/stories` `{queryParams: {feed: "top", limit: 10}}` -> rows with title, score, descendants (comments), by, url. $0.00015 per call.
-                - `crawl4ai` `/open-meteo/forecast` `{place: "Sydney", days: 7}` -> rows with date, temp_max, temp_min, precipitation_chance, weather. $0.00095 per call.
-                - `crawl4ai` `/coingecko/markets` `{limit: 8}` -> rows with name, symbol, price, market_cap, change_24h. $0.00099 per call.
-                - `crawl4ai` `/google/news` `{query: "JavaFX", limit: 6}` -> rows with title, source, published, url. $0.00012 per call.
-                - `litescrape` `/google/search` `{queryParams: {q: "javafx charts", num: 6, fast_mode: true}}` -> rows with position, title, link, snippet. $0.00015 per call.
-                - `keenable` `/v1/fetch` `{queryParams: {url: "https://openjdk.org/projects/openjfx/", max_chars: 3000}}` -> the page as Markdown; bind `page.output.content` for the whole text. $0.001 per call.
+                Without those functions: run an endpoint listed below. When none fits, show `monid_discover` results in a Table so the user can see the options and prices.
+                """ + endpoints.strip() + """
+
                 Use `HorizontalBarChart` when category labels are long, such as place names.
                 Example: a places search with the cost from its receipt:
                 ```
@@ -244,7 +273,7 @@ public final class MonidToolProvider implements ToolProvider {
             throw new MonidException(0, "UNKNOWN_TOOL", "Unknown Monid tool: " + tool);
         }
         Map<String, Object> envelope = parseEnvelope(tool, 200, responseJson);
-        validateEnvelope(tool, 200, envelope, DEFAULT_MAX_COST);
+        validateEnvelope(tool, 200, envelope, DEFAULT_SESSION_BUDGET);
         return MonidNormalizer.normalize(tool, envelope.get("output"), requestBody);
     }
 
@@ -259,9 +288,27 @@ public final class MonidToolProvider implements ToolProvider {
         return cache.size();
     }
 
-    /** The per-call cost cap in USD. */
+    /**
+     * The most one call may cost, in USD: the per-call cap when the builder set one, otherwise the
+     * session budget. Without a cap a call may use whatever the budget has left.
+     */
     public double maxCost() {
-        return maxCost;
+        return callCap != null ? callCap : sessionBudget;
+    }
+
+    /** Whether the builder set a per-call cap below the session budget. */
+    public boolean hasCallCap() {
+        return callCap != null;
+    }
+
+    /** What the session budget has left for the next call, in USD: the budget less what is spent and reserved. */
+    public synchronized double availableUsd() {
+        return Math.max(0, sessionBudget - committed(null));
+    }
+
+    /** The most the next call may cost: the per-call cap, if there is one, within what the budget has left. */
+    public double callLimitUsd() {
+        return Math.min(maxCost(), availableUsd());
     }
 
     /** The most this provider will spend in its lifetime, in USD. */
@@ -294,6 +341,28 @@ public final class MonidToolProvider implements ToolProvider {
 
     public void removeReceiptListener(Consumer<MonidReceipt> listener) {
         listeners.remove(listener);
+    }
+
+    /**
+     * Calls {@code listener} with each step of each paid run: priced and about to be sent, refused,
+     * finished with its receipt, or failed. Listeners run where receipt listeners do.
+     */
+    public void addRunListener(Consumer<MonidRunEvent> listener) {
+        runListeners.add(Objects.requireNonNull(listener, "listener"));
+    }
+
+    public void removeRunListener(Consumer<MonidRunEvent> listener) {
+        runListeners.remove(listener);
+    }
+
+    /** Whether this provider keeps a journal of its runs on disk. */
+    public boolean hasJournal() {
+        return journal != null;
+    }
+
+    /** How many runs a previous process left open that are not resolved yet. */
+    public int openFromBefore() {
+        return restored.size();
     }
 
     @Override
@@ -333,7 +402,7 @@ public final class MonidToolProvider implements ToolProvider {
         body.put("query", Objects.requireNonNull(query, "query").strip());
         body.put("limit", Math.max(1, Math.min(20, limit)));
         return send("discover", post("/v1/discover", body))
-                .thenApply(r -> MonidGeneric.discover(checkJson("discover", r), query.strip(), maxCost, allowSideEffects));
+                .thenApply(r -> MonidGeneric.discover(checkJson("discover", r), query.strip(), callLimitUsd(), allowSideEffects));
     }
 
     /** An endpoint's input fields, price and documentation link. Free; kept until {@link #clearCache()}. */
@@ -394,10 +463,10 @@ public final class MonidToolProvider implements ToolProvider {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(endpoint, "endpoint");
         Map<String, Object> runInput = shapeInput(input);
-        String key = provider + " " + endpoint + " " + MonidJson.canonical(runInput);
+        String key = keyOf(provider, endpoint, runInput);
         Map<String, Object> hit = cached(key);
         if (hit != null) return CompletableFuture.completedFuture(fromCache(provider, endpoint, hit));
-        Flight flight = new Flight(provider, endpoint, runInput, key);
+        Flight flight = new Flight(provider, endpoint, runInput, key, MonidJournal.digest(comparable(runInput)), false);
         // Claim the key atomically, so two callers at once share one paid run.
         Flight active = running.putIfAbsent(key, flight);
         if (active != null) {
@@ -418,7 +487,98 @@ public final class MonidToolProvider implements ToolProvider {
         return mine;
     }
 
-    /** A call made while an identical cancelled run is still being stopped: it starts once that has settled. */
+    /** A request's key: provider, endpoint and a digest of the input, so the journal never holds the input itself. */
+    private static String keyOf(String provider, String endpoint, Map<String, Object> runInput) {
+        return provider + " " + endpoint + " " + MonidJournal.digest(MonidJson.canonical(runInput));
+    }
+
+    /**
+     * Resolves the runs a previous process left open, as its journal recorded them. A run whose id
+     * is known is read with {@code GET /v1/runs/:id}: if it ended, its cost is counted once, with a
+     * receipt, and a completed result is cached, so asking the same again costs nothing. A request
+     * that may or may not have started is looked for as a lost request is (see {@link #run}); when
+     * Monid holds no such run it is cleared, and sending it again is safe. Nothing is ever sent
+     * again from here. A run still going, or one that cannot be read now, stays open, and the same
+     * call later resumes it. Completes at once without a journal.
+     */
+    public CompletableFuture<Recovery> reconcile() {
+        List<Flight> flights = new ArrayList<>();
+        for (MonidJournal.Entry e : List.copyOf(restored.values())) {
+            Flight f = new Flight(e.provider(), e.endpoint(), Map.of(), e.key(), e.match(), true);
+            // A call already working on this request resolves it itself.
+            if (running.putIfAbsent(e.key(), f) != null) continue;
+            synchronized (this) {
+                f.cap = held.getOrDefault(e.key(), e.capUsd());
+            }
+            flights.add(f);
+            String runId = unfinished.get(e.key());
+            if (runId != null) {
+                check(f, runId);
+                continue;
+            }
+            Instant lost = uncertain.remove(e.key());
+            if (lost == null) {
+                f.end();
+                continue;
+            }
+            findLostRun(f, lost).whenComplete((found, failure) -> {
+                if (failure != null) {
+                    uncertain.put(f.key, lost);
+                    f.fail(unwrap(failure));
+                } else if (found != null) {
+                    adopt(f, found);
+                    check(f, found);
+                } else {
+                    // Monid holds no run for it: nothing was charged, and nothing is held for it any more.
+                    release(f.key);
+                    cleared(f.key);
+                    f.nothing = true;
+                    f.end();
+                }
+            });
+        }
+        return CompletableFuture.allOf(flights.stream().map(f -> f.settled).toArray(CompletableFuture[]::new))
+                .thenApply(ignored -> new Recovery(flights.size(),
+                        (int) flights.stream().filter(f -> f.receipt != null).count(),
+                        (int) flights.stream().filter(f -> f.nothing).count(),
+                        (int) flights.stream().filter(f -> restored.containsKey(f.key)).count()));
+    }
+
+    /** Reads a run a previous process left open, once: counts it if it has ended, and leaves it open if not. */
+    private void check(Flight f, String runId) {
+        String path = "/v1/runs/" + URLEncoder.encode(runId, StandardCharsets.UTF_8);
+        long started = System.nanoTime();
+        send(f.label, request(path).GET().build()).whenComplete((response, failure) -> {
+            Map<String, Object> envelope = failure != null ? Map.of() : tryParseEnvelope(response.body());
+            String status = MonidGeneric.text(envelope.get("status")).toUpperCase(Locale.ROOT);
+            if (failure != null || response.statusCode() >= 400 || !ENDED.contains(status)) {
+                // Still running, or unreadable now: it stays open, and the same call later resumes it.
+                f.end();
+                return;
+            }
+            unfinished.remove(f.key, runId);
+            double billed = MonidGeneric.billedUsd(envelope);
+            if (f.claimCount() && settle(f.key, runId, billed)) {
+                boolean completed = status.equals("COMPLETED");
+                MonidReceipt receipt = new MonidReceipt(f.provider, f.endpoint,
+                        completed ? "COMPLETED" : status.equals("STOPPED") ? "STOPPED" : "FAILED", billed, null,
+                        (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant());
+                f.receipt = receipt;
+                emit(receipt);
+                if (completed) {
+                    try {
+                        validateEnvelope(f.label, response.statusCode(), envelope, maxCost());
+                        putCache(f.key, MonidGeneric.run(envelope, receipt));
+                    } catch (RuntimeException unusable) {
+                        // Paid for, but nothing to keep.
+                    }
+                }
+            }
+            f.end();
+        });
+    }
+
+    /** A call made while an identical run is being stopped or reconciled: it starts once that has settled. */
     private CompletableFuture<Map<String, Object>> after(Flight active, String provider, String endpoint, Map<String, Object> input) {
         CompletableFuture<Map<String, Object>> later = new CompletableFuture<>();
         active.settled.thenRun(() -> {
@@ -437,6 +597,7 @@ public final class MonidToolProvider implements ToolProvider {
     private void prepare(Flight f, Map<String, Object> inspection) {
         String unsafe = writeRefusal(f.label, inspection);
         if (unsafe != null) {
+            refused(f, null, unsafe);
             f.fail(new MonidException(0, "SIDE_EFFECTS", unsafe));
             return;
         }
@@ -448,18 +609,15 @@ public final class MonidToolProvider implements ToolProvider {
             boolean outstanding = held.containsKey(f.key) && (unfinished.containsKey(f.key) || uncertain.containsKey(f.key));
             if (!outstanding) held.remove(f.key);
             refusal = outstanding ? null : refusal(f.label, quote);
-            if (refusal == null && !outstanding) {
-                // Reserve the most Monid may bill (the maxCost sent), not the quote, so calls made at
-                // once can never take the session past its budget even if a price rises.
-                double room = Math.max(quote.usd(), sessionBudget - committed(f.key));
-                held.put(f.key, Math.min(maxCost, room));
-            }
+            if (refusal == null && !outstanding) held.put(f.key, capFor(quote.usd(), f.key));
             if (refusal == null) f.cap = held.getOrDefault(f.key, quote.usd());
         }
         if (refusal != null) {
+            refused(f, quote, refusal);
             f.fail(new MonidException(0, "COST_LIMIT", refusal));
             return;
         }
+        f.announce();
         String pending = unfinished.get(f.key);
         if (pending != null) {
             resume(f, pending, maxPolls);
@@ -467,15 +625,17 @@ public final class MonidToolProvider implements ToolProvider {
         }
         Instant lost = uncertain.remove(f.key);
         if (lost != null) {
-            // The last POST failed in transit and may have reached Monid: find that run before paying again.
+            // The last POST failed in transit, or a previous process stopped while sending it, and it may
+            // have reached Monid: find that run before paying again.
             findLostRun(f, lost).whenComplete((runId, failure) -> {
                 if (failure != null) {
                     uncertain.put(f.key, lost);
                     f.fail(unwrap(failure));
                 } else if (runId != null) {
-                    unfinished.put(f.key, runId);
+                    adopt(f, runId);
                     resume(f, runId, maxPolls);
                 } else {
+                    cleared(f.key);
                     submit(f);
                 }
             });
@@ -503,6 +663,16 @@ public final class MonidToolProvider implements ToolProvider {
         payload.put("input", f.runInput);
         payload.put("maxCost", f.cap);
         Instant sent = clock.instant();
+        if (journal != null) {
+            try {
+                // Written before the request leaves, so a crash while it is in transit is looked into after a restart.
+                journal.sending(new MonidJournal.Entry(f.key, f.provider, f.endpoint, f.match, f.cap, sent, null));
+            } catch (MonidException unwritten) {
+                release(f.key);
+                f.fail(unwritten);
+                return;
+            }
+        }
         send(f.label, post("/v1/run", payload)).whenComplete((response, failure) -> {
             if (failure != null) {
                 // Keep the reservation: the run may exist. The next identical call looks for it first.
@@ -514,13 +684,36 @@ public final class MonidToolProvider implements ToolProvider {
         });
     }
 
+    /** Monid holds the run: keep its id, in memory and in the journal, so a retry resumes it rather than paying again. */
+    private void adopt(Flight f, String runId) {
+        String before = unfinished.put(f.key, runId);
+        if (journal == null || runId.equals(before)) return;
+        try {
+            journal.running(new MonidJournal.Entry(f.key, f.provider, f.endpoint, f.match, f.cap, clock.instant(), runId));
+        } catch (MonidException unwritten) {
+            // The send line is on disk, so after a restart this run is still looked for before anything is resent.
+        }
+    }
+
+    /** Nothing runs at Monid for this request any more. */
+    private void cleared(String key) {
+        restored.remove(key);
+        if (journal == null) return;
+        try {
+            journal.cleared(key);
+        } catch (MonidException unwritten) {
+            // A restart then looks for the run once more, finds none and clears it.
+        }
+    }
+
     /**
      * The id of the run a POST lost in transit started, or null when Monid holds no such run and
      * the call can be sent again. Runs of the same endpoint created within a minute of
      * {@code sent} are candidates, and each one's input is read with {@code GET /v1/runs/:id}: only
-     * a run whose input equals this call's is adopted. When a candidate's input cannot be read, or
-     * the list may not reach back far enough, the call fails with {@code RUN_UNVERIFIED} naming the
-     * candidates, and nothing is sent again.
+     * a run whose input equals this call's is adopted. A run whose cost was already counted, in this
+     * process or one the journal remembers, is never a candidate. When a candidate's input cannot be
+     * read, or the list may not reach back far enough, the call fails with {@code RUN_UNVERIFIED}
+     * naming the candidates, and nothing is sent again.
      */
     private CompletableFuture<String> findLostRun(Flight f, Instant sent) {
         return send("runs", request("/v1/runs?limit=" + LOST_RUN_PAGE).GET().build()).thenCompose(response -> {
@@ -572,7 +765,7 @@ public final class MonidToolProvider implements ToolProvider {
             if (failure != null || response.statusCode() >= 400) return null;
             Map<String, Object> run = tryParseEnvelope(response.body());
             if (!(run.get("input") instanceof Map<?, ?> theirs)) return null;
-            return comparable(MonidGeneric.map(theirs)).equals(comparable(f.runInput));
+            return MonidJournal.digest(comparable(MonidGeneric.map(theirs))).equals(f.match);
         });
     }
 
@@ -636,16 +829,16 @@ public final class MonidToolProvider implements ToolProvider {
                 return;
             }
             double billed = MonidGeneric.billedUsd(envelope);
-            if (f.claimCount()) {
-                settle(f.key, runId, billed);
+            if (f.claimCount() && settle(f.key, runId, billed)) {
                 boolean completed = status.equals("COMPLETED");
                 MonidReceipt receipt = new MonidReceipt(f.provider, f.endpoint, completed ? "COMPLETED" : "STOPPED", billed,
                         f.quote == null ? null : f.quote.usd(), (System.nanoTime() - started) / 1_000_000, runId, false, clock.instant());
+                f.receipt = receipt;
                 emit(receipt);
                 if (completed) {
                     // It finished before the stop: keep what was paid for, so the same call later costs nothing.
                     try {
-                        validateEnvelope(f.label, response.statusCode(), envelope, maxCost);
+                        validateEnvelope(f.label, response.statusCode(), envelope, maxCost());
                         putCache(f.key, MonidGeneric.run(envelope, receipt));
                     } catch (RuntimeException unusable) {
                         // Nothing to keep.
@@ -659,9 +852,11 @@ public final class MonidToolProvider implements ToolProvider {
     /** A cached result with a receipt of its own, marked as cached and costing nothing. */
     private Map<String, Object> fromCache(String provider, String endpoint, Map<String, Object> hit) {
         Map<String, Object> receipt = MonidGeneric.map(hit.get("receipt"));
-        var copy = new MonidReceipt(provider, endpoint, "COMPLETED", 0,
-                receipt.get("estimateUsd") instanceof Number n ? n.doubleValue() : null, 0, "", true, clock.instant());
+        Double estimate = receipt.get("estimateUsd") instanceof Number n ? n.doubleValue() : null;
+        var copy = new MonidReceipt(provider, endpoint, "COMPLETED", 0, estimate, 0, "", true, clock.instant());
         emit(copy);
+        event(new MonidRunEvent(runIds.incrementAndGet(), provider, endpoint, MonidRunEvent.Kind.FINISHED,
+                0.0, true, 0, copy, ""));
         return MonidGeneric.withReceipt(hit, copy);
     }
 
@@ -672,7 +867,7 @@ public final class MonidToolProvider implements ToolProvider {
             String status = MonidGeneric.text(envelope.get("status")).toUpperCase(Locale.ROOT);
             String runId = MonidGeneric.text(envelope.get("runId"));
             if ((httpStatus == 202 || status.equals("RUNNING") || status.equals("READY")) && !runId.isEmpty()) {
-                unfinished.put(f.key, runId);
+                adopt(f, runId);
                 resume(f, runId, pollsLeft);
                 return;
             }
@@ -685,16 +880,24 @@ public final class MonidToolProvider implements ToolProvider {
             }
             unfinished.remove(f.key);
             double billed = MonidGeneric.billedUsd(envelope);
-            // A stop racing the last status check must not count the run twice.
-            boolean first = f.claimCount();
-            if (first) settle(f.key, runId, billed);
+            // A stop racing the last status check, or a run counted by an earlier process, is not counted twice.
+            boolean counted = f.claimCount() && settle(f.key, runId, billed);
             Object pr = envelope.get("providerResponse");
             int providerStatus = pr instanceof Map<?, ?> m && m.get("httpStatus") instanceof Number n ? n.intValue() : 0;
             boolean ok = status.equals("COMPLETED") && providerStatus < 400 && httpStatus < 400;
             MonidReceipt receipt = new MonidReceipt(f.provider, f.endpoint, ok ? "COMPLETED" : "FAILED", billed,
                     f.quote == null ? null : f.quote.usd(), (System.nanoTime() - f.started) / 1_000_000, runId, false, clock.instant());
-            if (!runId.isEmpty() && first) emit(receipt);
-            validateEnvelope(label, httpStatus, envelope, maxCost);
+            if (!runId.isEmpty() && counted) {
+                f.receipt = receipt;
+                emit(receipt);
+            }
+            try {
+                validateEnvelope(label, httpStatus, envelope, f.cap);
+            } catch (MonidException refused) {
+                // Monid refused the cap: the price may have changed, so read it again next time.
+                if (refused.errorCode().equals("COST_LIMIT")) inspections.remove(f.provider + " " + f.endpoint);
+                throw refused;
+            }
             if (runId.isEmpty()) {
                 throw new MonidException(httpStatus, "INVALID_RESPONSE", "Monid returned no run id for " + label + ".");
             }
@@ -737,13 +940,18 @@ public final class MonidToolProvider implements ToolProvider {
     /**
      * One paid run in progress for a request key. Each caller gets a future of its own; the run
      * leaves {@link #running} only once it has a result or, after every caller left, once Monid
-     * has said what the stopped run cost.
+     * has said what the stopped run cost. A flight that {@link #reconcile()} started has no callers:
+     * a call for the same request waits for it to settle, then starts afresh.
      */
     private final class Flight {
+        final long id = runIds.incrementAndGet();
         final String provider;
         final String endpoint;
         final String label;
         final String key;
+        /** A digest of the input as Monid stores it, to recognise this request's run. */
+        final String match;
+        final boolean reconciling;
         final Map<String, Object> runInput;
         final long started = System.nanoTime();
         /** The run's outcome, shared by every caller. */
@@ -753,23 +961,32 @@ public final class MonidToolProvider implements ToolProvider {
         volatile MonidPricing.Quote quote;
         /** The most this run may cost, reserved against the session budget and sent as maxCost. */
         volatile double cap;
+        /** The receipt this run produced, once it has one. */
+        volatile MonidReceipt receipt;
+        /** For a reconciling flight: Monid held no run for the request. */
+        volatile boolean nothing;
+        private volatile Throwable failure;
         private int callers;
         private boolean cancelled;
         private boolean stopClaimed;
         private boolean counted;
+        private boolean announced;
+        private boolean closed;
         private Phase phase = Phase.PREPARING;
 
-        Flight(String provider, String endpoint, Map<String, Object> runInput, String key) {
+        Flight(String provider, String endpoint, Map<String, Object> runInput, String key, String match, boolean reconciling) {
             this.provider = provider;
             this.endpoint = endpoint;
             this.label = provider + " " + endpoint;
             this.runInput = runInput;
             this.key = key;
+            this.match = match;
+            this.reconciling = reconciling;
         }
 
-        /** A future of the caller's own for this run, or null when the run is over or winding down. */
+        /** A future of the caller's own for this run, or null when the run is over, winding down or reconciling. */
         synchronized CompletableFuture<Map<String, Object>> join() {
-            if (cancelled || work.isDone()) return null;
+            if (cancelled || reconciling || work.isDone()) return null;
             callers++;
             CompletableFuture<Map<String, Object>> mine = new CompletableFuture<>();
             work.whenComplete((value, failure) -> {
@@ -818,21 +1035,58 @@ public final class MonidToolProvider implements ToolProvider {
             return cancelled || work.isDone();
         }
 
+        /** The price is checked and the cost reserved: tells run listeners before anything is sent. */
+        void announce() {
+            synchronized (this) {
+                announced = true;
+            }
+            MonidPricing.Quote q = quote;
+            event(new MonidRunEvent(id, provider, endpoint, MonidRunEvent.Kind.PRICED,
+                    q == null ? null : q.usd(), q != null && q.exact(), cap, null, ""));
+        }
+
         void succeed(Map<String, Object> value) {
             work.complete(value);
             end();
         }
 
         void fail(Throwable failure) {
+            this.failure = failure;
             work.completeExceptionally(failure);
             end();
         }
 
         void end() {
             running.remove(key, this);
+            boolean tell;
+            boolean stopped;
+            synchronized (this) {
+                tell = (announced || receipt != null) && !closed;
+                closed = true;
+                stopped = cancelled;
+            }
+            if (tell) {
+                MonidPricing.Quote q = quote;
+                Throwable why = failure;
+                String message = why != null ? String.valueOf(why.getMessage())
+                        : receipt == null && stopped ? "Stopped before it finished." : "";
+                event(new MonidRunEvent(id, provider, endpoint,
+                        receipt != null ? MonidRunEvent.Kind.FINISHED : MonidRunEvent.Kind.FAILED,
+                        q == null ? null : q.usd(), q != null && q.exact(), cap, receipt, message));
+            }
             settled.complete(null);
         }
     }
+
+    /**
+     * What {@link #reconcile()} found.
+     *
+     * @param checked runs a previous process left open that were looked at
+     * @param settled runs that had ended at Monid and are now counted, each with a receipt
+     * @param cleared requests that never became a run at Monid, so sending them again is safe
+     * @param open    runs still open, because they are running or cannot be read now; the same call resumes them
+     */
+    public record Recovery(int checked, int settled, int cleared, int open) {}
 
     private MonidPricing.Quote quoteFor(Map<String, Object> inspection, Map<String, Object> runInput) {
         return MonidPricing.quote(inspection.get("rawPrice"), MonidGeneric.priced(runInput), MonidGeneric.defaults(inspection));
@@ -851,9 +1105,9 @@ public final class MonidToolProvider implements ToolProvider {
         if (quote.usd() == null) {
             return "Refused " + label + ": its price is open-ended, so one call has no upper bound. Pass a limit, or pick a per-call endpoint.";
         }
-        if (quote.usd() > maxCost) {
+        if (callCap != null && quote.usd() > callCap) {
             return "Refused " + label + ": one call could cost " + MonidPricing.money(quote.usd())
-                    + ", above the per-call cap of " + MonidPricing.money(maxCost) + ".";
+                    + ", above the per-call cap of " + MonidPricing.money(callCap) + ".";
         }
         double after = spent + held.values().stream().mapToDouble(Double::doubleValue).sum() + quote.usd();
         if (after > sessionBudget + 1e-12) {
@@ -863,16 +1117,54 @@ public final class MonidToolProvider implements ToolProvider {
         return null;
     }
 
+    /**
+     * What a run is reserved against the budget and sent to Monid as {@code maxCost}: the quote with
+     * a quarter added for headroom, within the per-call cap and what the budget has left. Monid
+     * refuses the run if its price has risen past that since the price check, so the session can
+     * never pass its budget, and calls made at once each hold only what they may cost.
+     */
+    synchronized double capFor(double quoteUsd, String exceptKey) {
+        double room = Math.max(quoteUsd, sessionBudget - committed(exceptKey));
+        double headroom = Math.max(ceilMicro(quoteUsd * 1.25), ceilMicro(quoteUsd + 0.00001));
+        return Math.min(Math.min(maxCost(), room), headroom);
+    }
+
+    /** USD rounded up to the micro-dollar, as Monid counts. */
+    private static double ceilMicro(double usd) {
+        return Math.ceil(usd * 1_000_000 - 1e-6) / 1_000_000;
+    }
+
     private synchronized double committed(String exceptKey) {
         double total = spent;
         for (var entry : held.entrySet()) if (!entry.getKey().equals(exceptKey)) total += entry.getValue();
         return total;
     }
 
-    /** Counts what a run cost and frees its reservation. */
-    private synchronized void settle(String key, String runId, double billed) {
-        if (!runId.isEmpty()) countedRuns.add(runId);
-        held.remove(key);
+    /**
+     * Counts what a run cost and frees its reservation, then records both in the journal. False when
+     * the run was already counted, here or by an earlier process: it is not counted again.
+     */
+    private boolean settle(String key, String runId, double billed) {
+        boolean counted;
+        synchronized (this) {
+            held.remove(key);
+            counted = runId.isEmpty() || countedRuns.add(runId);
+            if (counted) spent += billed;
+        }
+        restored.remove(key);
+        if (journal != null) {
+            try {
+                if (runId.isEmpty()) journal.cleared(key);
+                else journal.settled(key, runId, billed);
+            } catch (MonidException unwritten) {
+                // The run is resolved here. A restart may read it again, and then finds it ended.
+            }
+        }
+        return counted;
+    }
+
+    /** Counts what a free preset run cost: presets hold no reservation and are not journaled. */
+    private synchronized void count(double billed) {
         spent += billed;
     }
 
@@ -880,10 +1172,20 @@ public final class MonidToolProvider implements ToolProvider {
         held.remove(key);
     }
 
+    private void refused(Flight f, MonidPricing.Quote quote, String why) {
+        event(new MonidRunEvent(f.id, f.provider, f.endpoint, MonidRunEvent.Kind.REFUSED,
+                quote == null ? null : quote.usd(), quote != null && quote.exact(), 0, null, why));
+    }
+
     private void emit(MonidReceipt receipt) {
         receipts.add(receipt);
         if (listeners.isEmpty()) return;
         receiptExecutor.execute(() -> listeners.forEach(l -> l.accept(receipt)));
+    }
+
+    private void event(MonidRunEvent e) {
+        if (runListeners.isEmpty()) return;
+        receiptExecutor.execute(() -> runListeners.forEach(l -> l.accept(e)));
     }
 
     private static void onFxThread(Runnable task) {
@@ -994,7 +1296,7 @@ public final class MonidToolProvider implements ToolProvider {
         payload.put("endpoint", endpoint);
         payload.put("input", Map.of("body", inputBody));
         // Presets are free, but they still go through the session budget and leave a receipt.
-        double cap = Math.min(maxCost, Math.max(0, sessionBudget - committed(cacheKey)));
+        double cap = Math.min(maxCost(), Math.max(0, sessionBudget - committed(cacheKey)));
         payload.put("maxCost", cap);
         long started = System.nanoTime();
 
@@ -1002,7 +1304,7 @@ public final class MonidToolProvider implements ToolProvider {
             Map<String, Object> envelope = tryParseEnvelope(response.body());
             double billed = MonidGeneric.billedUsd(envelope);
             String runId = MonidGeneric.text(envelope.get("runId"));
-            settle(cacheKey, "", billed);
+            count(billed);
             if (!runId.isEmpty()) {
                 boolean ok = response.statusCode() < 400 && MonidGeneric.text(envelope.get("status")).equalsIgnoreCase("COMPLETED");
                 emit(new MonidReceipt(PROVIDER_SFT, endpoint, ok ? "COMPLETED" : "FAILED", billed, 0.0,
@@ -1159,7 +1461,7 @@ public final class MonidToolProvider implements ToolProvider {
         }
         if (httpStatus == 402 || "BLOCKED".equalsIgnoreCase(status) || "MAX_COST_EXCEEDED".equalsIgnoreCase(errorCode)) {
             throw new MonidException(httpStatus == 402 ? 402 : 400, "COST_LIMIT",
-                    "Monid blocked " + tool + " due to the per-call cap of " + MonidPricing.money(maxCost) + " or the wallet balance.");
+                    "Monid blocked " + tool + ": its price is above the " + MonidPricing.money(maxCost) + " sent as maxCost, or the wallet balance is too low.");
         }
         if (httpStatus == 404 || providerStatus == 404) {
             throw new MonidException(404, "NOT_FOUND",
@@ -1184,7 +1486,7 @@ public final class MonidToolProvider implements ToolProvider {
 
     @Override
     public String toString() {
-        return "MonidToolProvider{endpoint=" + apiBase + ", maxCost=" + maxCost + ", sessionBudget=" + sessionBudget
+        return "MonidToolProvider{endpoint=" + apiBase + ", maxCost=" + (callCap == null ? "none" : callCap) + ", sessionBudget=" + sessionBudget
                 + ", timeout=" + timeout + "}";
     }
 
@@ -1192,7 +1494,7 @@ public final class MonidToolProvider implements ToolProvider {
     public static final class Builder {
         private final String apiKey;
         private String baseUrl = DEFAULT_BASE_URL;
-        private double maxCost = DEFAULT_MAX_COST;
+        private Double maxCost;
         private double sessionBudget = DEFAULT_SESSION_BUDGET;
         private Duration timeout = DEFAULT_TIMEOUT;
         private Duration cacheTtl = DEFAULT_CACHE_TTL;
@@ -1203,6 +1505,7 @@ public final class MonidToolProvider implements ToolProvider {
         private Clock clock = Clock.systemUTC();
         private Executor receiptExecutor;
         private boolean allowSideEffects;
+        private Path journalDir;
 
         private Builder(String apiKey) {
             if (apiKey == null || apiKey.isBlank()) {
@@ -1218,7 +1521,10 @@ public final class MonidToolProvider implements ToolProvider {
             return this;
         }
 
-        /** The most one call may cost, in USD. Sent as {@code maxCost} and checked against the price first. */
+        /**
+         * A per-call cap: the most one call may cost, in USD, checked against the price before the
+         * run is sent. There is none by default, so a call may use what the session budget has left.
+         */
         public Builder maxCost(double maxCost) {
             if (!Double.isFinite(maxCost) || maxCost < 0) {
                 throw new IllegalArgumentException("maxCost must be finite and non-negative");
@@ -1305,6 +1611,17 @@ public final class MonidToolProvider implements ToolProvider {
          */
         public Builder allowSideEffects(boolean allowSideEffects) {
             this.allowSideEffects = allowSideEffects;
+            return this;
+        }
+
+        /**
+         * Keeps a journal of runs in progress in {@code dir}, as {@value MonidJournal#FILE}, so that
+         * after a restart a run that may have started is found at Monid before anything is sent
+         * again, and a run already counted is not counted twice. Off by default. The directory is
+         * created when needed. The journal holds digests of inputs, never the inputs or the key.
+         */
+        public Builder journal(Path dir) {
+            this.journalDir = Objects.requireNonNull(dir, "dir");
             return this;
         }
 

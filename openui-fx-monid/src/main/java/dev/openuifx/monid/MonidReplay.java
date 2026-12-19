@@ -27,9 +27,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * An {@link HttpClient} that answers Monid requests from recorded JSON instead of the network.
@@ -64,7 +68,8 @@ public final class MonidReplay extends HttpClient {
      * One endpoint's recorded {@code /v1/inspect} and {@code /v1/run} replies.
      *
      * @param inspectJson the inspect reply
-     * @param runJson     the run reply, given back for every run of the endpoint whatever its input
+     * @param runJson     the run reply, given back for every run of the endpoint whatever its input,
+     *                    each run after the first with a run id of its own, as Monid gives
      */
     public record Recording(String provider, String endpoint, String inspectJson, String runJson) {
         public Recording {
@@ -89,11 +94,14 @@ public final class MonidReplay extends HttpClient {
         Objects.requireNonNull(fallback, "fallback");
         Map<String, Recording> byEndpoint = new LinkedHashMap<>();
         for (Recording r : all) byEndpoint.put(r.provider() + " " + r.endpoint(), r);
+        Map<String, AtomicInteger> runs = new ConcurrentHashMap<>();
         return (method, path, body) -> {
-            Recording recorded = byEndpoint.get(MonidGeneric.text(body.get("provider")) + " " + MonidGeneric.text(body.get("endpoint")));
+            String endpoint = MonidGeneric.text(body.get("provider")) + " " + MonidGeneric.text(body.get("endpoint"));
+            Recording recorded = byEndpoint.get(endpoint);
             return switch (path) {
                 case "/v1/inspect" -> recorded != null ? recorded.inspectJson() : fallback.answer(method, path, body);
-                case "/v1/run" -> recorded != null ? recorded.runJson() : fallback.answer(method, path, body);
+                case "/v1/run" -> recorded != null ? nth(recorded.runJson(), runs.computeIfAbsent(endpoint, k -> new AtomicInteger()).incrementAndGet())
+                        : fallback.answer(method, path, body);
                 case "/v1/discover" -> {
                     String found = fallback.answer(method, path, body);
                     yield found != null ? found : discover(all, MonidGeneric.text(body.get("query")));
@@ -101,6 +109,15 @@ public final class MonidReplay extends HttpClient {
                 default -> fallback.answer(method, path, body);
             };
         };
+    }
+
+    private static final Pattern RUN_ID = Pattern.compile("(\"runId\"\\s*:\\s*\")([^\"]+)\"");
+
+    /** The recorded run reply for the {@code n}th run of its endpoint: a later run gets an id of its own. */
+    private static String nth(String runJson, int n) {
+        if (n == 1) return runJson;
+        Matcher m = RUN_ID.matcher(runJson);
+        return m.find() ? runJson.substring(0, m.end(2)) + "-" + n + runJson.substring(m.end(2)) : runJson;
     }
 
     /** A {@code /v1/discover} reply built from the recordings' inspections. */

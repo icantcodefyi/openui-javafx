@@ -24,7 +24,7 @@ final class MonidGeneric {
     private static final Set<String> WRITE_WORDS = Set.of(
             "send", "delete", "remove", "purchase", "buy", "checkout", "pay", "charge", "refund", "transfer",
             "publish", "create", "update", "write", "put", "cancel", "reply", "upload", "mint", "tweet",
-            "subscribe", "unsubscribe", "invite", "edit", "modify");
+            "subscribe", "unsubscribe", "invite", "edit", "modify", "save", "submit");
     /** Category or side-effect labels that mean the same. "post" counts here, but not in a path, where it is usually a noun. */
     private static final Set<String> WRITE_LABELS = Set.of(
             "send", "post", "purchase", "delete", "write", "payment", "payments", "side-effect", "side-effects", "mutating");
