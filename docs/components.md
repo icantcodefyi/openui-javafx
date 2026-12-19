@@ -2,6 +2,14 @@
 
 OpenUI/FX renders the 82 components of the OpenUI standard library (openui-lang 1.3.0) and the six components the chat library draws itself. This page lists every prop of every component, the test that checks it, and a picture of the component's example in the light and dark themes.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/components-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="media/components-light.png">
+  <img alt="Contact sheet of all 82 standard OpenUI components" src="media/components-light.png" width="880">
+</picture>
+
+All 82 standard components rendered headlessly in [light](media/components-light.png) and [dark](media/components-dark.png) themes.
+
 ## How this page is checked
 
 - `ComponentPropMatrixTest` renders each listed value of each prop from OpenUI source and checks the JavaFX result: text, style classes, chart data, accessible text, and for controls the action, state or form value that a click, edit, selection or toggle produces. Its `render` tests mount every value fresh. Its `update` tests change the value on a mounted view, then change it back, and check that the reconciler kept the same JavaFX node. Nested fields of object props, such as `rows[].left`, have rows of their own.

@@ -48,6 +48,14 @@ class ComponentsDocTest {
                 every component, the test that checks it, and a picture of the component's example in \
                 the light and dark themes.
 
+                <picture>
+                  <source media="(prefers-color-scheme: dark)" srcset="media/components-dark.png">
+                  <source media="(prefers-color-scheme: light)" srcset="media/components-light.png">
+                  <img alt="Contact sheet of all 82 standard OpenUI components" src="media/components-light.png" width="880">
+                </picture>
+
+                All 82 standard components rendered headlessly in [light](media/components-light.png) and [dark](media/components-dark.png) themes.
+
                 ## How this page is checked
 
                 - `ComponentPropMatrixTest` renders each listed value of each prop from OpenUI source and \
