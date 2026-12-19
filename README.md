@@ -97,7 +97,7 @@ The [answer desk](examples-monid/README.md) uses one paid [Monid](docs/monid.md)
 jbang answers@icantcodefyi/openui-javafx
 ```
 
-[Watch the Monid demo (57 seconds)](https://youtu.be/1i4Jo31YKW0)
+[Watch the Monid demo (54 seconds)](https://youtu.be/310rkEAbrRw)
 
 <img alt="The answer desk shows a Lisbon forecast, the data sources Gemini chose and a $0.00137 receipt." src="docs/media/answer-desk.png" width="880">
 
