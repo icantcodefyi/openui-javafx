@@ -7,7 +7,7 @@ This page lists what the build checks and how to run it. The [spec compatibility
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,345 tests passed" src="svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,415 tests passed" src="svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -36,7 +36,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**3,345 tests passed locally** across `openui-fx` (1,002), `openui-fx-components` (2,197), `openui-fx-monid` (53), `examples` (77), `examples-hello` (1), `examples-desk` (4), `examples-monid` (8) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**3,415 tests passed locally** across `openui-fx` (1,002), `openui-fx-components` (2,198), `openui-fx-monid` (53), `examples` (146), `examples-hello` (1), `examples-desk` (4), `examples-monid` (8) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -63,6 +63,43 @@ A [fuzzer](streaming-report.md#streaming-interaction-fuzzer) streams random and 
 The [streaming report](streaming-report.md) describes the checks. Gradle writes `upstream-diff.json`, `prefix-production.json`, `prefix-streaming.json` and `typing-during-streaming.json` to the repository’s `build/reports/` directory.
 
 Across 82 samples, [AccessibilityTest](../openui-fx-components/src/test/java/dev/openuifx/components/AccessibilityTest.java) found names for all 40 focusable controls and descriptions for all 19 images and charts. See `openui-fx-components/build/reports/accessibility.json`.
+
+## Live model check
+
+[LiveModelStreamTest](../examples/src/test/java/dev/openuifx/examples/LiveModelStreamTest.java) sends prompts to a real model through the Playground's own SSE client with the standard library's system prompt. It streams each reply into an `OpenUIView` under Monocle, one frame per SSE delta, the way Live mode does. It calls a model, so it runs only when `OPENUI_LIVE_TEST=1` and `OPENAI_API_KEY` are set. CI never runs it.
+
+```sh
+OPENUI_LIVE_TEST=1 OPENAI_API_KEY=... OPENAI_BASE_URL=https://api.anthropic.com/v1 OPENAI_MODEL=claude-sonnet-5-5 \
+  ./gradlew :examples:test -Pmonocle --tests '*LiveModelStreamTest'
+```
+
+The prompts ask for a form, a table, charts, pricing cards, a set of settings controls, a dashboard, an FAQ with an accordion and tabs, an itinerary and a long guide. One asks for cards with buttons that ask the assistant for more. The test presses the first button and sends its `@ToAssistant` message as the next turn, with the conversation so far. Every frame must render without an exception or a render error, and content, once shown, must stay on screen. A control must keep its instance from one frame to the next. In the form, the test types into the first field with key events while the reply streams, then selects part of the text and types over it. The text, the field and its focus must survive to the end. Every other finished view must match a one-shot render of the whole text.
+
+### Results
+
+On December 19, 2026, the test ran through Anthropic's OpenAI-compatible endpoint. All 11 replies from `claude-sonnet-5-5` passed: 3,218 frames, 44,977 characters and 11,737 identity checks. First token is when the first delta arrived after the request was sent. First content is the first frame that showed something. The render columns time `push`, `flush`, CSS and layout for one frame. Sonnet wrote the form's `buttons` argument last, and a `Form` waits for it, so the whole form with its six fields first renders in one frame near the end. That is the form's slowest frame.
+
+| Reply | Deltas | Characters | Controls | Identity checks | First token | First content | First control | Render median | p95 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| form | 91 | 1,487 | 9 | 123 | 0.7 s | 0.9 s | 3.5 s | 1.5 ms | 5.5 ms | 121.7 ms |
+| table | 79 | 944 | 2 | 146 | 0.6 s | 0.8 s | 0.9 s | 1.3 ms | 11.0 ms | 13.4 ms |
+| chart | 134 | 1,771 | 0 | 0 | 4.5 s | 4.7 s | – | 1.0 ms | 4.3 ms | 37.7 ms |
+| cards | 111 | 1,685 | 3 | 106 | 3.3 s | 3.4 s | 4.9 s | 0.9 ms | 2.3 ms | 3.7 ms |
+| follow-up-1 | 205 | 2,774 | 3 | 203 | 0.6 s | 0.8 s | 3.4 s | 1.0 ms | 2.4 ms | 7.3 ms |
+| follow-up-2 | 261 | 3,345 | 6 | 486 | 5.3 s | 5.5 s | 7.7 s | 1.0 ms | 2.2 ms | 6.5 ms |
+| controls | 89 | 1,281 | 7 | 47 | 0.6 s | 0.8 s | 3.6 s | 0.8 ms | 1.7 ms | 22.6 ms |
+| dashboard | 264 | 3,449 | 2 | 88 | 3.8 s | 4.0 s | 11.7 s | 1.2 ms | 3.6 ms | 19.0 ms |
+| faq | 222 | 3,025 | 3 | 154 | 2.5 s | 2.7 s | 7.5 s | 0.6 ms | 1.4 ms | 5.1 ms |
+| itinerary | 177 | 1,981 | 4 | 75 | 0.6 s | 1.0 s | 5.9 s | 0.7 ms | 1.7 ms | 3.7 ms |
+| long | 1,585 | 23,235 | 32 | 10,309 | 12.0 s | 12.7 s | 25.9 s | 1.2 ms | 3.9 ms | 8.0 ms |
+
+`claude-haiku-5-5` answered the same prompts. Its dashboard reply found the bug below. After the fix, all 11 of its replies pass when replayed.
+
+One renderer bug was found. Haiku's dashboard defined an `AreaChart` over `weeks`, then streamed the 12-week array a few elements per delta. `CategoryAxis.setCategories` turns auto-ranging off without invalidating the axis range, so once the chart's width had settled the axis kept the ticks of an earlier frame, `["W1", ..., "W9", "W"]`. The finished chart had no labels for W10 to W12 and spaced its points for ten categories. Category charts now invalidate the axis range with each new category list. [StreamedCategoryAxisTest](../openui-fx-components/src/test/java/dev/openuifx/components/charts/StreamedCategoryAxisTest.java) replays Haiku's chunks into area, line, bar and horizontal bar charts. [StreamingTableChartTest](../openui-fx-components/src/test/java/dev/openuifx/components/charts/StreamingTableChartTest.java) had a node budget that relied on the stale axis, so it now compares the stream with a fresh render.
+
+### Recorded replies
+
+The test can save each reply as its text and the arrival time of each delta, with no request headers. 22 replies, 11 from each model, are in [`examples/src/test/resources/dev/openuifx/examples/live`](../examples/src/test/resources/dev/openuifx/examples/live). [RecordedModelStreamTest](../examples/src/test/java/dev/openuifx/examples/RecordedModelStreamTest.java) replays them offline in every build with the same checks. It replays each reply three ways: one frame per delta, one frame per 16 ms pulse as Live mode batches deltas, and while typing into the first field. Set `OPENUI_LIVE_RECORD` to a folder to save new replies, and `OPENUI_LIVE_ONLY` to a comma-separated list of prompt names to send only those.
 
 ## Standard components
 

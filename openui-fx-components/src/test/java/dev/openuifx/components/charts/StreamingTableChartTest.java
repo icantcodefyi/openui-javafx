@@ -114,8 +114,17 @@ class StreamingTableChartTest {
             assertEquals(4 + 10 * 4, grid.getChildren().size());
             assertEquals(4 + 10 * 4, view.lookupAll(".openui-table-grid .label").size());
             assertEquals("1 / 40", ((Label) view.lookup(".openui-table-page-label")).getText());
-            // Before, every bar also held a hidden readout: 1,027 nodes in all.
-            assertTrue(nodes(view) < 800, "nodes " + nodes(view));
+            // The axis has a tick for each of the 400 categories, as a fresh render does; JavaFX shows
+            // the labels that fit. A stale axis kept the ticks of an early frame (StreamedCategoryAxisTest).
+            var axis = chart(view).getXAxis();
+            assertEquals(ROWS, axis.getTickMarks().size());
+            // Only the bars added while bars were wide hold a hidden readout, so the stream ends within
+            // a few dozen nodes of a fresh render. When every bar held one, the stream had 400 more.
+            OpenUIView fresh = view(960, 720);
+            fresh.push(source);
+            fresh.finish();
+            frame(fresh);
+            assertTrue(nodes(view) < nodes(fresh) + 60, "nodes " + nodes(view) + ", fresh " + nodes(fresh));
         });
     }
 
