@@ -411,7 +411,10 @@ final class ModelStream {
 
     private static void collectText(Node node, List<String> out) {
         if (!node.isVisible()) return;
-        if (node.getAccessibleText() != null) out.add("a11y:" + node.getAccessibleText());
+        // JavaFX's own data-point symbols: on Windows it labels them a pulse later for a chart
+        // built while streaming. The chart's own description above lists the same values.
+        boolean symbol = node.getStyleClass().stream().anyMatch(c -> c.startsWith("chart-") && c.endsWith("-symbol"));
+        if (node.getAccessibleText() != null && !symbol) out.add("a11y:" + node.getAccessibleText());
         if (node instanceof Labeled labeled) {
             if (!labeled.getText().isEmpty()) out.add(labeled.getText());
             if (labeled.getGraphic() != null) collectText(labeled.getGraphic(), out);

@@ -117,6 +117,9 @@ class ValidationTimingTest {
                 TextField title = all(view, TextField.class).get(0);
                 var body = all(view, javafx.scene.control.TextArea.class).get(0);
                 title.requestFocus();
+                // Tab out of the empty field, the way a person leaves it.
+                javafx.event.Event.fireEvent(title, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                        "", "", javafx.scene.input.KeyCode.TAB, false, false, false, false));
                 body.requestFocus();
                 view.flush();
                 assertTrue(hasText(view, "This field is required"));
@@ -125,6 +128,23 @@ class ValidationTimingTest {
                 title.requestFocus();
                 view.flush();
                 assertTrue(hasText(view, "Must be at least 5 characters"), "TextArea validates on blur too");
+            });
+        });
+    }
+
+    @Test
+    void focusTheWindowMovesOnItsOwnShowsNoMessage() {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var view = view("""
+                    root = Form("f", Buttons([Button("Send")]), [FormControl("Name", Input("name", "", "text", {required: true})), FormControl("Email", Input("email", ""))])
+                    """);
+            shown(view, scene -> {
+                List<TextField> fields = all(view, TextField.class);
+                // JavaFX focuses fields itself when a scene shows and as streamed controls arrive.
+                fields.get(0).requestFocus();
+                fields.get(1).requestFocus();
+                view.flush();
+                assertFalse(hasText(view, "This field is required"), "nobody visited the field");
             });
         });
     }

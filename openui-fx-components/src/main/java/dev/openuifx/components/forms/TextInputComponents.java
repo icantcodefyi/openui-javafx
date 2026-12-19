@@ -14,6 +14,8 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.control.skin.TextFieldSkin;
 
 import java.util.Locale;
@@ -34,18 +36,24 @@ public final class TextInputComponents {
     private static final class TextState extends FieldState {
         private String storeText;
         private boolean attached;
+        private boolean visited;
 
         TextState(TextInputControl control) {
             control.textProperty().addListener((obs, old, text) -> {
                 if (syncing) return;
                 // An action can reset this edit before the next render pulse.
                 storeText = text;
+                visited = true;
                 edit(text);
             });
+            // JavaFX focuses the first field of a new scene on its own, and moves focus again as
+            // streamed controls arrive. Only a key or a click means the person was in the field.
+            control.addEventFilter(KeyEvent.KEY_PRESSED, e -> visited = true);
+            control.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> visited = true);
             // react-ui clears the message on focus and checks the rules on blur.
             control.focusedProperty().addListener((obs, was, focused) -> {
                 if (focused) clearError();
-                else validate();
+                else if (visited) validate();
             });
         }
 
