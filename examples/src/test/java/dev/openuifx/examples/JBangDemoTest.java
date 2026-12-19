@@ -1,19 +1,21 @@
 package dev.openuifx.examples;
 
+import dev.openuifx.OpenUIValues;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The JBang demo resolves the published artifact, so nothing compiles it here. These checks keep
- * it in step with the repository: the same flight booking program, the release the README names
- * and the JavaFX version the build uses.
+ * The JBang demos resolve published artifacts. Keep the scripts, their resources and the catalog
+ * in step with the examples and the documented releases.
  */
 class JBangDemoTest {
     private static final Path ROOT = Path.of(System.getProperty("repoRoot", ".."));
@@ -46,14 +48,40 @@ class JBangDemoTest {
 
     @Test
     void catalogAliasesRunTheScript() throws IOException {
-        String catalog = read("jbang-catalog.json");
-        Matcher refs = Pattern.compile("\"script-ref\": \"([^\"]+)\"").matcher(catalog);
-        int count = 0;
-        while (refs.find()) {
-            count++;
-            assertTrue(Files.isRegularFile(ROOT.resolve(refs.group(1))), refs.group(1) + " does not exist");
+        var catalog = (Map<?, ?>) OpenUIValues.toJava(OpenUIValues.fromJson(read("jbang-catalog.json")));
+        var aliases = (Map<?, ?>) catalog.get("aliases");
+        for (var script : Map.of("openui", "jbang/OpenUIDemo.java", "answers", "jbang/Answers.java").entrySet()) {
+            assertTrue(Files.isRegularFile(ROOT.resolve(script.getValue())));
+            var demo = assertInstanceOf(Map.class, aliases.get(script.getKey()));
+            var smoke = assertInstanceOf(Map.class, aliases.get(script.getKey() + "-smoke"));
+            assertEquals(script.getValue(), demo.get("script-ref"));
+            assertEquals(script.getValue(), smoke.get("script-ref"));
+            assertEquals(List.of("--smoke"), smoke.get("arguments"));
+            var properties = assertInstanceOf(Map.class, smoke.get("properties"));
+            assertEquals("Monocle", properties.get("glass.platform"));
+            assertEquals("Headless", properties.get("monocle.platform"));
         }
-        assertEquals(2, count, "Expected the openui and openui-smoke aliases");
+    }
+
+    @Test
+    void answerDeskIncludesItsSourcesAndResources() throws IOException {
+        String script = read("jbang/Answers.java");
+        for (String module : List.of("openui-fx-components", "openui-fx-monid")) {
+            Pattern artifact = Pattern.compile("io.github.icantcodefyi:" + module + ":([0-9.]+)");
+            assertEquals(first(artifact, read("docs/monid.md")), first(artifact, script));
+        }
+        Path main = ROOT.resolve("examples-monid/src/main");
+        for (String folder : List.of("java", "resources")) {
+            Path base = main.resolve(folder);
+            try (var files = Files.walk(base)) {
+                for (Path file : files.filter(Files::isRegularFile).toList()) {
+                    String name = base.relativize(file).toString().replace('\\', '/');
+                    if (!name.endsWith(".java") && !name.endsWith(".css") && !name.endsWith(".json")) continue;
+                    String directive = folder.equals("java") ? "//SOURCES " : "//FILES " + name + "=";
+                    assertTrue(script.contains(directive + "../examples-monid/src/main/" + folder + "/" + name), name);
+                }
+            }
+        }
     }
 
     private static String read(String path) throws IOException {

@@ -17,7 +17,10 @@ class MonidToolFinderTest {
                 .httpClient(new MonidReplay((method, path, body) -> {
                     seen.add(method + " " + path + " " + MonidGeneric.text(body.get("provider")) + " " + MonidGeneric.text(body.get("endpoint")));
                     return switch (path) {
-                        case "/v1/discover" -> discoverWorks ? MonidGenericToolsTest.fixture("discover-google-maps-reviews.json") : null;
+                        case "/v1/discover" -> {
+                            assertEquals(true, body.get("readonly"));
+                            yield discoverWorks ? MonidGenericToolsTest.fixture("discover-google-maps-reviews.json") : null;
+                        }
                         case "/v1/inspect" -> switch (MonidGeneric.text(body.get("endpoint"))) {
                             case "/google/maps-reviews" -> MonidGenericToolsTest.fixture("inspect-crawl4ai-maps-reviews.json");
                             case "/google/maps-places" -> MonidGenericToolsTest.fixture("inspect-crawl4ai-maps-places.json");

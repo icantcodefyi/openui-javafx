@@ -105,6 +105,8 @@ class AnswerDeskTest {
             fx(() -> { view.ask(recorded.question()); return null; });
             waitFor(() -> view.settled() && view.current().receipts.size() == recorded.billed().size());
             fx(() -> {
+                assertTrue(view.answer().hasContent(), recorded::question);
+                assertFalse(view.answer().isIncomplete(), recorded::question);
                 assertTrue(view.answer().getErrors().isEmpty(), () -> recorded.question() + ": " + view.answer().getErrors());
                 List<MonidReceipt> receipts = view.current().receipts;
                 assertEquals(recorded.endpoints(), receipts.stream().map(r -> r.provider() + " " + r.endpoint()).distinct()

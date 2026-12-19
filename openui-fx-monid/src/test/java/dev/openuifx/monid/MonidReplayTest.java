@@ -40,6 +40,17 @@ class MonidReplayTest {
     }
 
     @Test
+    void discoveryFiltersRecordingsBeforeRankingMatches() {
+        var send = new MonidReplay.Recording("agentmail", "/send-messages", fixture("inspect-agentmail-send-messages.json"), "{}");
+        var resolver = MonidReplay.recordings(List.of(send, RECORDINGS.get(0)), (method, path, body) -> null);
+        var http = new MonidReplay(resolver);
+        var provider = MonidToolProvider.builder("replay").httpClient(http);
+        // The only word match writes, so a read-only search falls back to the remaining recording.
+        assertEquals(List.of("crawl4ai /google/maps-reviews"), endpoints(provider.build().discover("send", 10).join()));
+        assertEquals(List.of("agentmail /send-messages"), endpoints(provider.allowSideEffects(true).build().discover("send", 10).join()));
+    }
+
+    @Test
     void aQueryThatMatchesNothingListsEveryRecording() {
         assertEquals(3, endpoints(provider().discover("stock quotes", 10).join()).size());
     }

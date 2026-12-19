@@ -6,7 +6,13 @@ Runs cost real money, so the provider checks every price before it calls. It ref
 
 The model that writes the program can come through Monid too. `MonidModel` asks Gemini through `litescrape /google/gemini`, so one Monid key writes the view and runs the endpoints it binds. See [One key for the model and the data](#one-key-for-the-model-and-the-data).
 
-The [answer desk](../examples-monid/README.md) is an app built on this. Monid's search finds and prices the endpoints for a question, Gemini through Monid picks from them and writes the answer, and each answer shows every call as it runs, then a receipt with its total. `./gradlew :examples-monid:run` starts it; without a key it replays four answers recorded live.
+The [answer desk](../examples-monid/README.md) is an app built on this. Monid's search finds and prices the endpoints for a question, Gemini through Monid picks from them and writes the answer, and each answer shows every call as it runs, then a receipt with its total. With JDK 17 and JBang, run
+
+```sh
+jbang answers@icantcodefyi/openui-javafx
+```
+
+Without `MONID_API_KEY`, the desk replays four recorded answers. With a key, it makes paid live calls. To check a recorded answer and its receipt without a display, run `jbang answers-smoke@icantcodefyi/openui-javafx`.
 
 To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playground](playground.md). It replays calls recorded from the real API: nine endpoints across maps, search, news, Hacker News, weather, crypto prices, a page reader and Gemini.
 
@@ -55,7 +61,7 @@ Four tools reach the whole Monid catalogue.
 | `monid_run` | `provider`, `endpoint`, `input` | `{status, runId, count, rows, item, output, cost, costUsd, receipt}` |
 | `monid_wallet` | none | `{balance, held, available, currency, text}` |
 
-`monid_discover` leaves out endpoints whose cheapest call is above what a call may spend (the per-call cap, or what is left of the session budget when there is none), endpoints Monid marks as down, and endpoints that may change something (see [Read-only runs](#read-only-runs)). `hidden` counts them. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
+`monid_discover` leaves out endpoints whose cheapest call is above what a call may spend (the per-call cap, or what is left of the session budget when there is none), endpoints Monid marks as down, and endpoints that may change something (see [Read-only runs](#read-only-runs)). `hidden` counts the results filtered locally. `price` is a label such as `$0.00014 per call` or `$0.0002 per result + $0.00005 per call`.
 
 `monid_run` takes the endpoint's body as `input`, or a map with `body`, `queryParams` and `pathParams`. Whole numbers are sent as JSON integers. When the output holds a list, each item becomes a flat row: `author: {name}` becomes `author_name`, a list of plain values becomes comma-separated text, and anything deeper becomes JSON text. An output that is a single object comes back as `item`.
 
@@ -246,7 +252,7 @@ By default the provider runs only endpoints that read. Monid's inspect replies c
 - a category or tag such as `payments` or `send`;
 - a verb such as `send`, `create`, `delete`, `purchase` or `upload` in the endpoint path, so `agentmail /send-messages` and `lob /letters/send` are refused.
 
-A refused run fails with code `SIDE_EFFECTS`, and nothing is sent. `monid_inspect` returns `readOnly`, and discover leaves those endpoints out. To allow them, build the provider with `allowSideEffects(true)`.
+A refused run fails with code `SIDE_EFFECTS`, and nothing is sent. `monid_inspect` returns `readOnly`. By default the provider sends `"readonly": true` to `/v1/discover` and checks the results again locally. With `allowSideEffects(true)` it omits the filter to search all endpoints.
 
 ## Native panel
 

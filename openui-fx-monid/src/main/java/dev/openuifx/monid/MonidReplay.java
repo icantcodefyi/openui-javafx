@@ -104,7 +104,7 @@ public final class MonidReplay extends HttpClient {
                         : fallback.answer(method, path, body);
                 case "/v1/discover" -> {
                     String found = fallback.answer(method, path, body);
-                    yield found != null ? found : discover(all, MonidGeneric.text(body.get("query")));
+                    yield found != null ? found : discover(all, body);
                 }
                 default -> fallback.answer(method, path, body);
             };
@@ -121,12 +121,13 @@ public final class MonidReplay extends HttpClient {
     }
 
     /** A {@code /v1/discover} reply built from the recordings' inspections. */
-    static String discover(List<Recording> recordings, String query) {
-        Set<String> words = words(query);
+    private static String discover(List<Recording> recordings, Map<String, Object> body) {
+        Set<String> words = words(MonidGeneric.text(body.get("query")));
         record Match(Map<String, Object> row, long score) {}
         List<Match> matches = new ArrayList<>();
         for (Recording r : recordings) {
             Map<String, Object> inspection = MonidJson.parseObject(r.inspectJson());
+            if (body.get("readonly") instanceof Boolean readonly && readonly != (MonidGeneric.sideEffect(inspection) == null)) continue;
             Set<String> text = words(String.join(" ", r.provider(), r.endpoint(),
                     MonidGeneric.text(inspection.get("description")), MonidGeneric.text(inspection.get("summary")),
                     MonidGeneric.list(inspection.get("categories")).stream().map(String::valueOf).collect(Collectors.joining(" "))));

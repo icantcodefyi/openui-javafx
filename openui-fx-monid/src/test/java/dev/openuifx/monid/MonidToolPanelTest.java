@@ -40,7 +40,10 @@ class MonidToolPanelTest {
 
     private MonidToolProvider monid() {
         return MonidToolProvider.builder("test-key").maxCost(0.002).httpClient(new MonidReplay((method, path, body) -> switch (path) {
-            case "/v1/discover" -> fixture("discover-google-maps-reviews.json");
+            case "/v1/discover" -> {
+                assertEquals(true, body.get("readonly"));
+                yield fixture("discover-google-maps-reviews.json");
+            }
             case "/v1/inspect" -> "/google/maps-reviews".equals(body.get("endpoint"))
                     ? fixture("inspect-crawl4ai-maps-reviews.json") : fixture("inspect-crawl4ai-maps-places.json");
             case "/v1/wallet/balance" -> "{\"balance\":{\"value\":0.99973,\"currency\":\"USD\"},\"held\":{\"value\":0,\"currency\":\"USD\"}}";

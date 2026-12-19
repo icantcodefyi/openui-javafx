@@ -236,6 +236,17 @@ final class Tape {
                 case "/v1/run" -> endpoint.equals(MonidModel.PROVIDER + " " + MonidModel.ENDPOINT)
                         ? modelReply(prompt(body).contains(MonidToolFinder.PLAN_HEADING) ? plans : model, body)
                         : runs.getOrDefault(endpoint + " " + canonical(body.get("input")), byEndpoint.get(endpoint));
+                case "/v1/discover" -> {
+                    String prefix = method + " " + path + " ";
+                    Object search = other.get(prefix + canonical(body));
+                    if (search == null && Boolean.TRUE.equals(body.get("readonly"))) {
+                        // Older recordings predate the filter. The provider still checks every result.
+                        var legacy = new LinkedHashMap<>(body);
+                        legacy.remove("readonly");
+                        search = other.get(prefix + canonical(legacy));
+                    }
+                    yield search;
+                }
                 default -> other.get(method + " " + path + " " + canonical(body));
             };
             return reply == null ? null : json(reply);
