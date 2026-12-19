@@ -1,0 +1,14 @@
+=== Point / 2d-and-3d [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 284]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 268]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 268]
+      ScatterChart [.chart, .openui-chart] xLabel="X" yLabel="Y" series=["Cluster":(10=25, 30=42)] visible=true bounds=[0, 4, 624, 260]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== Point / 2d-and-3d [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 284]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 268]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 268]
+      ScatterChart [.chart, .openui-chart] xLabel="X" yLabel="Y" series=["Cluster":(10=25, 30=42)] visible=true bounds=[0, 4, 624, 260]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

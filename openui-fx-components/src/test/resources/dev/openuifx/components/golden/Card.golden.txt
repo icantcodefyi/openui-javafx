@@ -1,0 +1,74 @@
+=== Card / variant-card [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 132]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 116]
+    StackPane [.openui-card, .openui-card-card] visible=true bounds=[0, 0, 624, 116]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 114]
+        VBox [.openui-card-header] visible=true bounds=[16, 16, 590, 52]
+          Label [.label, .openui-card-header-title] text="Field survey" visible=true bounds=[0, 0, 91, 23]
+          Label [.label, .openui-card-header-subtitle] text="Sheet 3" visible=true bounds=[0, 27, 49, 16]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[16, 80, 590, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 590, 18]
+            Text [.openui-md-text] text="Revised 7 April." visible=true bounds=[0, 0, 95, 18]
+      DraftingOverlay [.openui-drafting-overlay] visible=true bounds=[1, 1, 622, 114]
+
+=== Card / variant-card [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 132]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 116]
+    StackPane [.openui-card, .openui-card-card] visible=true bounds=[0, 0, 624, 116]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 114]
+        VBox [.openui-card-header] visible=true bounds=[16, 16, 590, 52]
+          Label [.label, .openui-card-header-title] text="Field survey" visible=true bounds=[0, 0, 91, 23]
+          Label [.label, .openui-card-header-subtitle] text="Sheet 3" visible=true bounds=[0, 27, 49, 16]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[16, 80, 590, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 590, 18]
+            Text [.openui-md-text] text="Revised 7 April." visible=true bounds=[0, 0, 95, 18]
+      DraftingOverlay [.openui-drafting-overlay] visible=true bounds=[1, 1, 622, 114]
+
+=== Card / variant-sunk [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 68]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 52]
+    StackPane [.openui-card, .openui-card-sunk] visible=true bounds=[0, 0, 624, 52]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 50]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[16, 16, 590, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 590, 18]
+            Text [.openui-md-text] text="Recessed surface" visible=true bounds=[0, 0, 107, 18]
+      DraftingOverlay [.openui-drafting-overlay] visible=false
+
+=== Card / variant-sunk [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 68]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 52]
+    StackPane [.openui-card, .openui-card-sunk] visible=true bounds=[0, 0, 624, 52]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 50]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[16, 16, 590, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 590, 18]
+            Text [.openui-md-text] text="Recessed surface" visible=true bounds=[0, 0, 107, 18]
+      DraftingOverlay [.openui-drafting-overlay] visible=false
+
+=== Card / variant-clear-row [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 44]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 28]
+    StackPane [.openui-card, .openui-card-clear] visible=true bounds=[0, 0, 624, 28]
+      HBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 26]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[4, 4, 36, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 36, 18]
+            Text [.openui-md-text] text="Alpha" visible=true bounds=[0, 0, 35, 18]
+        Region visible=true bounds=[56, 13, 517, 0]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[589, 4, 29, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 29, 18]
+            Text [.openui-md-text] text="Beta" visible=true bounds=[0, 0, 28, 18]
+      DraftingOverlay [.openui-drafting-overlay] visible=false
+
+=== Card / variant-clear-row [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 44]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 28]
+    StackPane [.openui-card, .openui-card-clear] visible=true bounds=[0, 0, 624, 28]
+      HBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 26]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[4, 4, 36, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 36, 18]
+            Text [.openui-md-text] text="Alpha" visible=true bounds=[0, 0, 35, 18]
+        Region visible=true bounds=[56, 13, 517, 0]
+        VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[589, 4, 29, 18]
+          TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 29, 18]
+            Text [.openui-md-text] text="Beta" visible=true bounds=[0, 0, 28, 18]
+      DraftingOverlay [.openui-drafting-overlay] visible=false
+

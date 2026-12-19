@@ -1,0 +1,14 @@
+=== ScatterChart / two-datasets [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 284]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 268]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 268]
+      ScatterChart [.chart, .openui-chart] xLabel="Elevation (m)" yLabel="Temp (C)" series=["Noon":(100=19, 310=15, 660=10); "Dusk":(120=14, 340=11, 680=6)] visible=true bounds=[0, 4, 624, 260]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== ScatterChart / two-datasets [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 284]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 268]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 268]
+      ScatterChart [.chart, .openui-chart] xLabel="Elevation (m)" yLabel="Temp (C)" series=["Noon":(100=19, 310=15, 660=10); "Dusk":(120=14, 340=11, 680=6)] visible=true bounds=[0, 4, 624, 260]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

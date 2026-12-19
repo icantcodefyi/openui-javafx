@@ -1,0 +1,34 @@
+=== Image / inline-png [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 236]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 220]
+    StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 220]
+      VBox [.openui-image-placeholder] visible=false
+      ImageView [.image-view] image=2x2 visible=true bounds=[202, 0, 220, 220]
+
+=== Image / inline-png [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 236]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 220]
+    StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 220]
+      VBox [.openui-image-placeholder] visible=false
+      ImageView [.image-view] image=2x2 visible=true bounds=[202, 0, 220, 220]
+
+=== Image / missing-src-placeholder [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 236]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 220]
+    StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 220]
+      VBox [.openui-image-placeholder] visible=true bounds=[1, 1, 622, 218]
+        StackPane [.openui-icon] visible=true bounds=[299, 84, 24, 24]
+          Group visible=true bounds=[2, 2, 21, 21]
+            SVGPath [.openui-icon-path] visible=true bounds=[2, 2, 21, 21]
+        Label [.label, .openui-image-caption] text="Offline diagram" visible=true bounds=[262, 114, 99, 20]
+
+=== Image / missing-src-placeholder [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 236]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 220]
+    StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 220]
+      VBox [.openui-image-placeholder] visible=true bounds=[1, 1, 622, 218]
+        StackPane [.openui-icon] visible=true bounds=[299, 84, 24, 24]
+          Group visible=true bounds=[2, 2, 21, 21]
+            SVGPath [.openui-icon-path] visible=true bounds=[2, 2, 21, 21]
+        Label [.label, .openui-image-caption] text="Offline diagram" visible=true bounds=[262, 114, 99, 20]
+

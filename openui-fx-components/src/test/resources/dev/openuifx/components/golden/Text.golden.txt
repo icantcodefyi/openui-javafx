@@ -1,0 +1,20 @@
+=== Text / variants-and-sizes [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 108]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 92]
+    VBox visible=true bounds=[0, 0, 624, 37]
+      MarkdownLabel [.label, .openui-inline-text-sm] text="Revenue" visible=true bounds=[0, 0, 51, 19]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Monthly" visible=true bounds=[0, 21, 47, 16]
+    VBox visible=true bounds=[0, 49, 624, 43]
+      MarkdownLabel [.label, .openui-inline-text-lg, .openui-inline-number] text="1,420" visible=true bounds=[0, 0, 54, 25]
+      MarkdownLabel [.label, .openui-inline-subtext, .openui-inline-number, .openui-metric-positive] text="+8%" visible=true bounds=[0, 27, 20, 16]
+
+=== Text / variants-and-sizes [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 108]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 92]
+    VBox visible=true bounds=[0, 0, 624, 37]
+      MarkdownLabel [.label, .openui-inline-text-sm] text="Revenue" visible=true bounds=[0, 0, 51, 19]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Monthly" visible=true bounds=[0, 21, 47, 16]
+    VBox visible=true bounds=[0, 49, 624, 43]
+      MarkdownLabel [.label, .openui-inline-text-lg, .openui-inline-number] text="1,420" visible=true bounds=[0, 0, 54, 25]
+      MarkdownLabel [.label, .openui-inline-subtext, .openui-inline-number, .openui-metric-positive] text="+8%" visible=true bounds=[0, 27, 20, 16]
+

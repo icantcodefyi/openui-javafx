@@ -1,0 +1,36 @@
+=== VisualCardItem / image-and-tag [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 237]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 221]
+    StackPane visible=true bounds=[0, 0, 624, 221]
+      ResponsiveGridPane [.openui-card-block-grid] visible=true bounds=[0, 0, 624, 221]
+        VBox [.openui-card-tile] visible=true bounds=[0, 0, 624, 221]
+          StackPane [.openui-image-frame] visible=true bounds=[17, 17, 590, 140]
+            VBox [.openui-image-placeholder] visible=false
+            ImageView [.image-view] image=2x2 visible=true bounds=[225, 0, 140, 140]
+            HBox [.openui-tag, .openui-tag-sm, .openui-tag-success] visible=true bounds=[9, 9, 89, 22]
+              Label [.label, .openui-tag-bracket] text="[" visible=true bounds=[7, 3, 7, 16]
+              Circle [.openui-tag-dot] visible=true bounds=[19, 8, 6, 6]
+              Label [.label, .openui-tag-label] text="Active" visible=true bounds=[30, 3, 40, 16]
+              Label [.label, .openui-tag-bracket] text="]" visible=true bounds=[75, 3, 7, 16]
+          VBox visible=true bounds=[17, 167, 590, 37]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="West ridge" visible=true bounds=[0, 0, 65, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] text="780 m" visible=true bounds=[0, 21, 33, 16]
+
+=== VisualCardItem / image-and-tag [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 237]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 221]
+    StackPane visible=true bounds=[0, 0, 624, 221]
+      ResponsiveGridPane [.openui-card-block-grid] visible=true bounds=[0, 0, 624, 221]
+        VBox [.openui-card-tile] visible=true bounds=[0, 0, 624, 221]
+          StackPane [.openui-image-frame] visible=true bounds=[17, 17, 590, 140]
+            VBox [.openui-image-placeholder] visible=false
+            ImageView [.image-view] image=2x2 visible=true bounds=[225, 0, 140, 140]
+            HBox [.openui-tag, .openui-tag-sm, .openui-tag-success] visible=true bounds=[9, 9, 89, 22]
+              Label [.label, .openui-tag-bracket] text="[" visible=true bounds=[7, 3, 7, 16]
+              Circle [.openui-tag-dot] visible=true bounds=[19, 8, 6, 6]
+              Label [.label, .openui-tag-label] text="Active" visible=true bounds=[30, 3, 40, 16]
+              Label [.label, .openui-tag-bracket] text="]" visible=true bounds=[75, 3, 7, 16]
+          VBox visible=true bounds=[17, 167, 590, 37]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="West ridge" visible=true bounds=[0, 0, 65, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] text="780 m" visible=true bounds=[0, 21, 33, 16]
+

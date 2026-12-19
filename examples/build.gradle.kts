@@ -105,6 +105,26 @@ tasks.register<JavaExec>("componentGallery") {
     }
 }
 
+tasks.register<JavaExec>("componentContactSheet") {
+    description = "Render all 82 standard components to PNG tiles and light/dark contact sheets under build/reports/components with Monocle"
+    group = "documentation"
+    classpath = sourceSets["main"].runtimeClasspath + monocle
+    mainClass.set("dev.openuifx.examples.ComponentContactSheetRenderer")
+    jvmArgs("-Dglass.platform=Monocle", "-Dmonocle.platform=Headless", "-Dprism.order=sw", "-Djava.awt.headless=true")
+    val out = rootProject.layout.buildDirectory.dir("reports/components").get().asFile
+    args(out.absolutePath)
+    doLast {
+        val oxipng = listOf("/opt/homebrew/bin/oxipng", "/usr/local/bin/oxipng", "/usr/bin/oxipng").map(::File).firstOrNull { it.canExecute() }
+        if (oxipng != null) {
+            val sheets = listOf("components-light.png", "components-dark.png")
+                .map { File(out, it) }.filter { it.exists() }.map { it.absolutePath }
+            if (sheets.isNotEmpty()) {
+                providers.exec { commandLine(listOf(oxipng.absolutePath, "-o", "4", "--strip", "safe", "-q") + sheets) }.result.get()
+            }
+        }
+    }
+}
+
 tasks.register<Test>("quickTest") {
     group = "verification"
     description = "The README quick start, the guide snippets and the rating example, for quickCheck"

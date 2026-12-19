@@ -1,0 +1,36 @@
+=== ImageText / horizontal-and-vertical [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 169]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 153]
+    HBox visible=true bounds=[0, 0, 624, 48]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 48, 48]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[0, 0, 48, 48]
+      VBox visible=true bounds=[58, 0, 566, 48]
+        MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="North ridge" visible=true bounds=[0, 0, 69, 19]
+        MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 4" visible=true bounds=[0, 21, 47, 16]
+    VBox visible=true bounds=[0, 60, 624, 93]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 48, 48]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[0, 0, 48, 48]
+      VBox visible=true bounds=[0, 56, 624, 37]
+        MarkdownLabel [.label, .openui-inline-text-sm] text="South ridge" visible=true bounds=[0, 0, 67, 19]
+        MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 5" visible=true bounds=[0, 21, 47, 16]
+
+=== ImageText / horizontal-and-vertical [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 169]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 153]
+    HBox visible=true bounds=[0, 0, 624, 48]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 48, 48]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[0, 0, 48, 48]
+      VBox visible=true bounds=[58, 0, 566, 48]
+        MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="North ridge" visible=true bounds=[0, 0, 69, 19]
+        MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 4" visible=true bounds=[0, 21, 47, 16]
+    VBox visible=true bounds=[0, 60, 624, 93]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 48, 48]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[0, 0, 48, 48]
+      VBox visible=true bounds=[0, 56, 624, 37]
+        MarkdownLabel [.label, .openui-inline-text-sm] text="South ridge" visible=true bounds=[0, 0, 67, 19]
+        MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 5" visible=true bounds=[0, 21, 47, 16]
+

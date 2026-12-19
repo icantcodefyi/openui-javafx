@@ -30,6 +30,7 @@ val checks = listOf(
     core("Chat registry and interactions", "ChatLibraryTest"),
     components("Standard and chat samples", "StandardComponentsRenderTest"),
     components("Component prop matrix", "matrix.ComponentPropMatrixTest"),
+    components("Golden layouts, light and dark", "golden.ComponentGoldenSnapshotTest"),
     Check("Recorded model replay", "examples", "dev.openuifx.examples.RecordedModelStreamTest"),
     core("Bounded streaming fuzz", "StreamingFuzzTest", "fuzz"),
     core("Fuzz regressions", "StreamingFuzzRegressionTest")

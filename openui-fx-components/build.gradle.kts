@@ -67,7 +67,9 @@ tasks.test {
     inputs.dir(rootProject.file("openui-fx/src/test/resources/conformance")).withPropertyName("conformanceFixtures")
     val updateDocs = providers.gradleProperty("openui.updateDocs").isPresent
     systemProperty("openui.updateDocs", updateDocs)
-    if (updateDocs) outputs.upToDateWhen { false }
+    val updateGoldens = providers.gradleProperty("updateGoldens").isPresent
+    systemProperty("openui.updateGoldens", updateGoldens)
+    if (updateDocs || updateGoldens) outputs.upToDateWhen { false }
     if (headless) useMonocle()
     addTestOutputListener { _, event ->
         if (event.message.startsWith("Markdown streaming")) logger.lifecycle(event.message.trimEnd())

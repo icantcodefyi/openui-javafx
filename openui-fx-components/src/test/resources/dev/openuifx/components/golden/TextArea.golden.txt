@@ -1,0 +1,12 @@
+=== TextArea / placeholder-and-bound [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 205]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 189]
+    TextArea [.text-input, .text-area, .openui-textarea] text="" prompt="Add observations..." disabled=false visible=true bounds=[0, 0, 624, 79]
+    TextArea [.text-input, .text-area, .openui-textarea] text="Clear sky at 08:00." prompt="Notes" disabled=false visible=true bounds=[0, 91, 624, 98]
+
+=== TextArea / placeholder-and-bound [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 205]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 189]
+    TextArea [.text-input, .text-area, .openui-textarea] text="" prompt="Add observations..." disabled=false visible=true bounds=[0, 0, 624, 79]
+    TextArea [.text-input, .text-area, .openui-textarea] text="Clear sky at 08:00." prompt="Notes" disabled=false visible=true bounds=[0, 91, 624, 98]
+

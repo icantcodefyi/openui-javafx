@@ -1,0 +1,12 @@
+=== Label / standard [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 60]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 44]
+    Label [.label, .openui-label] text="Station name" visible=true bounds=[0, 0, 80, 16]
+    Label [.label, .openui-label] text="Measurement unit" visible=true bounds=[0, 28, 106, 16]
+
+=== Label / standard [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 60]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 44]
+    Label [.label, .openui-label] text="Station name" visible=true bounds=[0, 0, 80, 16]
+    Label [.label, .openui-label] text="Measurement unit" visible=true bounds=[0, 28, 106, 16]
+

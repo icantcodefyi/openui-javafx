@@ -1,0 +1,38 @@
+=== RadialChart / three-rings [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 274]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 258]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 258]
+      VBox visible=true bounds=[0, 4, 624, 250]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 220]
+          Canvas canvas=280x220 accessible="Radial chart, 3 items: North 90, South 62, West 48" visible=true bounds=[172, 0, 280, 220]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 228, 624, 22]
+          HBox visible=true bounds=[191, 4, 74, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="North: 90" visible=true bounds=[14, 0, 60, 16]
+          HBox visible=true bounds=[279, 4, 74, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="South: 62" visible=true bounds=[14, 0, 60, 16]
+          HBox visible=true bounds=[367, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="West: 48" visible=true bounds=[14, 0, 53, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== RadialChart / three-rings [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 274]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 258]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 258]
+      VBox visible=true bounds=[0, 4, 624, 250]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 220]
+          Canvas canvas=280x220 accessible="Radial chart, 3 items: North 90, South 62, West 48" visible=true bounds=[172, 0, 280, 220]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 228, 624, 22]
+          HBox visible=true bounds=[191, 4, 74, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="North: 90" visible=true bounds=[14, 0, 60, 16]
+          HBox visible=true bounds=[279, 4, 74, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="South: 62" visible=true bounds=[14, 0, 60, 16]
+          HBox visible=true bounds=[367, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="West: 48" visible=true bounds=[14, 0, 53, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

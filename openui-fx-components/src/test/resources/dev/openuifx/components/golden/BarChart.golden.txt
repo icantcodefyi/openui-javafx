@@ -1,0 +1,28 @@
+=== BarChart / grouped [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      GroupedBarChart [.chart, .bar-chart, .openui-chart] xLabel="Day" yLabel="Rain (mm)" categories=["Mon", "Tue", "Wed"] series=["North":(Mon=7, Tue=14, Wed=9); "South":(Mon=5, Tue=11, Wed=8)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== BarChart / grouped [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      GroupedBarChart [.chart, .bar-chart, .openui-chart] xLabel="Day" yLabel="Rain (mm)" categories=["Mon", "Tue", "Wed"] series=["North":(Mon=7, Tue=14, Wed=9); "South":(Mon=5, Tue=11, Wed=8)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== BarChart / stacked [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      StackedBarChart [.chart, .stacked-bar-chart, .openui-chart] xLabel="Quarter" yLabel="Units" categories=["Q1", "Q2", "Q3"] series=["Direct":(Q1=12, Q2=18, Q3=15); "Partner":(Q1=8, Q2=10, Q3=14)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== BarChart / stacked [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      StackedBarChart [.chart, .stacked-bar-chart, .openui-chart] xLabel="Quarter" yLabel="Units" categories=["Q1", "Q2", "Q3"] series=["Direct":(Q1=12, Q2=18, Q3=15); "Partner":(Q1=8, Q2=10, Q3=14)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

@@ -1,0 +1,20 @@
+=== BoldText / variants-and-sizes [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 110]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 94]
+    VBox visible=true bounds=[0, 0, 624, 39]
+      MarkdownLabel [.label, .openui-inline-text-md, .openui-inline-bold] text="Operations" visible=true bounds=[0, 0, 77, 21]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Active" visible=true bounds=[0, 23, 40, 16]
+    VBox visible=true bounds=[0, 51, 624, 43]
+      MarkdownLabel [.label, .openui-inline-text-lg, .openui-inline-bold, .openui-inline-number] text="$42,800" visible=true bounds=[0, 0, 76, 25]
+      MarkdownLabel [.label, .openui-inline-subtext, .openui-inline-number, .openui-metric-positive] text="+12%" visible=true bounds=[0, 27, 27, 16]
+
+=== BoldText / variants-and-sizes [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 110]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 94]
+    VBox visible=true bounds=[0, 0, 624, 39]
+      MarkdownLabel [.label, .openui-inline-text-md, .openui-inline-bold] text="Operations" visible=true bounds=[0, 0, 77, 21]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Active" visible=true bounds=[0, 23, 40, 16]
+    VBox visible=true bounds=[0, 51, 624, 43]
+      MarkdownLabel [.label, .openui-inline-text-lg, .openui-inline-bold, .openui-inline-number] text="$42,800" visible=true bounds=[0, 0, 76, 25]
+      MarkdownLabel [.label, .openui-inline-subtext, .openui-inline-number, .openui-metric-positive] text="+12%" visible=true bounds=[0, 27, 27, 16]
+

@@ -1,0 +1,34 @@
+=== ImageGallery / two-images [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 206]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 190]
+    ResponsiveGridPane [.openui-image-gallery] visible=true bounds=[0, 0, 624, 190]
+      AccessibleVBox visible=true bounds=[0, 0, 306, 190]
+        StackPane [.openui-image-frame] visible=true bounds=[0, 0, 306, 140]
+          VBox [.openui-image-placeholder] visible=false
+          ImageView [.image-view] image=2x2 visible=true bounds=[83, 0, 140, 140]
+        Label [.label, .openui-list-title] text="Ridge" visible=true bounds=[0, 146, 36, 18]
+        Label [.label, .openui-image-caption] text="10 m intervals" visible=true bounds=[0, 170, 93, 20]
+      AccessibleVBox visible=true bounds=[318, 0, 306, 190]
+        StackPane [.openui-image-frame] visible=true bounds=[0, 0, 306, 140]
+          VBox [.openui-image-placeholder] visible=false
+          ImageView [.image-view] image=2x2 visible=true bounds=[83, 0, 140, 140]
+        Label [.label, .openui-list-title] text="Summit" visible=true bounds=[0, 146, 49, 18]
+        Label [.label, .openui-image-caption] text="5 m intervals" visible=true bounds=[0, 170, 86, 20]
+
+=== ImageGallery / two-images [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 206]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 190]
+    ResponsiveGridPane [.openui-image-gallery] visible=true bounds=[0, 0, 624, 190]
+      AccessibleVBox visible=true bounds=[0, 0, 306, 190]
+        StackPane [.openui-image-frame] visible=true bounds=[0, 0, 306, 140]
+          VBox [.openui-image-placeholder] visible=false
+          ImageView [.image-view] image=2x2 visible=true bounds=[83, 0, 140, 140]
+        Label [.label, .openui-list-title] text="Ridge" visible=true bounds=[0, 146, 36, 18]
+        Label [.label, .openui-image-caption] text="10 m intervals" visible=true bounds=[0, 170, 93, 20]
+      AccessibleVBox visible=true bounds=[318, 0, 306, 190]
+        StackPane [.openui-image-frame] visible=true bounds=[0, 0, 306, 140]
+          VBox [.openui-image-placeholder] visible=false
+          ImageView [.image-view] image=2x2 visible=true bounds=[83, 0, 140, 140]
+        Label [.label, .openui-list-title] text="Summit" visible=true bounds=[0, 146, 49, 18]
+        Label [.label, .openui-image-caption] text="5 m intervals" visible=true bounds=[0, 170, 86, 20]
+

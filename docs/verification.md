@@ -21,7 +21,7 @@ Run `./gradlew judgeCheck` from the repository root with JDK 17. It runs locally
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,438 tests passed" src="svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,526 tests passed" src="svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The [render test](#standard-components) creates and updates a sample for each standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -50,7 +50,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**3,438 tests passed locally** across `openui-fx` (1,004), `openui-fx-components` (2,201), `openui-fx-monid` (67), `examples` (146), `examples-hello` (1), `examples-desk` (4), `examples-monid` (12) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+**3,526 tests passed locally** across `openui-fx` (1,004), `openui-fx-components` (2,287), `openui-fx-monid` (68), `examples` (147), `examples-hello` (1), `examples-desk` (4), `examples-monid` (12) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -126,6 +126,8 @@ The test can save each reply as its text and the arrival time of each delta, wit
 </picture>
 
 [StandardComponentsCoverageTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`. The [prop matrix test](../openui-fx-components/src/test/java/dev/openuifx/components/matrix/ComponentPropMatrixTest.java) compares its cases with the catalog props and nested fields, then renders the variants in the [components guide](components.md).
+
+[ComponentGoldenSnapshotTest](../openui-fx-components/src/test/java/dev/openuifx/components/golden/ComponentGoldenSnapshotTest.java) renders all 82 standard components, their key prop variants and seven mid-stream states in light and dark mode in the regular `test` task. It compares node types, style classes, properties, visibility and layout bounds with golden files in `openui-fx-components/src/test/resources/dev/openuifx/components/golden/`. Refresh those baselines after an intentional change with `./gradlew :openui-fx-components:test -Pmonocle --tests '*ComponentGoldenSnapshotTest' -PupdateGoldens`. Run `./gradlew componentContactSheet` to render headless PNG tiles and light and dark contact sheets into `build/reports/components/` (copies are checked in at [components-light.png](media/components-light.png) and [components-dark.png](media/components-dark.png)).
 
 [ChatLibraryTest](../openui-fx/src/test/java/dev/openuifx/adapter/ChatLibraryTest.java) checks the 84 names in `ChatComponents.createRegistry()` against the chat catalog. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. The render test checks the four additions alongside the standard samples. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [embedding the view](embedding.md#render-a-chat-reply).
 

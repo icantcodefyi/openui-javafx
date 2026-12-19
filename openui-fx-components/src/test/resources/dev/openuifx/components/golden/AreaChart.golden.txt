@@ -1,0 +1,42 @@
+=== AreaChart / linear [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantAreaChart [.chart, .openui-chart] xLabel="Hour" yLabel="m3/s" categories=["06", "10", "14", "18"] series=["Flow":(06=2, 10=5, 14=11, 18=6)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== AreaChart / linear [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantAreaChart [.chart, .openui-chart] xLabel="Hour" yLabel="m3/s" categories=["06", "10", "14", "18"] series=["Flow":(06=2, 10=5, 14=11, 18=6)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== AreaChart / natural [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantAreaChart [.chart, .openui-chart] xLabel="Hour" yLabel="m3/s" categories=["06", "10", "14", "18"] series=["Flow":(06=2, 10=5, 14=11, 18=6)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== AreaChart / natural [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantAreaChart [.chart, .openui-chart] xLabel="Hour" yLabel="m3/s" categories=["06", "10", "14", "18"] series=["Flow":(06=2, 10=5, 14=11, 18=6)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== AreaChart / step [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantAreaChart [.chart, .openui-chart] xLabel="Hour" yLabel="m3/s" categories=["06", "10", "14", "18"] series=["Flow":(06=2, 10=5, 14=11, 18=6)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== AreaChart / step [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantAreaChart [.chart, .openui-chart] xLabel="Hour" yLabel="m3/s" categories=["06", "10", "14", "18"] series=["Flow":(06=2, 10=5, 14=11, 18=6)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

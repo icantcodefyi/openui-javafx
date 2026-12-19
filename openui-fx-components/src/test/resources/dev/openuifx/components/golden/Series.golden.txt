@@ -1,0 +1,14 @@
+=== Series / with-null-gap [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 224]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 208]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 208]
+      VariantLineChart [.chart, .openui-chart] categories=["A", "B", "C", "D"] series=["Signal":(A=10, C=24, D=18)] visible=true bounds=[0, 4, 624, 200]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== Series / with-null-gap [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 224]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 208]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 208]
+      VariantLineChart [.chart, .openui-chart] categories=["A", "B", "C", "D"] series=["Signal":(A=10, C=24, D=18)] visible=true bounds=[0, 4, 624, 200]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
