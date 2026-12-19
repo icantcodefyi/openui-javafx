@@ -73,3 +73,12 @@ tasks.test {
         if (event.message.startsWith("Markdown streaming")) logger.lifecycle(event.message.trimEnd())
     }
 }
+
+tasks.register<Test>("judgeTest") {
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    useMonocle()
+    outputs.upToDateWhen { false }
+}

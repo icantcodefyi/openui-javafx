@@ -18,6 +18,12 @@ The default Gradle build compares **291,490 frames across 317 programs**. Of tho
 
 These counts include repeated offsets reached through different chunk histories. The original 58 fixtures and seven demos supply 17,416 of the single-unit prefixes. The separate production-renderer tests use those original programs and the string and data-order programs.
 
+## Audit a frame
+
+Open `evidence["upstream-diff"]` in `build/reports/judge/report.json`, or the top level of `build/reports/upstream-diff.json` after the full build. Each entry in `divergences` names the program, schedule, frame, UTF-16 prefix length, clause and proving test. Indices start at zero. Schedule 0 sends one unit at a time, 1 through 4 use the seeds below in order and 5 finishes an independent prefix. Program, schedule index and frame identify one record even when offsets repeat.
+
+`expectedSha256` hashes the TypeScript streaming snapshot and `actualSha256` the Java adapter snapshot. Both use UTF-8 of `OpenUIValue.toJson()` with object keys sorted recursively and array order preserved. The test compares the full snapshots before hashing them. An unannotated mismatch, an annotation outside the source cuts below or a changed outcome fails the test. The [other spec cases](spec-compatibility.md#reference-runtime-and-production-controls) have separate tests.
+
 ## Inputs and comparison
 
 The [generator](../tools/upstream-diff/generate.mjs) reads the standard catalog and generates three programs per component (246 total). The three variants change argument shape and the order of the root and data definitions. Some arguments deliberately violate the schema to exercise diagnostics. The programs include forward references, replacements, nested `@Each`, member access, ternaries, arithmetic, Query and Mutation, and action plans with `@Set`, `@Reset`, `@Run`, `@OpenUrl` and `@ToAssistant`. Actions are compared as data. No tools are called. Six more programs cover strings and statement order: a code block with a regular expression and a raw line break, a string that an unknown escape turns raw, a backslash before a raw line break, a surrogate pair raw and escaped, and a total written before its data.

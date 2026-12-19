@@ -29,6 +29,7 @@ class StreamingFuzzTest {
         long deadline = minutes > 0 ? System.nanoTime() + (long) (minutes * 60e9) : Long.MAX_VALUE;
         int budget = Integer.getInteger("fuzz.shrinkBudget", 600);
 
+        var seeds = new ArrayList<Long>();
         var failures = new LinkedHashMap<String, String>();
         var origins = new TreeMap<String, Integer>();
         var failing = new TreeMap<String, Integer>();
@@ -39,6 +40,7 @@ class StreamingFuzzTest {
         if (only != null) iterations = only.split(",").length;
         for (; (minutes > 0 ? System.nanoTime() < deadline : run < iterations); run++) {
             long seed = only != null ? Long.decode(only.split(",")[run].strip()) : base + run;
+            seeds.add(seed);
             var c = FuzzTrace.generate(seed);
             origins.merge(c.origin().replaceAll("/.*", ""), 1, Integer::sum);
             var outcome = FuzzRunner.run(c.lib(), c.steps());
@@ -67,7 +69,7 @@ class StreamingFuzzTest {
         }
         double seconds = (System.nanoTime() - started) / 1e9;
         var counts = new LinkedHashMap<String, Object>();
-        counts.put("iterations", run);
+        counts.put("iterations", seeds.size());
         counts.put("steps", steps);
         counts.put("flushes", flushes);
         counts.put("events", events);
@@ -75,8 +77,14 @@ class StreamingFuzzTest {
         counts.put("origins", origins);
         counts.put("failures", failures.size());
         counts.put("failing", failing);
-        StreamingCases.report("fuzz", counts);
         System.out.println("Fuzz: " + counts);
+        counts.put("seeds", seeds);
+        counts.put("stallMsAfterFirstFlush", FuzzRunner.STALL_MS);
+        counts.put("caseTimeoutSeconds", FuzzRunner.CASE_TIMEOUT_S);
+        counts.put("invariants", List.of(FuzzRunner.EXCEPTION, FuzzRunner.RENDER_ERROR, FuzzRunner.STALL,
+                FuzzRunner.DRAFT, FuzzRunner.FOCUS, FuzzRunner.SELECTION, FuzzRunner.TREE,
+                FuzzRunner.ACTION, FuzzRunner.LISTENER, FuzzRunner.PASSWORD));
+        StreamingCases.report("fuzz", counts);
         assertTrue(failures.isEmpty(), () -> failures.size() + " distinct fuzz failures:\n\n" + String.join("\n", failures.values()));
     }
 

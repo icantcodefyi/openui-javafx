@@ -1,6 +1,20 @@
 # Verification
 
-This page lists what the build checks and how to run it. The [spec compatibility](spec-compatibility.md) page lists where OpenUI/FX follows the written spec over the TypeScript reference. [Benchmarks](benchmarks.md#summary) has the timing results.
+## For judges
+
+Run `./gradlew judgeCheck` from the repository root with JDK 17. It runs locally on Monocle without a window or a key. It prints the fixture totals, frame and identity counts, fuzz results, `SMOKE OK` and a pass total. The [task](../gradle/judge.gradle.kts) writes two versions of the same report.
+
+- `build/reports/judge/report.md` gives the result, test count, elapsed milliseconds and command to repeat each check. The smoke row counts one launch.
+- `build/reports/judge/report.json` has the same checks plus the frame records, prefix and typing counters, fuzz seeds, bounds, invariants and individual regression results. A failed assertion, a missing suite or a skipped test fails the run after the report is written.
+
+| How to check | Evidence |
+| --- | --- |
+| Runs locally | Both [fixture levels](#conformance-fixtures), the full [TypeScript comparison and production streams](#streaming-verification), focus and selection, both [component registries and the prop matrix](#standard-components), bounded fuzzing and the Playground smoke run. |
+| Recorded model replay | [22 recorded replies](#recorded-replies) run inside `judgeCheck` with the original chunk boundaries, pulse batching and typing. |
+| CI | After the local check, inspect the [native window jobs](#native-windows) and [repeat the packaged launcher check](#check-the-packaged-app-and-dependencies) for your platform. |
+| Needs a paid key | The separate [live model check](#live-model-check) asks for new replies. |
+
+[Spec compatibility](spec-compatibility.md) lists the differences from the reference. [Benchmarks](benchmarks.md#summary) has the timing results.
 
 ## Coverage and limits
 
@@ -10,7 +24,7 @@ This page lists what the build checks and how to run it. The [spec compatibility
   <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,438 tests passed" src="svg/coverage.svg" width="880">
 </picture>
 
-Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The build also renders and updates every standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
+Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The [render test](#standard-components) creates and updates a sample for each standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
 
 The [compatibility matrix](spec-compatibility.md) compares the written rules and TypeScript behavior for bare builtins, unresolved array entries and nested loop scope.
 
@@ -59,6 +73,8 @@ The [differential test](differential-report.md) compared **291,490 frames across
 The widget test uses a subset of those frames, the 17,416 prefixes from the 58 fixtures and seven demos, plus 794 from ten string and data-order cases. It checked node identity 90,766 times. All 75 finished views matched fresh renders with the same sections open. The [typing test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
 A [fuzzer](streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 5,500 cases and over a million user events. It found 27 bugs, and reviewing one fix found a 28th. Each is now fixed and pinned by a regression test. Two five-minute runs on the current code, 2,927 and 2,963 cases from different seeds, had no failures, and no known seed is open.
+
+The bounded [fuzz test](../openui-fx/src/test/java/dev/openuifx/adapter/StreamingFuzzTest.java) runs 30 consecutive seeds. It counts attempted user events separately from flushes. After the first flush, a flush over 2,000 ms fails the trace. A case has a 120 s timeout. [Saved regressions](../openui-fx/src/test/java/dev/openuifx/adapter/StreamingFuzzRegressionTest.java) replay separately. In the judge JSON, see `evidence.fuzz` and `evidence.regressions`. The longer runs above are historical.
 
 The [streaming report](streaming-report.md) describes the checks. Gradle writes `upstream-diff.json`, `prefix-production.json`, `prefix-streaming.json` and `typing-during-streaming.json` to the repository’s `build/reports/` directory.
 
@@ -109,15 +125,31 @@ The test can save each reply as its text and the arrival time of each delta, wit
   <img alt="All 82 standard OpenUI components grouped by family" src="svg/components.svg" width="880">
 </picture>
 
-[StandardComponentsCoverageTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`. The [components page](components.md) lists every prop and the test that checks it.
+[StandardComponentsCoverageTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsCoverageTest.java) compares the registry with the expected set of names. [StandardComponentsRenderTest](../openui-fx-components/src/test/java/dev/openuifx/components/StandardComponentsRenderTest.java) creates each sample and updates it in place with the same props. The catalog includes data components such as `Series` and `Point`. The [prop matrix test](../openui-fx-components/src/test/java/dev/openuifx/components/matrix/ComponentPropMatrixTest.java) compares its cases with the catalog props and nested fields, then renders the variants in the [components guide](components.md).
 
-`ChatComponents.createRegistry()` registers 84 components. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [embedding the view](embedding.md#render-a-chat-reply).
+[ChatLibraryTest](../openui-fx/src/test/java/dev/openuifx/adapter/ChatLibraryTest.java) checks the 84 names in `ChatComponents.createRegistry()` against the chat catalog. It shares 80 names with the standard registry, omits `Stack` and `Modal`, and adds `FollowUpBlock`, `FollowUpItem`, `SectionBlock` and `SectionItem`. The render test checks the four additions alongside the standard samples. Together the two registries cover 86 distinct names. `ChatLibrary.prompt()` matches the upstream chat prompt. See [embedding the view](embedding.md#render-a-chat-reply).
 
 To inspect the light and dark component previews, run `./gradlew :openui-fx-components:test --rerun-tasks` and open `openui-fx-components/build/gallery/`. Run `./gradlew :examples:playgroundScreenshots` to regenerate the two flight booking screenshots in `docs/media/`. The separate `:examples:screenshots` task renders all demos in `docs/`.
 
+## Native windows
+
+[JavaFX CI](../.github/workflows/ci.yml) runs on pushes and pull requests. Open a [workflow run](https://github.com/icantcodefyi/openui-javafx/actions/workflows/ci.yml) and select the build job for each OS.
+
+- Linux uses the native JavaFX toolkit with an Xvfb display. macOS and Windows use their desktop toolkits. The component tests and the Playground and expense desk launches exercise those toolkits. Core tests and the Swing smoke run use Monocle.
+- The Playground opens a stage, replays Cloud operations, checks the shift log field and button, then switches to Paste and stream. The expense desk opens a stage, streams a review, approves claims and checks that two remain pending.
+- Linux also checks modal sizing, Tab navigation and gallery scrolling under Monocle. The repeat under Xvfb with Openbox is non-blocking. Check that step separately even when the job is green.
+
 ## Check the packaged app and dependencies
 
-Run `./gradlew :examples:run --args=--smoke` to replay Cloud operations offline, check the shift log controls and exit. A successful run prints `SMOKE OK`. Release builds repeat this check with the packaged launcher before archiving.
+The local judge task uses `:examples:smoke`, the headless equivalent of `./gradlew -Pmonocle :examples:run --args=--smoke`. To check the bundled runtime too, open the [Release Playground run](https://github.com/icantcodefyi/openui-javafx/actions/workflows/release.yml) for the tag. Its [package jobs](../.github/workflows/release.yml) build with `jpackage` and run the resulting launcher with `--smoke` on macOS arm64, Windows x64 and Linux x64 (Xvfb). Each launcher must exit successfully within 90 seconds before its image is archived.
+
+Download and extract the [release archive](https://github.com/icantcodefyi/openui-javafx/releases) for your platform. From the extraction directory run the matching command. This opens a window and closes it after the replay. Check for exit code zero. The Playground prints `SMOKE OK` when a console is attached.
+
+| Platform | Command |
+| --- | --- |
+| macOS | `"./OPENUI-FX Playground.app/Contents/MacOS/OPENUI-FX Playground" --smoke` |
+| Linux | `"./OPENUI-FX Playground/bin/OPENUI-FX Playground" --smoke` |
+| Windows PowerShell | `& ".\OPENUI-FX Playground\OPENUI-FX Playground.exe" --smoke` |
 
 The independent [consumer-check](../consumer-check/) project uses the same dependency coordinates with a local test version. From the repository root, run
 

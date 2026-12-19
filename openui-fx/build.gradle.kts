@@ -94,3 +94,10 @@ registerTestTask("quickTest") {
 registerTestTask("timingTest") {
     description = "Tests that bound wall-clock time. Run them on an otherwise idle machine."
 }
+
+registerTestTask("judgeTest") {
+    doFirst {
+        // A failed test must never inherit evidence from a previous run.
+        layout.buildDirectory.dir("reports/judgeTest").get().asFile.deleteRecursively()
+    }
+}
