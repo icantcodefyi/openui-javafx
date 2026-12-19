@@ -34,7 +34,7 @@ jbang openui@icantcodefyi/openui-javafx
 - **No WebView.** Fields, tables and charts sit directly in your JavaFX scene graph.
 - **Keep typing.** Each update preserves focus, caret position and selected text.
 - **Standard and chat libraries.** All 82 standard components and the chat components work in light and dark mode.
-- **Checked against TypeScript.** 59/59 Level 1 and 12/12 Level 2 fixtures pass, and 289,439 of 291,490 frames match ([spec clauses for the rest](docs/differential-report.md#audit-a-frame)).
+- **Checked against TypeScript.** 59/59 Level 1 and 12/12 Level 2 fixtures pass. Every one of 291,490 streamed frames is accounted for: 289,439 match TypeScript, and [2,051 follow the written spec](docs/differential-report.md#audit-a-frame) where the TypeScript reference doesn't.
 - **One command.** `./gradlew judgeCheck` runs the full judging suite headlessly without an API key.
 - **Desktop releases.** Get the library from Maven Central or download the notarized Mac app.
 
@@ -83,7 +83,7 @@ Next, [getting started](docs/getting-started.md) builds a complete Gradle or Mav
 Run `./gradlew judgeCheck` locally without a window or API key. The [verification guide](docs/verification.md) explains the reports in `build/reports/judge/`. The separate [full build](docs/verification.md#run-the-build) reported 3,531 tests, with 3,524 passed and 7 skipped.
 
 - The [registries](docs/verification.md#standard-components) list 82 standard and 84 chat names. Render tests cover all 82 plus four chat additions.
-- Across 317 programs, the [2,051 frame differences](docs/differential-report.md) fall under §2.3 (unresolved array entries) and §4 rule 7 (unfinished redefinitions).
+- Across 317 programs, [2,051 frames](docs/differential-report.md) differ from TypeScript because the reference departs from the written spec: §2.3 (unresolved array entries) and §4 rule 7 (unfinished redefinitions). Copying it would mean copying those bugs.
 - [Streaming tests](docs/streaming-report.md) ran 90,766 node identity checks across 18,210 prefixes. All 75 finished views matched fresh renders.
 - Focus, caret and selection survived [70 renders](docs/verification.md#streaming-verification). Layout tests cover seven mid-stream states in both themes.
 

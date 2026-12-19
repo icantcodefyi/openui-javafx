@@ -1,6 +1,6 @@
 # Differential replay against lang-core 1.3.0
 
-The default Gradle build compares **291,490 frames across 317 programs**. Of those frames, **289,439 match** the TypeScript streaming API exactly. The other 2,051 frames have two checked outcomes each.
+The default Gradle build compares **291,490 frames across 317 programs**. Every frame is accounted for. **289,439 match** the TypeScript streaming API exactly. The other 2,051 are places where the TypeScript reference departs from the written spec, and OPENUI/FX follows the spec. Each of those frames has two checked outcomes: the raw parser output must equal TypeScript, and the finished result must equal what the spec requires.
 
 | Schedule | Compared | Exact streaming matches | Differences |
 | --- | ---: | ---: | ---: |
