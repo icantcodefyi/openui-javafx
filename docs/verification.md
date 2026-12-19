@@ -50,7 +50,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-**3,526 tests passed locally** across `openui-fx` (1,004), `openui-fx-components` (2,287), `openui-fx-monid` (68), `examples` (147), `examples-hello` (1), `examples-desk` (4), `examples-monid` (12) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+With `./gradlew build -Pmonocle -q`, **3,526 tests passed locally** across `openui-fx` (1,004), `openui-fx-components` (2,287), `openui-fx-monid` (68), `examples` (147), `examples-hello` (1), `examples-desk` (4), `examples-monid` (12) and `examples-swing` (3). Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 
@@ -68,9 +68,9 @@ The [conformance fixtures](../openui-fx/src/test/resources/conformance/README.md
 
 ## Streaming verification
 
-The [differential test](differential-report.md) compared **291,490 frames across 317 programs** covering all 82 components. Of these, 289,439 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7).
+The [differential test](differential-report.md) compared **291,490 frames across 317 programs** covering all 82 components. Of these, 289,439 matched TypeScript exactly. The test checks both outcomes for 1,721 frames with unresolved computed-array entries (§2.3) and 330 unfinished redefinitions at EOF (§4 rule 7). [Audit any of the 2,051 differences](differential-report.md#audit-a-frame) by frame. [Separate spec checks](spec-compatibility.md#reference-runtime-and-production-controls) cover `@Count`, nested `@Each` and query defaults.
 
-The widget test uses a subset of those frames, the 17,416 prefixes from the 58 fixtures and seven demos, plus 794 from ten string and data-order cases. It checked node identity 90,766 times. All 75 finished views matched fresh renders with the same sections open. The [typing test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
+The widget test rendered 18,210 prefixes, including 17,416 from the 58 fixtures and seven demos and 794 from ten string and data-order cases. It checked node identity 90,766 times. All 75 finished views matched fresh renders with the same sections open. The [typing test](../openui-fx/src/test/java/dev/openuifx/adapter/TypingDuringStreamingTest.java) sent 20 key events across 70 renders, 59 with selected text. Focus, caret, selection and cabin choice survived through `finish()`.
 
 A [fuzzer](streaming-report.md#streaming-interaction-fuzzer) streams random and real programs in random chunks while it types, clicks, toggles, focuses and calls `setState` between them. A ten-minute run covers about 5,500 cases and over a million user events. It found 27 bugs, and reviewing one fix found a 28th. Each is now fixed and pinned by a regression test. Two five-minute runs on the current code, 2,927 and 2,963 cases from different seeds, had no failures, and no known seed is open.
 
@@ -117,6 +117,12 @@ One renderer bug was found. Haiku's dashboard defined an `AreaChart` over `weeks
 
 The test can save each reply as its text and the arrival time of each delta, with no request headers. 22 replies, 11 from each model, are in [`examples/src/test/resources/dev/openuifx/examples/live`](../examples/src/test/resources/dev/openuifx/examples/live). [RecordedModelStreamTest](../examples/src/test/java/dev/openuifx/examples/RecordedModelStreamTest.java) replays them offline in every build with the same checks. It replays each reply three ways: one frame per delta, one frame per 16 ms pulse as Live mode batches deltas, and while typing into the first field. Set `OPENUI_LIVE_RECORD` to a folder to save new replies, and `OPENUI_LIVE_ONLY` to a comma-separated list of prompt names to send only those.
 
+## Monid replay
+
+Run `./gradlew :examples-monid:run` without `MONID_API_KEY`. The [answer desk](../examples-monid/README.md#the-recorded-answers) labels each replay and shows the price of each call and the final bill. The four recorded answers cost $0.00045 to $0.0023 each. For new answers, Monid finds endpoints and prices, then Gemini chooses the endpoints and writes OpenUI Lang for the tables and charts. One paid key covers the model and the data.
+
+In the Playground, open [Monid tools](monid.md) without a key to replay nine recorded endpoints, including maps, news, weather, crypto prices and Gemini. `MonidToolPanel` builds a form from each endpoint’s schema. In Live mode, Gemini can discover, inspect and run tools before writing the view. The provider checks each price against the session budget.
+
 ## Standard components
 
 <picture>
@@ -145,7 +151,7 @@ To inspect the light and dark component previews, run `./gradlew :openui-fx-comp
 
 The local judge task uses `:examples:smoke`, the headless equivalent of `./gradlew -Pmonocle :examples:run --args=--smoke`. To check the bundled runtime too, open the [Release Playground run](https://github.com/icantcodefyi/openui-javafx/actions/workflows/release.yml) for the tag. Its [package jobs](../.github/workflows/release.yml) build with `jpackage` and run the resulting launcher with `--smoke` on macOS arm64, Windows x64 and Linux x64 (Xvfb). Each launcher must exit successfully within 90 seconds before its image is archived.
 
-Download and extract the [release archive](https://github.com/icantcodefyi/openui-javafx/releases) for your platform. From the extraction directory run the matching command. This opens a window and closes it after the replay. Check for exit code zero. The Playground prints `SMOKE OK` when a console is attached.
+Download and extract the [Playground release](https://github.com/icantcodefyi/openui-javafx/releases) for macOS, Windows or Linux. It replays the demos without an API key. From the extraction directory run the matching command. This opens a window and closes it after the replay. Check for exit code zero. The Playground prints `SMOKE OK` when a console is attached.
 
 | Platform | Command |
 | --- | --- |
