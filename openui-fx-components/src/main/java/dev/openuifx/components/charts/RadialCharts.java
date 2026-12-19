@@ -174,7 +174,7 @@ public final class RadialCharts {
                     gc.setTextAlign(TextAlignment.CENTER);
                     ly += (sin < 0 ? -2.0 : 10.0);
                 }
-                gc.fillText(labels.get(i), lx, ly);
+                gc.fillText(ChartDataSupport.label(labels.get(i)), lx, ly);
             }
             gc.setLineDashes();
 

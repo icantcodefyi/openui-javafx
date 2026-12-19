@@ -379,7 +379,7 @@ public final class CartesianCharts {
                     value == null ? ChartDataSupport.MISSING_VALUE_LABEL : ChartFormat.tooltip(value),
                     ComponentSupport.paletteColor(ctx, s)));
         }
-        return new ChartHover.Payload(data.labels().get(index), items);
+        return new ChartHover.Payload(ChartDataSupport.label(data.labels().get(index)), items);
     }
 
     /** The category nearest the pointer along its axis, or null outside the plot area. */
