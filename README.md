@@ -44,7 +44,7 @@ You need JDK 17 or later. Add JavaFX Controls 21 and the renderer from Maven Cen
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("io.github.icantcodefyi:openui-fx-components:0.7.0")
+implementation("io.github.icantcodefyi:openui-fx-components:0.7.1")
 ```
 
 With Maven:
@@ -53,7 +53,7 @@ With Maven:
 <dependency>
   <groupId>io.github.icantcodefyi</groupId>
   <artifactId>openui-fx-components</artifactId>
-  <version>0.7.0</version>
+  <version>0.7.1</version>
 </dependency>
 ```
 
@@ -80,7 +80,7 @@ Next, [getting started](docs/getting-started.md) builds a complete Gradle or Mav
 
 ## For judges
 
-Run `./gradlew judgeCheck` locally without a window or API key. The [verification guide](docs/verification.md) explains the reports in `build/reports/judge/`. The separate [full build](docs/verification.md#run-the-build) passed 3,526 tests.
+Run `./gradlew judgeCheck` locally without a window or API key. The [verification guide](docs/verification.md) explains the reports in `build/reports/judge/`. The separate [full build](docs/verification.md#run-the-build) reported 3,531 tests, with 3,524 passed and 7 skipped.
 
 - The [registries](docs/verification.md#standard-components) list 82 standard and 84 chat names. Render tests cover all 82 plus four chat additions.
 - Across 317 programs, the [2,051 frame differences](docs/differential-report.md) fall under §2.3 (unresolved array entries) and §4 rule 7 (unfinished redefinitions).
@@ -117,7 +117,7 @@ OpenUI/FX uses OpenUI’s official Kotlin parser, `com.openui:openui-lang`, and 
 
 ## Documentation
 
-[Docs site](https://icantcodefyi.github.io/openui-javafx/) · [All guides](docs/README.md) · [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.7.0) · [Verification](docs/verification.md)
+[Docs site](https://icantcodefyi.github.io/openui-javafx/) · [All guides](docs/README.md) · [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.7.1) · [Verification](docs/verification.md)
 
 [Reading the code](docs/architecture.md#reading-the-code) follows one chunk through eight files.
 

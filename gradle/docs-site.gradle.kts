@@ -37,7 +37,7 @@ val repoUrl = "https://github.com/icantcodefyi/openui-javafx"
 val repoBlobBase = "$repoUrl/blob/main/"
 val repoEditBase = "$repoUrl/edit/main/docs/"
 val siteUrl = "https://icantcodefyi.github.io/openui-javafx/"
-val javadocUrl = "https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.7.0"
+val javadocUrl = "https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.7.1"
 val releasesUrl = "$repoUrl/releases/latest"
 val mavenCentralUrl = "https://central.sonatype.com/namespace/io.github.icantcodefyi"
 val demoVideoUrl = "https://youtu.be/kqVMOjtfrvI"
@@ -357,13 +357,13 @@ fun buildHomeBody(): String = """
         <section class="home-section">
           <h2>Install</h2>
           <p>Requires JDK 17 or later and JavaFX Controls 21. Add the renderer from Maven Central with Gradle:</p>
-          <pre><code class="language-kotlin">implementation("io.github.icantcodefyi:openui-fx-components:0.7.0")</code></pre>
+          <pre><code class="language-kotlin">implementation("io.github.icantcodefyi:openui-fx-components:0.7.1")</code></pre>
           <details>
             <summary>Maven dependency</summary>
             <pre><code class="language-xml">&lt;dependency&gt;
   &lt;groupId&gt;io.github.icantcodefyi&lt;/groupId&gt;
   &lt;artifactId&gt;openui-fx-components&lt;/artifactId&gt;
-  &lt;version&gt;0.7.0&lt;/version&gt;
+  &lt;version&gt;0.7.1&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
           </details>
           <p style="margin-top: 16px;">Or launch the Playground without cloning: <code>jbang openui@icantcodefyi/openui-javafx</code></p>
