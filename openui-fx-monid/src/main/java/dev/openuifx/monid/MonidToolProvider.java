@@ -1219,6 +1219,18 @@ public final class MonidToolProvider implements ToolProvider {
         return out;
     }
 
+    /** A previous run can tell us the row keys even when the new question needs different input. */
+    Set<String> cachedColumns(String provider, String endpoint) {
+        Instant now = clock.instant();
+        for (CacheEntry entry : cache.values()) {
+            var result = entry.value();
+            if (!entry.isValid(now) || !provider.equals(result.get("provider")) || !endpoint.equals(result.get("endpoint"))) continue;
+            var rows = MonidGeneric.list(result.get("rows"));
+            if (!rows.isEmpty()) return MonidGeneric.map(rows.get(0)).keySet();
+        }
+        return Set.of();
+    }
+
     private Map<String, Object> cached(String key) {
         if (cacheTtl.isZero() || cacheTtl.isNegative()) return null;
         CacheEntry hit = cache.get(key);

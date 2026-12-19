@@ -4,6 +4,8 @@ import dev.openuifx.OpenUIView;
 import dev.openuifx.StandardLibrary;
 import dev.openuifx.api.ToolProvider;
 import dev.openuifx.components.StandardComponents;
+import dev.openuifx.monid.MonidChatTools;
+import dev.openuifx.monid.MonidException;
 import dev.openuifx.monid.MonidModel;
 import dev.openuifx.monid.MonidReceipt;
 import dev.openuifx.monid.MonidRunEvent;
@@ -41,8 +43,9 @@ import javafx.util.Duration;
  * The window: a question, the receipt for its answer, the answer itself, and the session's
  * answers and spend beside it.
  *
- * <p>Each question takes three steps, and the window shows each as it happens. Monid's search
+ * <p>The window shows each step as it happens. Monid's search
  * finds the endpoints for the question and reads their prices ({@link MonidToolFinder}, free).
+ * Live, the desk samples unfamiliar endpoints for their row keys.
  * Gemini through Monid then chooses from those endpoints and writes an OpenUI Lang program whose
  * {@code Query("monid_run", ...)} calls fetch the data; it replies all at once, so the window
  * counts the seconds and then shows the program arriving piece by piece. Last, the program's
@@ -72,13 +75,13 @@ public final class AnswerView extends BorderPane {
     private static final Duration FRAME = Duration.millis(16);
 
     /** Where an answer is. */
-    enum Phase { IDLE, FINDING, ASKING, WRITING, FETCHING }
+    enum Phase { IDLE, FINDING, SAMPLING, ASKING, WRITING, FETCHING }
 
     /** One Monid run of an answer: priced and running, then billed, refused or failed. */
     static final class Call {
         final String provider;
         final String endpoint;
-        /** What the call did: chose the searches, wrote the view, or fetched data. */
+        /** What the call did: chose the searches, sampled rows, wrote the view, or fetched data. */
         final String role;
         final long started = System.nanoTime();
         MonidRunEvent priced;
@@ -200,7 +203,7 @@ public final class AnswerView extends BorderPane {
         showReceipt();
 
         var asking = new CompletableFuture<MonidModel.Reply>();
-        var modelCall = new java.util.concurrent.atomic.AtomicReference<CompletableFuture<MonidModel.Reply>>();
+        var pending = new java.util.concurrent.atomic.AtomicReference<CompletableFuture<?>>();
         writing = asking;
         phase = Phase.FINDING;
         refresh();
@@ -210,23 +213,27 @@ public final class AnswerView extends BorderPane {
         asking.whenComplete((r, f) -> {
             if (!asking.isCancelled()) return;
             finding.cancel(true);
-            var call = modelCall.get();
+            var call = pending.get();
             if (call != null) call.cancel(true);
         });
         finding.thenAccept(found -> Platform.runLater(() -> {
             if (writing != asking || asking.isDone() || current != mine) return;
             mine.found = found;
             showTools(found);
-            phase = Phase.ASKING;
-            mine.askedAt = System.nanoTime();
-            refresh();
-            var call = model.ask(MonidModel.systemPrompt(found.promptSection()) + DESK_PROMPT, null, q);
-            modelCall.set(call);
-            if (asking.isCancelled()) call.cancel(true);
-            call.whenComplete((reply, failure) -> {
-                if (failure != null) asking.completeExceptionally(failure);
-                else asking.complete(reply);
-            });
+            var samples = sampleRows(found);
+            pending.set(samples);
+            samples.whenComplete((keys, error) -> Platform.runLater(() -> {
+                if (writing != asking || asking.isDone() || current != mine) return;
+                phase = Phase.ASKING;
+                mine.askedAt = System.nanoTime();
+                refresh();
+                var call = model.ask(writingPrompt(found, keys), null, q);
+                pending.set(call);
+                call.whenComplete((reply, failure) -> {
+                    if (failure != null) asking.completeExceptionally(failure);
+                    else asking.complete(reply);
+                });
+            }));
         }));
         asking.whenComplete((reply, failure) -> Platform.runLater(() -> {
             if (writing != asking || asking.isCancelled() || current != mine) return;
@@ -242,6 +249,32 @@ public final class AnswerView extends BorderPane {
             refresh();
             reveal(reply.text(), mine);
         }));
+    }
+
+    private CompletableFuture<String> sampleRows(MonidToolFinder.Found found) {
+        // The bundled answers predate sampling. Keep their original calls and receipts.
+        if (replay || found.fallback() || !found.planned()) return CompletableFuture.completedFuture("");
+        // Planning already inspected Gemini. Leave enough for it to write the answer.
+        var quote = model.quote().exceptionally(e -> Map.of()).getNow(Map.of());
+        if (!(quote.get("usd") instanceof Number price)) return CompletableFuture.completedFuture("");
+        phase = Phase.SAMPLING;
+        refresh();
+        return new MonidChatTools(monid).sampleRows(found, 3, price.doubleValue());
+    }
+
+    private static String writingPrompt(MonidToolFinder.Found found, String keys) {
+        String section = found.promptSection();
+        if (keys != null && !keys.isEmpty()) {
+            String sampled = MonidModel.systemPrompt(section
+                    + "\nUse these observed row keys for the corresponding Query bindings:" + keys) + DESK_PROMPT;
+            try {
+                MonidModel.prompt(sampled, null, found.question());
+                return sampled;
+            } catch (MonidException tooLong) {
+                // Keep the original prompt if the samples would put it over Gemini's limit.
+            }
+        }
+        return MonidModel.systemPrompt(section) + DESK_PROMPT;
     }
 
     /**
@@ -281,8 +314,8 @@ public final class AnswerView extends BorderPane {
     }
 
     /**
-     * Stops the answer in progress. While the tools are found or Gemini writes, the model call is
-     * cancelled and Monid stops the run; its reservation stays until Monid says what it cost. While
+     * Stops the answer in progress. While finding tools, sampling or writing, the desk cancels
+     * pending calls. Each reservation stays until Monid says what the run cost. While
      * the reply appears, what has appeared stays, and its queries never run.
      */
     public void stop() {
@@ -373,7 +406,8 @@ public final class AnswerView extends BorderPane {
     private void onRun(MonidRunEvent e) {
         if (current != null) {
             Call call = current.calls.computeIfAbsent(e.id(), id -> new Call(e.provider(), e.endpoint(),
-                    !isModel(e.provider(), e.endpoint()) ? "data" : phase == Phase.FINDING ? "chose the searches" : "wrote the view"));
+                    isModel(e.provider(), e.endpoint()) ? (phase == Phase.FINDING ? "chose the searches" : "wrote the view")
+                            : phase == Phase.SAMPLING ? "sample" : "data"));
             switch (e.kind()) {
                 case PRICED -> call.priced = e;
                 case FINISHED -> {
@@ -393,7 +427,7 @@ public final class AnswerView extends BorderPane {
     }
 
     private void tick() {
-        if (current == null || phase != Phase.ASKING && phase != Phase.FINDING && current.running() == 0) {
+        if (current == null || phase != Phase.ASKING && phase != Phase.FINDING && phase != Phase.SAMPLING && current.running() == 0) {
             ticker.stop();
             return;
         }
@@ -412,6 +446,7 @@ public final class AnswerView extends BorderPane {
                           + seconds((System.nanoTime() - plan.started) / 1_000_000) + " so far."
                         : "Finding tools: searching Monid's catalogue and reading each match's price. Both are free.");
             }
+            case SAMPLING -> status.setText("Sampling unfamiliar tools through Monid to check their row fields.");
             case ASKING -> {
                 Call model = current.calls.values().stream().filter(c -> isModel(c.provider, c.endpoint) && c.running()).findFirst().orElse(null);
                 String price = model != null && model.priced != null ? ", " + model.priced.quoteText() + " a call" : "";
@@ -455,7 +490,7 @@ public final class AnswerView extends BorderPane {
         var receipts = current.receipts;
         long open = current.running();
         total.setText("This answer cost " + money(current.totalUsd()) + (open > 0 ? " so far" : ""));
-        long gemini = current.calls.values().stream().filter(c -> c.receipt != null && !c.role.equals("data")).count();
+        long gemini = current.calls.values().stream().filter(c -> c.receipt != null && isModel(c.provider, c.endpoint)).count();
         long data = receipts.size() - gemini;
         List<String> parts = new ArrayList<>();
         if (gemini > 0) parts.add(gemini + " to Gemini");
@@ -484,7 +519,7 @@ public final class AnswerView extends BorderPane {
                 cost = cell(refused ? "not sent" : c.priced != null ? c.priced.quoteText() : "", "answers-cost");
                 detail = cell(refused ? "refused" : c.ended.message().startsWith("Stopped") ? "stopped" : "failed", "answers-muted");
             } else {
-                what = cell(c.role.equals("wrote the view") ? "writing the view" : c.role.equals("data") ? "data" : "choosing searches", "answers-muted");
+                what = cell(c.role.equals("wrote the view") ? "writing the view" : c.role.equals("chose the searches") ? "choosing searches" : c.role, "answers-muted");
                 cost = cell(c.priced != null ? c.priced.quoteText() : "", "answers-cost");
                 detail = cell("running, " + seconds((System.nanoTime() - c.started) / 1_000_000), "answers-muted");
             }

@@ -7,6 +7,10 @@
 //DEPS org.openjfx:javafx-graphics:21.0.6:${os.detected.jfxname}
 //DEPS org.openjfx:javafx-controls:21.0.6:${os.detected.jfxname}
 
+// Keep the sampling code in sync with the desk until it ships in the Monid artifact.
+//SOURCES ../openui-fx-monid/src/main/java/dev/openuifx/monid/MonidChatTools.java
+//SOURCES ../openui-fx-monid/src/main/java/dev/openuifx/monid/MonidToolFinder.java
+//SOURCES ../openui-fx-monid/src/main/java/dev/openuifx/monid/MonidToolProvider.java
 //SOURCES ../examples-monid/src/main/java/dev/openuifx/answers/AnswerDesk.java
 //SOURCES ../examples-monid/src/main/java/dev/openuifx/answers/AnswerView.java
 //SOURCES ../examples-monid/src/main/java/dev/openuifx/answers/RecordedAnswer.java

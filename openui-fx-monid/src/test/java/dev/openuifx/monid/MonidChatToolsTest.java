@@ -89,6 +89,23 @@ class MonidChatToolsTest {
     }
 
     @Test
+    void rowKeysUseAnEarlierRunWithoutGuessingARequiredPlaceId() {
+        var monid = provider().build();
+        var chat = new MonidChatTools(monid);
+        var found = new MonidToolFinder(monid).find("google maps reviews").join();
+        assertEquals("", chat.sampleRows(found, 3, 0).join());
+        assertTrue(runs.isEmpty());
+
+        monid.run("crawl4ai", REVIEWS, Map.of("place", "ChIJ3S-JXmauEmsRUcIaWtf4MzE", "limit", 5)).join();
+        String keys = chat.sampleRows(found, 0, 0).join();
+        assertTrue(keys.contains("crawl4ai " + REVIEWS + " row keys:"), keys);
+        assertTrue(keys.contains("author_name"), keys);
+        assertEquals(1, runs.size());
+        monid.clearCache();
+        assertEquals("", chat.sampleRows(found, 0, 0).join());
+    }
+
+    @Test
     void cancellingACallSendsNoPaidRun() throws Exception {
         var inspected = new java.util.concurrent.CountDownLatch(1);
         var monid = MonidToolProvider.builder("test-key").receiptExecutor(Runnable::run)

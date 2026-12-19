@@ -1,6 +1,7 @@
 package dev.openuifx.monid;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,46 @@ public final class MonidChatTools {
 
     public MonidChatTools(MonidToolProvider monid) {
         this.monid = Objects.requireNonNull(monid, "monid");
+    }
+
+    /**
+     * Row keys for a writing prompt. Reuse cached rows first, then try at most {@code limit}
+     * unfamiliar endpoints, leaving {@code keepUsd} for the model. Never include cell values.
+     */
+    public CompletableFuture<String> sampleRows(MonidToolFinder.Found found, int limit, double keepUsd) {
+        List<CompletableFuture<Result>> calls = new ArrayList<>();
+        List<CompletableFuture<String>> lines = new ArrayList<>();
+        for (var tool : found.tools()) {
+            if (!tool.example().isEmpty()) continue;
+            var cached = monid.cachedColumns(tool.provider(), tool.endpoint());
+            if (!cached.isEmpty()) {
+                lines.add(CompletableFuture.completedFuture(rowKeys(tool, cached)));
+                continue;
+            }
+            if (calls.size() >= limit || monid.allowsSideEffects()) continue;
+            var input = tool.sampleInput();
+            if (input == null) continue;
+            // The finder already cached the inspection. Skip if the quote is no longer available.
+            var quote = monid.quote(tool.provider(), tool.endpoint(), input).exceptionally(e -> Map.of()).getNow(Map.of());
+            if (!Boolean.TRUE.equals(quote.get("allowed")) || !(quote.get("usd") instanceof Number price)
+                    || monid.capFor(price.doubleValue(), null) + keepUsd > monid.availableUsd()) continue;
+            var run = call(MonidToolProvider.RUN, MonidJson.encode(Map.of(
+                    "provider", tool.provider(), "endpoint", tool.endpoint(), "input", input)));
+            calls.add(run);
+            lines.add(run.thenApply(result -> result.ok()
+                    ? rowKeys(tool, MonidGeneric.list(MonidJson.parseObject(result.content()).get("columns"))) : "")
+                    .exceptionally(e -> ""));
+        }
+        var samples = CompletableFuture.allOf(lines.toArray(CompletableFuture[]::new))
+                .thenApply(v -> String.join("", lines.stream().map(CompletableFuture::join).toList()));
+        samples.whenComplete((v, e) -> { if (samples.isCancelled()) calls.forEach(call -> call.cancel(true)); });
+        return samples;
+    }
+
+    private static String rowKeys(MonidToolFinder.Tool tool, Collection<?> columns) {
+        var keys = columns.stream().map(MonidGeneric::text)
+                .filter(key -> key.matches("[a-zA-Z_][a-zA-Z_0-9]{0,63}")).limit(FIELDS).toList();
+        return keys.isEmpty() ? "" : "\n- " + tool.label() + " row keys: " + String.join(", ", keys);
     }
 
     /** The function names this class answers. */

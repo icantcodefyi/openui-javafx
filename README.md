@@ -38,6 +38,20 @@ jbang openui@icantcodefyi/openui-javafx
 - **One command.** `./gradlew judgeCheck` runs the full judging suite headlessly without an API key.
 - **Desktop releases.** Get the library from Maven Central or download the notarized Mac app.
 
+## Monid
+
+The [Answer Desk](examples-monid/README.md) uses one [Monid key](docs/monid.md) for Gemini and live data. Gemini plans catalogue searches, then `MonidToolFinder` discovers read-only tools and inspects their inputs and prices. The desk checks unfamiliar row fields against sample data before Gemini writes the tables and charts in OpenUI Lang.
+
+The desk reserves part of the session budget for each run and sends that amount as `maxCost`. After a restart, it uses `MonidJournal` to reconcile interrupted runs. Every answer shows an itemised receipt, like the [Lisbon example](examples-monid/src/main/resources/dev/openuifx/answers/recorded/lisbon.json) where two Gemini calls ($0.00015 each), a forecast ($0.00095) and a news search ($0.00012) cost $0.00137 in total. Without a key, it replays four recorded answers.
+
+```sh
+jbang answers@icantcodefyi/openui-javafx
+```
+
+[Watch the Monid demo (54 seconds)](https://youtu.be/310rkEAbrRw)
+
+<img alt="The answer desk shows a Lisbon forecast, the data sources Gemini chose and a $0.00137 receipt." src="docs/media/answer-desk.png" width="880">
+
 ## Quick start
 
 You need JDK 17 or later. Add JavaFX Controls 21 and the renderer from Maven Central. With Gradle:
@@ -88,18 +102,6 @@ Run `./gradlew judgeCheck` locally without a window or API key. The [verificatio
 - Focus, caret and selection survived [70 renders](docs/verification.md#streaming-verification). Layout tests cover seven mid-stream states in both themes.
 
 The local run replays [22 recorded replies](docs/verification.md#recorded-replies). Only the [live model check](docs/verification.md#live-model-check) needs a paid key. CI checks [native windows](docs/verification.md#native-windows) and [packaged apps](docs/verification.md#check-the-packaged-app-and-dependencies).
-
-## Monid
-
-The [answer desk](examples-monid/README.md) uses one paid [Monid](docs/monid.md) key for Gemini and live data, then shows the answer as tables and charts with an itemized bill. Without a key, it replays four recorded answers.
-
-```sh
-jbang answers@icantcodefyi/openui-javafx
-```
-
-[Watch the Monid demo (54 seconds)](https://youtu.be/310rkEAbrRw)
-
-<img alt="The answer desk shows a Lisbon forecast, the data sources Gemini chose and a $0.00137 receipt." src="docs/media/answer-desk.png" width="880">
 
 ## In an app
 

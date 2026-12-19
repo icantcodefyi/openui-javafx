@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.openuifx.monid.MonidModel;
 import dev.openuifx.monid.MonidReceipt;
+import dev.openuifx.monid.MonidReplay;
 import dev.openuifx.monid.MonidToolFinder;
 import dev.openuifx.monid.MonidToolProvider;
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
@@ -273,10 +275,77 @@ class AnswerDeskTest {
         });
     }
 
+    @Test
+    void writingSeesTheSampleKeysAndTheQueryUsesTheCache() throws Exception {
+        var log = Tape.newLog();
+        show(sampleProvider(log, 0.001, List.of(Map.of("shop", Map.of("stars", 4), "name", "private row value"))), false);
+        fx(() -> { view.ask("coffee"); return null; });
+        waitFor(() -> view.settled());
+        var runs = log.stream().filter(e -> e.path().equals("/v1/run")).map(Tape.Exchange::body).toList();
+        assertEquals(List.of(MonidModel.ENDPOINT, "/shops", MonidModel.ENDPOINT),
+                runs.stream().map(r -> r.get("endpoint")).toList());
+        assertEquals(Map.of("queryParams", Map.of("q", "coffee", "limit", 5.0)), runs.get(1).get("input"));
+        assertTrue(runs.stream().allMatch(r -> ((Number) r.get("maxCost")).doubleValue() <= 0.00016));
+        String prompt = Tape.json(runs.get(2).get("input"));
+        assertTrue(prompt.contains("local /shops row keys:"));
+        assertTrue(prompt.contains("shop_stars"));
+        assertFalse(prompt.contains("private row value"));
+        assertTrue(view.monid().receipts().get(3).cached());
+        assertEquals(0.00045, view.monid().spentUsd(), 1e-12);
+    }
+
+    @Test
+    void theDeskStillWritesWithoutRowsOrRoomForASample() throws Exception {
+        for (double budget : List.of(0.001, 0.00030)) {
+            var log = Tape.newLog();
+            show(sampleProvider(log, budget, List.of()), false);
+            fx(() -> { view.ask("coffee"); return null; });
+            waitFor(() -> view.phase() == AnswerView.Phase.WRITING, 0);
+            fx(() -> { view.stop(); return null; });
+            var runs = log.stream().filter(e -> e.path().equals("/v1/run")).map(Tape.Exchange::body).toList();
+            assertEquals(budget == 0.001 ? 3 : 2, runs.size());
+            String prompt = Tape.json(runs.get(runs.size() - 1).get("input"));
+            assertTrue(prompt.contains("## Answer desk"));
+            assertTrue(prompt.contains("/shops"));
+            assertFalse(prompt.contains("row keys:"));
+            assertTrue(view.monid().spentUsd() <= budget);
+        }
+    }
+
+    /** A live desk on a fake transport, with a query-string endpoint outside the short list. */
+    private MonidToolProvider sampleProvider(List<Tape.Exchange> log, double budget, List<?> rows) {
+        var cost = Map.of("value", 0.00015, "currency", "USD");
+        var price = Map.of("type", "PER_CALL", "amount", cost);
+        var shop = Map.of("provider", "local", "endpoint", "/shops", "price", price, "input", Map.of("queryParams",
+                Map.of("required", List.of("q"), "properties", Map.of("q", Map.of("type", "string"), "limit", Map.of("type", "integer")))));
+        var fake = new MonidReplay((method, path, body) -> {
+            boolean model = MonidModel.ENDPOINT.equals(body.get("endpoint"));
+            return switch (path) {
+                case "/v1/discover" -> Tape.json(Map.of("results", List.of(shop)));
+                case "/v1/inspect" -> Tape.json(model ? Map.of("price", price) : shop);
+                case "/v1/run" -> {
+                    boolean plan = model && body.get("input").toString().contains(MonidToolFinder.PLAN_HEADING);
+                    String program = """
+                            root = Table([Col("Rating", data.rows.shop_stars)])
+                            data = Query("monid_run", {provider: "local", endpoint: "/shops", input: {queryParams: {q: "coffee", limit: 5}}}, {rows: []})
+                            """;
+                    yield Tape.json(Map.of("runId", model ? plan ? "plan" : "write" : "sample", "status", "COMPLETED",
+                            "cost", cost, "output", model ? Map.of("text", plan ? "shops" : program) : rows));
+                }
+                default -> null;
+            };
+        });
+        return MonidToolProvider.builder("replay").httpClient(Tape.recorder(fake, log)).sessionBudget(budget).maxCost(0.00016).build();
+    }
+
     private void show(MonidToolProvider monid) throws Exception {
+        show(monid, true);
+    }
+
+    private void show(MonidToolProvider monid, boolean replay) throws Exception {
         fx(() -> {
             if (stage != null) stage.close();
-            view = new AnswerView(monid, RECORDED, true);
+            view = new AnswerView(monid, RECORDED, replay);
             stage = new Stage();
             stage.setScene(new Scene(view, 1240, 860));
             stage.show();

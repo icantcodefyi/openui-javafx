@@ -2,10 +2,12 @@ package dev.openuifx.monid;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -88,12 +90,45 @@ public final class MonidToolFinder {
             return provider + " " + endpoint;
         }
 
+        /** An example with known row fields, even when discovery found this endpoint live. */
+        String example() {
+            return SHORT_LIST.stream().filter(l -> l.provider().equals(provider) && l.endpoint().equals(endpoint))
+                    .map(l -> " Example input `" + l.example() + "` -> rows with " + l.rows() + ".").findFirst().orElse("");
+        }
+
+        /**
+         * Learn the row shape without sending the question to every match. Skip tools that
+         * would need a guessed identifier, URL or other required input.
+         */
+        Map<String, Object> sampleInput() {
+            Map<String, Map<String, Object>> input = new LinkedHashMap<>();
+            for (var field : fields) {
+                String key = MonidGeneric.text(field.get("name"));
+                String type = MonidGeneric.text(field.get("type"));
+                if ("pathParams".equals(field.get("in"))) return null;
+                Object value;
+                if (Set.of("q", "query", "keyword", "search").contains(key) && type.equals("string")) {
+                    if (!MonidGeneric.list(field.get("options")).isEmpty()) return null;
+                    value = "coffee";
+                } else if (BOUNDED.containsKey(key) && (type.equals("integer") || type.equals("number"))) {
+                    int limit = MonidChatTools.ROWS;
+                    if (field.get("maximum") instanceof Number max) limit = Math.min(limit, max.intValue());
+                    if (limit < 1 || field.get("minimum") instanceof Number min && min.doubleValue() > limit) return null;
+                    value = limit;
+                } else {
+                    if (Boolean.TRUE.equals(field.get("required"))) return null;
+                    continue;
+                }
+                input.computeIfAbsent(MonidGeneric.text(field.get("in")), k -> new LinkedHashMap<>()).put(key, value);
+            }
+            if (input.isEmpty() && !fields.isEmpty()) return null;
+            return new LinkedHashMap<>(input);
+        }
+
         /** One line for the model: what the endpoint does, its price and the shape of its input. */
         String promptLine() {
-            String example = SHORT_LIST.stream().filter(l -> l.provider().equals(provider) && l.endpoint().equals(endpoint))
-                    .map(l -> " Example input `" + l.example() + "` -> rows with " + l.rows() + ".").findFirst().orElse("");
             return "- `" + provider + "` `" + endpoint + "`: " + cut(summary, MAX_SUMMARY) + " Price now: " + price
-                    + ". Input `" + signature(fields) + "`." + example;
+                    + ". Input `" + signature(fields) + "`." + example();
         }
     }
 
