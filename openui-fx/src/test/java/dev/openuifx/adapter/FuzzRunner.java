@@ -191,7 +191,7 @@ final class FuzzRunner {
                     fail(LISTENER, "state listener fired without a user edit (defaults or hydration): " + snapshot);
                 userEditPending = false;
             });
-            view.setActionListener(this::onAction);
+            view.addActionListener(this::onAction);
             flushedState = view.getState();
         }
 

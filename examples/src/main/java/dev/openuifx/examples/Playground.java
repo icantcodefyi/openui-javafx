@@ -605,11 +605,11 @@ public final class Playground extends Application {
         if (mode == Mode.REPLAY || mode == Mode.PASTE) view.setToolProvider(tools);
         view.setDark(dark);
         view.setShowUnsettledValues(unsettled.isSelected());
-        view.setAssistantListener((message, context, fields) -> {
+        view.addAssistantListener((message, context, fields) -> {
             String text = message + (fields == null || fields.isEmpty() ? "" : "   " + fields);
             showNotice(text);
         });
-        view.setUrlOpener(url -> getHostServices().showDocument(url));
+        view.addUrlOpener(url -> getHostServices().showDocument(url));
         activeTape().show("", true);
         meter.start(replay);
         return view;

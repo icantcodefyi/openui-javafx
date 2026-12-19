@@ -49,7 +49,7 @@ class MarkdownAndLinksTest {
         FxTestSupport.runOnFxAndWait(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
             List<String> opened = new ArrayList<>();
-            view.setUrlOpener(opened::add);
+            view.addUrlOpener(opened::add);
             new Scene(view, 640, 400);
 
             String program = """

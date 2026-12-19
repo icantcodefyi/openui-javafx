@@ -178,7 +178,7 @@ class SliderRangeTest {
         FxTestSupport.runOnFxAndWait(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
             List<Object> capturedFormStates = new ArrayList<>();
-            view.setAssistantListener((msg, ctxObj, formState) -> capturedFormStates.add(formState));
+            view.addAssistantListener((msg, ctxObj, formState) -> capturedFormStates.add(formState));
             new Scene(view, 600, 400);
 
             // Stream partial program with 1-element default -> then 2-element bound range
@@ -241,7 +241,7 @@ class SliderRangeTest {
     private int submitSlider(String value, String rules) {
         OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
         List<Object> events = new ArrayList<>();
-        view.setAssistantListener((msg, ctxObj, formState) -> events.add(msg));
+        view.addAssistantListener((msg, ctxObj, formState) -> events.add(msg));
         new Scene(view, 600, 400);
         view.setText("$price = " + value + "\n"
                 + "root = Form(\"filters\", btns, [priceField])\n"

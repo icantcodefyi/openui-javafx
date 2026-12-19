@@ -79,7 +79,7 @@ class RatingComponentTest {
         onFxThread(() -> {
             OpenUIView view = RatingLibrary.createView();
             var messages = new ArrayList<String>();
-            view.setAssistantListener((message, context, form) -> messages.add(message));
+            view.addAssistantListener((message, context, form) -> messages.add(message));
             view.setText(PROGRAM);
             view.flush();
 

@@ -59,6 +59,7 @@ class EmbeddingTest {
         });
     }
 
+    @SuppressWarnings("deprecation") // Verify that legacy setters still replace only the main callback.
     @Test void addedCallbacksSurviveDefaultReplacementAndCanBeRemoved() throws Exception {
         fx(() -> {
             try (var app = new FxHarness()) {
@@ -70,6 +71,9 @@ class EmbeddingTest {
                 view.addActionListener(action);
                 view.addAssistantListener(assistant);
                 view.addUrlOpener(opener);
+                view.setActionListener(e -> fail("replaced action listener"));
+                view.setAssistantListener((m, c, f) -> fail("replaced assistant listener"));
+                view.setUrlOpener(url -> fail("replaced URL opener"));
                 view.setActionListener(e -> log.add("event"));
                 view.setAssistantListener((m, c, f) -> log.add("message"));
                 view.setUrlOpener(url -> log.add("url"));
@@ -78,7 +82,7 @@ class EmbeddingTest {
                         go = Button("Go", Action([@ToAssistant("Hi"), @OpenUrl("https://example.org")]))
                         """);
                 app.click("go");
-                assertTrue(app.events.isEmpty());
+                assertEquals(2, app.events.size());
                 assertEquals(List.of("event", "continue_conversation", "message", "Hi",
                         "event", "open_url", "url", "https://example.org"), log);
                 log.clear();

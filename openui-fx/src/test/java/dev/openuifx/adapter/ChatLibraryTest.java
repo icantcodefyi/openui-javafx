@@ -62,11 +62,11 @@ class ChatLibraryTest {
         fx(() -> {
             var view = createView();
             var events = new ArrayList<String>();
-            view.setAssistantListener((message, context, form) -> {
+            view.addAssistantListener((message, context, form) -> {
                 assertNull(context);
                 events.add(message);
             });
-            view.setUrlOpener(events::add);
+            view.addUrlOpener(events::add);
             view.push(FIRST);
             view.flush();
             var suggestion = (Button) view.lookup(".openui-follow-up-item");
@@ -96,7 +96,7 @@ class ChatLibraryTest {
             var window = new Stage();
             window.setScene(new Scene(scroll, 600, 260));
             window.show();
-            view.setUrlOpener(opened::add);
+            view.addUrlOpener(opened::add);
             var source = new StringBuilder("root = Card([");
             for (int i = 0; i < 30; i++) source.append(i == 0 ? "" : ", ").append("t").append(i);
             source.append("], srcs)\n");
@@ -139,7 +139,7 @@ class ChatLibraryTest {
     @Test void partialSourcesAndFollowUpsStayInert() throws Exception {
         fx(() -> {
             var view = createView();
-            view.setActionListener(event -> fail(event.toString()));
+            view.addActionListener(event -> fail(event.toString()));
             view.push("root = Card([secs, fups], [{title: \"Docs\"");
             view.flush();
             var link = (Hyperlink) view.lookup(".openui-md-link");

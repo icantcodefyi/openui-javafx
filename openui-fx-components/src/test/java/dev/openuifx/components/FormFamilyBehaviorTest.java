@@ -245,7 +245,7 @@ class FormFamilyBehaviorTest {
         FxTestSupport.runOnFxAndWait(() -> {
             OpenUIView view = new OpenUIView(StandardLibrary.load(), registry);
             List<String> messages = new ArrayList<>();
-            view.setAssistantListener((msg, ctxObj, state) -> messages.add(msg));
+            view.addAssistantListener((msg, ctxObj, state) -> messages.add(msg));
             new Scene(view, 500, 300);
 
             view.setText("""

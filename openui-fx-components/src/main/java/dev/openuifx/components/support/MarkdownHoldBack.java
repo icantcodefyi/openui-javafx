@@ -1,16 +1,14 @@
 package dev.openuifx.components.support;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.BitSet;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * What {@link MarkdownBuilder} shows of a string that is still streaming, so an inline marker the
  * model has opened but not closed yet renders as formatting rather than raw text.
  */
 final class MarkdownHoldBack {
-
-    /** How far back from the end of an unfinished string an unclosed marker is still held. */
-    private static final int HOLD_LIMIT = 256;
 
     private MarkdownHoldBack() {}
 
@@ -78,7 +76,30 @@ final class MarkdownHoldBack {
         return Math.min(start, row.length());
     }
 
-    private record Opener(char ch, int pos, int len) {}
+    private record Opener(char ch, int pos, int len, Opener previous, Opener same) {}
+
+    // Index the nearest opener of each kind. Even a long series of unmatched closers takes
+    // one lookup per marker, and each discarded opener comes off the stack only once.
+    private static final class Openers {
+        private final Opener[] latest = new Opener['~' + 1];
+        private Opener top;
+
+        void push(char ch, int pos, int len) {
+            top = latest[ch] = new Opener(ch, pos, len, top, latest[ch]);
+        }
+
+        Opener close(char ch) {
+            Opener match = latest[ch];
+            if (match == null) return null;
+            Opener bracket = latest['['];
+            if (bracket != null && match.pos() < bracket.pos()) return null;
+            while (top != match.previous()) {
+                latest[top.ch()] = top.same();
+                top = top.previous();
+            }
+            return match;
+        }
+    }
 
     private static String holdBackInline(String s, int from, boolean gfm) {
         int n = s.length();
@@ -86,13 +107,13 @@ final class MarkdownHoldBack {
         int end = n;
         while (end > from && isMarkerChar(s.charAt(end - 1), gfm) && !isEscaped(s, end - 1, from)) end--;
 
-        List<Opener> stack = new ArrayList<>();
-        List<int[]> hidden = new ArrayList<>();
+        Openers stack = new Openers();
+        BitSet hidden = new BitSet();
+        Map<Integer, Integer> lastTicks = null;
         int codeOpen = -1;
         int codeRun = 0;
         int parens = 0;
         int i = from;
-        scan:
         while (i < end) {
             char ch = s.charAt(i);
             if (ch == '\\') {
@@ -101,11 +122,15 @@ final class MarkdownHoldBack {
             }
             if (ch == '`') {
                 int run = MarkdownInline.runLength(s, i, end);
-                int close = MarkdownInline.codeSpanEnd(s, i, end);
+                int close = lastTicks == null || lastTicks.getOrDefault(run, -1) > i
+                        ? MarkdownInline.codeSpanEnd(s, i, end) : -1;
                 if (close >= 0) {
                     i = close;
                 } else if (i > 0 && Character.isLetterOrDigit(s.charAt(i - 1))) {
-                    i += run; // As for emphasis, a backtick inside a word streams as written.
+                    // An unmatched run inside a word stays literal. Index the remaining runs
+                    // once so other unmatched lengths don't each scan the whole tail again.
+                    i += run;
+                    if (lastTicks == null) lastTicks = lastBacktickRuns(s, i, end);
                 } else {
                     codeOpen = i;
                     codeRun = run;
@@ -115,22 +140,19 @@ final class MarkdownHoldBack {
             }
             if (ch == '[' || (ch == '!' && i + 1 < end && s.charAt(i + 1) == '[')) {
                 int len = ch == '!' ? 2 : 1;
-                stack.add(new Opener('[', i, len));
+                stack.push('[', i, len);
                 i += len;
                 continue;
             }
             if (ch == ']') {
-                int bracket = stack.size() - 1;
-                while (bracket >= 0 && stack.get(bracket).ch() != '[') bracket--;
-                i++;
-                if (bracket < 0) continue;
-                Opener open = stack.get(bracket);
                 // Emphasis left open inside a link label stays literal.
-                stack.subList(bracket, stack.size()).clear();
+                Opener open = stack.close('[');
+                i++;
+                if (open == null) continue;
                 if (i == end) {
                     // "[label]" may still become a link: hide both brackets for now.
-                    hidden.add(new int[]{open.pos(), open.len()});
-                    hidden.add(new int[]{i - 1, 1});
+                    hidden.set(open.pos(), open.pos() + open.len());
+                    hidden.set(i - 1);
                     break;
                 }
                 if (s.charAt(i) == '(') {
@@ -172,23 +194,15 @@ final class MarkdownHoldBack {
                 boolean canOpen = leftFlanking && (ch != '_' || !rightFlanking || isPunctuation(before));
                 boolean canClose = rightFlanking && (ch != '_' || !leftFlanking || isPunctuation(after));
                 int left = run;
-                if (canClose) {
-                    for (int k = stack.size() - 1; k >= 0 && left > 0; k--) {
-                        Opener open = stack.get(k);
-                        if (open.ch() == '[') break;
-                        if (open.ch() != ch) continue;
-                        stack.subList(k, stack.size()).clear();
-                        if (open.len() > left) {
-                            stack.add(new Opener(ch, open.pos(), open.len() - left));
-                            left = 0;
-                        } else {
-                            left -= open.len();
-                        }
-                    }
+                while (canClose && left > 0) {
+                    Opener open = stack.close(ch);
+                    if (open == null) break;
+                    if (open.len() > left) stack.push(ch, open.pos(), open.len() - left);
+                    left -= open.len();
                 }
                 // Only a marker at the start of a word is held, so "2*3" streams as written.
                 if (left == run && canOpen && !Character.isLetterOrDigit(before)) {
-                    stack.add(new Opener(ch, i, run));
+                    stack.push(ch, i, run);
                 }
                 i = next;
                 continue;
@@ -197,51 +211,46 @@ final class MarkdownHoldBack {
         }
 
         StringBuilder suffix = new StringBuilder();
-        int limit = n - HOLD_LIMIT;
         if (codeOpen >= 0) {
-            if (s.substring(codeOpen + codeRun, end).isBlank()) hidden.add(new int[]{codeOpen, codeRun});
-            else if (codeOpen >= limit) suffix.append("`".repeat(codeRun));
+            if (s.substring(codeOpen + codeRun, end).isBlank()) hidden.set(codeOpen, codeOpen + codeRun);
+            else suffix.append("`".repeat(codeRun));
         }
         suffix.append(")".repeat(parens));
-        for (int k = stack.size() - 1; k >= 0; k--) {
-            Opener open = stack.get(k);
-            if (open.ch() == '[') {
-                hidden.add(new int[]{open.pos(), open.len()});
-            } else if (open.pos() >= limit) {
-                if (showsAfter(s, open.pos() + open.len(), end, hidden)) {
-                    suffix.append(String.valueOf(open.ch()).repeat(open.len()));
-                } else {
-                    hidden.add(new int[]{open.pos(), open.len()});
-                }
+        // Walk backwards only once, skipping hidden markers and whitespace. A marker with
+        // no visible content of its own must also stay hidden from its enclosing span.
+        int visibleEnd = end;
+        for (Opener open = stack.top; open != null; open = open.previous()) {
+            while (visibleEnd > from && (hidden.get(visibleEnd - 1)
+                    || Character.isWhitespace(s.charAt(visibleEnd - 1)))) visibleEnd--;
+            if (open.ch() == '[' || visibleEnd <= open.pos() + open.len()) {
+                hidden.set(open.pos(), open.pos() + open.len());
+            } else {
+                suffix.append(String.valueOf(open.ch()).repeat(open.len()));
             }
         }
         if (hidden.isEmpty() && end == n && suffix.isEmpty()) return s;
         // Close before trailing whitespace, where a closing marker can still close.
         int close = end;
         while (close > from && Character.isWhitespace(s.charAt(close - 1))) close--;
-        hidden.add(new int[]{close, 0});
-        hidden.sort((a, b) -> Integer.compare(a[0], b[0]));
         StringBuilder out = new StringBuilder(end + suffix.length());
         int copied = 0;
-        for (int[] range : hidden) {
-            out.append(s, copied, range[0]);
-            if (range[1] == 0) out.append(suffix);
-            copied = range[0] + range[1];
+        for (int start = hidden.nextSetBit(0); start >= 0; start = hidden.nextSetBit(copied)) {
+            out.append(s, copied, start);
+            copied = hidden.nextClearBit(start);
         }
-        return out.append(s, copied, end).toString();
+        return out.append(s, copied, close).append(suffix).append(s, close, end).toString();
     }
 
-    /** Whether anything visible remains between {@code start} and {@code end}. */
-    private static boolean showsAfter(String s, int start, int end, List<int[]> hidden) {
-        outer:
-        for (int i = start; i < end; i++) {
-            if (Character.isWhitespace(s.charAt(i))) continue;
-            for (int[] range : hidden) {
-                if (i >= range[0] && i < range[0] + range[1]) continue outer;
-            }
-            return true;
+    private static Map<Integer, Integer> lastBacktickRuns(String s, int from, int end) {
+        Map<Integer, Integer> positions = new HashMap<>();
+        for (int i = from; i < end; ) {
+            int start = s.indexOf('`', i);
+            if (start < 0 || start >= end) break;
+            int length = MarkdownInline.runLength(s, start, end);
+            positions.put(length, start);
+            i = start + length;
         }
-        return false;
+        return positions;
     }
 
     private static boolean isMarkerChar(char ch, boolean gfm) {

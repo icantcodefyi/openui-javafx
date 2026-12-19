@@ -72,8 +72,8 @@ class ActionSafetyTest {
 
     private static Recorder record(OpenUIView view) {
         var recorder = new Recorder(new ArrayList<>(), new ArrayList<>());
-        view.setUrlOpener(recorder.urls::add);
-        view.setAssistantListener((message, context, form) -> recorder.messages.add(message));
+        view.addUrlOpener(recorder.urls::add);
+        view.addAssistantListener((message, context, form) -> recorder.messages.add(message));
         return recorder;
     }
 
@@ -275,7 +275,7 @@ class ActionSafetyTest {
             link = (javafx.scene.control.Hyperlink) view.lookup(".openui-md-link");
             assertTrue(link.isDisabled());
             var opened = new ArrayList<String>();
-            view.setUrlOpener(opened::add);
+            view.addUrlOpener(opened::add);
             link.fire();
             assertEquals(List.of(), opened);
         });

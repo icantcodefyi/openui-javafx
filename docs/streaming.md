@@ -86,7 +86,7 @@ The second policy shows exactly what the parser's implicit closing (spec §4) gi
 
 ## Layout while streaming
 
-Reserving space for tabs and pending fields reduced cumulative vertical movement in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement). Flight booking went from 2,294 to 202 px and the ops dashboard from 1,169 to 46 px. Their first controls received a key after 1.41 s and 4.34 s respectively, including stream pacing. As spec §4 rule 5 requires, a child whose statement has not arrived leaves no hole or skeleton. Empty tables and charts show no "awaiting" text. `setHoldPendingSlots(true)` reserves space for pending children as an opt-in, but it changed no demo's measured movement.
+Reserving space for tabs and pending fields reduced cumulative vertical movement in the [paced replay](benchmarks.md#first-keyboard-interaction-and-vertical-displacement). Flight booking went from 2,294 to 202 px and the ops dashboard from 1,169 to 46 px. Their first controls received a key after 1.41 s and 4.34 s respectively, including stream pacing. As spec §4 rule 5 requires, a child whose statement has not arrived leaves no hole or skeleton. Empty tables and charts show no "awaiting" text. The option to reserve space for pending children is deprecated because it changed no demo’s measured movement.
 
 ## Regenerate the demo loop
 

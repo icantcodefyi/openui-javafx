@@ -26,9 +26,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class StreamingGeometryTest {
     private static OpenUIView view() { return view(false); }
 
+    @SuppressWarnings("deprecation") // Keep covering the legacy pending-slot option.
     private static OpenUIView view(boolean hold) {
         var view = new OpenUIView(StandardLibrary.load(), StandardComponents.createRegistry());
-        view.setHoldPendingSlots(hold);
+        if (hold) view.setHoldPendingSlots(true);
         view.setToolProvider((name, params) -> CompletableFuture.completedFuture("ok"));
         new Scene(view, 960, 1800);
         return view;

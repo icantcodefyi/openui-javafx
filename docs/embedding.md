@@ -70,7 +70,7 @@ For a chat assistant, use the chat library with the chat registry, and send `Cha
 ```java
 var chat = new OpenUIView(dev.openuifx.ChatLibrary.load(),
         dev.openuifx.components.ChatComponents.createRegistry());
-chat.setAssistantListener((message, context, form) -> System.out.println(message));
+chat.addAssistantListener((message, context, form) -> System.out.println(message));
 chat.setText("""
         root = Card([sections, suggestions])
         sections = SectionBlock([intro])

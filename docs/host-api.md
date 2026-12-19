@@ -91,7 +91,7 @@ For a stored assistant message, use `OpenUIMessage.parse(raw, false)` to read co
 
 `Query` and `Mutation` call the provider on the FX thread. Return promptly and complete the future with JSON-compatible data from any thread. Return `null` for an unknown tool.
 
-`setAssistantListener` replaces the default callback and leaves added listeners in place. The same pattern applies to `addActionListener` and `addUrlOpener`.
+Register callbacks with `addAssistantListener`, `addActionListener` or `addUrlOpener`. To unsubscribe, pass the same instance to the matching `remove…` method.
 
 `@ToAssistant` delivers the message, optional JSON context and state on the FX thread. Inside a form, the state is `{formName={field={value=..., componentType=...}}}`. Outside a form, it is the page state: the `$variables`, such as `{$name=Bob}`, and any unbound fields. Start the next request asynchronously.
 

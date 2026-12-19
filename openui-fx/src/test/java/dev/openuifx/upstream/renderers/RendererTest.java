@@ -865,14 +865,14 @@ class RendererTest {
             view.getErrors().addListener((ListChangeListener<com.openui.lang.OpenUIError>) c ->
                     c.getList().forEach(e -> errors.add(e.getCode())));
             var actions = new ArrayList<ActionEvent>();
-            view.setActionListener(actions::add);
+            view.addActionListener(actions::add);
             app.load("root = Stack([go,field,Nope()])\ngo = Button(\"Go\")\nfield = Input(\"q\")");
             app.click("go");
             app.type("field","x");
             view.flush();
             assertEquals(List.of(OpenUIErrorCode.UnknownComponent),errors);
             assertEquals("Go",actions.get(0).humanFriendlyMessage());
-            assertTrue(app.events.isEmpty());
+            assertEquals(1,app.events.size());
             assertEquals(List.of(Map.of("q",Map.of("value","x"))),states);
         });
     }
@@ -1055,7 +1055,7 @@ class RendererTest {
             var probe = new Probe();
             app.registry.register("Text",probe);
             app.load("root = Stack([go, Text(\"ok\")])\ngo = Button(\"Go\")");
-            view.setActionListener(event -> { throw probe.failure; });
+            view.addActionListener(event -> { throw probe.failure; });
             assertSame(probe.failure,assertThrows(IllegalArgumentException.class,() -> app.click("go")));
             assertTrue(view.getErrors().isEmpty());
             app.load(view.getText().replace("ok","bad"));

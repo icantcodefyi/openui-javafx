@@ -49,7 +49,7 @@ public final class DeskView extends BorderPane {
         answer = DeskLibrary.createView(ledger, this::reveal);
 
         // Buttons in the answer such as "Review pending claims" ask the next question.
-        answer.setAssistantListener((message, context, form) -> ask(message));
+        answer.addAssistantListener((message, context, form) -> ask(message));
         // A claim picked in the answer's form is selected in the table.
         answer.addStateListener(state -> {
             if (state.get("$claim") instanceof String id) ledger.find(id).ifPresent(this::reveal);

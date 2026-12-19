@@ -67,7 +67,7 @@ public final class ComponentGalleryRenderer {
             view.setDark(dark);
             // The examples use bundled images, served from the jar or the build directory.
             view.setUrlPolicy(url -> url.startsWith("file:") || url.startsWith("jar:") || url.startsWith("https:"));
-            view.setUrlOpener(url -> {});
+            view.addUrlOpener(url -> {});
             view.push(section.source() + "\n");
             view.finish();
             view.flush();
