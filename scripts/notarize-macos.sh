@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Signs and notarizes the macOS Playground from a release, then replaces the release asset.
 # Needs a "Developer ID Application" identity in the keychain and an App Store Connect API key.
-# Usage: scripts/notarize-macos.sh v0.5.1 "Developer ID Application: Name (TEAM)" KEY_ID ISSUER_ID path/to/AuthKey.p8
+# Usage: scripts/notarize-macos.sh v0.6.0 "Developer ID Application: Name (TEAM)" KEY_ID ISSUER_ID path/to/AuthKey.p8
 set -euo pipefail
 tag=$1 identity=$2 key_id=$3 issuer=$4 key=$5
 asset=openui-fx-playground-macos-arm64.zip

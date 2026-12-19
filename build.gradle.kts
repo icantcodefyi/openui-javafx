@@ -37,7 +37,7 @@ val central = providers.gradleProperty("central").isPresent
 
 allprojects {
     group = if (central) "io.github.icantcodefyi" else "com.github.icantcodefyi.openui-javafx"
-    version = providers.gradleProperty("releaseVersion").getOrElse("0.5.1-SNAPSHOT")
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.6.0-SNAPSHOT")
     repositories {
         // Google's copy of Maven Central. CI runners share IPs, and Central answers them with 429s.
         maven("https://maven-central.storage-download.googleapis.com/maven2/")

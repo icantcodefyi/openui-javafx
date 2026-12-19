@@ -17,12 +17,12 @@ To try it without a key, open **Monid tools** (`⌘5` / `Ctrl+5`) in the [Playgr
 
 ## Quick start
 
-Use the same version for both modules. The example uses `0.5.1`.
+Use the same version for both modules. The example uses `0.6.0`.
 
 ```kotlin
 dependencies {
-    implementation("io.github.icantcodefyi:openui-fx-components:0.5.1")
-    implementation("io.github.icantcodefyi:openui-fx-monid:0.5.1")
+    implementation("io.github.icantcodefyi:openui-fx-components:0.6.0")
+    implementation("io.github.icantcodefyi:openui-fx-monid:0.6.0")
 }
 ```
 
