@@ -1,0 +1,14 @@
+=== Select / sizes-and-selection [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 141]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 125]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-small] value="" prompt="Choose station" items=["North bank", "West ridge"] disabled=false visible=true bounds=[0, 0, 624, 33]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-medium] value="West" prompt="Choose" items=["North", "West"] disabled=false visible=true bounds=[0, 45, 624, 35]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-large] value="" prompt="Large select" items=["Alpha", "Beta"] disabled=false visible=true bounds=[0, 92, 624, 33]
+
+=== Select / sizes-and-selection [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 141]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 125]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-small] value="" prompt="Choose station" items=["North bank", "West ridge"] disabled=false visible=true bounds=[0, 0, 624, 33]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-medium] value="West" prompt="Choose" items=["North", "West"] disabled=false visible=true bounds=[0, 45, 624, 35]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-large] value="" prompt="Large select" items=["Alpha", "Beta"] disabled=false visible=true bounds=[0, 92, 624, 33]
+

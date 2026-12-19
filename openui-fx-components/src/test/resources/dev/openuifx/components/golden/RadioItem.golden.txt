@@ -1,0 +1,28 @@
+=== RadioItem / with-and-without-description [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 106]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 90]
+    VBox [.openui-choice-group] visible=true bounds=[0, 0, 624, 90]
+      HBox [.openui-choice-item] visible=true bounds=[0, 0, 624, 52]
+        RadioButton [.radio-button] selected=false disabled=false visible=true bounds=[10, 7, 16, 18]
+        VBox visible=true bounds=[36, 7, 578, 37]
+          Label [.label, .openui-choice-label] text="Window" visible=true bounds=[0, 0, 51, 18]
+          Label [.label, .openui-choice-desc] text="Exterior view" visible=true bounds=[0, 20, 70, 17]
+      HBox [.openui-choice-item, .openui-choice-item-last] visible=true bounds=[0, 58, 624, 32]
+        RadioButton [.radio-button] selected=true disabled=false visible=true bounds=[10, 7, 16, 18]
+        VBox visible=true bounds=[36, 7, 578, 18]
+          Label [.label, .openui-choice-label] text="Aisle" visible=true bounds=[0, 0, 31, 18]
+
+=== RadioItem / with-and-without-description [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 106]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 90]
+    VBox [.openui-choice-group] visible=true bounds=[0, 0, 624, 90]
+      HBox [.openui-choice-item] visible=true bounds=[0, 0, 624, 52]
+        RadioButton [.radio-button] selected=false disabled=false visible=true bounds=[10, 7, 16, 18]
+        VBox visible=true bounds=[36, 7, 578, 37]
+          Label [.label, .openui-choice-label] text="Window" visible=true bounds=[0, 0, 51, 18]
+          Label [.label, .openui-choice-desc] text="Exterior view" visible=true bounds=[0, 20, 70, 17]
+      HBox [.openui-choice-item, .openui-choice-item-last] visible=true bounds=[0, 58, 624, 32]
+        RadioButton [.radio-button] selected=true disabled=false visible=true bounds=[10, 7, 16, 18]
+        VBox visible=true bounds=[36, 7, 578, 18]
+          Label [.label, .openui-choice-label] text="Aisle" visible=true bounds=[0, 0, 31, 18]
+

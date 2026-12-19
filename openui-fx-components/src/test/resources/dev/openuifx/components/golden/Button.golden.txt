@@ -1,0 +1,16 @@
+=== Button / variants-sizes-types [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 57]
+  FlowPane [.openui-stack] visible=true bounds=[8, 8, 624, 41]
+    Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Primary" disabled=false visible=true bounds=[0, 3, 85, 35]
+    Button [.button, .openui-btn, .openui-btn-secondary, .openui-btn-small] text="Secondary" disabled=false visible=true bounds=[93, 6, 89, 30]
+    Button [.button, .openui-btn, .openui-btn-tertiary, .openui-btn-extra-small] text="Tertiary" disabled=false visible=true bounds=[190, 8, 75, 26]
+    Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-destructive, .openui-btn-large] text="Delete" disabled=false visible=true bounds=[273, 0, 89, 41]
+
+=== Button / variants-sizes-types [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 57]
+  FlowPane [.openui-stack] visible=true bounds=[8, 8, 624, 41]
+    Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Primary" disabled=false visible=true bounds=[0, 3, 85, 35]
+    Button [.button, .openui-btn, .openui-btn-secondary, .openui-btn-small] text="Secondary" disabled=false visible=true bounds=[93, 6, 89, 30]
+    Button [.button, .openui-btn, .openui-btn-tertiary, .openui-btn-extra-small] text="Tertiary" disabled=false visible=true bounds=[190, 8, 75, 26]
+    Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-destructive, .openui-btn-large] text="Delete" disabled=false visible=true bounds=[273, 0, 89, 41]
+

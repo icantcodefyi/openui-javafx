@@ -1,0 +1,28 @@
+=== HorizontalBarChart / grouped [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      BarChart [.chart, .bar-chart, .openui-chart] xLabel="km" yLabel="Site" categories=["Lake", "Ridge", "Forest"] series=["Distance":(11=Lake, 8=Ridge, 4=Forest)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== HorizontalBarChart / grouped [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      BarChart [.chart, .bar-chart, .openui-chart] xLabel="km" yLabel="Site" categories=["Lake", "Ridge", "Forest"] series=["Distance":(11=Lake, 8=Ridge, 4=Forest)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== HorizontalBarChart / stacked [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      StackedBarChart [.chart, .stacked-bar-chart, .openui-chart] xLabel="km" categories=["North", "South"] series=["Rail":(20=North, 14=South); "Road":(10=North, 18=South)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== HorizontalBarChart / stacked [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      StackedBarChart [.chart, .stacked-bar-chart, .openui-chart] xLabel="km" categories=["North", "South"] series=["Rail":(20=North, 14=South); "Road":(10=North, 18=South)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

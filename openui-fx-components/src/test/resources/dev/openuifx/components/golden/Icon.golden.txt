@@ -1,0 +1,26 @@
+=== Icon / standard-icons [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 32]
+  HBox [.openui-stack] visible=true bounds=[8, 8, 624, 16]
+    StackPane [.openui-icon] visible=true bounds=[0, 0, 16, 16]
+      Group visible=true bounds=[1, 0, 15, 15]
+        SVGPath [.openui-icon-path] visible=true bounds=[5, 4, 15, 15]
+    StackPane [.openui-icon] visible=true bounds=[28, 0, 16, 16]
+      Group visible=true bounds=[2, 3, 13, 9]
+        SVGPath [.openui-icon-path] visible=true bounds=[6, 7, 13, 9]
+    StackPane [.openui-icon] visible=true bounds=[56, 0, 16, 16]
+      Group visible=true bounds=[0, 1, 16, 14]
+        SVGPath [.openui-icon-path] visible=true bounds=[4, 5, 16, 14]
+
+=== Icon / standard-icons [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 32]
+  HBox [.openui-stack] visible=true bounds=[8, 8, 624, 16]
+    StackPane [.openui-icon] visible=true bounds=[0, 0, 16, 16]
+      Group visible=true bounds=[1, 0, 15, 15]
+        SVGPath [.openui-icon-path] visible=true bounds=[5, 4, 15, 15]
+    StackPane [.openui-icon] visible=true bounds=[28, 0, 16, 16]
+      Group visible=true bounds=[2, 3, 13, 9]
+        SVGPath [.openui-icon-path] visible=true bounds=[6, 7, 13, 9]
+    StackPane [.openui-icon] visible=true bounds=[56, 0, 16, 16]
+      Group visible=true bounds=[0, 1, 16, 14]
+        SVGPath [.openui-icon-path] visible=true bounds=[4, 5, 16, 14]
+

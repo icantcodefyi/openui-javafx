@@ -1,0 +1,32 @@
+=== ImageTextLarge / bold-and-regular [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 434]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 418]
+    VBox visible=true bounds=[0, 0, 624, 203]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 150]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[237, 0, 150, 150]
+      MarkdownLabel [.label, .openui-inline-text-md, .openui-inline-bold] text="North ridge" visible=true bounds=[0, 158, 79, 21]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 4" visible=true bounds=[0, 187, 47, 16]
+    VBox visible=true bounds=[0, 215, 624, 203]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 150]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[237, 0, 150, 150]
+      MarkdownLabel [.label, .openui-inline-text-md] text="South ridge" visible=true bounds=[0, 158, 78, 21]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 5" visible=true bounds=[0, 187, 47, 16]
+
+=== ImageTextLarge / bold-and-regular [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 434]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 418]
+    VBox visible=true bounds=[0, 0, 624, 203]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 150]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[237, 0, 150, 150]
+      MarkdownLabel [.label, .openui-inline-text-md, .openui-inline-bold] text="North ridge" visible=true bounds=[0, 158, 79, 21]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 4" visible=true bounds=[0, 187, 47, 16]
+    VBox visible=true bounds=[0, 215, 624, 203]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 150]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[237, 0, 150, 150]
+      MarkdownLabel [.label, .openui-inline-text-md] text="South ridge" visible=true bounds=[0, 158, 78, 21]
+      MarkdownLabel [.label, .openui-inline-subtext] text="Sheet 5" visible=true bounds=[0, 187, 47, 16]
+

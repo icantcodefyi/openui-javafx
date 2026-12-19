@@ -1,0 +1,36 @@
+=== SnippetCardItem / lhs-and-rhs [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 87]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 71]
+    StackPane visible=true bounds=[0, 0, 624, 71]
+      ResponsiveGridPane [.openui-card-block-grid] visible=true bounds=[0, 0, 624, 71]
+        HBox [.openui-card-tile] visible=true bounds=[0, 0, 624, 71]
+          HBox visible=true bounds=[17, 17, 541, 37]
+            StackPane [.openui-icon-badge, .openui-icon-badge-soft] visible=true bounds=[0, 2, 34, 34]
+              StackPane [.openui-icon] visible=true bounds=[7, 7, 20, 20]
+                Group visible=true bounds=[0, 1, 19, 18]
+                  SVGPath [.openui-icon-path] visible=true bounds=[2, 3, 19, 18]
+            VBox visible=true bounds=[44, 0, 497, 37]
+              MarkdownLabel [.label, .openui-inline-text-sm] text="Latency" visible=true bounds=[0, 0, 46, 19]
+              MarkdownLabel [.label, .openui-inline-subtext] text="p95" visible=true bounds=[0, 21, 20, 16]
+          VBox visible=true bounds=[568, 17, 39, 37]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold, .openui-inline-number] text="42 ms" visible=true bounds=[0, 0, 39, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+
+=== SnippetCardItem / lhs-and-rhs [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 87]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 71]
+    StackPane visible=true bounds=[0, 0, 624, 71]
+      ResponsiveGridPane [.openui-card-block-grid] visible=true bounds=[0, 0, 624, 71]
+        HBox [.openui-card-tile] visible=true bounds=[0, 0, 624, 71]
+          HBox visible=true bounds=[17, 17, 541, 37]
+            StackPane [.openui-icon-badge, .openui-icon-badge-soft] visible=true bounds=[0, 2, 34, 34]
+              StackPane [.openui-icon] visible=true bounds=[7, 7, 20, 20]
+                Group visible=true bounds=[0, 1, 19, 18]
+                  SVGPath [.openui-icon-path] visible=true bounds=[2, 3, 19, 18]
+            VBox visible=true bounds=[44, 0, 497, 37]
+              MarkdownLabel [.label, .openui-inline-text-sm] text="Latency" visible=true bounds=[0, 0, 46, 19]
+              MarkdownLabel [.label, .openui-inline-subtext] text="p95" visible=true bounds=[0, 21, 20, 16]
+          VBox visible=true bounds=[568, 17, 39, 37]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold, .openui-inline-number] text="42 ms" visible=true bounds=[0, 0, 39, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+

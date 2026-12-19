@@ -1,0 +1,10 @@
+=== SelectItem / options [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 49]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 33]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-medium] value="" prompt="Choose airport" items=["San Francisco", "Tokyo Narita"] disabled=false visible=true bounds=[0, 0, 624, 33]
+
+=== SelectItem / options [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 49]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 33]
+    ComboBox [.combo-box-base, .combo-box, .openui-select, .openui-select-medium] value="" prompt="Choose airport" items=["San Francisco", "Tokyo Narita"] disabled=false visible=true bounds=[0, 0, 624, 33]
+

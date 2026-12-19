@@ -1,0 +1,44 @@
+=== Form / multi-field [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 255]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 239]
+    VBox [.openui-form] visible=true bounds=[0, 0, 624, 239]
+      ViewportVBox visible=true bounds=[0, 0, 624, 188]
+        VBox [.openui-form-control] visible=true bounds=[0, 0, 624, 76]
+          Label [.label, .openui-label] text="Station" visible=true bounds=[0, 0, 47, 16]
+          VBox visible=true bounds=[0, 21, 624, 34]
+            StreamingField [.text-input, .text-field, .openui-input] text="North" prompt="Station name" disabled=false visible=true bounds=[0, 0, 624, 34]
+          Label [.label, .openui-form-hint] text="Site code" visible=true bounds=[0, 60, 60, 16]
+          HBox [.openui-form-error-row] visible=false managed=false
+        VBox [.openui-form-control] visible=true bounds=[0, 88, 624, 100]
+          Label [.label, .openui-label] text="Notes" visible=true bounds=[0, 0, 33, 16]
+          VBox visible=true bounds=[0, 21, 624, 79]
+            TextArea [.text-input, .text-area, .openui-textarea] text="" prompt="Observations" disabled=false visible=true bounds=[0, 0, 624, 79]
+          Label [.label, .openui-form-hint] visible=false managed=false
+          HBox [.openui-form-error-row] visible=false managed=false
+      HBox visible=true bounds=[0, 204, 624, 35]
+        FlowPane [.openui-buttons] visible=true bounds=[0, 0, 400, 35]
+          Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Submit" disabled=false visible=true bounds=[0, 0, 78, 35]
+          Button [.button, .openui-btn, .openui-btn-secondary, .openui-btn-medium] text="Reset" disabled=false visible=true bounds=[86, 0, 70, 35]
+
+=== Form / multi-field [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 255]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 239]
+    VBox [.openui-form] visible=true bounds=[0, 0, 624, 239]
+      ViewportVBox visible=true bounds=[0, 0, 624, 188]
+        VBox [.openui-form-control] visible=true bounds=[0, 0, 624, 76]
+          Label [.label, .openui-label] text="Station" visible=true bounds=[0, 0, 47, 16]
+          VBox visible=true bounds=[0, 21, 624, 34]
+            StreamingField [.text-input, .text-field, .openui-input] text="North" prompt="Station name" disabled=false visible=true bounds=[0, 0, 624, 34]
+          Label [.label, .openui-form-hint] text="Site code" visible=true bounds=[0, 60, 60, 16]
+          HBox [.openui-form-error-row] visible=false managed=false
+        VBox [.openui-form-control] visible=true bounds=[0, 88, 624, 100]
+          Label [.label, .openui-label] text="Notes" visible=true bounds=[0, 0, 33, 16]
+          VBox visible=true bounds=[0, 21, 624, 79]
+            TextArea [.text-input, .text-area, .openui-textarea] text="" prompt="Observations" disabled=false visible=true bounds=[0, 0, 624, 79]
+          Label [.label, .openui-form-hint] visible=false managed=false
+          HBox [.openui-form-error-row] visible=false managed=false
+      HBox visible=true bounds=[0, 204, 624, 35]
+        FlowPane [.openui-buttons] visible=true bounds=[0, 0, 400, 35]
+          Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Submit" disabled=false visible=true bounds=[0, 0, 78, 35]
+          Button [.button, .openui-btn, .openui-btn-secondary, .openui-btn-medium] text="Reset" disabled=false visible=true bounds=[86, 0, 70, 35]
+

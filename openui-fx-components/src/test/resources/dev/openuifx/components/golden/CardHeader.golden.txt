@@ -1,0 +1,40 @@
+=== CardHeader / title-and-subtitle [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 102]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 86]
+    StackPane [.openui-card, .openui-card-card] visible=true bounds=[0, 0, 624, 86]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 84]
+        VBox [.openui-card-header] visible=true bounds=[16, 16, 590, 52]
+          Label [.label, .openui-card-header-title] text="Dashboard" visible=true bounds=[0, 0, 81, 23]
+          Label [.label, .openui-card-header-subtitle] text="Live metrics" visible=true bounds=[0, 27, 83, 16]
+      DraftingOverlay [.openui-drafting-overlay] visible=true bounds=[1, 1, 622, 84]
+
+=== CardHeader / title-and-subtitle [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 102]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 86]
+    StackPane [.openui-card, .openui-card-card] visible=true bounds=[0, 0, 624, 86]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 84]
+        VBox [.openui-card-header] visible=true bounds=[16, 16, 590, 52]
+          Label [.label, .openui-card-header-title] text="Dashboard" visible=true bounds=[0, 0, 81, 23]
+          Label [.label, .openui-card-header-subtitle] text="Live metrics" visible=true bounds=[0, 27, 83, 16]
+      DraftingOverlay [.openui-drafting-overlay] visible=true bounds=[1, 1, 622, 84]
+
+=== CardHeader / title-only [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 82]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 66]
+    StackPane [.openui-card, .openui-card-card] visible=true bounds=[0, 0, 624, 66]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 64]
+        VBox [.openui-card-header] visible=true bounds=[16, 16, 590, 32]
+          Label [.label, .openui-card-header-title] text="Summary" visible=true bounds=[0, 0, 72, 23]
+          Label [.label, .openui-card-header-subtitle] visible=false managed=false
+      DraftingOverlay [.openui-drafting-overlay] visible=true bounds=[1, 1, 622, 64]
+
+=== CardHeader / title-only [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 82]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 66]
+    StackPane [.openui-card, .openui-card-card] visible=true bounds=[0, 0, 624, 66]
+      ViewportVBox [.openui-card-inner] visible=true bounds=[1, 1, 622, 64]
+        VBox [.openui-card-header] visible=true bounds=[16, 16, 590, 32]
+          Label [.label, .openui-card-header-title] text="Summary" visible=true bounds=[0, 0, 72, 23]
+          Label [.label, .openui-card-header-subtitle] visible=false managed=false
+      DraftingOverlay [.openui-drafting-overlay] visible=true bounds=[1, 1, 622, 64]
+

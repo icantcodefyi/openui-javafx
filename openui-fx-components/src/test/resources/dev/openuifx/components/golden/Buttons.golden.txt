@@ -1,0 +1,20 @@
+=== Buttons / row-and-column [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 141]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 125]
+    FlowPane [.openui-buttons] visible=true bounds=[0, 0, 624, 35]
+      Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Save" disabled=false visible=true bounds=[0, 0, 63, 35]
+      Button [.button, .openui-btn, .openui-btn-secondary, .openui-btn-medium] text="Cancel" disabled=false visible=true bounds=[71, 0, 78, 35]
+    VBox [.openui-buttons] visible=true bounds=[0, 47, 624, 78]
+      Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Continue" disabled=false visible=true bounds=[0, 0, 92, 35]
+      Button [.button, .openui-btn, .openui-btn-tertiary, .openui-btn-medium] text="Back" disabled=false visible=true bounds=[0, 43, 63, 35]
+
+=== Buttons / row-and-column [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 141]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 125]
+    FlowPane [.openui-buttons] visible=true bounds=[0, 0, 624, 35]
+      Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Save" disabled=false visible=true bounds=[0, 0, 63, 35]
+      Button [.button, .openui-btn, .openui-btn-secondary, .openui-btn-medium] text="Cancel" disabled=false visible=true bounds=[71, 0, 78, 35]
+    VBox [.openui-buttons] visible=true bounds=[0, 47, 624, 78]
+      Button [.button, .openui-btn, .openui-btn-primary, .openui-btn-medium] text="Continue" disabled=false visible=true bounds=[0, 0, 92, 35]
+      Button [.button, .openui-btn, .openui-btn-tertiary, .openui-btn-medium] text="Back" disabled=false visible=true bounds=[0, 43, 63, 35]
+

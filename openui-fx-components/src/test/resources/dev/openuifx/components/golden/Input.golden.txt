@@ -1,0 +1,16 @@
+=== Input / types-and-bound [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 188]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 172]
+    StreamingField [.text-input, .text-field, .openui-input] text="" prompt="Enter text" disabled=false visible=true bounds=[0, 0, 624, 34]
+    StreamingField [.text-input, .text-field, .openui-input] text="ada@example.com" prompt="you@example.com" disabled=false visible=true bounds=[0, 46, 624, 34]
+    PasswordField [.text-input, .text-field, .password-field, .openui-input] text="" prompt="Password" disabled=false visible=true bounds=[0, 92, 624, 34]
+    StreamingField [.text-input, .text-field, .openui-input, .openui-inline-number] text="" prompt="0" disabled=false visible=true bounds=[0, 138, 624, 34]
+
+=== Input / types-and-bound [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 188]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 172]
+    StreamingField [.text-input, .text-field, .openui-input] text="" prompt="Enter text" disabled=false visible=true bounds=[0, 0, 624, 34]
+    StreamingField [.text-input, .text-field, .openui-input] text="ada@example.com" prompt="you@example.com" disabled=false visible=true bounds=[0, 46, 624, 34]
+    PasswordField [.text-input, .text-field, .password-field, .openui-input] text="" prompt="Password" disabled=false visible=true bounds=[0, 92, 624, 34]
+    StreamingField [.text-input, .text-field, .openui-input, .openui-inline-number] text="" prompt="0" disabled=false visible=true bounds=[0, 138, 624, 34]
+

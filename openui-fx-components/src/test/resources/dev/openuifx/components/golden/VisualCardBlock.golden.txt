@@ -1,0 +1,94 @@
+=== VisualCardBlock / grid [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 219]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 203]
+    StackPane visible=true bounds=[0, 0, 624, 203]
+      ResponsiveGridPane [.openui-card-block-grid] visible=true bounds=[0, 0, 624, 203]
+        VBox [.openui-card-tile] visible=true bounds=[0, 0, 304, 203]
+          StackPane [.openui-image-frame] visible=true bounds=[17, 17, 270, 140]
+            VBox [.openui-image-placeholder] visible=false
+            ImageView [.image-view] image=2x2 visible=true bounds=[65, 0, 140, 140]
+            HBox [.openui-tag, .openui-tag-md, .openui-tag-neutral] visible=true bounds=[9, 9, 82, 22]
+              Label [.label, .openui-tag-bracket] text="[" visible=true bounds=[7, 3, 7, 16]
+              Circle [.openui-tag-dot] visible=true bounds=[19, 8, 6, 6]
+              Label [.label, .openui-tag-label] text="1:500" visible=true bounds=[30, 3, 33, 16]
+              Label [.label, .openui-tag-bracket] text="]" visible=true bounds=[68, 3, 7, 16]
+          VBox visible=true bounds=[17, 167, 270, 19]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="North ridge" visible=true bounds=[0, 0, 69, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+        VBox [.openui-card-tile] visible=true bounds=[320, 0, 304, 203]
+          StackPane [.openui-image-frame] visible=true bounds=[17, 17, 270, 140]
+            VBox [.openui-image-placeholder] visible=true bounds=[1, 1, 268, 138]
+              StackPane [.openui-icon] visible=true bounds=[122, 44, 24, 24]
+                Group visible=true bounds=[2, 2, 21, 21]
+                  SVGPath [.openui-icon-path] visible=true bounds=[2, 2, 21, 21]
+              Label [.label, .openui-image-caption] text="South pass" visible=true bounds=[101, 74, 66, 20]
+          VBox visible=true bounds=[17, 167, 270, 19]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="South pass" visible=true bounds=[0, 0, 67, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+
+=== VisualCardBlock / grid [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 219]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 203]
+    StackPane visible=true bounds=[0, 0, 624, 203]
+      ResponsiveGridPane [.openui-card-block-grid] visible=true bounds=[0, 0, 624, 203]
+        VBox [.openui-card-tile] visible=true bounds=[0, 0, 304, 203]
+          StackPane [.openui-image-frame] visible=true bounds=[17, 17, 270, 140]
+            VBox [.openui-image-placeholder] visible=false
+            ImageView [.image-view] image=2x2 visible=true bounds=[65, 0, 140, 140]
+            HBox [.openui-tag, .openui-tag-md, .openui-tag-neutral] visible=true bounds=[9, 9, 82, 22]
+              Label [.label, .openui-tag-bracket] text="[" visible=true bounds=[7, 3, 7, 16]
+              Circle [.openui-tag-dot] visible=true bounds=[19, 8, 6, 6]
+              Label [.label, .openui-tag-label] text="1:500" visible=true bounds=[30, 3, 33, 16]
+              Label [.label, .openui-tag-bracket] text="]" visible=true bounds=[68, 3, 7, 16]
+          VBox visible=true bounds=[17, 167, 270, 19]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="North ridge" visible=true bounds=[0, 0, 69, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+        VBox [.openui-card-tile] visible=true bounds=[320, 0, 304, 203]
+          StackPane [.openui-image-frame] visible=true bounds=[17, 17, 270, 140]
+            VBox [.openui-image-placeholder] visible=true bounds=[1, 1, 268, 138]
+              StackPane [.openui-icon] visible=true bounds=[122, 44, 24, 24]
+                Group visible=true bounds=[2, 2, 21, 21]
+                  SVGPath [.openui-icon-path] visible=true bounds=[2, 2, 21, 21]
+              Label [.label, .openui-image-caption] text="South pass" visible=true bounds=[101, 74, 66, 20]
+          VBox visible=true bounds=[17, 167, 270, 19]
+            MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="South pass" visible=true bounds=[0, 0, 67, 19]
+            MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+
+=== VisualCardBlock / carousel [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 227]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 211]
+    StackPane visible=true bounds=[0, 0, 624, 211]
+      ScrollPane [.scroll-pane, .openui-carousel-scroll] visible=true bounds=[0, 0, 624, 211]
+        HBox visible=true bounds=[0, 0, 244, 211]
+          VBox [.openui-card-tile] visible=true bounds=[2, 2, 240, 203]
+            StackPane [.openui-image-frame] visible=true bounds=[17, 17, 206, 140]
+              VBox [.openui-image-placeholder] visible=false
+              ImageView [.image-view] image=2x2 visible=true bounds=[33, 0, 140, 140]
+              HBox [.openui-tag, .openui-tag-md, .openui-tag-neutral] visible=true bounds=[9, 9, 76, 22]
+                Label [.label, .openui-tag-bracket] text="[" visible=true bounds=[7, 3, 7, 16]
+                Circle [.openui-tag-dot] visible=true bounds=[19, 8, 6, 6]
+                Label [.label, .openui-tag-label] text="Peak" visible=true bounds=[30, 3, 27, 16]
+                Label [.label, .openui-tag-bracket] text="]" visible=true bounds=[62, 3, 7, 16]
+            VBox visible=true bounds=[17, 167, 206, 19]
+              MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="Summit" visible=true bounds=[0, 0, 48, 19]
+              MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+
+=== VisualCardBlock / carousel [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 227]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 211]
+    StackPane visible=true bounds=[0, 0, 624, 211]
+      ScrollPane [.scroll-pane, .openui-carousel-scroll] visible=true bounds=[0, 0, 624, 211]
+        HBox visible=true bounds=[0, 0, 244, 211]
+          VBox [.openui-card-tile] visible=true bounds=[2, 2, 240, 203]
+            StackPane [.openui-image-frame] visible=true bounds=[17, 17, 206, 140]
+              VBox [.openui-image-placeholder] visible=false
+              ImageView [.image-view] image=2x2 visible=true bounds=[33, 0, 140, 140]
+              HBox [.openui-tag, .openui-tag-md, .openui-tag-neutral] visible=true bounds=[9, 9, 76, 22]
+                Label [.label, .openui-tag-bracket] text="[" visible=true bounds=[7, 3, 7, 16]
+                Circle [.openui-tag-dot] visible=true bounds=[19, 8, 6, 6]
+                Label [.label, .openui-tag-label] text="Peak" visible=true bounds=[30, 3, 27, 16]
+                Label [.label, .openui-tag-bracket] text="]" visible=true bounds=[62, 3, 7, 16]
+            VBox visible=true bounds=[17, 167, 206, 19]
+              MarkdownLabel [.label, .openui-inline-text-sm, .openui-inline-bold] text="Summit" visible=true bounds=[0, 0, 48, 19]
+              MarkdownLabel [.label, .openui-inline-subtext] visible=false managed=false
+

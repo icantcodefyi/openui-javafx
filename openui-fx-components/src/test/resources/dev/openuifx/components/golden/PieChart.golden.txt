@@ -1,0 +1,90 @@
+=== PieChart / pie-circular [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 274]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 258]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 258]
+      PieChart [.chart, .openui-chart] slices=["Forest":52, "Meadow":31, "Water":17] visible=true bounds=[0, 4, 624, 250]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== PieChart / pie-circular [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 274]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 258]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 258]
+      PieChart [.chart, .openui-chart] slices=["Forest":52, "Meadow":31, "Water":17] visible=true bounds=[0, 4, 624, 250]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== PieChart / donut-circular [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 274]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 258]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 258]
+      VBox visible=true bounds=[0, 4, 624, 250]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 220]
+          Canvas canvas=300x220 accessible="Donut chart, 3 items: Forest 52%, Meadow 31%, Water 17%" visible=true bounds=[162, 0, 300, 220]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 228, 624, 22]
+          HBox visible=true bounds=[161, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Forest (52%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[269, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Meadow (31%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[377, 4, 87, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Water (17%)" visible=true bounds=[14, 0, 73, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== PieChart / donut-circular [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 274]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 258]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 258]
+      VBox visible=true bounds=[0, 4, 624, 250]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 220]
+          Canvas canvas=300x220 accessible="Donut chart, 3 items: Forest 52%, Meadow 31%, Water 17%" visible=true bounds=[162, 0, 300, 220]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 228, 624, 22]
+          HBox visible=true bounds=[161, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Forest (52%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[269, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Meadow (31%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[377, 4, 87, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Water (17%)" visible=true bounds=[14, 0, 73, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== PieChart / donut-semiCircular [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 229]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 213]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 213]
+      VBox visible=true bounds=[0, 4, 624, 205]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 175]
+          Canvas canvas=300x175 accessible="Donut chart, 3 items: Forest 52%, Meadow 31%, Water 17%" visible=true bounds=[162, 0, 300, 175]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 183, 624, 22]
+          HBox visible=true bounds=[161, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Forest (52%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[269, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Meadow (31%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[377, 4, 87, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Water (17%)" visible=true bounds=[14, 0, 73, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== PieChart / donut-semiCircular [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 229]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 213]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 213]
+      VBox visible=true bounds=[0, 4, 624, 205]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 175]
+          Canvas canvas=300x175 accessible="Donut chart, 3 items: Forest 52%, Meadow 31%, Water 17%" visible=true bounds=[162, 0, 300, 175]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 183, 624, 22]
+          HBox visible=true bounds=[161, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Forest (52%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[269, 4, 94, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Meadow (31%)" visible=true bounds=[14, 0, 80, 16]
+          HBox visible=true bounds=[377, 4, 87, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Water (17%)" visible=true bounds=[14, 0, 73, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

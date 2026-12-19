@@ -1,0 +1,42 @@
+=== LineChart / linear [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantLineChart [.chart, .openui-chart] xLabel="Hour" yLabel="C" categories=["06", "10", "14", "18"] series=["Ridge":(06=5, 10=11, 14=14, 18=8)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== LineChart / linear [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantLineChart [.chart, .openui-chart] xLabel="Hour" yLabel="C" categories=["06", "10", "14", "18"] series=["Ridge":(06=5, 10=11, 14=14, 18=8)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== LineChart / natural [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantLineChart [.chart, .openui-chart] xLabel="Hour" yLabel="C" categories=["06", "10", "14", "18"] series=["Lake":(06=9, 10=13, 14=18, 18=11)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== LineChart / natural [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantLineChart [.chart, .openui-chart] xLabel="Hour" yLabel="C" categories=["06", "10", "14", "18"] series=["Lake":(06=9, 10=13, 14=18, 18=11)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== LineChart / step [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantLineChart [.chart, .openui-chart] xLabel="Hour" yLabel="Level" categories=["06", "10", "14", "18"] series=["Valve":(06=2, 10=6, 14=6, 18=3)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== LineChart / step [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 244]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 228]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 228]
+      VariantLineChart [.chart, .openui-chart] xLabel="Hour" yLabel="Level" categories=["06", "10", "14", "18"] series=["Valve":(06=2, 10=6, 14=6, 18=3)] visible=true bounds=[0, 4, 624, 220]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

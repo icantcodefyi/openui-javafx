@@ -1,0 +1,38 @@
+=== SingleStackedBarChart / three-segments [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 84]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 68]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 68]
+      VBox visible=true bounds=[0, 4, 624, 60]
+        Pane visible=true bounds=[0, 0, 624, 30]
+          Canvas canvas=624x30 accessible="Stacked bar chart, 3 items: Rail 62%, Road 28%, Foot 10%" visible=true bounds=[0, 0, 624, 30]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 38, 624, 22]
+          HBox visible=true bounds=[198, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Rail 62%" visible=true bounds=[14, 0, 53, 16]
+          HBox visible=true bounds=[279, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Road 28%" visible=true bounds=[14, 0, 53, 16]
+          HBox visible=true bounds=[360, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Foot 10%" visible=true bounds=[14, 0, 53, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== SingleStackedBarChart / three-segments [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 84]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 68]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 68]
+      VBox visible=true bounds=[0, 4, 624, 60]
+        Pane visible=true bounds=[0, 0, 624, 30]
+          Canvas canvas=624x30 accessible="Stacked bar chart, 3 items: Rail 62%, Road 28%, Foot 10%" visible=true bounds=[0, 0, 624, 30]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 38, 624, 22]
+          HBox visible=true bounds=[198, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Rail 62%" visible=true bounds=[14, 0, 53, 16]
+          HBox visible=true bounds=[279, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Road 28%" visible=true bounds=[14, 0, 53, 16]
+          HBox visible=true bounds=[360, 4, 67, 16]
+            Rectangle visible=true bounds=[0, 4, 8, 8]
+            Label [.label, .openui-chart-legend-label] text="Foot 10%" visible=true bounds=[14, 0, 53, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+

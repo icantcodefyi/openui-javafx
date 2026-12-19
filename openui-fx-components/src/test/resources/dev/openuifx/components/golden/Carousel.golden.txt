@@ -1,0 +1,64 @@
+=== Carousel / variant-card [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 84]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 68]
+    VBox [.openui-carousel] visible=true bounds=[0, 0, 624, 68]
+      ScrollPane [.scroll-pane, .openui-carousel-scroll] visible=true bounds=[0, 0, 624, 68]
+        HBox visible=true bounds=[0, 0, 636, 60]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-card] visible=true bounds=[2, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="01 North platform" visible=true bounds=[0, 0, 109, 18]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-card] visible=true bounds=[324, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="02 River crossing" visible=true bounds=[0, 0, 104, 18]
+      HBox visible=false managed=false
+
+=== Carousel / variant-card [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 84]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 68]
+    VBox [.openui-carousel] visible=true bounds=[0, 0, 624, 68]
+      ScrollPane [.scroll-pane, .openui-carousel-scroll] visible=true bounds=[0, 0, 624, 68]
+        HBox visible=true bounds=[0, 0, 636, 60]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-card] visible=true bounds=[2, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="01 North platform" visible=true bounds=[0, 0, 109, 18]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-card] visible=true bounds=[324, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="02 River crossing" visible=true bounds=[0, 0, 104, 18]
+      HBox visible=false managed=false
+
+=== Carousel / variant-sunk [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 84]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 68]
+    VBox [.openui-carousel] visible=true bounds=[0, 0, 624, 68]
+      ScrollPane [.scroll-pane, .openui-carousel-scroll] visible=true bounds=[0, 0, 624, 68]
+        HBox visible=true bounds=[0, 0, 636, 60]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-sunk] visible=true bounds=[2, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="Slide A" visible=true bounds=[0, 0, 42, 18]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-sunk] visible=true bounds=[324, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="Slide B" visible=true bounds=[0, 0, 42, 18]
+      HBox visible=false managed=false
+
+=== Carousel / variant-sunk [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 84]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 68]
+    VBox [.openui-carousel] visible=true bounds=[0, 0, 624, 68]
+      ScrollPane [.scroll-pane, .openui-carousel-scroll] visible=true bounds=[0, 0, 624, 68]
+        HBox visible=true bounds=[0, 0, 636, 60]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-sunk] visible=true bounds=[2, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="Slide A" visible=true bounds=[0, 0, 42, 18]
+          VBox [.openui-carousel-slide, .openui-carousel-slide-sunk] visible=true bounds=[324, 2, 310, 52]
+            VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[17, 17, 276, 18]
+              TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 276, 18]
+                Text [.openui-md-text] text="Slide B" visible=true bounds=[0, 0, 42, 18]
+      HBox visible=false managed=false
+

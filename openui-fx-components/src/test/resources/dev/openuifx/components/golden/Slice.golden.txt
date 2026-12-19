@@ -1,0 +1,18 @@
+=== Slice / data-markers [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 34]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 18]
+    Label [.label, .openui-chart-data-slice] visible=false managed=false
+    Label [.label, .openui-chart-data-slice] visible=false managed=false
+    VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[0, 0, 624, 18]
+      TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 624, 18]
+        Text [.openui-md-text] text="Hidden slice data markers" visible=true bounds=[0, 0, 158, 18]
+
+=== Slice / data-markers [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 34]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 18]
+    Label [.label, .openui-chart-data-slice] visible=false managed=false
+    Label [.label, .openui-chart-data-slice] visible=false managed=false
+    VBox [.openui-markdown, .openui-text-content, .openui-text-default] visible=true bounds=[0, 0, 624, 18]
+      TextFlow [.openui-textflow, .openui-md-paragraph] visible=true bounds=[0, 0, 624, 18]
+        Text [.openui-md-text] text="Hidden slice data markers" visible=true bounds=[0, 0, 158, 18]
+

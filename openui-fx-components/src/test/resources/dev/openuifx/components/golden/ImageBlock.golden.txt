@@ -1,0 +1,42 @@
+=== ImageBlock / inline-png [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 342]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 326]
+    VBox visible=true bounds=[0, 0, 624, 326]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 300]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[162, 0, 300, 300]
+      Label [.label, .openui-image-caption] text="West ridge" visible=true bounds=[0, 306, 66, 20]
+
+=== ImageBlock / inline-png [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 342]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 326]
+    VBox visible=true bounds=[0, 0, 624, 326]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 300]
+        VBox [.openui-image-placeholder] visible=false
+        ImageView [.image-view] image=2x2 visible=true bounds=[162, 0, 300, 300]
+      Label [.label, .openui-image-caption] text="West ridge" visible=true bounds=[0, 306, 66, 20]
+
+=== ImageBlock / missing-src-placeholder [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 342]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 326]
+    VBox visible=true bounds=[0, 0, 624, 326]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 300]
+        VBox [.openui-image-placeholder] visible=true bounds=[1, 1, 622, 298]
+          StackPane [.openui-icon] visible=true bounds=[299, 124, 24, 24]
+            Group visible=true bounds=[2, 2, 21, 21]
+              SVGPath [.openui-icon-path] visible=true bounds=[2, 2, 21, 21]
+          Label [.label, .openui-image-caption] text="Unavailable banner" visible=true bounds=[252, 154, 119, 20]
+      Label [.label, .openui-image-caption] text="Unavailable banner" visible=true bounds=[0, 306, 119, 20]
+
+=== ImageBlock / missing-src-placeholder [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 342]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 326]
+    VBox visible=true bounds=[0, 0, 624, 326]
+      StackPane [.openui-image-frame] visible=true bounds=[0, 0, 624, 300]
+        VBox [.openui-image-placeholder] visible=true bounds=[1, 1, 622, 298]
+          StackPane [.openui-icon] visible=true bounds=[299, 124, 24, 24]
+            Group visible=true bounds=[2, 2, 21, 21]
+              SVGPath [.openui-icon-path] visible=true bounds=[2, 2, 21, 21]
+          Label [.label, .openui-image-caption] text="Unavailable banner" visible=true bounds=[252, 154, 119, 20]
+      Label [.label, .openui-image-caption] text="Unavailable banner" visible=true bounds=[0, 306, 119, 20]
+

@@ -1,0 +1,20 @@
+=== DatePicker / single-and-range [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 94]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 78]
+    HBox visible=true bounds=[0, 0, 624, 33]
+      DatePicker [.combo-box-base, .date-picker, .openui-datepicker] value="2026-04-15" prompt="YYYY-MM-DD" disabled=false visible=true bounds=[0, 0, 624, 33]
+    HBox visible=true bounds=[0, 45, 624, 33]
+      DatePicker [.combo-box-base, .date-picker, .openui-datepicker] value="" prompt="Start date" disabled=false visible=true bounds=[0, 0, 297, 33]
+      Label [.label, .openui-form-hint] text="to" visible=true bounds=[305, 9, 14, 16]
+      DatePicker [.combo-box-base, .date-picker, .openui-datepicker] value="" prompt="End date" disabled=false visible=true bounds=[327, 0, 297, 33]
+
+=== DatePicker / single-and-range [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 94]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 78]
+    HBox visible=true bounds=[0, 0, 624, 33]
+      DatePicker [.combo-box-base, .date-picker, .openui-datepicker] value="2026-04-15" prompt="YYYY-MM-DD" disabled=false visible=true bounds=[0, 0, 624, 33]
+    HBox visible=true bounds=[0, 45, 624, 33]
+      DatePicker [.combo-box-base, .date-picker, .openui-datepicker] value="" prompt="Start date" disabled=false visible=true bounds=[0, 0, 297, 33]
+      Label [.label, .openui-form-hint] text="to" visible=true bounds=[305, 9, 14, 16]
+      DatePicker [.combo-box-base, .date-picker, .openui-datepicker] value="" prompt="End date" disabled=false visible=true bounds=[327, 0, 297, 33]
+

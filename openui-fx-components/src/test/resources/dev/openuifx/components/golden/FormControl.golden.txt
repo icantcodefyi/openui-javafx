@@ -1,0 +1,32 @@
+=== FormControl / with-and-without-hint [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 159]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 143]
+    VBox [.openui-form-control] visible=true bounds=[0, 0, 624, 76]
+      Label [.label, .openui-label] text="Email" visible=true bounds=[0, 0, 33, 16]
+      VBox visible=true bounds=[0, 21, 624, 34]
+        StreamingField [.text-input, .text-field, .openui-input] text="" prompt="you@example.com" disabled=false visible=true bounds=[0, 0, 624, 34]
+      Label [.label, .openui-form-hint] text="Used for alerts" visible=true bounds=[0, 60, 99, 16]
+      HBox [.openui-form-error-row] visible=false managed=false
+    VBox [.openui-form-control] visible=true bounds=[0, 88, 624, 55]
+      Label [.label, .openui-label] text="Code" visible=true bounds=[0, 0, 27, 16]
+      VBox visible=true bounds=[0, 21, 624, 34]
+        StreamingField [.text-input, .text-field, .openui-input] text="" prompt="A-12" disabled=false visible=true bounds=[0, 0, 624, 34]
+      Label [.label, .openui-form-hint] visible=false managed=false
+      HBox [.openui-form-error-row] visible=false managed=false
+
+=== FormControl / with-and-without-hint [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 159]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 143]
+    VBox [.openui-form-control] visible=true bounds=[0, 0, 624, 76]
+      Label [.label, .openui-label] text="Email" visible=true bounds=[0, 0, 33, 16]
+      VBox visible=true bounds=[0, 21, 624, 34]
+        StreamingField [.text-input, .text-field, .openui-input] text="" prompt="you@example.com" disabled=false visible=true bounds=[0, 0, 624, 34]
+      Label [.label, .openui-form-hint] text="Used for alerts" visible=true bounds=[0, 60, 99, 16]
+      HBox [.openui-form-error-row] visible=false managed=false
+    VBox [.openui-form-control] visible=true bounds=[0, 88, 624, 55]
+      Label [.label, .openui-label] text="Code" visible=true bounds=[0, 0, 27, 16]
+      VBox visible=true bounds=[0, 21, 624, 34]
+        StreamingField [.text-input, .text-field, .openui-input] text="" prompt="A-12" disabled=false visible=true bounds=[0, 0, 624, 34]
+      Label [.label, .openui-form-hint] visible=false managed=false
+      HBox [.openui-form-error-row] visible=false managed=false
+

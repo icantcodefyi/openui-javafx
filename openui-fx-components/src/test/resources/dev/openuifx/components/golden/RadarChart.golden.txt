@@ -1,0 +1,32 @@
+=== RadarChart / two-series [light] ===
+OpenUIView [.openui-fx, .openui-root] visible=true bounds=[0, 0, 640, 269]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 253]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 253]
+      VBox visible=true bounds=[0, 4, 624, 245]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 217]
+          Canvas canvas=380x217 accessible="Radar chart, 2 series: Trail (Speed 6, Range 9, Grip 10, Comfort 7, Storage 8); Road (Speed 10, Range 7, Grip 6, Comfort 8, Storage 5)" visible=true bounds=[122, 0, 380, 217]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 223, 624, 22]
+          HBox visible=true bounds=[260, 4, 48, 16]
+            Rectangle visible=true bounds=[0, 4, 9, 9]
+            Label [.label, .openui-chart-legend-label] text="Trail" visible=true bounds=[15, 0, 33, 16]
+          HBox visible=true bounds=[322, 4, 42, 16]
+            Rectangle visible=true bounds=[0, 4, 9, 9]
+            Label [.label, .openui-chart-legend-label] text="Road" visible=true bounds=[15, 0, 27, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
+=== RadarChart / two-series [dark] ===
+OpenUIView [.openui-fx, .openui-root, .dark, .openui-dark] visible=true bounds=[0, 0, 640, 269]
+  ViewportVBox [.openui-stack] visible=true bounds=[8, 8, 624, 253]
+    VBox [.openui-chart-container] visible=true bounds=[0, 0, 624, 253]
+      VBox visible=true bounds=[0, 4, 624, 245]
+        ScaleToWidthPane visible=true bounds=[0, 0, 624, 217]
+          Canvas canvas=380x217 accessible="Radar chart, 2 series: Trail (Speed 6, Range 9, Grip 10, Comfort 7, Storage 8); Road (Speed 10, Range 7, Grip 6, Comfort 8, Storage 5)" visible=true bounds=[122, 0, 380, 217]
+        FlowPane [.openui-chart-legend] visible=true bounds=[0, 223, 624, 22]
+          HBox visible=true bounds=[260, 4, 48, 16]
+            Rectangle visible=true bounds=[0, 4, 9, 9]
+            Label [.label, .openui-chart-legend-label] text="Trail" visible=true bounds=[15, 0, 33, 16]
+          HBox visible=true bounds=[322, 4, 42, 16]
+            Rectangle visible=true bounds=[0, 4, 9, 9]
+            Label [.label, .openui-chart-legend-label] text="Road" visible=true bounds=[15, 0, 27, 16]
+      StackPane [.openui-chart-empty] visible=false managed=false
+
