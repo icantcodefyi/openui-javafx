@@ -118,3 +118,4 @@ subprojects {
 }
 
 apply(from = "gradle/judge.gradle.kts")
+apply(from = "gradle/docs-site.gradle.kts")
