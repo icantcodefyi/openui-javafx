@@ -144,3 +144,12 @@ if (headless) {
         jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("--patch-module", "javafx.graphics=${monocle.singleFile}") })
     }
 }
+
+tasks.register<Test>("judgeTest") {
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath + monocle
+    useJUnitPlatform()
+    jvmArgs(headlessArgs)
+    outputs.upToDateWhen { false }
+}

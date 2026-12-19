@@ -111,3 +111,5 @@ subprojects {
         }
     }
 }
+
+apply(from = "gradle/judge.gradle.kts")
