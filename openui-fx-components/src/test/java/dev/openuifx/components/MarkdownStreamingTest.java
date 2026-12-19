@@ -16,6 +16,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -229,6 +231,44 @@ class MarkdownStreamingTest {
                             prefixes.get(k) + " shows " + frame + ", finished " + finished);
                 }
             }
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "**, **, openui-md-bold, 10000",
+            "*, *, openui-md-italic, 1024",
+            "`, `, openui-md-inline-code, 1024",
+            "[, ](https://example.org), openui-md-link, 1024"
+    })
+    void longSpansKeepTheirFormattingAtEveryPrefix(String open, String close, String style, int length) {
+        FxTestSupport.runOnFxAndWait(() -> {
+            var ctx = new FakeRenderContext(StandardComponents.createRegistry());
+            ctx.truncated = value -> true;
+            VBox box = MarkdownBuilder.create("", ctx);
+            String body = "x".repeat(length);
+            String source = open + body + close;
+            for (int end = 1; end <= source.length(); end++) {
+                MarkdownBuilder.update(box, source.substring(0, end), ctx);
+                if (end <= open.length()) {
+                    assertTrue(box.getChildren().isEmpty());
+                    continue;
+                }
+                assertEquals(1, box.getChildren().size());
+                var runs = ((TextFlow) box.getChildren().get(0)).getChildren();
+                assertEquals(1, runs.size());
+                Node run = runs.get(0);
+                String shown = run instanceof Text text ? text.getText() : ((Labeled) run).getText();
+                assertEquals(body.substring(0, Math.min(length, end - open.length())), shown);
+                // A link label stays plain until the opening parenthesis arrives.
+                if (!open.equals("[") || end >= open.length() + length + 2) {
+                    assertTrue(run.getStyleClass().contains(style), "prefix length " + end);
+                }
+            }
+            ctx.truncated = value -> false;
+            MarkdownBuilder.update(box, source, ctx);
+            assertEquals(snapshot(MarkdownBuilder.create(source, ctx)), snapshot(box));
+            if (open.equals("[")) assertEquals("https://example.org", collect(box, Hyperlink.class).get(0).getUserData());
         });
     }
 
