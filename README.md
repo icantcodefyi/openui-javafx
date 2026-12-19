@@ -75,7 +75,7 @@ Next, [getting started](docs/getting-started.md) builds a complete Gradle or Mav
 
 `jbang answers@icantcodefyi/openui-javafx` replays four recorded answers with no key.
 
-Watch the Monid demo: MONID_VIDEO_URL
+[Watch the Monid demo](https://youtu.be/1i4Jo31YKW0) (57 seconds).
 
 The [answer desk](examples-monid/README.md) needs one paid [Monid](docs/monid.md) key for new answers. Type a question and Monid finds endpoints and prices. Gemini chooses the endpoints and writes OpenUI Lang for the tables and charts. Each call shows its price and the final bill. The four recorded answers cost between $0.00045 and $0.0023 each. Run it from source with `./gradlew :examples-monid:run`. Without `MONID_API_KEY` it replays those answers and says so.
 

@@ -4,6 +4,8 @@ A small JavaFX app that answers questions with live data, on one [Monid](../docs
 
 Under the question, each call is listed with its price while it runs, then with what Monid billed, and the total for the answer. Gemini replies all at once after 10 to 40 seconds, so the app says what it is waiting for and counts the seconds, then shows the reply arriving a piece at a time.
 
+[Watch it in 57 seconds](https://youtu.be/1i4Jo31YKW0).
+
 <img alt="The answer desk replaying &quot;Should I visit Lisbon next week?&quot;: a receipt reading This answer cost $0.00137, with one Gemini call that chose the searches, one that wrote the view and two data calls, then the searches and the tools they found, above a Lisbon forecast chart and table. The sidebar shows the wallet, the session budget and the answers so far." src="../docs/media/answer-desk.png" width="880">
 
 ## Run it
