@@ -16,7 +16,7 @@ You need JDK 17 or later. Add JavaFX Controls 21 and the renderer from Maven Cen
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
-implementation("io.github.icantcodefyi:openui-fx-components:0.6.0")
+implementation("io.github.icantcodefyi:openui-fx-components:0.6.1")
 ```
 
 With Maven:
@@ -25,7 +25,7 @@ With Maven:
 <dependency>
   <groupId>io.github.icantcodefyi</groupId>
   <artifactId>openui-fx-components</artifactId>
-  <version>0.6.0</version>
+  <version>0.6.1</version>
 </dependency>
 ```
 
@@ -101,7 +101,7 @@ The [expense desk](examples-desk/README.md) is a small JavaFX app with a table o
 
 ## Documentation
 
-The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.6.0).
+The [documentation index](docs/README.md) lists every guide, including [architecture](docs/architecture.md), [verification](docs/verification.md) and the [API reference](https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.6.1).
 
 ## Credits and license
 
