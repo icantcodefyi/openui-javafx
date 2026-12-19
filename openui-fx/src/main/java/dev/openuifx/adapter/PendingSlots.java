@@ -34,7 +34,8 @@ final class PendingSlots {
         ParseResult result = session.result();
         if (result == null) return List.of();
         Analysis current = analysis;
-        if (current == null || current.result != result) analysis = current = Analysis.of(result, session.shownText(), current);
+        if (current == null || current.result != result)
+            analysis = current = Analysis.of(result, session.library(), session.shownText(), current);
         return current.slots(node, slot);
     }
 
@@ -74,15 +75,15 @@ final class PendingSlots {
         private String tail;
 
         /** Parses only when a slot can wait: a name is undefined, or the statement being written is used. */
-        static Analysis of(ParseResult result, String text, Analysis previous) {
+        static Analysis of(ParseResult result, Library library, String text, Analysis previous) {
             var meta = result.getMeta();
             boolean waits = !meta.getUnresolved().isEmpty() || (meta.getIncomplete() && tailReferenced(text));
-            return new Analysis(result, waits ? text : null, previous == null ? Map.of() : previous.parsed);
+            return new Analysis(result, library, waits ? text : null, previous == null ? Map.of() : previous.parsed);
         }
 
-        private Analysis(ParseResult result, String text, Map<String, AstNode> cache) {
+        private Analysis(ParseResult result, Library library, String text, Map<String, AstNode> cache) {
             this.result = result;
-            this.library = LangInternals.library(result);
+            this.library = library;
             this.unresolved = new HashSet<>(result.getMeta().getUnresolved());
             if (text == null) return;
             try {
@@ -151,12 +152,8 @@ final class PendingSlots {
             return List.copyOf(out);
         }
 
+        /** The argument {@code call} passes for {@code slot}, by position: a parsed, unlowered call has no prop names yet. */
         private AstNode argument(AstNode.Comp call, String slot) {
-            String[] keys = LangInternals.mappedKeys(call);
-            if (keys != null) {
-                for (int i = 0; i < keys.length; i++)
-                    if (slot.equals(keys[i])) return LangInternals.mappedValues(call)[i];
-            }
             var params = library.componentParams(call.getName());
             if (params == null) return null;
             var args = call.getArgs();

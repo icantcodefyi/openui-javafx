@@ -16,46 +16,48 @@ import java.util.regex.Pattern;
  * constructors to public JVM ones; Java can call them, but they are not API and may change in
  * any release of the pinned 1.3.0 artifact. {@link LangSyntax} holds the lexer, statement and
  * syntax-tree types, and {@link LanguageRules} rebuilds lowered programs; nothing else uses
- * a module-internal declaration.
- * openui-lang 1.3.0 has no public way to read a library's schema, its function and action
- * schemas, the lowered program behind a parse result, or the props a call mapped its
- * arguments to, and the renderer needs each of them, so they are read here and nowhere else.
- * {@code LangInternalsBoundaryTest} fails if any other source file uses them. Not part of
- * OpenUI/FX's API: the public methods serve {@code dev.openuifx} classes in another package.
+ * a module-internal declaration, and {@code LangInternalsBoundaryTest} fails if another source
+ * file does. Not part of OpenUI/FX's API: the public methods serve {@code dev.openuifx} classes
+ * in another package.
  *
- * <p>The internal members it reads, and who needs them:
+ * <p>What it still reads, and why there is no public route in 1.3.0:
  * <ul>
  *   <li>{@code Library.schema}: {@link Catalog} and {@link Diagnostics} read the JSON schema and its
- *       {@code $defs}.</li>
+ *       {@code $defs}. The custom function and action schemas are its {@code functions} and
+ *       {@code actions} sections, so {@link #functionSchemas} and {@link #actionSchemas} read them
+ *       from it rather than from members of their own.</li>
  *   <li>{@code Library.functions}: {@link Catalog} rebuilds a library from an adapted spec and must
  *       pass the custom function implementations along.</li>
- *   <li>{@code Library.functionSchemas} and {@code Library.actionSchemas}: {@code OpenUISerializer}
- *       needs the names of custom functions and actions, and each action's parameter order, to
- *       write calls back as source.</li>
- *   <li>{@code ParseResult.program}: {@link LanguageRules} reads and rebuilds the
- *       lowered program, {@link InlineTail} splices a new root into it through {@link #staticRoot}
- *       and {@link #withRoot}, and {@link PendingSlots} reads its library.</li>
- *   <li>The internal constructors of {@code ParseResult} and {@code OpenUIElement}:
- *       {@link #withRoot} and {@link #withProps}.</li>
- *   <li>{@code AstData.toData} and {@code JsCoercion.typeOf}: {@code OpenUISerializer} writes an
- *       {@code @Set} value back as source, and {@code OpenUIValues} names a value's JSON type.</li>
- *   <li>{@code AstNode.Comp.mappedKeys} and {@code mappedValues}: {@link PendingSlots} finds the
- *       argument behind a prop to see whether a slot is still waiting on a later statement.</li>
+ *   <li>{@code ParserPreprocess.preprocess}: the adapter reads a streaming tail as the parser
+ *       will (§1.2).</li>
+ *   <li>{@code ParseResult.program} and the {@code Program} fields: {@link InlineTail} splices a new
+ *       root into the lowered program through {@link #staticRoot} and {@link #withRoot}, and
+ *       {@link LanguageRules} reads and rebuilds it.</li>
+ *   <li>The internal constructors of {@code ParseResult}, {@code Program}, {@code Lowered.Value} and
+ *       {@code OpenUIElement}: {@link #withRoot} and {@link #withProps}.</li>
+ *   <li>{@code AstData.toData}: {@code OpenUISerializer} writes an {@code @Set} value back as
+ *       source. The plan's public {@code toJson()} carries the same data, but reading it back
+ *       with {@code fromJson} stops at 128 levels, which a value of 42 nested objects already
+ *       passes, so that route would fail where this one does not.</li>
+ *   <li>{@code AstNode.Comp.mappedKeys} and {@code mappedValues}: {@link LanguageRules} rebuilds a
+ *       lowered call with the props its arguments were mapped to.</li>
  *   <li>{@code Library.paramMap} and {@code Library.enrich}: {@link LanguageRules} checks a component
  *       call in a computed array as the parser checks it in a value position, through
  *       {@link #loweringContext}.</li>
  * </ul>
  *
  * <p>When it can go: openui-lang would need public, documented accessors for the same data: a
- * library's schema, function implementations, function schemas and action schemas; the lowered
- * program of a parse result; and the prop each argument of a component call was mapped to. With
+ * library's schema and function implementations, the lowered program of a parse result, an
+ * {@code @Set} value as node data, and the prop each argument of a component call was mapped to.
+ * <a href="https://github.com/thesysdev/openui/issues/2018">openui#2018</a> asks for them. With
  * those, each method here becomes a direct call and this class can be deleted.
  *
- * <p>Every method first checks, once per class loader, that the openui-lang on the class path has
- * each member listed in {@link #MEMBERS}. A host that resolves another version, for example
- * through a newer transitive dependency, gets one {@link IllegalStateException} naming the
- * required and found versions and the missing members, instead of a {@link NoSuchMethodError}
- * deep in a frame.
+ * <p>{@link #MEMBERS} lists every internal member this class, {@link LangSyntax} and
+ * {@link LanguageRules} use. Each method here, and each entry point of those two classes, first
+ * checks once per class loader that the openui-lang on the class path has all of them. A host
+ * that resolves another version, for example through a newer transitive dependency, gets one
+ * {@link IllegalStateException} naming the required and found versions and the missing members,
+ * instead of a {@link NoSuchMethodError} or {@link NoClassDefFoundError} deep in a frame.
  */
 public final class LangInternals {
     private LangInternals() {}
@@ -93,42 +95,85 @@ public final class LangInternals {
         return new Member(LANG + owner, "<init>", qualify(parameters));
     }
 
+    private static final Map<String, Class<?>> PRIMITIVES = Map.of("boolean", boolean.class, "int", int.class);
+
     private static String[] qualify(String[] parameters) {
         var out = new String[parameters.length];
         for (int i = 0; i < parameters.length; i++)
-            out[i] = parameters[i].contains(".") || parameters[i].equals("boolean") ? parameters[i] : LANG + parameters[i];
+            out[i] = parameters[i].contains(".") || PRIMITIVES.containsKey(parameters[i]) ? parameters[i] : LANG + parameters[i];
         return out;
     }
 
-    /** Every openui-lang member the methods below use that is not public API. */
+    /**
+     * Every module-internal openui-lang member that this class, {@link LangSyntax} and
+     * {@link LanguageRules} use, in the order of their owners' names. {@code LangInternalsGuardTest}
+     * reads the compiled adapter and fails if this list misses a member it uses or names one it no
+     * longer does.
+     */
     static final List<Member> MEMBERS = List.of(
-            method("Library", "getSchema" + SUFFIX),
-            method("Library", "getFunctions" + SUFFIX),
-            method("Library", "getFunctionSchemas" + SUFFIX),
-            method("Library", "getActionSchemas" + SUFFIX),
-            method("Library", "getParamMap" + SUFFIX),
-            method("Library", "getEnrich" + SUFFIX),
-            field("ParserPreprocess", "INSTANCE"),
-            method("ParserPreprocess", "preprocess", "java.lang.String"),
-            method("ParseResult", "getProgram" + SUFFIX),
-            constructor("ParseResult", "Library", "kotlin.jvm.functions.Function0"),
-            field("Program", "library"),
-            field("Program", "root"),
-            field("Program", "meta"),
-            field("Program", "stateDeclarations"),
-            field("Program", "queryStatements"),
-            field("Program", "mutationStatements"),
-            constructor("Program", "Library", "Lowered", "AstNode", "Meta", "OpenUIObject", "java.util.List", "java.util.List"),
-            constructor("Lowered$Value", "OpenUIValue"),
-            field("Lowered$Value", "pv"),
-            constructor("OpenUIElement", "java.lang.String", "OpenUIObject", "java.lang.String", "java.lang.String", "boolean", "boolean"),
-            field("AstData", "INSTANCE"),
-            method("AstData", "toData", "AstNode"),
-            field("JsCoercion", "INSTANCE"),
-            method("JsCoercion", "typeOf", "OpenUIValue"),
+            field("Ast", "INSTANCE"), method("Ast", "walk", "AstNode", "kotlin.jvm.functions.Function1"),
+            field("AstData", "INSTANCE"), method("AstData", "toData", "AstNode"),
+            constructor("AstNode$Arr", "AstNode[]", "boolean"),
+            constructor("AstNode$Assign", "java.lang.String", "AstNode", "boolean"),
+            constructor("AstNode$BinOp", "BinaryOperator", "AstNode", "AstNode", "boolean"),
+            constructor("AstNode$Comp", "java.lang.String", "AstNode[]", "java.lang.String[]", "AstNode[]", "boolean",
+                    "java.lang.String", "boolean"),
+            method("AstNode$Comp", "getMappedKeys" + SUFFIX), method("AstNode$Comp", "getMappedValues" + SUFFIX),
+            constructor("AstNode$Index", "AstNode", "AstNode", "boolean"),
+            constructor("AstNode$Member", "AstNode", "java.lang.String", "boolean"), constructor("AstNode$Null"),
+            constructor("AstNode$Obj", "java.lang.String[]", "AstNode[]", "boolean"),
+            constructor("AstNode$Ref", "java.lang.String"), constructor("AstNode$Str", "java.lang.String"),
+            constructor("AstNode$Ternary", "AstNode", "AstNode", "AstNode", "boolean"),
+            constructor("AstNode$UnaryOp", "UnaryOperator", "AstNode", "boolean"),
+            constructor("AstNode$Value", "OpenUIValue"),
+            field("Builtins", "INSTANCE"), method("Builtins", "getCALLS"),
+            method("Builtins", "isBuiltin", "java.lang.String"),
+            method("Builtins", "isBuiltinFunction", "java.lang.String"),
+            method("Builtins", "isReservedCall", "java.lang.String"), method("Builtins", "isStep", "java.lang.String"),
+            constructor("LArr", "Lowered[]"), field("LArr", "items"),
+            constructor("LElement", "java.lang.String", "LObj", "java.lang.String", "java.lang.String", "boolean"),
+            field("LElement", "componentId"), field("LElement", "partial"), field("LElement", "props"),
+            field("LElement", "statementId"), field("LElement", "typeName"),
+            constructor("LObj", "java.lang.String[]", "Lowered[]"), field("LObj", "keys"), field("LObj", "values"),
+            field("Lexer", "INSTANCE"), method("Lexer", "tokenize", "java.lang.CharSequence"),
+            method("Library", "getEnrich" + SUFFIX), method("Library", "getFunctions" + SUFFIX),
+            method("Library", "getParamMap" + SUFFIX), method("Library", "getSchema" + SUFFIX),
+            constructor("Lowered$Expr", "AstNode"), field("Lowered$Expr", "ast"),
+            constructor("Lowered$Value", "OpenUIValue"), field("Lowered$Value", "pv"),
+            field("Materialize", "INSTANCE"),
+            method("Materialize", "materializeValue", "AstNode", "MaterializeCtx", "int", "java.lang.String"),
             constructor("MaterializeCtx", "java.util.Map", "ParamMap", "boolean", "java.util.Set", "EnrichErrors"),
-            method("AstNode$Comp", "getMappedKeys" + SUFFIX),
-            method("AstNode$Comp", "getMappedValues" + SUFFIX));
+            field("MaterializeCtx", "currentStatementId"), field("MaterializeCtx", "errors"),
+            constructor("OpenUIElement", "java.lang.String", "OpenUIObject", "java.lang.String", "java.lang.String", "boolean",
+                    "boolean"),
+            constructor("ParseResult", "Library", "kotlin.jvm.functions.Function0"),
+            method("ParseResult", "getProgram" + SUFFIX),
+            field("Parser", "INSTANCE"),
+            method("Parser", "buildResult", "java.util.LinkedHashMap", "boolean", "int", "Library", "PartialRef"),
+            method("Parser", "isComponentCall", "AstNode"), method("Parser", "parseStatement", "RawStmt"),
+            field("ParserPreprocess", "INSTANCE"),
+            method("ParserPreprocess", "isStatementStart", "java.lang.CharSequence"),
+            method("ParserPreprocess", "preprocess", "java.lang.String"),
+            constructor("PartialRef", "java.lang.String", "java.util.Set"),
+            constructor("Program", "Library", "Lowered", "AstNode", "Meta", "OpenUIObject", "java.util.List", "java.util.List"),
+            field("Program", "library"), field("Program", "meta"), field("Program", "mutationStatements"),
+            field("Program", "queryStatements"), field("Program", "root"), field("Program", "rootExpression"),
+            field("Program", "stateDeclarations"),
+            constructor("RawStmt", "java.lang.String", "TokenKind", "TokenList", "int", "int"), field("RawStmt", "end"),
+            field("RawStmt", "id"), field("RawStmt", "idKind"), field("RawStmt", "start"), field("RawStmt", "tokens"),
+            field("Statement$Kind", "Value"),
+            constructor("Statement", "Statement$Kind", "java.lang.String", "AstNode", "boolean"),
+            field("Statement", "expr"), field("Statement", "id"), field("Statement", "kind"),
+            field("Statement", "tooDeep"),
+            field("Statements$Closed", "text"), field("Statements$Closed", "wasIncomplete"),
+            field("Statements", "INSTANCE"), method("Statements", "autoClose", "java.lang.String"),
+            method("Statements", "split", "TokenList"),
+            field("TokenKind", "LParen"), field("TokenKind", "RParen"), field("TokenKind", "Type"),
+            method("TokenKind", "name"), method("TokenKind", "ordinal"), method("TokenKind", "values"),
+            constructor("TokenList", "int"), method("TokenList", "add", "TokenKind", "java.lang.Object", "int"),
+            method("TokenList", "getSize"), method("TokenList", "kind", "int"), method("TokenList", "start", "int"),
+            method("TokenList", "text", "int"), method("TokenList", "value", "int"),
+            method("TokenList", "valueString", "int"));
 
     /**
      * The message to fail with when {@code loader} lacks any of {@code members}, or null.
@@ -155,16 +200,20 @@ public final class LangInternals {
                 return true;
             }
             var types = new Class<?>[member.parameters().length];
-            for (int i = 0; i < types.length; i++) {
-                String p = member.parameters()[i];
-                types[i] = p.equals("boolean") ? boolean.class : Class.forName(p, false, loader);
-            }
+            for (int i = 0; i < types.length; i++) types[i] = type(member.parameters()[i], loader);
             if (member.name().equals("<init>")) owner.getConstructor(types);
             else owner.getMethod(member.name(), types);
             return true;
         } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException | LinkageError e) {
             return false;
         }
+    }
+
+    /** The class a parameter names: a primitive, a class or, with {@code []}, an array of one. */
+    private static Class<?> type(String name, ClassLoader loader) throws ClassNotFoundException {
+        if (name.endsWith("[]")) return type(name.substring(0, name.length() - 2), loader).arrayType();
+        Class<?> primitive = PRIMITIVES.get(name);
+        return primitive != null ? primitive : Class.forName(name, false, loader);
     }
 
     /**
@@ -197,7 +246,15 @@ public final class LangInternals {
     /** Why the loaded openui-lang cannot be used, or null when it has every member. */
     private static final String INCOMPATIBLE = incompatibility(MEMBERS, LangInternals.class.getClassLoader());
 
-    private static void requireCompatible() {
+    /** Whether the loaded openui-lang has every member in {@link #MEMBERS}. */
+    static boolean compatible() { return INCOMPATIBLE == null; }
+
+    /**
+     * Throws the one message that names the required and found versions when the loaded openui-lang
+     * lacks a member in {@link #MEMBERS}. Every method here, and each entry point of
+     * {@link LangSyntax} and {@link LanguageRules}, calls it before its first internal use.
+     */
+    static void requireCompatible() {
         if (INCOMPATIBLE != null) throw new IllegalStateException(INCOMPATIBLE);
     }
 
@@ -213,16 +270,18 @@ public final class LangInternals {
         return library.getFunctions$com_openui_openui_lang();
     }
 
-    /** Schemas of the library's custom functions, keyed by name, or null. */
-    public static OpenUIObject functionSchemas(Library library) {
-        requireCompatible();
-        return library.getFunctionSchemas$com_openui_openui_lang();
-    }
+    /**
+     * Schemas of the library's custom functions, keyed by name in declaration order, or null: the
+     * schema's {@code functions} section, which is what {@code Library.fromSpec} keeps for them.
+     */
+    public static OpenUIObject functionSchemas(Library library) { return section(library, "functions"); }
 
-    /** Schemas of the library's custom actions, keyed by name, or null. */
-    public static OpenUIObject actionSchemas(Library library) {
-        requireCompatible();
-        return library.getActionSchemas$com_openui_openui_lang();
+    /** Schemas of the library's custom actions, keyed by name in declaration order, or null: the schema's {@code actions} section. */
+    public static OpenUIObject actionSchemas(Library library) { return section(library, "actions"); }
+
+    private static OpenUIObject section(Library library, String name) {
+        OpenUIObject schema = schema(library);
+        return schema != null && schema.get(name) instanceof OpenUIObject section ? section : null;
     }
 
     /**
@@ -239,12 +298,6 @@ public final class LangInternals {
     static com.openui.lang.Program program(ParseResult result) {
         requireCompatible();
         return result.getProgram$com_openui_openui_lang();
-    }
-
-    /** The library a parse result was parsed with. */
-    static Library library(ParseResult result) {
-        requireCompatible();
-        return program(result).library;
     }
 
     /** The parse result's root when it is a static value, such as a fully literal element, or null. */
@@ -278,17 +331,6 @@ public final class LangInternals {
     public static OpenUIValue toData(AstNode expression) {
         requireCompatible();
         return AstData.INSTANCE.toData(expression);
-    }
-
-    /**
-     * JavaScript's {@code typeof} for a value.
-     *
-     * @param value the value
-     * @return {@code "object"}, {@code "string"}, {@code "number"} or another {@code typeof} name
-     */
-    public static String typeOf(OpenUIValue value) {
-        requireCompatible();
-        return JsCoercion.INSTANCE.typeOf(value);
     }
 
     /**

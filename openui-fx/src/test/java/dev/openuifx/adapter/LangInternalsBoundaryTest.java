@@ -1,5 +1,6 @@
 package dev.openuifx.adapter;
 
+import com.openui.lang.AstNode;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -43,7 +44,7 @@ class LangInternalsBoundaryTest {
             "ValueEquality", "Values", "WhatwgUrl");
 
     /** Public classes whose only constructors are internal. */
-    private static final Set<String> INTERNAL_CONSTRUCTORS = Set.of("ParseResult", "OpenUIElement",
+    static final Set<String> INTERNAL_CONSTRUCTORS = Set.of("ParseResult", "OpenUIElement",
             "OpenUIActionPlanValue", "ReactiveAssign", "QueryStatementInfo", "MutationStatementInfo", "StreamParser");
 
     /** {@code @JvmField internal} fields of public classes: {@code AstNode.lowered}, {@code AstNode.Comp.cid}, {@code OpenUIValue.lowered}. */
@@ -83,6 +84,41 @@ class LangInternalsBoundaryTest {
         }
         assertEquals(BOUNDARY, found, "the boundary classes moved");
         assertEquals(Map.of(), offenders, "Route these through LangInternals or LangSyntax");
+    }
+
+    /**
+     * {@code PendingSlots} and {@code UnknownSlots} match a slot to a call's argument by position,
+     * without the prop mapping lowering adds, because the calls they read come straight from
+     * {@code Parser.parseStatement}, which builds every {@code AstNode.Comp} with no mapping. This
+     * holds for every prefix of the demos and conformance inputs, as a stream shows them.
+     */
+    @Test void parsedStatementsCarryNoPropMapping() throws IOException {
+        Path demos = Path.of("../examples/src/main/resources/dev/openuifx/examples/demos");
+        var sources = new ArrayList<String>();
+        try (var files = Files.list(demos)) {
+            for (Path file : files.sorted().toList()) sources.add(Files.readString(file));
+        }
+        try (var folders = Fixtures.folders()) {
+            folders.filter(dir -> Files.exists(dir.resolve("input.oui")) || Files.exists(dir.resolve("chunks.json")))
+                    .forEach(dir -> sources.add(Fixtures.source(dir)));
+        }
+        int calls = 0;
+        for (String source : sources) {
+            for (int end = 1; end <= source.length(); end++) {
+                for (var row : LangSyntax.statements(source.substring(0, end)).rows()) {
+                    AstNode expression = row.id() == null ? null : row.expression();
+                    if (expression == null) continue;
+                    var found = new ArrayList<AstNode.Comp>();
+                    LangSyntax.walk(expression, node -> { if (node instanceof AstNode.Comp call) found.add(call); });
+                    for (AstNode.Comp call : found) {
+                        calls++;
+                        assertNull(call.getMappedKeys$com_openui_openui_lang(), () -> call.getName() + " in " + row.id());
+                        assertNull(call.getMappedValues$com_openui_openui_lang(), () -> call.getName() + " in " + row.id());
+                    }
+                }
+            }
+        }
+        assertTrue(calls > 10_000, "only " + calls + " calls checked");
     }
 
     @Test void theScannerFindsEachKindOfUse() throws IOException {
