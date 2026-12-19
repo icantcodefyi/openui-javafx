@@ -1,10 +1,10 @@
 # OpenUI Lang 1.1 compatibility
 
-OPENUI/FX targets OpenUI Lang 1.1, the [language spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md) at upstream commit `d347e54`. That revision keeps its conformance fixtures in `spec/fixtures/1.0`.
+In short: OpenUI/FX reads OpenUI Lang with the official parser, so it behaves like the reference implementation. Where the reference and the written spec disagree, it follows the spec, and the table below lists each place. You don't need this page to use the renderer. It is the evidence for reviewers.
+
+The target is OpenUI Lang 1.1, the [language spec](https://github.com/thesysdev/openui/blob/d347e541969ff2757e9f699977e5177bbfa3eb97/spec/language.md) at upstream commit `d347e54`, whose fixtures are in `spec/fixtures/1.0`. "Reference" means TypeScript `@openuidev/lang-core` 1.3.0 and `@openuidev/react-ui` 0.20.6.
 
 ## Summary
-
-"Reference" means TypeScript `@openuidev/lang-core` 1.3.0 and `@openuidev/react-ui` 0.20.6. The sections below give the details and the tests.
 
 | Area | What works | What differs |
 | --- | --- | --- |

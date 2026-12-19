@@ -2,7 +2,7 @@
 
 ## Start here
 
-Read these in order. Each takes a few minutes, and together they cover what you need to ship.
+Read these in order. Each takes a few minutes.
 
 1. [Getting started](getting-started.md). Run a small app that streams OpenUI Lang into a window, then test it without one.
 2. [Embedding the view](embedding.md). Put the view in your app: connect a model, show chat replies, keep state and call your own tools. The [expense desk](../examples-desk/README.md) is a small app that does all of this, and the [Swing tickets](../examples-swing/README.md) example does it inside a Swing window. The [answer desk](../examples-monid/README.md) answers questions with paid Monid data on one Monid key.
@@ -11,7 +11,7 @@ Read these in order. Each takes a few minutes, and together they cover what you 
 
 ## Reference
 
-You don't need these to get started. They hold the details and the evidence behind the pages above.
+The details and the evidence behind the pages above. You don't need them to get started.
 
 - [Components](components.md) lists every prop of every component.
 - [Host API details](host-api.md) covers the edge cases of embedding and custom components: unusable replies, number types, listeners, stored messages and custom functions.

@@ -1,6 +1,5 @@
 package dev.openuifx.components.content;
 
-import dev.openuifx.api.Binding;
 import dev.openuifx.api.ComponentRegistry;
 import dev.openuifx.api.FxComponent;
 import dev.openuifx.api.RenderContext;
@@ -8,44 +7,24 @@ import dev.openuifx.api.UINode;
 import dev.openuifx.components.layout.LayoutComponents;
 import dev.openuifx.components.support.MarkdownLabel;
 import dev.openuifx.components.support.AccessibilitySupport;
-import dev.openuifx.components.support.BoundedDialog;
 import dev.openuifx.components.support.CodeBlockView;
 import dev.openuifx.components.support.ComponentSupport;
-import dev.openuifx.components.support.IconGlyphs;
 import dev.openuifx.components.support.MarkdownBuilder;
 import dev.openuifx.components.support.PlotterMotion;
-import dev.openuifx.components.support.ResponsiveGridPane;
 import dev.openuifx.components.support.ViewportVBox;
-import javafx.animation.PauseTransition;
-import javafx.beans.binding.Bindings;
-import javafx.beans.value.ChangeListener;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.scene.control.Button;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
-import javafx.scene.input.KeyCode;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Rectangle;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.util.Duration;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -254,114 +233,17 @@ public final class ContentComponents {
 
     // ── 15. Callout ──────────────────────────────────────────────────────────
 
-    private static final class CalloutState {
-        PauseTransition dismissTimer;
-        Binding binding;
-
-        void stop() {
-            if (dismissTimer != null) dismissTimer.stop();
-            dismissTimer = null;
-            binding = null;
-        }
-    }
-
     public static final class CalloutComponent implements FxComponent {
+        private final CalloutRenderer impl = new CalloutRenderer();
+
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            HBox box = new HBox(10);
-            box.getStyleClass().add("openui-callout");
-            box.setAlignment(Pos.TOP_LEFT);
-
-            StackPane iconSlot = new StackPane();
-            iconSlot.setAlignment(Pos.TOP_LEFT);
-            iconSlot.setPadding(new Insets(1, 0, 0, 0));
-
-            Label title = new Label();
-            title.getStyleClass().add("openui-callout-title");
-            title.setWrapText(true);
-
-            // react-ui renders the description with its MarkDownRenderer, without remark-gfm.
-            VBox desc = MarkdownBuilder.create("", ctx, false);
-            desc.getStyleClass().add("openui-callout-desc");
-
-            VBox body = new VBox(3, title, desc);
-            HBox.setHgrow(body, Priority.ALWAYS);
-
-            box.getChildren().addAll(iconSlot, body);
-            CalloutState state = new CalloutState();
-            box.getProperties().put("openui.callout.state", state);
-            box.sceneProperty().addListener((obs, oldScene, scene) -> {
-                if (state.dismissTimer == null) return;
-                if (scene == null) state.dismissTimer.stop();
-                else state.dismissTimer.playFromStart();
-            });
-            update(box, node, ctx);
-            PlotterMotion.animateEntrance(box, ctx);
-            return box;
+            return impl.create(node, ctx);
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof HBox box) || box.getChildren().size() < 2) return false;
-            CalloutState state = (CalloutState) box.getProperties().get("openui.callout.state");
-
-            String variant = ComponentSupport.str(node.props(), "variant", "info").toLowerCase();
-            ComponentSupport.setVariantClass(box, "openui-callout-", variant,
-                    "info", "warning", "error", "success", "neutral");
-            box.setAccessibleRoleDescription(("error".equals(variant) || "warning".equals(variant))
-                    ? variant + " alert" : variant + " callout");
-
-            String iconName = switch (variant) {
-                case "success" -> "circle-check";
-                case "warning" -> "alert-triangle";
-                case "error" -> "alert-circle";
-                default -> "info";
-            };
-            StackPane iconSlot = (StackPane) box.getChildren().get(0);
-            if (!Objects.equals(iconSlot.getProperties().get("openui.callout.icon"), iconName)) {
-                iconSlot.getProperties().put("openui.callout.icon", iconName);
-                if (!iconSlot.getChildren().isEmpty() && iconSlot.getChildren().get(0) instanceof StackPane existingIcon) {
-                    IconGlyphs.updateIcon(existingIcon, iconName, null, 18);
-                } else {
-                    Node calloutIcon = IconGlyphs.createIcon(iconName, null, 18);
-                    AccessibilitySupport.markDecorative(calloutIcon);
-                    iconSlot.getChildren().setAll(calloutIcon);
-                }
-            }
-
-            VBox body = (VBox) box.getChildren().get(1);
-            Label title = (Label) body.getChildren().get(0);
-            VBox desc = (VBox) body.getChildren().get(1);
-
-            String t = ComponentSupport.str(node.props(), "title", "");
-            title.setText(t);
-            title.setManaged(!t.isEmpty());
-            title.setVisible(!t.isEmpty());
-            AccessibilitySupport.setAccessibleText(title, t);
-            MarkdownBuilder.update(desc, ComponentSupport.str(node.props(), "description", ""), ctx);
-
-            // Reactive visible binding + 3s auto-dismiss
-            Binding visBinding = node.props().binding("visible");
-            boolean visible = true;
-            if (visBinding != null) {
-                visible = ComponentSupport.isTruthy(ctx.read(visBinding));
-            } else if (node.props().has("visible")) {
-                visible = ComponentSupport.isTruthy(node.props().raw("visible"));
-            }
-
-            if (!visible || ctx.isStreaming() || visBinding == null) {
-                state.stop();
-            } else if (!visBinding.equals(state.binding)) {
-                state.stop();
-                state.binding = visBinding;
-                state.dismissTimer = new PauseTransition(Duration.seconds(3));
-                state.dismissTimer.setOnFinished(e -> ctx.write(visBinding, false));
-                if (box.getScene() != null) state.dismissTimer.play();
-            }
-
-            box.setVisible(visible);
-            box.setManaged(visible);
-            return true;
+            return impl.update(existing, node, ctx);
         }
     }
 
@@ -419,115 +301,12 @@ public final class ContentComponents {
 
     // ── 17. Image ────────────────────────────────────────────────────────────
 
-    private static StackPane emptyImageFrame() {
-        StackPane frame = new StackPane();
-        frame.getStyleClass().add("openui-image-frame");
-        frame.setAlignment(Pos.CENTER);
-        return frame;
-    }
-
     public static StackPane buildImageFrame(String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
-        StackPane frame = emptyImageFrame();
-        updateImageFrame(frame, src, alt, prefWidth, maxHeight, ctx);
-        return frame;
+        return ImageFrames.buildImageFrame(src, alt, prefWidth, maxHeight, ctx);
     }
 
     public static void updateImageFrame(StackPane frame, String src, String alt, double prefWidth, double maxHeight, RenderContext ctx) {
-        String accessibleAlt = AccessibilitySupport.firstNonBlank(alt, "Image");
-        frame.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-        AccessibilitySupport.setAccessibleText(frame, accessibleAlt);
-
-        // Keep the same bounding box through download, error and decode.
-        // ImageView preserves the intrinsic aspect ratio inside this box.
-        if (maxHeight > 0) {
-            frame.setMinHeight(maxHeight);
-            frame.setPrefHeight(maxHeight);
-            frame.setMaxHeight(maxHeight);
-        }
-        boolean streaming = ctx.isStreaming();
-        Object prevSrc = frame.getProperties().get("openui.img.src");
-        Object prevAlt = frame.getProperties().get("openui.img.alt");
-        Object prevStreaming = frame.getProperties().get("openui.img.streaming");
-        boolean sameSrc = Objects.equals(prevSrc, src) && !frame.getChildren().isEmpty();
-        // A URL is requested once its string has settled, mid-stream included, and a URL that settled
-        // once stays settled: the same text cannot be cut short later.
-        boolean wasSettled = sameSrc && Boolean.TRUE.equals(frame.getProperties().get("openui.img.settled"));
-        // An empty URL loads nothing, so it needs no verdict.
-        boolean settled = wasSettled || src != null && !src.isBlank() && ctx.isSettled(src);
-        boolean shown = Boolean.TRUE.equals(frame.getProperties().get("openui.img.shown"));
-        if (sameSrc && Objects.equals(prevAlt, alt) && wasSettled == settled
-                && (shown || Objects.equals(prevStreaming, streaming))) {
-            return;
-        }
-        frame.getProperties().put("openui.img.src", src);
-        frame.getProperties().put("openui.img.alt", alt);
-        frame.getProperties().put("openui.img.streaming", streaming);
-        frame.getProperties().put("openui.img.settled", settled);
-
-        // A URL still arriving keeps the placeholder it has, without rebuilding it on every chunk.
-        if (!settled && streaming && Boolean.TRUE.equals(prevStreaming) && !frame.getChildren().isEmpty()
-                && !shown) {
-            return;
-        }
-
-        Image img = settled ? ComponentSupport.loadWholeImageAsync(src, ctx) : null;
-        frame.getProperties().put("openui.img.shown", img != null);
-        // No invented status. An image that cannot load shows the model's alt text, as a browser does.
-        String fallback = alt == null ? "" : alt.trim();
-        Label status = new Label(!streaming && img == null ? fallback : "");
-        status.setWrapText(true);
-        status.getStyleClass().add("openui-image-caption");
-        status.setFocusTraversable(false);
-        Node placeholderIcon = IconGlyphs.createIcon("image", null, 24);
-        AccessibilitySupport.markDecorative(placeholderIcon);
-        VBox placeholder = new VBox(6, placeholderIcon);
-        if (maxHeight >= 80 && !fallback.isEmpty()) placeholder.getChildren().add(status);
-        placeholder.setAlignment(Pos.CENTER);
-        placeholder.getStyleClass().add("openui-image-placeholder");
-        if (maxHeight < 80) placeholder.setPadding(Insets.EMPTY);
-
-        if (img == null) {
-            AccessibilitySupport.setAccessibleHelp(frame, streaming ? null : "Image unavailable");
-            frame.getChildren().setAll(placeholder);
-            return;
-        }
-
-        ImageView view = new ImageView(img);
-        view.setPreserveRatio(true);
-        view.setSmooth(true);
-        view.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-        AccessibilitySupport.setAccessibleText(view, accessibleAlt);
-        if (prefWidth > 0) {
-            frame.setMinWidth(0);
-            frame.setPrefWidth(prefWidth);
-            view.fitWidthProperty().bind(Bindings.min(prefWidth, frame.widthProperty()));
-        }
-        if (maxHeight > 0) view.setFitHeight(maxHeight);
-
-        Rectangle clip = new Rectangle();
-        clip.setArcWidth(0);
-        clip.setArcHeight(0);
-        clip.widthProperty().bind(view.fitWidthProperty());
-        clip.heightProperty().bind(view.fitHeightProperty());
-        view.setClip(clip);
-
-        // Hide placeholder once loaded; show placeholder on error
-        Runnable syncVisibility = () -> {
-            boolean ready = !img.isError() && img.getProgress() >= 1.0 && img.getWidth() > 0;
-            view.setVisible(ready);
-            placeholder.setVisible(!ready);
-            if (img.isError()) {
-                status.setText(fallback);
-                AccessibilitySupport.setAccessibleHelp(frame, "Image unavailable");
-            } else {
-                AccessibilitySupport.setAccessibleHelp(frame, ready ? null : "Image loading");
-            }
-        };
-        img.progressProperty().addListener((obs, o, n) -> syncVisibility.run());
-        img.errorProperty().addListener((obs, o, n) -> syncVisibility.run());
-        syncVisibility.run();
-
-        frame.getChildren().setAll(placeholder, view);
+        ImageFrames.updateImageFrame(frame, src, alt, prefWidth, maxHeight, ctx);
     }
 
     public static final class ImageComponent implements FxComponent {
@@ -557,7 +336,7 @@ public final class ContentComponents {
         @Override
         public Node create(UINode node, RenderContext ctx) {
             VBox box = new VBox(6);
-            StackPane frame = emptyImageFrame();
+            StackPane frame = ImageFrames.emptyImageFrame();
             Label caption = new Label();
             caption.getStyleClass().add("openui-image-caption");
             caption.setWrapText(true);
@@ -584,153 +363,16 @@ public final class ContentComponents {
     // ── 19. ImageGallery ─────────────────────────────────────────────────────
 
     public static final class ImageGalleryComponent implements FxComponent {
+        private final ImageGalleryRenderer impl = new ImageGalleryRenderer();
+
         @Override
         public Node create(UINode node, RenderContext ctx) {
-            ResponsiveGridPane grid = new ResponsiveGridPane(220, 12, 12);
-            grid.getStyleClass().add("openui-image-gallery");
-            update(grid, node, ctx);
-            return grid;
+            return impl.create(node, ctx);
         }
 
         @Override
         public boolean update(Node existing, UINode node, RenderContext ctx) {
-            if (!(existing instanceof ResponsiveGridPane grid)) return false;
-            List<Object> raw = node.props().list("images");
-            @SuppressWarnings("unchecked")
-            List<GalleryTile> pool = (List<GalleryTile>) grid.getProperties()
-                    .computeIfAbsent("openui.gallery.tiles", k -> new ArrayList<GalleryTile>());
-            while (pool.size() > raw.size()) pool.remove(pool.size() - 1);
-            List<Node> tiles = new ArrayList<>(raw.size());
-            for (int idx = 0; idx < raw.size(); idx++) {
-                Object item = raw.get(idx);
-                Map<String, Object> m = ComponentSupport.asMap(item);
-                String src = ComponentSupport.mapStr(m, "src", "");
-                String alt = ComponentSupport.mapStr(m, "alt", "");
-                String details = ComponentSupport.mapStr(m, "details", "");
-                String effectiveAlt = AccessibilitySupport.firstNonBlank(alt, details, "Gallery image " + (idx + 1));
-
-                if (idx == pool.size()) pool.add(new GalleryTile(ctx));
-                GalleryTile slot = pool.get(idx);
-                slot.ctx = ctx;
-                if (slot.preview != null) {
-                    BoundedDialog.applyTheme(slot.preview, ctx);
-                    updateImageFrame(slot.previewFrame, src, effectiveAlt, 560, 380, ctx);
-                }
-                slot.src = src;
-                slot.title = effectiveAlt;
-                slot.details = details;
-                AccessibilitySupport.AccessibleVBox tile = slot.tile;
-                AccessibilitySupport.setAccessibleText(tile, effectiveAlt);
-                AccessibilitySupport.setAccessibleHelp(tile, details.isEmpty() ? "Open image preview" : details);
-                updateImageFrame(slot.frame, src, effectiveAlt, 240, 140, ctx);
-                List<Node> kids = new ArrayList<>(3);
-                kids.add(slot.frame);
-                if (!alt.isEmpty()) {
-                    if (!alt.equals(slot.altLabel.getText())) slot.altLabel.setText(alt);
-                    kids.add(slot.altLabel);
-                }
-                if (!details.isEmpty()) {
-                    if (!details.equals(slot.detailsLabel.getText())) slot.detailsLabel.setText(details);
-                    kids.add(slot.detailsLabel);
-                }
-                ComponentSupport.reconcileNodes(tile.getChildren(), kids);
-                tiles.add(tile);
-            }
-            ComponentSupport.reconcileNodes(grid.getChildren(), tiles);
-            return true;
-        }
-
-        /** One gallery tile, kept across frames; its handlers read the latest image. */
-        private static final class GalleryTile {
-            final AccessibilitySupport.AccessibleVBox tile = new AccessibilitySupport.AccessibleVBox(6);
-            final StackPane frame = emptyImageFrame();
-            final Label altLabel = new Label();
-            final Label detailsLabel = new Label();
-            RenderContext ctx;
-            String src = "";
-            String title = "";
-            String details = "";
-            StackPane preview;
-            StackPane previewFrame;
-
-            GalleryTile(RenderContext ctx) {
-                this.ctx = ctx;
-                tile.setMaxWidth(Double.MAX_VALUE);
-                tile.setFocusTraversable(true);
-                tile.setAccessibleRole(AccessibleRole.BUTTON);
-                frame.setMaxWidth(Double.MAX_VALUE);
-                altLabel.getStyleClass().add("openui-list-title");
-                altLabel.setWrapText(true);
-                detailsLabel.getStyleClass().add("openui-image-caption");
-                detailsLabel.setWrapText(true);
-                Runnable openPreview = () -> openGalleryPreview(this);
-                tile.setOnMouseClicked(e -> openPreview.run());
-                tile.setOnFire(openPreview);
-            }
-        }
-
-        private static void openGalleryPreview(GalleryTile slot) {
-            if (slot.preview != null) return;
-            Node owner = slot.tile;
-            String src = slot.src;
-            String title = slot.title;
-            String details = slot.details;
-            RenderContext ctx = slot.ctx;
-            Scene ownerScene = owner.getScene();
-            if (ownerScene == null || ownerScene.getWindow() == null) return;
-            Stage stage = new Stage();
-            stage.initOwner(ownerScene.getWindow());
-            stage.initModality(Modality.WINDOW_MODAL);
-            stage.setTitle(title);
-
-            VBox sheet = new VBox(10);
-            sheet.getStyleClass().add("openui-modal-sheet");
-            sheet.setPrefWidth(600);
-
-            Label headerLbl = new Label(title);
-            headerLbl.getStyleClass().add("openui-modal-title");
-            HBox.setHgrow(headerLbl, Priority.ALWAYS);
-            Button closeBtn = new Button();
-            closeBtn.getStyleClass().addAll("openui-btn", "openui-btn-tertiary", "openui-icon-btn");
-            Node closeIcon = IconGlyphs.createIcon("x", null, 16);
-            AccessibilitySupport.markDecorative(closeIcon);
-            closeBtn.setGraphic(closeIcon);
-            closeBtn.setAccessibleText("Close preview");
-            closeBtn.setOnAction(e -> stage.close());
-            HBox header = new HBox(8, headerLbl, closeBtn);
-            header.setAlignment(Pos.CENTER_LEFT);
-
-            slot.previewFrame = buildImageFrame(src, title, 560, 380, ctx);
-            VBox body = new VBox(10, slot.previewFrame);
-            if (!details.isEmpty()) {
-                Label d = new Label(details);
-                d.getStyleClass().add("openui-image-caption");
-                d.setWrapText(true);
-                body.getChildren().add(d);
-            }
-            sheet.getChildren().addAll(header, BoundedDialog.scroller(body));
-            StackPane wrapper = new StackPane(sheet);
-            wrapper.getStyleClass().addAll("openui-fx", "openui-root");
-            BoundedDialog.applyTheme(wrapper, ctx);
-            slot.preview = wrapper;
-            wrapper.setPadding(new Insets(16));
-            Scene modalScene = new Scene(wrapper);
-            modalScene.getStylesheets().addAll(ComponentSupport.collectStylesheets(owner));
-            modalScene.setOnKeyPressed(ke -> {
-                if (ke.getCode() == KeyCode.ESCAPE) stage.close();
-            });
-            ChangeListener<Scene> detachListener = (obs, oldS, newS) -> {
-                if (newS == null && stage.isShowing()) stage.close();
-            };
-            owner.sceneProperty().addListener(detachListener);
-            stage.setOnHidden(e -> {
-                owner.sceneProperty().removeListener(detachListener);
-                slot.preview = null;
-                slot.previewFrame = null;
-            });
-            stage.setScene(modalScene);
-            stage.show();
-            BoundedDialog.fit(stage, true);
+            return impl.update(existing, node, ctx);
         }
     }
 
