@@ -53,6 +53,7 @@ class MonidGenericToolsTest {
         var monid = provider((m, p, b) -> null).maxCost(0.002).build();
         var result = (Map<String, Object>) monid.call("monid_discover", Map.of("query", "google maps reviews", "limit", 8.0)).join();
         assertTrue(seen.get(0).contains("\"limit\":8"), seen.get(0));
+        assertTrue(seen.get(0).contains("\"readonly\":true"), seen.get(0));
         var rows = (List<Map<String, Object>>) result.get("rows");
         // serpapi charges $0.015 a call, above this provider's cap of $0.002.
         assertEquals(1, result.get("hidden"));

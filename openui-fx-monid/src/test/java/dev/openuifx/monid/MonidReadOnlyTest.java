@@ -83,10 +83,21 @@ class MonidReadOnlyTest {
                 {"results":[
                   {"provider":"agentmail","endpoint":"/send-messages","price":{"type":"PER_CALL","amount":{"value":0.001}},"metrics":{"status":"stable"}},
                   {"provider":"agentmail","endpoint":"/list-messages","price":{"type":"PER_CALL","amount":{"value":0.0001}},"metrics":{"status":"stable"}}]}""";
-        var safe = MonidGeneric.discover(MonidJson.parseObject(reply), "mail", 0.002, false);
+        var requests = new ArrayList<Map<String, Object>>();
+        var http = new MonidReplay((method, path, body) -> {
+            assertEquals("POST /v1/discover", method + " " + path);
+            requests.add(body);
+            return reply; // Ignore the filter to exercise the client-side guard too.
+        });
+        var provider = MonidToolProvider.builder("test-key").httpClient(http);
+        var safe = provider.build().discover("mail", 10).join();
+        assertEquals(true, requests.get(0).get("readonly"));
         assertEquals(1, safe.get("count"));
         assertEquals(1, safe.get("hidden"));
-        assertEquals(2, MonidGeneric.discover(MonidJson.parseObject(reply), "mail", 0.002, true).get("count"));
+
+        var all = provider.allowSideEffects(true).build().discover("mail", 10).join();
+        assertFalse(requests.get(1).containsKey("readonly"));
+        assertEquals(2, all.get("count"));
     }
 
     @Test

@@ -401,6 +401,8 @@ public final class MonidToolProvider implements ToolProvider {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", Objects.requireNonNull(query, "query").strip());
         body.put("limit", Math.max(1, Math.min(20, limit)));
+        // false would request only endpoints with side effects. Omit the filter to search all.
+        if (!allowSideEffects) body.put("readonly", true);
         return send("discover", post("/v1/discover", body))
                 .thenApply(r -> MonidGeneric.discover(checkJson("discover", r), query.strip(), callLimitUsd(), allowSideEffects));
     }

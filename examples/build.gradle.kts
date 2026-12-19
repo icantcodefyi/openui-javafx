@@ -25,6 +25,7 @@ tasks.test {
     inputs.dir(rootProject.file("examples-swing/src")).withPropertyName("swingSources")
     inputs.file(rootProject.file("examples-swing/README.md")).withPropertyName("swingReadme")
     // JBangDemoTest checks the script against the demos and the release the README names.
+    inputs.dir(rootProject.file("examples-monid/src/main")).withPropertyName("answerDeskSources")
     inputs.dir(rootProject.file("jbang")).withPropertyName("jbangScript")
     inputs.file(rootProject.file("jbang-catalog.json")).withPropertyName("jbangCatalog")
 }

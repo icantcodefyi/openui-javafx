@@ -53,6 +53,9 @@ public final class AnswerDesk extends Application {
         String key = System.getenv(MonidToolProvider.ENV_API_KEY);
         boolean replay = check || args.contains("--replay") || key == null || key.isBlank();
         var recorded = RecordedAnswer.bundled();
+        if (args.contains("--smoke") && recorded.size() != RecordedAnswer.QUESTIONS.size()) {
+            fail("Missing recorded answers");
+        }
         var monid = replay ? replayProvider(recorded, check ? Duration.ZERO : REPLAY_DELAY)
                 : liveProvider(key.strip(), null).journal(dataDir()).build();
         var view = new AnswerView(monid, recorded, replay);
@@ -118,13 +121,19 @@ public final class AnswerDesk extends Application {
     private static void smoke(AnswerView view, RecordedAnswer first) {
         view.ask(first.question());
         when(view::settled, () -> {
-            if (!view.answer().getErrors().isEmpty()) fail("Errors: " + view.answer().getErrors());
+            view.answer().flush();
+            if (!view.answer().hasContent() || view.answer().isIncomplete() || !view.answer().getErrors().isEmpty()) {
+                fail("Incomplete answer: " + view.answer().getErrors());
+            }
             var found = view.current().found;
             if (found == null || found.fallback() || found.tools().isEmpty()) fail("The tools were not found by search: " + found);
             var receipts = view.current().receipts;
             double expected = first.billed().stream().mapToDouble(Double::doubleValue).sum();
             if (receipts.size() != first.billed().size() || Math.abs(view.current().totalUsd() - expected) > 1e-9) {
                 fail("Receipts " + receipts + " do not match the recording's " + first.billed());
+            }
+            if (view.calls().getChildren().isEmpty() || !view.totalLabel().getText().equals("This answer cost " + MonidReceipt.formatUsd(expected))) {
+                fail("Missing or incorrect receipt: " + view.totalLabel().getText());
             }
             System.out.println("SMOKE OK  " + first.question() + "  " + found.tools().size() + " tools found  "
                     + receipts.size() + " calls  " + MonidReceipt.formatUsd(view.current().totalUsd()));

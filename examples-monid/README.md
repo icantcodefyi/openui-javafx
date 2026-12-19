@@ -8,17 +8,23 @@ Under the question, each call is listed with its price while it runs, then with 
 
 ## Run it
 
-```sh
-./gradlew :examples-monid:run
-```
-
-Without `MONID_API_KEY` the app replays four answers recorded live, and the header says it is a replay. It can only answer those four questions, and it bills nothing. With a key it answers any question and bills your wallet:
+With JDK 17 and [JBang](https://www.jbang.dev/download/), run
 
 ```sh
-MONID_API_KEY="your-monid-key" ./gradlew :examples-monid:run
+jbang answers@icantcodefyi/openui-javafx
 ```
 
-Without a display, `./gradlew -q -Pmonocle :examples-monid:run --args=--smoke` replays the first answer, checks that its tools came from Monid's search and that its receipts match the recording, and prints `SMOKE OK  Should I visit Lisbon next week?  5 tools found  4 calls  $0.00137`. `./gradlew :examples-monid:screenshot` writes the image above.
+Without `MONID_API_KEY`, the desk replays four recorded answers for free. With a key, it answers live and bills your wallet.
+
+To check the first answer and its receipt without a display, run
+
+```sh
+jbang answers-smoke@icantcodefyi/openui-javafx
+```
+
+This always uses a recording and prints `SMOKE OK` with the question, tool count, call count and cost.
+
+From a checkout, use `./gradlew :examples-monid:run` or `./gradlew -q -Pmonocle :examples-monid:run --args=--smoke`. `./gradlew :examples-monid:screenshot` writes the image above.
 
 ## The recorded answers
 
