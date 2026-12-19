@@ -40,7 +40,7 @@ val siteUrl = "https://icantcodefyi.github.io/openui-javafx/"
 val javadocUrl = "https://javadoc.io/doc/io.github.icantcodefyi/openui-fx/0.7.1"
 val releasesUrl = "$repoUrl/releases/latest"
 val mavenCentralUrl = "https://central.sonatype.com/namespace/io.github.icantcodefyi"
-val demoVideoUrl = "https://youtu.be/kqVMOjtfrvI"
+val demoVideoUrl = "https://youtu.be/p5U7SZzTfEo"
 
 data class NavItem(val label: String, val href: String, val external: Boolean = false)
 data class NavGroup(val title: String, val items: List<NavItem>)

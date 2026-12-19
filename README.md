@@ -13,14 +13,14 @@
 
 <p align="center">
   <a href="https://icantcodefyi.github.io/openui-javafx/">Docs</a> ·
-  <a href="https://youtu.be/kqVMOjtfrvI">Demo video</a> ·
+  <a href="https://youtu.be/p5U7SZzTfEo">Demo video</a> ·
   <a href="https://github.com/icantcodefyi/openui-javafx/releases/latest">Download the app</a> ·
   <a href="https://central.sonatype.com/artifact/io.github.icantcodefyi/openui-fx-components">Maven Central</a> ·
   <a href="#quick-start">Quick start</a>
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/kqVMOjtfrvI"><img src="docs/media/hero.gif" width="880" alt="A passenger types Maya Chen and selects Chen. The selection and Premium cabin choice stay in place as the fare chart streams in."></a>
+  <a href="https://youtu.be/p5U7SZzTfEo"><img src="docs/media/hero.gif" width="880" alt="A passenger types Maya Chen and selects Chen. The selection and Premium cabin choice stay in place as the fare chart streams in."></a>
 </p>
 
 Try the flight booking form without an API key.
