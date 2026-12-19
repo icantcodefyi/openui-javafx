@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * types outside the parser's syntax. Kotlin compiles {@code internal} members to public JVM
  * methods with a {@code $com_openui_openui_lang} suffix, and {@code internal} classes and
  * constructors to public JVM ones; Java can call them, but they are not API and may change in
- * any release of the pinned 1.3.0 artifact. {@link LangSyntax} holds the lexer, statement and
+ * any release after 1.3.0, the one it is tested with. {@link LangSyntax} holds the lexer, statement and
  * syntax-tree types, and {@link LanguageRules} rebuilds lowered programs; nothing else uses
  * a module-internal declaration, and {@code LangInternalsBoundaryTest} fails if another source
  * file does. Not part of OpenUI/FX's API: the public methods serve {@code dev.openuifx} classes

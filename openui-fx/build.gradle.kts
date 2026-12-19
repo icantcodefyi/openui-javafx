@@ -6,8 +6,9 @@ description = "Streaming OpenUI Lang renderer for JavaFX"
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 javafx { version = "21.0.6"; modules("javafx.controls") }
 dependencies {
-    // LangInternals reads members that are internal to this exact release, so the version is pinned.
-    api("com.openui:openui-lang") { version { strictly("1.3.0") } }
+    // 1.3.0 or a later 1.x, so a host can take upstream fixes or share openui-lang with another
+    // renderer. LangInternals checks at first use that every internal member it reads is present.
+    api("com.openui:openui-lang") { version { require("1.3.0"); reject("[2.0,)") } }
     testImplementation(project(":openui-fx-components"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
