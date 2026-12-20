@@ -245,7 +245,7 @@ Replay any seed with `-Pfuzz.only=<seed>`.
 
 ## How to reproduce
 
-The build reported 3,531 tests across `openui-fx` (1,004), `openui-fx-components` (2,292), `examples` (147), `openui-fx-monid` (68), `examples-hello` (1), `examples-desk` (4), `examples-monid` (12) and `examples-swing` (3), with no failures. Three live Monid tests were skipped without `MONID_API_KEY`, the live model test was skipped without `OPENUI_LIVE_TEST`, and three serializer round trips were skipped because their conformance inputs have no root.
+The build reported 3,534 tests across `openui-fx` (1,004), `openui-fx-components` (2,292), `examples` (147), `openui-fx-monid` (69), `examples-hello` (1), `examples-desk` (4), `examples-monid` (14) and `examples-swing` (3), with no failures. Three live Monid tests were skipped without `MONID_API_KEY`, the live model test was skipped without `OPENUI_LIVE_TEST`, and three serializer round trips were skipped because their conformance inputs have no root.
 
 ```sh
 ./gradlew build

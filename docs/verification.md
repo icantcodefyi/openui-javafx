@@ -21,7 +21,7 @@ Run `./gradlew judgeCheck` from the repository root with JDK 17. It runs locally
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="svg/coverage-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="svg/coverage.svg">
-  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,531 tests (7 skipped)" src="svg/coverage.svg" width="880">
+  <img alt="59 of 59 Level 1 fixtures, 12 of 12 Level 2 fixtures, 82 of 82 standard components and 3,534 tests (7 skipped)" src="svg/coverage.svg" width="880">
 </picture>
 
 Level 1 checks how programs evaluate. Level 2 checks interactions such as typing in a field or clicking a button. The [render test](#standard-components) creates and updates a sample for each standard component. A separate [typing test](#streaming-verification) checks focus, caret and selection across 70 renders.
@@ -50,7 +50,7 @@ These counts cover upstream test declarations at [d347e54](https://github.com/th
 
 Run `./gradlew build` on a desktop or `xvfb-run -a ./gradlew build` on Linux. Core tests use Monocle. Add `-Pmonocle` (or `monocle=true` in `~/.gradle/gradle.properties`) to run the component and example tests and `:examples:run --args=--smoke` headless too, with no window on screen.
 
-The local `./gradlew build -Pmonocle -q` run reported **3,531 tests** across `openui-fx` (1,004), `openui-fx-components` (2,292), `openui-fx-monid` (68), `examples` (147), `examples-hello` (1), `examples-desk` (4), `examples-monid` (12) and `examples-swing` (3). Of these, 3,524 passed and 7 were skipped. Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
+The local `./gradlew build -Pmonocle -q` run reported **3,534 tests** across `openui-fx` (1,004), `openui-fx-components` (2,292), `openui-fx-monid` (69), `examples` (147), `examples-hello` (1), `examples-desk` (4), `examples-monid` (14) and `examples-swing` (3). Of these, 3,527 passed and 7 were skipped. Three live Monid tests were skipped because `MONID_API_KEY` was unset, and the [live model test](#live-model-check) because `OPENUI_LIVE_TEST` was unset. Three serializer round trips were skipped because their conformance inputs have no root to render. [CI](../.github/workflows/ci.yml) counts each execution separately. Linux runs two geometry tests under Monocle and repeats them under Xvfb with Openbox as a non-blocking check.
 
 [CI](../.github/workflows/ci.yml) installs tagged builds from JitPack in a clean Gradle project. A [weekly check](../.github/workflows/upstream.yml) runs the latest upstream fixtures.
 

@@ -54,7 +54,22 @@ jbang answers@icantcodefyi/openui-javafx
 
 ## Quick start
 
-You need JDK 17 or later. Add JavaFX Controls 21 and the renderer from Maven Central. With Gradle:
+You need JDK 17 or later. Add JavaFX Controls 21 and the renderer from Maven Central. With Gradle, apply the JavaFX plugin:
+
+<!-- excerpt: examples-hello/build.gradle.kts -->
+```kotlin
+plugins {
+    application
+    id("org.openjfx.javafxplugin") version "0.1.0"
+}
+
+repositories { mavenCentral() }
+
+java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
+javafx { version = "21.0.6"; modules("javafx.controls") }
+```
+
+Then add the renderer to `dependencies`:
 
 <!-- excerpt: examples-hello/build.gradle.kts -->
 ```kotlin
@@ -94,7 +109,7 @@ Next, [getting started](docs/getting-started.md) builds a complete Gradle or Mav
 
 ## For judges
 
-Run `./gradlew judgeCheck` locally without a window or API key. The [verification guide](docs/verification.md) explains the reports in `build/reports/judge/`. The separate [full build](docs/verification.md#run-the-build) reported 3,531 tests, with 3,524 passed and 7 skipped.
+Run `./gradlew judgeCheck` locally without a window or API key. The [verification guide](docs/verification.md) explains the reports in `build/reports/judge/`. The separate [full build](docs/verification.md#run-the-build) reported 3,534 tests, with 3,527 passed and 7 skipped.
 
 - The [registries](docs/verification.md#standard-components) list 82 standard and 84 chat names. Render tests cover all 82 plus four chat additions.
 - Across 317 programs, [2,051 frames](docs/differential-report.md) differ from TypeScript because the reference departs from the written spec: §2.3 (unresolved array entries) and §4 rule 7 (unfinished redefinitions). Copying it would mean copying those bugs.
