@@ -13,14 +13,14 @@
 
 <p align="center">
   <a href="https://icantcodefyi.github.io/openui-javafx/">Docs</a> ·
-  <a href="https://youtu.be/p5U7SZzTfEo">Demo video</a> ·
+  <a href="https://youtu.be/IfsXhmiALRs">Demo video</a> ·
   <a href="https://github.com/icantcodefyi/openui-javafx/releases/latest">Download the app</a> ·
   <a href="https://central.sonatype.com/artifact/io.github.icantcodefyi/openui-fx-components">Maven Central</a> ·
   <a href="#quick-start">Quick start</a>
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/p5U7SZzTfEo"><img src="docs/media/hero.gif" width="880" alt="A passenger types Maya Chen and selects Chen. The selection and Premium cabin choice stay in place as the fare chart streams in."></a>
+  <a href="https://youtu.be/IfsXhmiALRs"><img src="docs/media/hero.gif" width="880" alt="A passenger types Maya Chen and selects Chen. The selection and Premium cabin choice stay in place as the fare chart streams in."></a>
 </p>
 
 Try the flight booking form without an API key.
@@ -48,7 +48,7 @@ The desk reserves part of the session budget for each run and sends that amount 
 jbang answers@icantcodefyi/openui-javafx
 ```
 
-[Watch the Monid demo (54 seconds)](https://youtu.be/310rkEAbrRw)
+[Watch the Monid demo (54 seconds)](https://youtu.be/96uLA0WT5WI)
 
 <img alt="The answer desk shows a Lisbon forecast, the data sources Gemini chose and a $0.00137 receipt." src="docs/media/answer-desk.png" width="880">
 
